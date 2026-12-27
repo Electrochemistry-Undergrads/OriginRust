@@ -1,6 +1,6 @@
 # T832: Fit Linear with X Error: FV and Deming methods, correlation of the X and Y errors
 
-**Status:** claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-26, not measured: FV, Deming and the correlation r != 0 follow OriginLab's help; York with r = 0 is the measured one (fitting.md section 12). Engine, core, CLI, MCP, window; see docs/spec/fitting.md section 12. Claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`).
 **Size:** M. Left of T15 item 6. No other session's task covers it.
 
 ## Goal

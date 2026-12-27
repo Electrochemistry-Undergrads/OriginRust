@@ -5929,6 +5929,19 @@ impl ArgosApp {
             }
             return;
         }
+        // Split Violin (T805): the data columns, then the column of two levels last; the selection order is kept
+        // and the refusal of the project says what is missing.
+        if template == Template::SplitViolin {
+            if columns.is_empty() {
+                self.warn("Select the data columns, then a text column with two levels last".to_string());
+                return;
+            }
+            match self.doc.edit("Plot columns", |p| p.plot_columns(template, &columns)) {
+                Ok(_) => self.say(format!("Plotted {} split violin(s)", columns.len().saturating_sub(1))),
+                Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+            }
+            return;
+        }
         let ys = self.plot_y_columns(book, columns, template);
         // Text columns only: a nested frequency treemap or sunburst counts the rows (T392).
         if ys.is_empty() && matches!(template, Template::Treemap | Template::Sunburst) && !categories.is_empty() {
@@ -8625,10 +8638,34 @@ impl ArgosApp {
             M::Expand => Some(Form::Expand { cols: 2, rows: 2 }),
             M::Shrink => Some(Form::Shrink { cols: 2, rows: 2 }),
             M::SpecialFilter => Some(Form::special_filter()),
+            M::Replace => Some(Form::replace()),
+            M::Interpolate => Some(Form::interpolate()),
+            M::ExportAscii => Some(Form::export_ascii()),
             _ => None,
         };
         if let Some(form) = form {
             self.matrix_dialog = MatrixOpDialog::new(&self.doc, id, form);
+            return;
+        }
+        if cmd == M::Integrate {
+            // Origin's 2D Volume Integrate runs at once and reports in the log (T835).
+            let name = self.doc.project().matrix_book(id).map(|b| b.name.clone()).unwrap_or_default();
+            let result = self
+                .doc
+                .project()
+                .matrix_sheet(id, sheet)
+                .map_err(|e| e.to_string())
+                .and_then(|s| argos_core::matrix_tools::volume(s).map_err(|e| e.to_string()));
+            match result {
+                Ok((volume, 0)) => {
+                    self.say(format!("Volume under {name}: {}", argos_core::format::format_origin_digits(volume, 10)))
+                }
+                Ok((volume, left)) => self.say(format!(
+                    "Volume under {name}: {} ({left} cells with a missing corner left out)",
+                    argos_core::format::format_origin_digits(volume, 10)
+                )),
+                Err(e) => self.warn(e),
+            }
             return;
         }
         let op = match cmd {
@@ -9755,7 +9792,13 @@ impl ArgosApp {
             use crate::dialogs::matrix_ops::Outcome;
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
-                Outcome::Closed | Outcome::Done => self.matrix_dialog = None,
+                Outcome::Closed => self.matrix_dialog = None,
+                Outcome::Done => {
+                    let message = self.matrix_dialog.take().and_then(|d| d.message);
+                    if let Some(m) = message {
+                        self.say(m);
+                    }
+                }
             }
         }
         if let Some(d) = &mut self.expand_to_matrix {
@@ -10983,6 +11026,19 @@ impl ArgosApp {
                         self.matrix_cmd(id, crate::menus::MatrixCmd::SpecialFilter);
                     }
                 }
+                // matrix-replace, matrix-interpolate or matrix-export open those windows on the first matrix (T835).
+                "matrix-replace" | "matrix-interpolate" | "matrix-export" => {
+                    use crate::menus::MatrixCmd;
+                    let cmd = match name {
+                        "matrix-replace" => MatrixCmd::Replace,
+                        "matrix-interpolate" => MatrixCmd::Interpolate,
+                        _ => MatrixCmd::ExportAscii,
+                    };
+                    let first_matrix = project.matrix_books().next().map(|m| m.id);
+                    if let Some(id) = first_matrix {
+                        self.matrix_cmd(id, cmd);
+                    }
+                }
                 "expand-to-matrix" => {
                     use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
                     self.expand_to_matrix =
@@ -11280,6 +11336,17 @@ impl ArgosApp {
                         self.focus(book);
                     }
                 }
+                // The Fit window of Linear Fit with X Error on its Advanced page, with the method given (T832).
+                "fit-xerr" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    if let Some(book) = book {
+                        self.fit = FitDialog::new(self.doc.project(), book, None, FitKind::LinearXError);
+                        if let Some(d) = &mut self.fit {
+                            d.open_xerr_method_page(arg);
+                        }
+                        self.focus(book);
+                    }
+                }
                 // The same window on the page Residual Plots.
                 "fit-residuals" => {
                     let book = project.workbooks().next().map(|b| b.id);
@@ -11474,6 +11541,10 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
                         }
                         if p.y_base.is_some_and(|b| columns.contains(&b)) {
                             p.y_base = None;
+                        }
+                        // A split violin whose split column is deleted is drawn unsplit, with no number left behind.
+                        if p.decor.violin.split_by.is_some_and(|c| columns.contains(&c)) {
+                            p.decor.violin.split_by = None;
                         }
                         // Data labels that read a deleted column go back to the Y value.
                         if let LabelForm::Column { column } = p.decor.labels.form

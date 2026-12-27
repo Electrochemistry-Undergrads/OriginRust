@@ -13,7 +13,7 @@ use argos_fit::{FitError, nlsf};
 
 use super::{
     BandChoice, FitData, FitModel, FitOutcome, FitRequest, FitRequestError, FitWeighting, FunctionInfo, Project,
-    apply_settings, linspace, matrix_columns, scale_errors, sheet_column, stats_rows, weighting,
+    XErrSettings, apply_settings, linspace, matrix_columns, scale_errors, sheet_column, stats_rows, weighting,
 };
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::column::{Column, ColumnData, Designation};
@@ -193,6 +193,7 @@ impl Project {
             auto_init: request.auto_init,
             rout: None,
             damping: request.damping,
+            xerr: XErrSettings::default(),
         };
         let ys = pick(&y_all);
         let source_label = format!("{}, {}, {}", column_label(x_col), column_label(y_col), column_label(z_col));

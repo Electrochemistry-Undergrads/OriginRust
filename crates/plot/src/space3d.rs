@@ -994,7 +994,7 @@ fn draw_solids(
 /// The numbers of the matrix that a layer with a grid shows.
 fn field_grid(project: &Project, layer: &Layer) -> Option<crate::field::FieldGrid> {
     layer.coords.space3d()?.grid?;
-    crate::field::resolve(project, layer.field.as_ref()?)
+    crate::field::resolve(project, layer.field.as_ref()?, argos_core::contour_mesh::ContourPlane::Flat)
 }
 
 /// The surface or the bars of a matrix, its cells painted from the farthest to the nearest so that nearer
@@ -1681,7 +1681,7 @@ mod tests {
             g.layers[0].coords =
                 Coords::Space3d(Space3dCoords { camera: Some(camera), grid: Some(grid(bars)), ..Default::default() });
             let field = g.layers[0].field.as_ref().unwrap();
-            let data = crate::field::resolve(&p, field).unwrap();
+            let data = crate::field::resolve(&p, field, argos_core::contour_mesh::ContourPlane::Flat).unwrap();
             let layers = crate::data::collect_graph(&p, &g);
             let geom = crate::layout::graph_geometry(&p, &g, &layers, &crate::FixedMetrics).remove(0);
             let (mut out, mut over) = (Vec::new(), Vec::new());

@@ -161,7 +161,7 @@ pub fn summary(sorted: &[f64], summary: Summary) -> Option<f64> {
         Summary::Sum => stats(sorted).sum,
         Summary::Sd => stats(sorted).sd,
         Summary::Se => stats(sorted).sem,
-        Summary::GeometricMean => more_stats(sorted, None).geometric_mean,
+        Summary::GeometricMean => more_stats(sorted, None, crate::VarianceDivisor::Df).geometric_mean,
     };
     v.is_finite().then_some(v)
 }

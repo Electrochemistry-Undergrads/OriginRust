@@ -441,7 +441,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T835](T835-matrix-tools.md) | Matrix tools: 2D Volume Integrate, Replace, 2D Interpolate/Extrapolate, export as ASCII | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T836](T836-concatenate-fit.md) | Multi-Data Fit Mode "Concatenate Fit" in Fit Linear, Polynomial Fit and NLFit | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T837](T837-pie-geometry.md) | Pie charts: starting azimuth, direction, view angle, thickness and exploded slices | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
-| [T838](T838-distfit-discrete.md) | Distribution Fit: Binomial and Poisson, Descriptive Statistics and Quantiles tables | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T838](T838-distfit-discrete.md) | Distribution Fit: Binomial and Poisson, Descriptive Statistics and Quantiles tables | M | done 2026-12-27, not measured |
 | [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |

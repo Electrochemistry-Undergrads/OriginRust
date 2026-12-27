@@ -330,7 +330,6 @@ impl Levels<'_> {
         self.table.map_or_else(|| band_color(palette, k, self.bands()), |t| t.colors[k])
     }
 
-    /// The colour of values beyond the scale, if they are drawn.
     /// The colour of the filled places without a number. Origin's defaults for plots of a matrix (measured: contour
     /// and gray map dark red, heat map royal blue); other sources have holes only, unless the table says otherwise.
     fn color_missing(&self, field: &FieldPlot) -> Option<Color> {
@@ -344,7 +343,8 @@ impl Levels<'_> {
         }
     }
 
-    fn color_beyond(&self, field: &FieldPlot, above: bool) -> Option<Color> {
+    /// The colour of values beyond the scale, if they are drawn.
+    pub(crate) fn color_beyond(&self, field: &FieldPlot, above: bool) -> Option<Color> {
         match self.table {
             Some(t) => {
                 if above {

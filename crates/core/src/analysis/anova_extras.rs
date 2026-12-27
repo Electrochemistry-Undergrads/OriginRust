@@ -253,18 +253,19 @@ pub(super) fn indexed_groups<'a>(
             )));
         }
     };
-    let mut place: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    let mut groups: Vec<(String, Vec<f64>)> = Vec::new();
+    // Levels that differ only in case are one level (`factor_index`), named as they first appear.
+    let mut names: Vec<String> = Vec::new();
+    let mut groups: Vec<Vec<f64>> = Vec::new();
     let mut left_out = 0usize;
     for row in first..=last.min(len - 1) {
         let value = ys.get(row).copied().unwrap_or(f64::NAN);
         match shown_level(sheet, cf, row) {
             Some(level) if !value.is_nan() => {
-                let i = *place.entry(level.clone()).or_insert_with(|| {
-                    groups.push((level, Vec::new()));
-                    groups.len() - 1
-                });
-                groups[i].1.push(value);
+                let i = crate::indexed::factor_index(&mut names, &level);
+                if i == groups.len() {
+                    groups.push(Vec::new());
+                }
+                groups[i].push(value);
             }
             // Rows that are empty in both columns are just the end of a shorter column.
             level => left_out += usize::from(level.is_some() || !value.is_nan()),
@@ -273,7 +274,7 @@ pub(super) fn indexed_groups<'a>(
     if groups.is_empty() {
         return Err(AnalysisError::Empty(cy.short_name.clone()));
     }
-    let inputs = groups.into_iter().map(|(level, y)| level_input(cy, level, y)).collect();
+    let inputs = names.into_iter().zip(groups).map(|(level, y)| level_input(cy, level, y)).collect();
     Ok((inputs, left_out))
 }
 

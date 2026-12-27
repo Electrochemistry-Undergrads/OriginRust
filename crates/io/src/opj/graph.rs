@@ -332,8 +332,6 @@ pub(crate) struct Columns<'a> {
     pub named: &'a HashMap<String, ColumnId>,
     /// The blocks of cells that heat maps show, and what else is not a column.
     pub extras: &'a field::Extras,
-    /// The matrix book and sheet of each data set that holds a matrix, by the set's position.
-    pub matrices: &'a HashMap<usize, (usize, usize)>,
 }
 
 /// [`build_from`] without the names of the data sets.
@@ -341,12 +339,7 @@ pub(crate) struct Columns<'a> {
 pub(crate) fn build(w: &Window, column_of_set: &HashMap<usize, ColumnId>, warnings: &mut Vec<String>) -> Graph {
     build_from(
         w,
-        &Columns {
-            of_set: column_of_set,
-            named: &HashMap::new(),
-            extras: &field::Extras::default(),
-            matrices: &HashMap::new(),
-        },
+        &Columns { of_set: column_of_set, named: &HashMap::new(), extras: &field::Extras::default() },
         warnings,
     )
 }
@@ -671,8 +664,10 @@ fn build_layer(
     }
 
     if space3d::is_3d(layer) {
-        space3d::build(&mut out, layer, template_name, page, columns, marks_shown, notes);
-        let numbers = (0..layer.columns.len()).map(Some).collect();
+        let first = space3d::build(&mut out, layer, template_name, page, columns, marks_shown, notes);
+        // the numbers of a legend count the plots that are drawn, as for the 2D curves below
+        let drawn = |p: usize| out.plots[..p].iter().filter(|q| q.visible).count();
+        let numbers = first.iter().map(|p| p.filter(|&p| out.plots[p].visible).map(drawn)).collect();
         return (out, numbers);
     }
 

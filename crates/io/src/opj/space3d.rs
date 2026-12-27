@@ -6,7 +6,6 @@ use super::window::{WinColumn, WinLayer};
 use argos_core::color::Color;
 use argos_core::graph::*;
 use argos_core::ids::WindowId;
-use argos_core::matrix::MatrixBook;
 use std::collections::{HashMap, HashSet};
 
 /// The annotation that holds the 3D settings of a layer, and the one of an OpenGL layer.
@@ -73,24 +72,6 @@ pub(super) fn is_3d(layer: &WinLayer) -> bool {
             layer.columns.iter().any(|c| matches!(u8_at(&c.record, CURVE_TYPE_AT), XYZ_SCATTER | MATRIX))
                 || (1.0..CAMERA_LIMIT).contains(&float_at(&a.block2, DISTANCE_AT))
         })
-}
-
-/// The matrix sheet (book by position, sheet) that each data set of a matrix holds, by the set's position.
-pub(crate) fn matrix_sets<'a>(
-    set_names: impl Iterator<Item = &'a str>,
-    books: &[MatrixBook],
-) -> HashMap<usize, (usize, usize)> {
-    set_names
-        .enumerate()
-        .filter_map(|(set, name)| {
-            let (book, sheet) = match name.split_once('@') {
-                Some((book, k)) => (book, k.parse::<usize>().ok()?.checked_sub(1)?),
-                None => (name, 0),
-            };
-            let at = books.iter().position(|b| b.name.eq_ignore_ascii_case(book))?;
-            (sheet < books[at].sheets.len()).then_some((set, (at, sheet)))
-        })
-        .collect()
 }
 
 fn float_at(b: &[u8], at: usize) -> f64 {
@@ -175,7 +156,7 @@ pub(super) fn build(
     columns: &graph::Columns,
     marks_shown: bool,
     notes: &mut Vec<String>,
-) {
+) -> Vec<Option<usize>> {
     let h = &layer.header;
     let settings = layer.annotations.iter().find(|a| graph::annotation_name(a) == SETTINGS).map(|a| &a.block2);
     let template = template.to_ascii_uppercase();
@@ -207,10 +188,13 @@ pub(super) fn build(
     // the plots of an XYY group that take their colour from the increment list
     let mut listed = HashSet::new();
     let mut run = graph::GroupRun::default();
+    // the first plot that each record of the layer draws, by the record's position
+    let mut first_plot = vec![None; layer.columns.len()];
     for (i, rec) in layer.columns.iter().enumerate().filter(|(_, rec)| !graph::is_error_plot(rec)) {
         if marks_shown && !graph::is_marked_shown(rec) {
             continue;
         }
+        let plots_before = out.plots.len();
         let kind = u8_at(&rec.record, graph::CURVE_TYPE_AT);
         match kind {
             XYZ_SCATTER => scatter(out, &mut run, i, rec, columns, notes),
@@ -244,6 +228,9 @@ pub(super) fn build(
                 }
             }
             _ => notes.push(format!("a 3D plot of type {kind} is not supported and is left out")),
+        }
+        if out.plots.len() > plots_before {
+            first_plot[i] = Some(plots_before);
         }
     }
     if c.xyy {
@@ -281,6 +268,7 @@ pub(super) fn build(
         axis.axis_breaks.clear();
     }
     out.display.show_frame = false;
+    first_plot
 }
 
 fn scatter(
@@ -328,10 +316,11 @@ fn matrix(
 ) {
     let r = &rec.record;
     let set = usize::from(u16_at(r, graph::CURVE_Y_AT)).checked_sub(1);
-    let Some(&(book, sheet)) = set.and_then(|s| columns.matrices.get(&s)) else {
+    let Some(matrix) = set.and_then(|s| columns.extras.matrices.get(&s)) else {
         notes.push("the matrix of a 3D surface was not imported".into());
         return;
     };
+    let (book, sheet) = (matrix.book, matrix.sheet);
     let palette = |at: usize| graph::color_code(r, at).unwrap_or(Color::WHITE);
     let bars = (template == "3DBARS").then(|| BAR_WIDTHS_AT.map(|at| f64::from(u16_at(r, at)) / 10_000.0));
     // The book's position stands for its window until the project has given it one.

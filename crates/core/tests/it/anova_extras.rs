@@ -173,6 +173,29 @@ fn indexed_data_give_the_report_of_the_same_groups_in_columns() {
     }
 }
 
+/// Levels that differ only in case are one level: from the fifth row on, some levels are written in capitals.
+#[test]
+fn indexed_levels_ignore_case_as_origin_reads_them() {
+    let (mut p, book, ids) = raw();
+    let (a, _) = run(&mut p, book, &ids, Tool::Anova(AnovaSpec::default())).unwrap();
+    let (mut level, y) = indexed_rows();
+    for (i, l) in level.iter_mut().enumerate() {
+        if i >= 4 && i % 2 == 1 {
+            *l = l.to_uppercase();
+        }
+    }
+    let mut q = Project::new();
+    let book2 = q.add_workbook("spelled");
+    let ids2 =
+        vec![add(&mut q, book2, "tree", ColumnData::text(level)), add(&mut q, book2, "height", ColumnData::numeric(y))];
+    let spec = AnovaSpec { indexed: true, ..Default::default() };
+    let (b, _) = run(&mut q, book2, &ids2, Tool::Anova(spec)).unwrap();
+    assert_eq!(b[0].1, NAMES, "one level per name, spelled as it first appears");
+    for (x, y) in a.iter().zip(&b).skip(1) {
+        assert_eq!(format!("{:?}", x.2), format!("{:?}", y.2), "{}", x.0);
+    }
+}
+
 #[test]
 fn indexed_data_leave_out_masked_cells() {
     let (mut p, book, ids) = indexed();

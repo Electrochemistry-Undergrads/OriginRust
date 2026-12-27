@@ -29,9 +29,26 @@ impl DataBox {
 
     /// Where walls and bars stand, in the cube's units: the value zero, also when it lies outside the
     /// box (Origin draws them on to it); an axis without a zero (a log scale) stands them on its lower limit.
-    fn zero(&self) -> f64 {
+    /// With a perspective camera the base is kept in front of the eye: its depth stays within half the
+    /// eye distance, so its points neither turn negative nor infinite.
+    fn zero(&self, c: &Space3dCoords) -> f64 {
         let u = self.unit(2, 0.0);
-        if u.is_finite() { u.clamp(-100.0, 100.0) } else { self.unit(2, self.axes[2].min) }
+        let u = if u.is_finite() { u.clamp(-100.0, 100.0) } else { self.unit(2, self.axes[2].min) };
+        match &c.camera {
+            Some(camera) if camera.distance.is_some_and(|d| d > 0.0) => {
+                let d = camera.distance.unwrap_or(1.0);
+                let rows = camera_rows(camera, c.xyy);
+                // A base corner's depth is at most `across` plus `along` times its height.
+                let (across, along) = (rows[0][2].abs() + rows[1][2].abs(), rows[2][2].abs());
+                if along > 0.0 {
+                    let lim = ((d / 2.0 - across) / along).max(1.0);
+                    u.clamp(-lim, lim)
+                } else {
+                    u
+                }
+            }
+            _ => u,
+        }
     }
 }
 
@@ -918,7 +935,7 @@ fn draw_solids(
         xyz(project, layer, p).and_then(|(_, y, _)| y.first().copied()).map_or(0.0, |v| b.unit(1, v))
     };
     plots.sort_by(|p, q| farness(c, [0.0, depth_of(q), 0.0]).total_cmp(&farness(c, [0.0, depth_of(p), 0.0])));
-    let floor = b.zero();
+    let floor = b.zero(c);
     // The outline of the plane at zero, on which walls and bars stand, when it is not the floor of the box:
     // its far edges go under them, its near edges over them.
     let at = |x: f64, y: f64| [x, y, floor];
@@ -1030,7 +1047,7 @@ pub(crate) fn draw_grid3d(
             .collect();
         let far = |p: &(f64, f64, f64)| farness(c, [b.unit(0, p.0), b.unit(1, p.1), 0.0]);
         bars.sort_by(|p, q| far(q).total_cmp(&far(p)));
-        let floor = b.zero();
+        let floor = b.zero(c);
         for (x, y, z) in bars {
             let (lo, hi) = (unit(x - dx, y - dy, z), unit(x + dx, y + dy, z));
             if lo.iter().chain(&hi).all(|v| v.is_finite()) {
@@ -1098,6 +1115,20 @@ pub(crate) fn draw_grid3d(
                         }
                         let points: Vec<[f64; 3]> = polygon.iter().map(|&p| unit(p.0, p.1, height(p))).collect();
                         fill_face(out, &points, color_at((from + to) / 2.0).unwrap_or(Color::WHITE));
+                    }
+                    // Heights beyond the scale are drawn in the colours `below` and `above`, as the 2D bands do
+                    // (field.rs, `draw_bands`); without a colour they are left out.
+                    let beyond = [
+                        (lo < l.lo, l.color_beyond(field, false), f64::NEG_INFINITY, l.lo),
+                        (hi > l.hi, l.color_beyond(field, true), l.hi, f64::INFINITY),
+                    ];
+                    for (outside, colour, from, to) in beyond {
+                        let Some(colour) = colour.filter(|_| outside) else { continue };
+                        let polygon = crate::field::band_polygon(&xy, &v, from, to);
+                        if polygon.len() >= 3 {
+                            let points: Vec<[f64; 3]> = polygon.iter().map(|&p| unit(p.0, p.1, height(p))).collect();
+                            fill_face(out, &points, colour);
+                        }
                     }
                 }
             }
@@ -1623,7 +1654,7 @@ mod tests {
 
     #[test]
     fn origins_camera_turns_the_axes_as_origin_stores_them_and_fills_the_height() {
-        // The matrices Origin 2016 stores behind the angles of its matrix and XYY templates.
+        // The matrices Origin stores behind the angles of its matrix and XYY templates.
         let camera = |rotation_deg| Camera3d { rotation_deg, distance: None, lengths: [1.0; 3] };
         for (angles, want) in [
             ([12.1, -10.2, -38.9], [[0.7659, -0.1771, 0.6180], [0.6429, 0.2063, -0.7376], [0.0031, 0.9623, 0.2719]]),
@@ -1693,6 +1724,61 @@ mod tests {
     }
 
     #[test]
+    fn a_colour_mapped_surface_paints_values_beyond_its_levels_in_below_and_above() {
+        use argos_core::graph::{FieldSource, Grid3d, LevelTable};
+        use argos_core::template::FieldTemplate;
+        let mut p = Project::new();
+        let id = p.add_matrix_book("Book");
+        let sheet = &mut p.matrix_book_mut(id).unwrap().sheets[0];
+        *sheet = argos_core::matrix::MatrixSheet::from_values(
+            "S",
+            0,
+            3,
+            4,
+            (0..12).map(f64::from).collect(),
+            (0.0, 3.0),
+            (0.0, 2.0),
+        )
+        .unwrap();
+        let source = FieldSource::Matrix { window: id, sheet: 0 };
+        let mut g = FieldTemplate::ContourFill.new_graph(argos_core::WindowId(0), "G", source);
+        // The values run from 0 to 11; the levels 3 and 6 leave the values below 3 and above 6 out of the bands.
+        let (below, mid, above) = (Color::rgb(0, 0, 255), Color::rgb(255, 0, 0), Color::rgb(0, 255, 0));
+        g.layers[0].field.as_mut().unwrap().table = Some(LevelTable {
+            values: vec![3.0, 6.0],
+            colors: vec![mid],
+            below: Some(below),
+            above: Some(above),
+            missing: None,
+            lines: Vec::new(),
+            labels: Vec::new(),
+        });
+        let camera = Camera3d { rotation_deg: [12.1, -10.2, -38.9], distance: Some(6.5), lengths: [1.0; 3] };
+        let grid = Grid3d {
+            fill: GridFill::Levels,
+            line_color: Color::BLACK,
+            line_width_pt: 0.0,
+            x_lines: false,
+            y_lines: false,
+            sides: None,
+            bars: None,
+        };
+        g.layers[0].coords =
+            Coords::Space3d(Space3dCoords { camera: Some(camera), grid: Some(grid), ..Default::default() });
+        let field = g.layers[0].field.as_ref().unwrap();
+        let data = crate::field::resolve(&p, field, argos_core::contour_mesh::ContourPlane::Flat).unwrap();
+        let layers = crate::data::collect_graph(&p, &g);
+        let geom = crate::layout::graph_geometry(&p, &g, &layers, &crate::FixedMetrics).remove(0);
+        let (mut out, mut over) = (Vec::new(), Vec::new());
+        let env = crate::field::Env { page: &g.page, measurer: &crate::FixedMetrics };
+        draw_grid3d(&mut out, &mut over, &g.layers[0], &data, &geom, g.layers[0].coords.space3d().unwrap(), &env);
+        let filled = |c: Color| out.iter().filter(|i| matches!(i, Item::Path { fill: Some(f), .. } if *f == c)).count();
+        assert!(filled(mid) > 0, "the band between the levels");
+        assert!(filled(below) > 0, "the values below the lowest level");
+        assert!(filled(above) > 0, "the values above the highest level");
+    }
+
+    #[test]
     fn a_reversed_or_log_axis_moves_the_points_not_the_box() {
         let mut c = Space3dCoords::default();
         c.scales[0] = Space3dScale { from: Some(-2.0), to: Some(2.0), step: None };
@@ -1703,7 +1789,27 @@ mod tests {
         assert_eq!((b.unit(0, -2.0), b.unit(0, 2.0)), (1.0, -1.0));
         assert!(b.unit(2, 10.0).abs() < 1e-9);
         // a log axis has no zero: walls and bars stand on its lower limit
-        assert_eq!(b.zero(), -1.0);
+        assert_eq!(b.zero(&Space3dCoords::default()), -1.0);
+    }
+
+    #[test]
+    fn a_base_behind_the_eye_is_pulled_in_front_of_it() {
+        let mut c = Space3dCoords::default();
+        c.scales[2] = Space3dScale { from: Some(-14.0), to: Some(-4.0), step: None };
+        // the zero of the Z axis lies at 1.8 in the cube, behind an eye at 1.5 half sides
+        c.camera = Some(argos_core::graph::Camera3d {
+            rotation_deg: [90.0, 0.0, 0.0],
+            distance: Some(1.5),
+            lengths: [1.0; 3],
+        });
+        let axis = plain_axis();
+        let b = DataBox { axes: [0, 1, 2].map(|i| resolve_box_axis(&axis, (0.0, 1.0), &c, i, true)) };
+        let z = b.zero(&c);
+        assert!((z.abs() - 1.0).abs() < 1e-9, "{z}");
+        for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+            let (u, v) = view(&c, [x, y, z]);
+            assert!(u.is_finite() && v.is_finite() && u.abs() < 10.0 && v.abs() < 10.0, "{u} {v}");
+        }
     }
 
     #[test]
@@ -1713,7 +1819,7 @@ mod tests {
         let axis = plain_axis();
         let b = DataBox { axes: [0, 1, 2].map(|i| resolve_box_axis(&axis, (0.0, 1.0), &c, i, true)) };
         // zero lies below the box
-        assert!((b.zero() + 1.8).abs() < 1e-9);
+        assert!((b.zero(&Space3dCoords::default()) + 1.8).abs() < 1e-9);
         let [top, bottom, ..] = bar_block([0.1, -0.1], [0.0, 0.1], 0.0, -0.5);
         assert!(top.0.iter().all(|p| p[2] == 0.0) && bottom.0.iter().all(|p| p[2] == -0.5));
         assert_eq!(wall_parts((0.0, 1.0), (1.0, -1.0), 0.0), [((0.0, 1.0), (0.5, 0.0)), ((0.5, 0.0), (1.0, -1.0))]);

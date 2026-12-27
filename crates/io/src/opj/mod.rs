@@ -513,8 +513,7 @@ pub(crate) fn build<V: Values>(
     let cells: Vec<_> = b.sets.iter().enumerate().filter_map(|(i, s)| Some((i, b.f.cells_object(s)?))).collect();
     let mut extras = field::Extras::new(&cells, &tail.ranges, &b.sheet_of_id, &workbooks);
     extras.matrices = matrix_data;
-    let matrix_sheets = space3d::matrix_sets(b.sets.iter().map(|s| s.name.as_str()), &matrices);
-    let columns = graph::Columns { of_set: &b.column_of_set, named: &named, extras: &extras, matrices: &matrix_sheets };
+    let columns = graph::Columns { of_set: &b.column_of_set, named: &named, extras: &extras };
     let mut graphs: Vec<argos_core::graph::Graph> = windows
         .iter()
         .filter(|w| graph::is_graph(w))

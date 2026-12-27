@@ -1210,7 +1210,7 @@ refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scrat
   subject**; the control defaults to the first of them.
 - A subject that lacks a number in some cell (blank, `--`, no row, or a blank factor) is left out whole.
 - Refused: two rows of one subject and level, **even if one or both have no number**; one level; a control beyond the
-  levels; alpha 0 or 1. Argos does the same. Level names are matched as in section 56.
+  levels; alpha 0 or 1. Argos does the same. Level names are matched as in section 60.
 - All levels equal: p 1, Sig 0, SEM, statistic and limits blank (as Argos).
 - Error variance zero with a real effect (exactly or nearly additive data): Origin refused the three tries; the rule
   for "nearly" is unknown and Argos does not refuse. One subject: the script call reported success but left nothing
@@ -4386,7 +4386,7 @@ statsmodels or the definition.
 
 Cox proportional hazards is **not** in this table: Origin 2016 has it (section 52).
 
-## 56 Level names of a factor column (measured)
+## 60 Level names of a factor column (measured)
 
 Eight rows in a Text column as the factor, one kind of difference per run. Raw: `re-workspace/scratch/numstats/levels/`.
 "ANOVA" is the one-, two- and three-way ANOVA with indexed data (through `op_create`); "rank tests" are `kwanova` and
@@ -4403,8 +4403,10 @@ Eight rows in a Text column as the factor, one kind of difference per run. Raw: 
 | order of the levels | first appearance | first appearance | first appearance | sorted (15.2) | the sort option |
 
 - Argos follows this in the two-way, three-way and repeated measures ANOVA and the cross tabulation
-  (`indexed::factor_text`, `factor_index`). The one-way ANOVA and the rank tests of Argos take one column per group,
-  so they match no names. Discrete Frequency and the plots keep their own trimmed names.
+  (`indexed::factor_text`, `factor_index`). The one-way ANOVA and the rank tests (Kruskal-Wallis, median, Friedman)
+  match names the same way with indexed data: `factor_index` for the levels, so `ctrl` and `Ctrl` are one level.
+  Their input with one column per group has no names to match. The Friedman subjects are trimmed, as the repeated
+  measures ANOVA reads them, so `S1` and `S1 ` are one subject. Discrete Frequency and the plots keep their own trimmed names.
 - Subjects of the repeated measures ANOVA: how Origin matches them is not measured; Argos trims them and keeps case.
 - A number and the same text in a Text & Numeric column are one level in `crosstab` (15.2); not measured elsewhere.
 - Case of letters outside ASCII is not measured (the script reaches Origin in another code page); Argos ignores it too.

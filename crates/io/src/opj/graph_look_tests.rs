@@ -1,11 +1,16 @@
 //! The looks of imported graphs (T744): synthetic records with one setting each.
 
-use super::super::field::{Extras, RangeObject, range_objects};
+use super::super::field::{Extras, MatrixData, RangeObject, range_objects};
 use super::super::window::ANN_NAME_AT;
 use super::tests::{axis_blocks, curve, ids, put_f64, put_u16, text_annotation, window};
 use super::*;
 use argos_core::column::{Column, ColumnData};
 use argos_core::worksheet::{Workbook, Worksheet};
+
+/// A matrix sheet of book `book` and sheet `sheet`, as the data set 7 holds it.
+fn matrix_at(book: usize, sheet: usize) -> MatrixData {
+    MatrixData { book, sheet, range: (0.0, 1.0), title: String::new() }
+}
 
 const AUTO: [u8; 4] = COLOR_AUTO;
 const RED: [u8; 4] = [255, 0, 0, 1];
@@ -249,7 +254,7 @@ fn a_column_can_give_the_colours_and_the_sizes() {
     put_u16(&mut c.record, CURVE_SIZE_AT, 102);
     put(&mut c.record, CURVE_SIZE_FACTOR_AT, &2.5f32.to_le_bytes());
     let (ids, extras) = (ids(), Extras::default());
-    let columns = Columns { of_set: &ids, named: &named, extras: &extras, matrices: &HashMap::new() };
+    let columns = Columns { of_set: &ids, named: &named, extras: &extras };
     let p = build_from(&with_curves(vec![c]), &columns, &mut Vec::new()).layers.remove(0).plots.remove(0);
     assert_eq!(p.decor.colors.expect("a list").by, Some(ColumnId(7)));
     assert_eq!((p.size_from, p.decor.size_per_value), (Some(ColumnId(7)), Some(2.5)));
@@ -496,9 +501,7 @@ fn heat_extras(x: [i32; 4], y: [i32; 4]) -> Extras {
 
 fn heat_layer(w: &Window, extras: &Extras) -> Layer {
     let (ids, named) = (ids(), HashMap::new());
-    build_from(w, &Columns { of_set: &ids, named: &named, extras, matrices: &HashMap::new() }, &mut Vec::new())
-        .layers
-        .remove(0)
+    build_from(w, &Columns { of_set: &ids, named: &named, extras }, &mut Vec::new()).layers.remove(0)
 }
 
 #[test]
@@ -565,7 +568,7 @@ fn symbols_coloured_by_a_colour_map_keep_its_levels() {
     c.note = level_note(&[]);
     c.storage = b"\x0a18|Book1_C\0".to_vec();
     let (ids, extras) = (ids(), Extras::default());
-    let columns = Columns { of_set: &ids, named: &named, extras: &extras, matrices: &HashMap::new() };
+    let columns = Columns { of_set: &ids, named: &named, extras: &extras };
     let p = build_from(&with_curves(vec![c]), &columns, &mut Vec::new()).layers.remove(0).plots.remove(0);
     let colors = p.decor.colors.expect("colours");
     assert_eq!((colors.by, colors.levels.expect("levels").values), (Some(ColumnId(7)), vec![0.0, 1.0, 4.0]));
@@ -623,14 +626,14 @@ fn a_3d_layer_of_columns_reads_walls_and_a_matrix_plot_names_its_book() {
     put_u16(&mut c.record, 0x14C, 1000);
     let mut w = with_curves(vec![c]);
     w.layers[0].annotations.push(settings_3d());
-    let matrices = HashMap::from([(7, (1, 0))]);
-    let columns = Columns { of_set: &ids(), named: &HashMap::new(), extras: &Extras::default(), matrices: &matrices };
+    let extras = Extras { matrices: HashMap::from([(7, matrix_at(1, 2))]), ..Default::default() };
+    let columns = Columns { of_set: &ids(), named: &HashMap::new(), extras: &extras };
     let l = build_from(&w, &columns, &mut Vec::new()).layers.remove(0);
     let grid = l.coords.space3d().unwrap().grid.expect("a surface");
     let cyan = Color::rgb(128, 255, 255);
     assert_eq!(grid.fill, GridFill::Color { top: cyan, bottom: cyan });
     assert_eq!((grid.line_width_pt, grid.line_color, grid.bars), (2.0, Color::rgb(192, 192, 192), None));
-    assert!(matches!(l.field.unwrap().source, FieldSource::Matrix { window: WindowId(1), sheet: 0 }));
+    assert!(matches!(l.field.unwrap().source, FieldSource::Matrix { window: WindowId(1), sheet: 2 }));
 }
 
 #[test]
@@ -699,10 +702,25 @@ fn xyy_curves_of_a_group_take_the_increment_list_and_others_their_own_colour() {
 fn an_opengl_surface_of_a_matrix_is_drawn_from_the_matrix() {
     let mut w = with_curves(vec![curve(8, 0, 103, AUTO)]);
     w.layers[0].annotations.push(setting("__O3DGL", ""));
-    let matrices = HashMap::from([(7, (0, 0))]);
-    let columns = Columns { of_set: &ids(), named: &HashMap::new(), extras: &Extras::default(), matrices: &matrices };
+    let extras = Extras { matrices: HashMap::from([(7, matrix_at(0, 0))]), ..Default::default() };
+    let columns = Columns { of_set: &ids(), named: &HashMap::new(), extras: &extras };
     let mut notes = Vec::new();
     let l = build_from(&w, &columns, &mut notes).layers.remove(0);
     assert!(l.coords.space3d().unwrap().grid.is_some() && l.field.is_some());
     assert!(!notes.iter().any(|n| n.contains("left out")), "{notes:?}");
+}
+
+#[test]
+fn the_legend_numbers_of_a_3d_graph_count_the_plots_drawn() {
+    // The first record is not shown, so it draws no plot: the second record is the first plot of the layer.
+    let mut hidden = curve(1, 2, 240, AUTO);
+    hidden.record[CURVE_SHOWN_AT] = 0;
+    let mut shown = curve(2, 1, 240, AUTO);
+    shown.record[CURVE_SHOWN_AT] = CURVE_SHOWN_BIT;
+    let mut w = with_curves(vec![hidden, shown]);
+    w.layers[0].annotations.push(settings_3d());
+    w.layers[0].annotations.push(text_annotation("Legend", "\\l(1) first\n\\l(2) second", 0, [0, 0, 1, 1]));
+    let text = layer_of(&w).legend.text.unwrap_or_default();
+    assert!(text.contains("second") && !text.contains("first"), "{text:?}");
+    assert!(text.contains("(1) second"), "{text:?}");
 }

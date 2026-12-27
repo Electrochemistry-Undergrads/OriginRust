@@ -332,10 +332,14 @@ impl Form {
             },
             Form::Image(f) => done(apply_image(doc, book, sheet, &f.op())),
             Form::Wavelet2d { wavelet, inverse: false } => done(
-                doc.edit("2D Decompose", |p| p.matrix_dwt2(book, sheet, *wavelet)).map(|_| ()).map_err(|e| e.to_string()),
+                doc.edit("2D Decompose", |p| p.matrix_dwt2(book, sheet, *wavelet))
+                    .map(|_| ())
+                    .map_err(|e| e.to_string()),
             ),
             Form::Wavelet2d { wavelet, inverse: true } => done(
-                doc.edit("2D Reconstruction", |p| p.matrix_idwt2(book, *wavelet)).map(|_| ()).map_err(|e| e.to_string()),
+                doc.edit("2D Reconstruction", |p| p.matrix_idwt2(book, *wavelet))
+                    .map(|_| ())
+                    .map_err(|e| e.to_string()),
             ),
             Form::SpecialFilter { filter, padding, in_place: false } => done(
                 doc.edit("Special Filter", |p| p.matrix_special_filter(book, sheet, *filter, *padding))

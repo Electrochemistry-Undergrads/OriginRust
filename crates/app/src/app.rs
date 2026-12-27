@@ -5929,6 +5929,19 @@ impl ArgosApp {
             }
             return;
         }
+        // Split Violin (T805): the data columns, then the column of two levels last; the selection order is kept
+        // and the refusal of the project says what is missing.
+        if template == Template::SplitViolin {
+            if columns.is_empty() {
+                self.warn("Select the data columns, then a text column with two levels last".to_string());
+                return;
+            }
+            match self.doc.edit("Plot columns", |p| p.plot_columns(template, &columns)) {
+                Ok(_) => self.say(format!("Plotted {} split violin(s)", columns.len().saturating_sub(1))),
+                Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+            }
+            return;
+        }
         let ys = self.plot_y_columns(book, columns, template);
         // Text columns only: a nested frequency treemap or sunburst counts the rows (T392).
         if ys.is_empty() && matches!(template, Template::Treemap | Template::Sunburst) && !categories.is_empty() {
@@ -11474,6 +11487,10 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
                         }
                         if p.y_base.is_some_and(|b| columns.contains(&b)) {
                             p.y_base = None;
+                        }
+                        // A split violin whose split column is deleted is drawn unsplit, with no number left behind.
+                        if p.decor.violin.split_by.is_some_and(|c| columns.contains(&c)) {
+                            p.decor.violin.split_by = None;
                         }
                         // Data labels that read a deleted column go back to the Y value.
                         if let LabelForm::Column { column } = p.decor.labels.form

@@ -109,6 +109,14 @@ pub struct Style {
     pub hist_fill: bool,
     /// Write the curve's parameters in the layer.
     pub hist_table: bool,
+    /// Violins (Distribution tab, graphing spec 14.22): the bandwidth rule, the extension in percent, the scale,
+    /// the amplitude in percent, the split column and whether the halves are scaled between themselves.
+    pub violin_bandwidth: Option<String>,
+    pub violin_extend: Option<f64>,
+    pub violin_scale: Option<String>,
+    pub violin_scale_max: Option<f64>,
+    pub violin_split: Option<String>,
+    pub violin_scale_within: Option<bool>,
     /// 2D kernel density: the bandwidth method, bivariate (default) or thumb.
     pub kde_method: Option<String>,
     /// 2D kernel density: exact (default) or binned.
@@ -314,7 +322,12 @@ impl PlotSpec {
         if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name) == Some(Template::Lollipop) {
             bail!("a lollipop plot cannot have a right Y axis; leave out --y2 or choose another template");
         }
-        if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name).is_some_and(|t| t.is_violin())
+        if !self.y2.is_empty()
+            && self
+                .template
+                .as_deref()
+                .and_then(Template::from_name)
+                .is_some_and(|t| t.is_violin() || t.is_split_violin())
         {
             bail!("a violin plot cannot have a right Y axis; leave out --y2 or choose another template");
         }
@@ -1120,6 +1133,7 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
     let x_labels = s.x_labels.as_deref().map(|text| x_label_source(project, graph, text)).transpose()?;
     crate::plot_box::restyle(project, graph, s)?;
     crate::plot_hist::restyle(project, graph, s)?;
+    crate::plot_violin::restyle(project, graph, s)?;
     let g = project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?;
     // The layers the options act on, in legend order, and the panels among them.
     let roots: Vec<usize> =

@@ -110,6 +110,7 @@ impl Graph {
                 .chain(p.treemap.categories.iter().copied())
                 .chain(p.treemap.order_column)
                 .chain(p.sunburst.categories.iter().copied())
+                .chain(p.decor.violin.split_by)
         });
         let slicer_columns =
             self.slicer.iter().flat_map(|s| std::iter::once(s.column).chain(s.more.iter().map(|m| m.column)));
@@ -181,6 +182,7 @@ impl Graph {
                     *c = f(*c);
                 }
                 p.treemap.order_column = p.treemap.order_column.map(f);
+                p.decor.violin.split_by = p.decor.violin.split_by.map(f);
                 for c in &mut p.sunburst.categories {
                     *c = f(*c);
                 }
@@ -1488,6 +1490,16 @@ impl Layer {
     /// plot (so all ridges share bandwidth, display and look), else the defaults.
     pub fn inherited_ridge(&self) -> RidgelineStyle {
         self.plots.iter().find(|p| p.kind == PlotKind::Ridgeline).map(|p| p.ridge.clone()).unwrap_or_default()
+    }
+
+    /// The violin settings a plot of `y` added to this layer starts with: those of its first violin, else the
+    /// defaults. The split column is the first one of the layer that is in the sheet of `y`: the rows of another
+    /// sheet say nothing about this one's.
+    pub fn inherited_violin(&self, project: &crate::Project, y: ColumnId) -> crate::violin_style::ViolinStyle {
+        let mut violins = self.plots.iter().filter(|p| p.kind.is_violin()).map(|p| &p.decor.violin).peekable();
+        let first = violins.peek().map(|v| (*v).clone()).unwrap_or_default();
+        let split_by = violins.find_map(|v| crate::violin_style::split_in_sheet(project, y, v.split_by));
+        crate::violin_style::ViolinStyle { split_by, ..first }
     }
 
     /// The hexbin settings a plot added to this layer starts with: those of its first hexbin plot, else the
@@ -2844,6 +2856,9 @@ pub struct PlotDecor {
     /// The distribution fitted to the values of a histogram and drawn over its bars (T746).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distribution_curve: Option<crate::distribution_look::HistogramCurve>,
+    /// The Distribution tab of a violin plot (T805), shared by the violins of a layer.
+    #[serde(default, skip_serializing_if = "crate::violin_style::ViolinStyle::is_default")]
+    pub violin: crate::violin_style::ViolinStyle,
 }
 
 pub use argos_calc::trend::TrendKind;

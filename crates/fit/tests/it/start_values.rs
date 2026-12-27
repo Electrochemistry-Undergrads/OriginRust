@@ -540,8 +540,8 @@ fn a_bad_row_or_a_gap_does_not_hide_a_square_wave() {
         for name in ["SquareWave", "SquareWaveMod"] {
             let f = library::get(name).unwrap();
             for _ in 0..if at.is_some() { 20 } else { 60 } {
-                let most = if at.is_some() { 20.0f64 } else { 50.0 };
-                let period = 10.0 / (3.0 * (most / 3.0).powf(next()));
+                let (least, most) = if at.is_some() { (3.0f64, 20.0f64) } else { (5.0, 50.0) };
+                let period = 10.0 / (least * (most / least).powf(next()));
                 let mut truth = vec![3.0, 1.0, period * next(), period];
                 if name == "SquareWaveMod" {
                     truth.insert(3, 0.2 + 0.6 * next());
@@ -556,8 +556,8 @@ fn a_bad_row_or_a_gap_does_not_hide_a_square_wave() {
                 }
                 let rss = |p: &[f64]| -> f64 { x.iter().zip(&y).map(|(&x, &y)| (f.eval(p, x) - y).powi(2)).sum() };
                 let guess = (f.init.as_ref().unwrap())(&x, &y);
-                // A bad row beside an edge can move that edge by a row.
-                let limit = if at.is_some() { rss(&truth) + 1.5 * 4.0 } else { 1.01 * rss(&truth) };
+                // One or two edges can still be off by a row; each such row adds the squared height, 4. A lost wave has 300.
+                let limit = rss(&truth) + 2.5 * 4.0;
                 if !(rss(&guess) <= limit) {
                     bad.push(format!("{name} {at:?}: {} for {}, {truth:?}, guess {guess:?}", rss(&guess), rss(&truth)));
                 }

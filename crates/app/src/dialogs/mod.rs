@@ -35,6 +35,7 @@ pub mod details_box;
 mod details_contour;
 pub mod details_hist;
 pub mod details_look;
+mod details_violin;
 pub mod dist_options;
 pub mod error_bars;
 pub mod estimation_size;

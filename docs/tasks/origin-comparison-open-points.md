@@ -27,7 +27,7 @@ section of its area and delete the line here when it is done.
   comparisons of its factors use the measured pooled error term, statistics.md 15.4; its Dunnett is measured for A
   and B but not built); the window ranges of the significance level.
 - **Fitting:** the NLFit window's 1 Iteration button after a change of values, bounds, settings or data; the
-  FV and Deming methods and the correlation of X and Y errors are not built.
+  FV and Deming methods and the correlation of X and Y errors are built from OriginLab's help (T832), not measured against Origin.
 - **Worksheet:** the Format Cells window of label cells; "Running on" without Float; editing a cell of the Filter
   row; `w2m` coordinates from label rows; XYZ conversion to a matrix with filtered rows.
 - **Import:** other importers than ASCII and Excel in Re-Import; Load and Save As of the filter Edit window, and that

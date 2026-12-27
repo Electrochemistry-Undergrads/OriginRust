@@ -356,6 +356,18 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
     (
         "Probability density",
         &[
+            f(
+                "ksdensity",
+                "x, vX, w",
+                "Gaussian kernel density estimate at x of the values vX with the width w.",
+                "ksdensity(2, col(A), 1)",
+            ),
+            f(
+                "ks2density",
+                "x, y, vX, vY, wx, wy",
+                "Two-dimensional Gaussian kernel density at (x, y) of the pairs vX, vY with the widths wx and wy.",
+                "ks2density(2, 2, col(A), col(A), 1, 1)",
+            ),
             f("normpdf", "x, mu, sigma", "Normal density.", "normpdf(0, 0, 1)"),
             f("lognpdf", "x, mu, sigma", "Lognormal density.", "lognpdf(1, 0, 1)"),
             f("foldnormpdf", "x, mu, sigma", "Folded normal density.", "foldnormpdf(1, 0, 1)"),
@@ -520,6 +532,12 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
             f("average", "col(A)", "Mean of a column, the same as mean.", "average(col(A))"),
             f("stdev.s", "col(A)", "Sample standard deviation, the same as sd.", "stdev.s(col(A))"),
             f("stdev.p", "col(A)", "Population standard deviation, the same as stddevp.", "stdev.p(col(A))"),
+            f(
+                "kernelwidth",
+                "col(A)",
+                "Bandwidth 0.9 s n^(-1/5) of a Gaussian kernel density, s the smaller of the SD and IQR / 1.349.",
+                "kernelwidth(col(A))",
+            ),
             f("skew", "col(A)", "Sample skewness.", "skew(col(A))"),
             f("kurt", "col(A)", "Sample excess kurtosis.", "kurt(col(A))"),
             f("geomean", "col(A)", "Geometric mean of positive values.", "geomean(col(A))"),
@@ -1526,7 +1544,7 @@ impl SetValuesDialog {
                         egui::TextEdit::multiline(&mut self.scripts)
                             .desired_rows(3)
                             .desired_width(f32::INFINITY)
-                            .hint_text("e.g.  double m = mean(col(B));   then use m in the formula"),
+                            .hint_text("e.g.  double m = mean(col(B));  gamfit(col(A), a, b);   then use m, a, b in the formula"),
                     );
                     response.widget_info(|| {
                         egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, "Before Formula Scripts box")

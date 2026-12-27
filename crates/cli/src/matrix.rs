@@ -11,10 +11,13 @@ use argos_core::matrix_expand::{ExpandOptions, ExpandOrder, parse_factor};
 use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
 use argos_core::matrix_grid::{Duplicates, GridMethod, GridOptions};
 use argos_core::matrix_project::MatrixOp;
+use argos_core::matrix_tools::{InterpolateMethod, InterpolateOptions, ReplaceCondition, ReplaceOptions};
 use argos_core::template::FieldTemplate;
 use argos_core::{Designation, Project, Window, WindowId};
+use argos_io::export::Separator;
 use argos_ops::args::*;
 use argos_ops::pick::named_columns;
+use argos_ops::tabular::{MatrixAsciiOptions, write_matrix_ascii};
 use std::path::Path;
 
 pub fn matrix(a: MatrixArgs) -> Result<()> {
@@ -25,6 +28,10 @@ pub fn matrix(a: MatrixArgs) -> Result<()> {
         MatrixAction::Transform(a) => transform(a),
         MatrixAction::Filter(a) => filter(a),
         MatrixAction::Wavelet2d(a) => wavelet2d(a),
+        MatrixAction::Integrate(a) => integrate(a),
+        MatrixAction::Replace(a) => replace(*a),
+        MatrixAction::Interpolate(a) => interpolate(*a),
+        MatrixAction::Export(a) => export(a),
         MatrixAction::ToSheet(a) => to_sheet(a),
         MatrixAction::Stats(a) => stats(a),
         MatrixAction::Plot(a) => plot(*a),
@@ -368,6 +375,98 @@ fn wavelet2d(a: Wavelet2dArgs) -> Result<()> {
     };
     describe_sheet(&project, made);
     save_project(&project, a.output.as_deref().unwrap_or(&a.project))
+}
+
+/// A matrix value of the command line: a number, or `--` for a missing value.
+fn matrix_value(text: &str, what: &str) -> Result<f64> {
+    if text.trim() == "--" {
+        return Ok(f64::NAN);
+    }
+    match text.trim().parse::<f64>() {
+        Ok(v) if v.is_finite() => Ok(v),
+        _ => bail!("{what} must be a number or --, not '{text}'"),
+    }
+}
+
+fn integrate(a: MatrixTargetArgs) -> Result<()> {
+    let project = load_project(&a.project)?;
+    let (book, sheet) = matrix_target(&project, &a.target)?;
+    let (volume, left_out) = argos_core::matrix_tools::volume(project.matrix_sheet(book, sheet)?)?;
+    println!("volume  {}", crate::analyze::short_number(volume));
+    println!("cells left out  {left_out}");
+    Ok(())
+}
+
+fn replace(a: MatrixReplaceArgs) -> Result<()> {
+    let mut project = load_project(&a.project)?;
+    let (book, sheet) = matrix_target(&project, &a.target)?;
+    let condition = match a.condition {
+        ReplaceConditionArg::Eq => ReplaceCondition::Eq,
+        ReplaceConditionArg::Lt => ReplaceCondition::Lt,
+        ReplaceConditionArg::Le => ReplaceCondition::Le,
+        ReplaceConditionArg::Gt => ReplaceCondition::Gt,
+        ReplaceConditionArg::Ge => ReplaceCondition::Ge,
+        ReplaceConditionArg::Ne => ReplaceCondition::Ne,
+    };
+    let o = ReplaceOptions {
+        condition,
+        find: matrix_value(&a.find, "--find")?,
+        replace: matrix_value(&a.replace, "--replace")?,
+        tolerance: a.tolerance,
+        absolute: a.absolute,
+        keep_sign: a.keep_sign,
+        else_missing: a.else_missing,
+    };
+    let found = project.matrix_replace(book, sheet, &o)?;
+    println!("cells found  {found}");
+    describe_sheet(&project, book);
+    save_project(&project, a.output.as_deref().unwrap_or(&a.project))
+}
+
+fn interpolate(a: MatrixInterpolateArgs) -> Result<()> {
+    let mut project = load_project(&a.project)?;
+    let (book, sheet) = matrix_target(&project, &a.target)?;
+    let s = project.matrix_sheet(book, sheet)?;
+    let opts = InterpolateOptions {
+        method: match a.method {
+            InterpolateMethodArg::Nearest => InterpolateMethod::Nearest,
+            InterpolateMethodArg::Bilinear => InterpolateMethod::Bilinear,
+            InterpolateMethodArg::Spline => InterpolateMethod::Spline,
+        },
+        rows: a.rows.unwrap_or(s.rows),
+        cols: a.cols.unwrap_or(s.cols),
+        x_range: match &a.x_range {
+            Some(t) => range_pair(t, "X range")?,
+            None => (s.x_from, s.x_to),
+        },
+        y_range: match &a.y_range {
+            Some(t) => range_pair(t, "Y range")?,
+            None => (s.y_from, s.y_to),
+        },
+    };
+    let id = project.matrix_interpolate(book, sheet, &opts)?;
+    describe_sheet(&project, id);
+    save_project(&project, a.output.as_deref().unwrap_or(&a.project))
+}
+
+fn export(a: MatrixExportArgs) -> Result<()> {
+    let project = load_project(&a.project)?;
+    let (book, sheet) = matrix_target(&project, &a.target)?;
+    let csv = a.output.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("csv"));
+    let separator = match a.separator {
+        Some(AsciiSeparatorArg::Tab) => Separator::Tab,
+        Some(AsciiSeparatorArg::Comma) => Separator::Comma,
+        Some(AsciiSeparatorArg::Space) => Separator::Space,
+        Some(AsciiSeparatorArg::CommaTab) => Separator::CommaTab,
+        Some(AsciiSeparatorArg::CommaSpace) => Separator::CommaSpace,
+        Some(AsciiSeparatorArg::Semicolon) => Separator::Semicolon,
+        None if csv => Separator::Comma,
+        None => Separator::Tab,
+    };
+    let opts = MatrixAsciiOptions { separator, xy: a.xy, csv };
+    write_matrix_ascii(&project, book, sheet, &opts, &a.output)?;
+    println!("wrote {}", a.output.display());
+    Ok(())
 }
 
 fn to_sheet(a: ToSheetArgs) -> Result<()> {

@@ -108,8 +108,8 @@ published formulas and worked examples and checked with independent maths. The l
 [task index](docs/tasks/README.md). T762 to T765 belong to `claude/admiring-keller-x39lkp`, T749 and T754 to T757 to
 `claude/admiring-cray-k6hgak`.
 
-State on 2026-12-27: 34 of the 45 are done (T770 to T776, T778 to T792, T797, T799 to T802, T804 and T806 to T811). T794, T803 and
-T805 and the start values of the T780 functions are being built; T777, T793, T795, T796, T798 and T812 to T814 follow. The status
+State on 2026-12-27: 35 of the 45 are done (T770 to T776, T778 to T792, T797, T799 to T802 and T804 to T811). T794, T803
+and the start values of the T780 functions are being built; T777, T793, T795, T796, T798 and T812 to T814 follow. The status
 of each is in the task index.
 
 ## Comparisons with Origin, 2026-12-23 and 2026-12-24 (branch `origin-pool`)

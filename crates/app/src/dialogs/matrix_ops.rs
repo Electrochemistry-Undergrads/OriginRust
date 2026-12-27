@@ -8,13 +8,121 @@ use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
 use argos_core::matrix_image::{ImageOp, MathOp};
 use argos_core::matrix_project::MatrixOp;
+use argos_core::matrix_tools::{InterpolateMethod, InterpolateOptions, ReplaceCondition, ReplaceOptions};
 use argos_core::{Document, WindowId};
+use argos_io::export::Separator;
+use argos_ops::tabular::{MatrixAsciiOptions, write_matrix_ascii};
 use eframe::egui;
 
 pub enum Outcome {
     Open,
     Closed,
     Done,
+}
+
+/// What running a form gave: done (with a line for the status bar, if any), or cancelled, as when
+/// the save window of an export is closed (the window then stays open).
+pub enum Run {
+    Done(Option<String>),
+    Cancelled,
+}
+
+/// The file types of File > Export > Matrix as ASCII (T835).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum MatrixFileKind {
+    Dat,
+    Txt,
+    Csv,
+}
+
+impl MatrixFileKind {
+    fn label(self) -> &'static str {
+        match self {
+            MatrixFileKind::Dat => "Data (.dat)",
+            MatrixFileKind::Txt => "Text (.txt)",
+            MatrixFileKind::Csv => "CSV (.csv)",
+        }
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            MatrixFileKind::Dat => "dat",
+            MatrixFileKind::Txt => "txt",
+            MatrixFileKind::Csv => "csv",
+        }
+    }
+}
+
+const CONDITIONS: [ReplaceCondition; 6] = [
+    ReplaceCondition::Eq,
+    ReplaceCondition::Lt,
+    ReplaceCondition::Le,
+    ReplaceCondition::Gt,
+    ReplaceCondition::Ge,
+    ReplaceCondition::Ne,
+];
+
+fn condition_label(c: ReplaceCondition) -> &'static str {
+    match c {
+        ReplaceCondition::Eq => "Equal (=)",
+        ReplaceCondition::Lt => "Less than (<)",
+        ReplaceCondition::Le => "Less or equal (<=)",
+        ReplaceCondition::Gt => "Greater than (>)",
+        ReplaceCondition::Ge => "Greater or equal (>=)",
+        ReplaceCondition::Ne => "Not equal (<>)",
+    }
+}
+
+const METHODS: [InterpolateMethod; 3] =
+    [InterpolateMethod::Nearest, InterpolateMethod::Bilinear, InterpolateMethod::Spline];
+
+fn method_label(m: InterpolateMethod) -> &'static str {
+    match m {
+        InterpolateMethod::Nearest => "Nearest",
+        InterpolateMethod::Bilinear => "Bilinear",
+        InterpolateMethod::Spline => "Spline",
+    }
+}
+
+fn separator_label(s: Separator) -> &'static str {
+    match s {
+        Separator::Tab => "Tab",
+        Separator::Comma => "Comma",
+        Separator::Space => "Space",
+        Separator::CommaTab => "Comma and tab",
+        Separator::CommaSpace => "Comma and space",
+        Separator::Semicolon => "Semicolon",
+    }
+}
+
+/// A value typed in a matrix window: a number, or `--` for a missing value.
+fn matrix_value(text: &str, what: &str) -> Result<f64, String> {
+    let t = text.trim();
+    if t == "--" {
+        return Ok(f64::NAN);
+    }
+    match t.parse::<f64>() {
+        Ok(v) if v.is_finite() => Ok(v),
+        _ => Err(format!("{what} must be a number or --, not '{t}'")),
+    }
+}
+
+/// Writes a matrix for File > Export > Matrix as ASCII (T835). The file type sets the separator
+/// and the text: a `.csv` file takes a comma or a semicolon, so any other separator becomes a comma.
+pub fn write_ascii(
+    project: &argos_core::Project,
+    book: WindowId,
+    sheet: usize,
+    kind: MatrixFileKind,
+    separator: Separator,
+    xy: bool,
+    path: &std::path::Path,
+) -> Result<(), String> {
+    let csv = kind == MatrixFileKind::Csv;
+    let separator =
+        if csv && !matches!(separator, Separator::Comma | Separator::Semicolon) { Separator::Comma } else { separator };
+    let opts = MatrixAsciiOptions { separator, xy, csv };
+    write_matrix_ascii(project, book, sheet, &opts, path).map_err(|e| e.to_string())
 }
 
 /// Which window this is, with what it holds.
@@ -38,6 +146,20 @@ pub enum Form {
     SpecialFilter { filter: SpecialFilter, padding: FilterPadding, in_place: bool },
     /// Analysis > Signal Processing > Wavelet > 2D Decompose (`inverse` false) or 2D Reconstruction (T803, 19.9).
     Wavelet2d { wavelet: Wavelet, inverse: bool },
+    /// Edit > Replace (T835). The values are as typed: `--` is a missing value.
+    Replace {
+        condition: ReplaceCondition,
+        find: String,
+        replace: String,
+        tolerance: f64,
+        absolute: bool,
+        keep_sign: bool,
+        else_missing: bool,
+    },
+    /// Analysis > Mathematics > 2D Interpolate/Extrapolate (T835), into a new matrix book.
+    Interpolate { method: InterpolateMethod, cols: usize, rows: usize, x: (f64, f64), y: (f64, f64) },
+    /// File > Export > Matrix as ASCII (T835): the file type, the separator and the coordinates.
+    ExportAscii { kind: MatrixFileKind, separator: Separator, xy: bool },
 }
 
 /// The settings of an Image menu window (T207).
@@ -120,6 +242,29 @@ impl Form {
         Form::SpecialFilter { filter: SpecialFilter::default(), padding: FilterPadding::default(), in_place: false }
     }
 
+    /// Replace with Origin's defaults: equal to 0.01 (the absolute error), nothing else set.
+    pub fn replace() -> Self {
+        Form::Replace {
+            condition: ReplaceCondition::Eq,
+            find: String::new(),
+            replace: String::new(),
+            tolerance: 0.01,
+            absolute: false,
+            keep_sign: false,
+            else_missing: false,
+        }
+    }
+
+    /// 2D Interpolate/Extrapolate, filled from the sheet by `MatrixOpDialog::new`.
+    pub fn interpolate() -> Self {
+        Form::Interpolate { method: InterpolateMethod::Spline, cols: 0, rows: 0, x: (0.0, 0.0), y: (0.0, 0.0) }
+    }
+
+    /// Export as ASCII: a .dat file, tab separated, without coordinates.
+    pub fn export_ascii() -> Self {
+        Form::ExportAscii { kind: MatrixFileKind::Dat, separator: Separator::Tab, xy: false }
+    }
+
     pub fn title(&self) -> &'static str {
         match self {
             Form::Values { .. } => "Set Matrix Values",
@@ -130,6 +275,9 @@ impl Form {
             Form::SpecialFilter { .. } => "Special Filter",
             Form::Wavelet2d { inverse: false, .. } => "2D Wavelet Decomposition",
             Form::Wavelet2d { inverse: true, .. } => "2D Wavelet Reconstruction",
+            Form::Replace { .. } => "Replace",
+            Form::Interpolate { .. } => "2D Interpolate/Extrapolate",
+            Form::ExportAscii { .. } => "Export Matrix as ASCII",
             Form::Image(f) => match f {
                 ImageForm::Brightness(_) => "Brightness",
                 ImageForm::Contrast(_) => "Contrast",
@@ -163,33 +311,85 @@ impl Form {
             Form::Image(_) => unreachable!("an Image form runs through apply_image"),
             Form::Wavelet2d { .. } => unreachable!("a 2D wavelet form runs through matrix_dwt2 or matrix_idwt2"),
             Form::Profile { .. } => unreachable!("a profile runs through matrix_profile"),
+            Form::Replace { .. } | Form::Interpolate { .. } | Form::ExportAscii { .. } => {
+                unreachable!("this form runs through run")
+            }
         }
     }
 
     /// Runs the form's operation on sheet `sheet` of `book` as one undo step.
-    fn run(&self, doc: &mut Document, book: WindowId, sheet: usize) -> Result<(), String> {
+    fn run(&self, doc: &mut Document, book: WindowId, sheet: usize) -> Result<Run, String> {
+        let done = |r: Result<(), String>| r.map(|()| Run::Done(None));
         match self {
-            Form::Profile { horizontal, index } => doc
-                .edit("Profile", |p| p.matrix_profile(book, sheet, *horizontal, index.saturating_sub(1)))
-                .map(|_| ())
-                .map_err(|e| e.to_string()),
+            Form::Profile { horizontal, index } => done(
+                doc.edit("Profile", |p| p.matrix_profile(book, sheet, *horizontal, index.saturating_sub(1)))
+                    .map(|_| ())
+                    .map_err(|e| e.to_string()),
+            ),
             Form::Image(ImageForm::Subtract { choices, pick }) => match choices.get(*pick) {
-                Some((other, _)) => subtract_image(doc, book, sheet, *other),
+                Some((other, _)) => done(subtract_image(doc, book, sheet, *other)),
                 None => Err("there is no other matrix book to subtract".to_string()),
             },
-            Form::Image(f) => apply_image(doc, book, sheet, &f.op()),
-            Form::Wavelet2d { wavelet, inverse: false } => doc
-                .edit("2D Decompose", |p| p.matrix_dwt2(book, sheet, *wavelet))
-                .map(|_| ())
-                .map_err(|e| e.to_string()),
-            Form::Wavelet2d { wavelet, inverse: true } => {
-                doc.edit("2D Reconstruction", |p| p.matrix_idwt2(book, *wavelet)).map(|_| ()).map_err(|e| e.to_string())
+            Form::Image(f) => done(apply_image(doc, book, sheet, &f.op())),
+            Form::Wavelet2d { wavelet, inverse: false } => done(
+                doc.edit("2D Decompose", |p| p.matrix_dwt2(book, sheet, *wavelet)).map(|_| ()).map_err(|e| e.to_string()),
+            ),
+            Form::Wavelet2d { wavelet, inverse: true } => done(
+                doc.edit("2D Reconstruction", |p| p.matrix_idwt2(book, *wavelet)).map(|_| ()).map_err(|e| e.to_string()),
+            ),
+            Form::SpecialFilter { filter, padding, in_place: false } => done(
+                doc.edit("Special Filter", |p| p.matrix_special_filter(book, sheet, *filter, *padding))
+                    .map(|_| ())
+                    .map_err(|e| e.to_string()),
+            ),
+            Form::Replace { condition, find, replace, tolerance, absolute, keep_sign, else_missing } => {
+                let o = ReplaceOptions {
+                    condition: *condition,
+                    find: matrix_value(find, "Find What")?,
+                    replace: matrix_value(replace, "Replace With")?,
+                    tolerance: *tolerance,
+                    absolute: *absolute,
+                    keep_sign: *keep_sign,
+                    else_missing: *else_missing,
+                };
+                let found =
+                    doc.edit("Replace Values", |p| p.matrix_replace(book, sheet, &o)).map_err(|e| e.to_string())?;
+                Ok(Run::Done(Some(format!("Replace: {found} cells found"))))
             }
-            Form::SpecialFilter { filter, padding, in_place: false } => doc
-                .edit("Special Filter", |p| p.matrix_special_filter(book, sheet, *filter, *padding))
-                .map(|_| ())
-                .map_err(|e| e.to_string()),
-            _ => apply(doc, book, sheet, &self.op()),
+            Form::Interpolate { method, cols, rows, x, y } => {
+                let opts = InterpolateOptions { method: *method, rows: *rows, cols: *cols, x_range: *x, y_range: *y };
+                done(
+                    doc.edit("2D Interpolate/Extrapolate", |p| p.matrix_interpolate(book, sheet, &opts))
+                        .map(|_| ())
+                        .map_err(|e| e.to_string()),
+                )
+            }
+            Form::ExportAscii { kind, separator, xy } => {
+                let (name, long) =
+                    doc.project().matrix_book(book).map(|b| (b.name.clone(), b.long_name.clone())).unwrap_or_default();
+                let stem = if long.is_empty() { name } else { long };
+                let ext = kind.extension();
+                // the chosen file type comes first, with its own extension first
+                let (text_exts, csv_first): (&[&str], bool) = match kind {
+                    MatrixFileKind::Txt => (&["txt", "dat"], false),
+                    MatrixFileKind::Dat => (&["dat", "txt"], false),
+                    MatrixFileKind::Csv => (&["dat", "txt"], true),
+                };
+                let mut chooser = crate::file_dialog::FileDialog::new().set_title("Export matrix");
+                chooser = if csv_first {
+                    chooser.add_filter("Comma-separated", &["csv"]).add_filter("Text", text_exts)
+                } else {
+                    chooser.add_filter("Text", text_exts).add_filter("Comma-separated", &["csv"])
+                };
+                let chooser = chooser.set_file_name(format!("{stem}.{ext}"));
+                let Some(mut path) = chooser.save_file() else { return Ok(Run::Cancelled) };
+                if path.extension().is_none() {
+                    path.set_extension(ext);
+                }
+                write_ascii(doc.project(), book, sheet, *kind, *separator, *xy, &path)?;
+                Ok(Run::Done(Some(format!("Exported the matrix to {}", path.display()))))
+            }
+            _ => done(apply(doc, book, sheet, &self.op())),
         }
     }
 }
@@ -199,6 +399,8 @@ pub struct MatrixOpDialog {
     pub sheet: usize,
     pub form: Form,
     problem: Option<String>,
+    /// A line for the status bar, set when the operation is done (the app shows it on Done).
+    pub message: Option<String>,
 }
 
 /// Applies an Image menu operation to sheet `sheet` of `book`, in place, as one undo step (T207).
@@ -231,9 +433,12 @@ impl MatrixOpDialog {
             Form::Dimensions { .. } => {
                 Form::Dimensions { cols: s.cols, rows: s.rows, x: (s.x_from, s.x_to), y: (s.y_from, s.y_to) }
             }
+            Form::Interpolate { method, .. } => {
+                Form::Interpolate { method, cols: s.cols, rows: s.rows, x: (s.x_from, s.x_to), y: (s.y_from, s.y_to) }
+            }
             other => other,
         };
-        Some(MatrixOpDialog { book, sheet, form, problem: None })
+        Some(MatrixOpDialog { book, sheet, form, problem: None, message: None })
     }
 
     pub fn show(&mut self, ctx: &egui::Context, doc: &mut Document) -> Outcome {
@@ -279,6 +484,100 @@ impl MatrixOpDialog {
                             ui.add(egui::DragValue::new(&mut y.0).speed(0.1));
                             ui.add(egui::DragValue::new(&mut y.1).speed(0.1));
                         });
+                        ui.end_row();
+                    }
+                    Form::Replace { condition, find, replace, tolerance, absolute, keep_sign, else_missing } => {
+                        ui.label("Condition");
+                        egui::ComboBox::from_id_salt("matrix_replace_condition")
+                            .selected_text(condition_label(*condition))
+                            .show_ui(ui, |ui| {
+                                for c in CONDITIONS {
+                                    ui.selectable_value(condition, c, condition_label(c));
+                                }
+                            });
+                        ui.end_row();
+                        ui.label("Find What (-- for Missing Value)");
+                        ui.add(egui::TextEdit::singleline(find).desired_width(160.0));
+                        ui.end_row();
+                        ui.label("Replace With");
+                        ui.add(egui::TextEdit::singleline(replace).desired_width(160.0));
+                        ui.end_row();
+                        ui.label("Absolute Error");
+                        ui.add(egui::DragValue::new(tolerance).speed(0.001).range(0.0..=f64::MAX));
+                        ui.end_row();
+                        ui.label("Options");
+                        ui.vertical(|ui| {
+                            ui.checkbox(absolute, "Use Absolute Value in Condition");
+                            ui.checkbox(keep_sign, "Keep Sign if Condition True");
+                            ui.checkbox(else_missing, "Set as Missing if Condition False");
+                        });
+                        ui.end_row();
+                    }
+                    Form::Interpolate { method, cols, rows, x, y } => {
+                        ui.label("Method");
+                        egui::ComboBox::from_id_salt("matrix_interpolate_method")
+                            .selected_text(method_label(*method))
+                            .show_ui(ui, |ui| {
+                                for m in METHODS {
+                                    ui.selectable_value(method, m, method_label(m));
+                                }
+                            });
+                        ui.end_row();
+                        ui.label("Number of Columns");
+                        ui.add(egui::DragValue::new(cols).range(1..=100_000));
+                        ui.end_row();
+                        ui.label("Number of Rows");
+                        ui.add(egui::DragValue::new(rows).range(1..=100_000));
+                        ui.end_row();
+                        ui.label("First / Last X");
+                        ui.horizontal(|ui| {
+                            ui.add(egui::DragValue::new(&mut x.0).speed(0.1));
+                            ui.add(egui::DragValue::new(&mut x.1).speed(0.1));
+                        });
+                        ui.end_row();
+                        ui.label("First / Last Y");
+                        ui.horizontal(|ui| {
+                            ui.add(egui::DragValue::new(&mut y.0).speed(0.1));
+                            ui.add(egui::DragValue::new(&mut y.1).speed(0.1));
+                        });
+                        ui.end_row();
+                    }
+                    Form::ExportAscii { kind, separator, xy } => {
+                        ui.label("File type");
+                        egui::ComboBox::from_id_salt("matrix_export_kind").selected_text(kind.label()).show_ui(
+                            ui,
+                            |ui| {
+                                for k in [MatrixFileKind::Dat, MatrixFileKind::Txt, MatrixFileKind::Csv] {
+                                    ui.selectable_value(kind, k, k.label());
+                                }
+                            },
+                        );
+                        ui.end_row();
+                        ui.label("Separator");
+                        let seps: &[Separator] = if *kind == MatrixFileKind::Csv {
+                            &[Separator::Comma, Separator::Semicolon]
+                        } else {
+                            &[
+                                Separator::Tab,
+                                Separator::Comma,
+                                Separator::Space,
+                                Separator::CommaTab,
+                                Separator::CommaSpace,
+                            ]
+                        };
+                        if !seps.contains(&*separator) {
+                            *separator = seps[0];
+                        }
+                        egui::ComboBox::from_id_salt("matrix_export_separator")
+                            .selected_text(separator_label(*separator))
+                            .show_ui(ui, |ui| {
+                                for &sep in seps {
+                                    ui.selectable_value(separator, sep, separator_label(sep));
+                                }
+                            });
+                        ui.end_row();
+                        ui.label("Coordinates");
+                        ui.checkbox(xy, "Export XY Coordinates");
                         ui.end_row();
                     }
                     Form::Image(f) => image_controls(ui, f),
@@ -365,7 +664,11 @@ impl MatrixOpDialog {
         }
         if ok {
             match self.form.run(doc, self.book, self.sheet) {
-                Ok(()) => return Outcome::Done,
+                Ok(Run::Done(message)) => {
+                    self.message = message;
+                    return Outcome::Done;
+                }
+                Ok(Run::Cancelled) => {}
                 Err(e) => self.problem = Some(e),
             }
         }
@@ -488,4 +791,69 @@ fn image_controls(ui: &mut egui::Ui, f: &mut ImageForm) {
         }
     }
     ui.end_row();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use argos_core::matrix::MatrixSheet;
+
+    /// A project with one matrix book of 2 x 2 numbers, 1.5 2 / 3 NaN (a missing value at the end).
+    fn project() -> (argos_core::Project, WindowId) {
+        let mut p = argos_core::Project::new();
+        let id = p.add_matrix_book("");
+        let old = p.matrix_sheet(id, 0).unwrap().clone();
+        let s = MatrixSheet::from_values(
+            old.name,
+            old.data_id,
+            2,
+            2,
+            vec![1.5, 2.0, 3.0, f64::NAN],
+            (0.0, 1.0),
+            (0.0, 1.0),
+        )
+        .unwrap();
+        *p.matrix_sheet_mut(id, 0).unwrap() = s;
+        (p, id)
+    }
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("argos-matrix-ascii-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join(name)
+    }
+
+    #[test]
+    fn a_typed_value_must_be_a_finite_number_or_dashes() {
+        assert!(matrix_value("inf", "Find What").is_err());
+        assert!(matrix_value("NaN", "Replace With").is_err());
+        assert_eq!(matrix_value(" 2.5 ", "Find What"), Ok(2.5));
+        assert!(matrix_value("--", "Find What").unwrap().is_nan());
+    }
+
+    #[test]
+    fn a_dat_file_is_tab_separated_and_a_missing_value_at_the_end_is_dashes() {
+        let (p, id) = project();
+        let path = temp("tab.dat");
+        write_ascii(&p, id, 0, MatrixFileKind::Dat, Separator::Tab, false, &path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "1.5\t2\r\n3\t--\r\n");
+    }
+
+    #[test]
+    fn a_csv_file_never_takes_a_tab_and_uses_a_comma() {
+        let (p, id) = project();
+        let path = temp("comma.csv");
+        write_ascii(&p, id, 0, MatrixFileKind::Csv, Separator::Tab, false, &path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "1.5,2\r\n3,--\r\n");
+        write_ascii(&p, id, 0, MatrixFileKind::Csv, Separator::Semicolon, false, &path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "1,5;2\r\n3;--\r\n");
+    }
+
+    #[test]
+    fn a_text_file_takes_the_chosen_separator_and_the_coordinates() {
+        let (p, id) = project();
+        let path = temp("space.txt");
+        write_ascii(&p, id, 0, MatrixFileKind::Txt, Separator::Space, true, &path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "-- 0 1\r\n0 1.5 2\r\n1 3 --\r\n");
+    }
 }

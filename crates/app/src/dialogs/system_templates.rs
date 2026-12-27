@@ -21,7 +21,9 @@ pub fn category(t: Template) -> &'static str {
         DoubleY | Multi3YYy | Multi3YYY | Multi4YYyy | Multi4YyYy | StackedLines | Waterfall | WaterfallY
         | WaterfallZ => "Multi-Curve",
         Histogram | StackedHistograms | BoxChart | GroupedBox | IntervalPlot | Pareto | Violin | ViolinBox
-        | ViolinPoint | ViolinQuartile | ViolinStick | HalfViolin | Ridgeline | ScatterMatrix => "Statistics",
+        | ViolinPoint | ViolinQuartile | ViolinStick | SplitViolin | HalfViolin | Ridgeline | ScatterMatrix => {
+            "Statistics"
+        }
         Area | StackedArea | Stacked100Area | FillArea => "Area",
         _ => "Specialized",
     }
@@ -44,7 +46,8 @@ pub struct SystemTemplatesDialog {
     preview: Option<(Template, Option<egui::TextureHandle>)>,
 }
 
-/// A graph of `template` with sample data (four Y columns of 1 to 32), drawn small.
+/// A graph of `template` with sample data (four Y columns of 1 to 32, the last one two texts for Split Violin), drawn
+/// small.
 fn preview_raster(template: Template) -> Option<argos_plot::Raster> {
     let mut p = Project::new();
     let b = p.add_workbook("Sample");
@@ -52,6 +55,10 @@ fn preview_raster(template: Template) -> Option<argos_plot::Raster> {
     p.add_column(b, 0, Designation::X, ColumnData::numeric(x.clone())).ok()?;
     let ys: Vec<ColumnId> = (1..=4)
         .filter_map(|k| {
+            if template == Template::SplitViolin && k == 4 {
+                let levels = (0..x.len()).map(|i| if i % 2 == 0 { "A" } else { "B" }.to_string()).collect();
+                return p.add_column(b, 0, Designation::Y, ColumnData::text(levels)).ok();
+            }
             let v = x.iter().map(|v| v * k as f64 + (v * 0.7).sin() * 3.0).collect();
             p.add_column(b, 0, Designation::Y, ColumnData::numeric(v)).ok()
         })
@@ -156,6 +163,8 @@ mod tests {
         }
         assert_eq!(category(Template::Line), "Line");
         assert_eq!(category(Template::Histogram), "Statistics");
+        assert_eq!(category(Template::SplitViolin), "Statistics");
         assert!(preview_raster(Template::Line).is_some(), "a line preview draws");
+        assert!(preview_raster(Template::SplitViolin).is_some(), "the sample has a last column of two levels");
     }
 }

@@ -472,3 +472,289 @@ fn gridding_options_a_method_does_not_use_are_refused() {
     let (good, _, err) = run(&["--method", "sparse", "--cols", "3", "--rows", "3", "--x-range=-0.3:1.6"]);
     assert!(good && err.contains("every cell of the matrix is empty"), "{err}");
 }
+
+/// A project with one matrix of `rows` x `cols` values (row by row) on the given X and Y ranges (T835).
+fn matrix_with_values(path: &Path, rows: usize, cols: usize, values: Vec<f64>, x: (f64, f64), y: (f64, f64)) {
+    let mut p = Project::made_now();
+    let id = p.add_matrix_book("");
+    let old = p.matrix_sheet(id, 0).unwrap().clone();
+    *p.matrix_sheet_mut(id, 0).unwrap() =
+        argos_core::MatrixSheet::from_values(old.name, old.data_id, rows, cols, values, x, y).unwrap();
+    argos_io::project_file::save(&p, path).unwrap();
+}
+
+/// The brief's A(1) matrix: 3 rows x 4 columns, X 0..3 and Y 0..2.
+fn small_matrix(path: &Path) {
+    matrix_with_values(
+        path,
+        3,
+        4,
+        vec![1.0, 2.0, 4.0, 7.0, 2.0, 3.0, 5.0, 8.0, 5.0, 6.0, 8.0, 11.0],
+        (0.0, 3.0),
+        (0.0, 2.0),
+    );
+}
+
+#[test]
+fn integrate_prints_the_volume_and_the_cells_left_out() {
+    // Expected values from scipy.integrate.trapezoid applied twice (the brief's case A1).
+    let dir = scratch("integrate");
+    let path = dir.join("a.argos");
+    small_matrix(&path);
+    let out = ok(&["matrix", "integrate", s(&path)]);
+    assert!(out.contains("volume  29\n") && out.contains("cells left out  0"), "{out}");
+    matrix_with_values(
+        &path,
+        3,
+        4,
+        vec![1.0, 2.0, 4.0, 7.0, 2.0, 3.0, 5.0, 8.0, 5.0, 6.0, 8.0, 11.0],
+        (3.0, 0.0),
+        (0.0, 2.0),
+    );
+    assert!(ok(&["matrix", "integrate", s(&path)]).contains("volume  29\n"), "a reversed range gives the same");
+    matrix_with_values(
+        &path,
+        3,
+        4,
+        vec![f64::NAN, 2.0, 4.0, 7.0, 2.0, 3.0, 5.0, 8.0, 5.0, 6.0, 8.0, 11.0],
+        (0.0, 3.0),
+        (0.0, 2.0),
+    );
+    let out = ok(&["matrix", "integrate", s(&path)]);
+    assert!(out.contains("volume  27\n") && out.contains("cells left out  1"), "{out}");
+}
+
+/// Writes a copy of the 2 x 3 matrix of the brief's case C: [-3, -1, 0], [1, 2.005, --].
+fn replace_input(dir: &Path, name: &str) -> PathBuf {
+    let path = dir.join(name);
+    matrix_with_values(&path, 2, 3, vec![-3.0, -1.0, 0.0, 1.0, 2.005, f64::NAN], (1.0, 3.0), (1.0, 2.0));
+    path
+}
+
+#[test]
+fn replace_follows_the_brief_cases() {
+    let dir = scratch("replace");
+    // equal 2 within 0.01 becomes 9: only 2.005
+    let p = replace_input(&dir, "eq.argos");
+    let out = ok(&["matrix", "replace", s(&p), "--condition", "eq", "--find", "2", "--replace", "9"]);
+    assert!(out.contains("cells found  1"), "{out}");
+    let f = sheet0(&p);
+    assert_eq!(
+        f.values().to_vec().iter().map(|v| if v.is_nan() { 0.0 } else { *v }).collect::<Vec<_>>(),
+        vec![-3.0, -1.0, 0.0, 1.0, 9.0, 0.0]
+    );
+    // greater than 1.5, absolute value, keep sign: [-10, -1, 0], [1, 10, --]
+    let p = replace_input(&dir, "gt.argos");
+    let out = ok(&[
+        "matrix",
+        "replace",
+        s(&p),
+        "--condition",
+        "gt",
+        "--find",
+        "1.5",
+        "--replace",
+        "10",
+        "--absolute",
+        "--keep-sign",
+    ]);
+    assert!(out.contains("cells found  2"), "{out}");
+    let f = sheet0(&p);
+    assert_eq!((f.value(0, 0), f.value(0, 1), f.value(1, 1)), (-10.0, -1.0, 10.0));
+    // not equal 0, replace 1, else missing: [1, 1, --], [1, 1, --]
+    let p = replace_input(&dir, "ne.argos");
+    ok(&["matrix", "replace", s(&p), "--condition", "ne", "--find", "0", "--replace", "1", "--else-missing"]);
+    let f = sheet0(&p);
+    assert_eq!((f.value(0, 0), f.value(0, 1), f.value(1, 0), f.value(1, 1)), (1.0, 1.0, 1.0, 1.0));
+    assert!(f.value(0, 2).is_nan() && f.value(1, 2).is_nan());
+    // equal -- replaced by 7: only the last cell
+    let p = replace_input(&dir, "missing.argos");
+    let out = ok(&["matrix", "replace", s(&p), "--find", "--", "--replace", "7", "-o", s(&dir.join("m2.argos"))]);
+    assert!(out.contains("cells found  1"), "{out}");
+    let f = sheet0(&dir.join("m2.argos"));
+    assert_eq!((f.value(1, 2), f.value(1, 1), f.value(0, 0)), (7.0, 2.005, -3.0));
+    assert!(sheet0(&p).value(1, 2).is_nan(), "-o leaves the project alone");
+}
+
+#[test]
+fn interpolate_gives_the_brief_numbers_by_each_method() {
+    // The brief's B input: X 0..4, Y 0..3, z = sin(x) + 0.5 y^2 + 0.1 x y; output 4 x 3, same ranges.
+    // Expected from scipy (RectBivariateSpline, RegularGridInterpolator), rows from first to last.
+    let dir = scratch("interpolate");
+    let path = dir.join("i.argos");
+    let mut vals = Vec::new();
+    for r in 0..4 {
+        for c in 0..5 {
+            let (x, y) = (c as f64, r as f64);
+            vals.push(x.sin() + 0.5 * y * y + 0.1 * x * y);
+        }
+    }
+    matrix_with_values(&path, 4, 5, vals, (0.0, 4.0), (0.0, 3.0));
+    let cases = [
+        (
+            "spline",
+            vec![
+                vec![0.0, 0.9626088883, 0.4559613570, -0.7568024953],
+                vec![1.1250000000, 2.2876088883, 1.9809613570, 0.9681975047],
+                vec![4.5000000000, 5.8626088883, 5.7559613570, 4.9431975047],
+            ],
+        ),
+        (
+            "bilinear",
+            vec![
+                vec![0.0, 0.8640797988, 0.3971791476, -0.7568024953],
+                vec![1.2500000000, 2.3140797988, 2.0471791476, 1.0931975047],
+                vec![4.5000000000, 5.7640797988, 5.6971791476, 4.9431975047],
+            ],
+        ),
+        (
+            "nearest",
+            vec![
+                vec![0.0, 0.8414709848, 0.1411200081, -0.7568024953],
+                vec![2.0000000000, 3.0414709848, 2.7411200081, 2.0431975047],
+                vec![4.5000000000, 5.6414709848, 5.5411200081, 4.9431975047],
+            ],
+        ),
+    ];
+    for (method, expect) in cases {
+        let out = dir.join(format!("{method}.argos"));
+        let text =
+            ok(&["matrix", "interpolate", s(&path), "--method", method, "--cols", "4", "--rows", "3", "-o", s(&out)]);
+        assert!(text.contains("sheet"), "{text}");
+        let p = load(&out);
+        let book = p.matrix_books().nth(1).expect("a new matrix book");
+        assert_eq!(book.long_name, "Interpolation of MBook1");
+        let f = &book.sheets[0];
+        assert_eq!((f.rows, f.cols), (3, 4));
+        for (r, row) in expect.iter().enumerate() {
+            for (c, v) in row.iter().enumerate() {
+                assert!((f.value(r, c) - v).abs() < 1e-9, "{method} at ({r}, {c}): {} vs {v}", f.value(r, c));
+            }
+        }
+    }
+    // Spline refuses a missing value
+    let holey = dir.join("holey.argos");
+    let mut vals = vec![0.0; 20];
+    vals[7] = f64::NAN;
+    matrix_with_values(&holey, 4, 5, vals, (0.0, 4.0), (0.0, 3.0));
+    let (good, _, err) = argos(&["matrix", "interpolate", s(&holey), "--cols", "4", "--rows", "3"]);
+    assert!(!good && err.contains("fill the missing ones first"), "{err}");
+}
+
+#[test]
+fn export_writes_the_matrix_as_ascii_with_or_without_coordinates() {
+    let dir = scratch("export");
+    let path = dir.join("e.argos");
+    small_matrix(&path);
+    let dat = dir.join("e.dat");
+    ok(&["matrix", "export", s(&path), "-o", s(&dat)]);
+    assert_eq!(std::fs::read_to_string(&dat).unwrap(), "1\t2\t4\t7\r\n2\t3\t5\t8\r\n5\t6\t8\t11\r\n");
+    let xy = dir.join("exy.txt");
+    ok(&["matrix", "export", s(&path), "-o", s(&xy), "--xy"]);
+    assert_eq!(
+        std::fs::read_to_string(&xy).unwrap(),
+        "--\t0\t1\t2\t3\r\n0\t1\t2\t4\t7\r\n1\t2\t3\t5\t8\r\n2\t5\t6\t8\t11\r\n"
+    );
+    // a csv file: comma by default, a semicolon with decimal commas
+    let two = dir.join("two.argos");
+    matrix_with_values(&two, 2, 2, vec![1.5, 2.0, 3.0, 4.0], (0.0, 1.0), (0.0, 1.0));
+    let csv = dir.join("c.csv");
+    ok(&["matrix", "export", s(&two), "-o", s(&csv)]);
+    assert_eq!(std::fs::read_to_string(&csv).unwrap(), "1.5,2\r\n3,4\r\n");
+    let semi = dir.join("s.csv");
+    ok(&["matrix", "export", s(&two), "-o", s(&semi), "--separator", "semicolon"]);
+    assert_eq!(std::fs::read_to_string(&semi).unwrap(), "1,5;2\r\n3;4\r\n");
+    // a csv file takes a comma or a semicolon only
+    let (good, _, err) = argos(&["matrix", "export", s(&two), "-o", s(&csv), "--separator", "tab"]);
+    assert!(!good && err.contains("comma or a semicolon"), "{err}");
+}
+
+#[test]
+fn export_writes_missing_values_at_the_end_of_a_column_as_dashes() {
+    // Review of T835: a missing value in the last row of a column is "--" too, with each separator.
+    let dir = scratch("export-missing");
+    let path = dir.join("m.argos");
+    matrix_with_values(&path, 2, 2, vec![1.0, 2.0, 3.0, f64::NAN], (0.0, 1.0), (0.0, 1.0));
+    let tab = dir.join("tab.dat");
+    ok(&["matrix", "export", s(&path), "-o", s(&tab)]);
+    assert_eq!(std::fs::read_to_string(&tab).unwrap(), "1\t2\r\n3\t--\r\n");
+    let space = dir.join("space.txt");
+    ok(&["matrix", "export", s(&path), "-o", s(&space), "--separator", "space"]);
+    assert_eq!(std::fs::read_to_string(&space).unwrap(), "1 2\r\n3 --\r\n");
+    // a missing value in the middle and a last row of only missing values
+    matrix_with_values(&path, 2, 2, vec![f64::NAN, 2.0, 3.0, 4.0], (0.0, 1.0), (0.0, 1.0));
+    let mid = dir.join("mid.dat");
+    ok(&["matrix", "export", s(&path), "-o", s(&mid), "--separator", "space"]);
+    assert_eq!(std::fs::read_to_string(&mid).unwrap(), "-- 2\r\n3 4\r\n");
+    matrix_with_values(&path, 2, 2, vec![1.0, 2.0, f64::NAN, f64::NAN], (0.0, 1.0), (0.0, 1.0));
+    let last = dir.join("last.dat");
+    ok(&["matrix", "export", s(&path), "-o", s(&last)]);
+    assert_eq!(std::fs::read_to_string(&last).unwrap(), "1\t2\r\n--\t--\r\n");
+}
+
+#[test]
+fn interpolate_takes_negative_and_reversed_x_and_y_ranges() {
+    // values equal the X coordinate, so a linear method gives back the positions of the new grid
+    let dir = scratch("interp-ranges");
+    let path = dir.join("r.argos");
+    let mut vals = Vec::new();
+    for _ in 0..2 {
+        for c in 0..5 {
+            vals.push(c as f64);
+        }
+    }
+    matrix_with_values(&path, 2, 5, vals, (0.0, 4.0), (0.0, 1.0));
+    let out = dir.join("neg.argos");
+    ok(&[
+        "matrix",
+        "interpolate",
+        s(&path),
+        "--method",
+        "bilinear",
+        "--cols",
+        "3",
+        "--rows",
+        "2",
+        "--x-range=-3:-1",
+        "--y-range=0:1",
+        "-o",
+        s(&out),
+    ]);
+    let loaded = load(&out);
+    let f = &loaded.matrix_books().nth(1).unwrap().sheets[0];
+    assert_eq!((f.value(0, 0), f.value(0, 1), f.value(0, 2)), (-3.0, -2.0, -1.0));
+    assert_eq!((f.x_from, f.x_to), (-3.0, -1.0));
+    let rev = dir.join("rev.argos");
+    ok(&[
+        "matrix",
+        "interpolate",
+        s(&path),
+        "--method",
+        "bilinear",
+        "--cols",
+        "3",
+        "--rows",
+        "2",
+        "--x-range=2:0",
+        "--y-range=1:0",
+        "-o",
+        s(&rev),
+    ]);
+    let loaded = load(&rev);
+    let f = &loaded.matrix_books().nth(1).unwrap().sheets[0];
+    assert_eq!((f.value(0, 0), f.value(0, 1), f.value(0, 2)), (2.0, 1.0, 0.0));
+    assert_eq!((f.y_from, f.y_to), (1.0, 0.0));
+}
+
+#[test]
+fn replace_and_interpolate_refuse_infinity_and_nan_typed_as_a_number() {
+    let dir = scratch("refuse-inf");
+    let path = dir.join("i.argos");
+    small_matrix(&path);
+    for text in ["inf", "-inf", "NaN"] {
+        let (good, _, err) = argos(&["matrix", "replace", s(&path), "--find", text, "--replace", "1"]);
+        assert!(!good && err.contains("must be a number or --"), "{text}: {err}");
+        let (good, _, err) = argos(&["matrix", "replace", s(&path), "--find", "2", "--replace", text]);
+        assert!(!good && err.contains("must be a number or --"), "{text}: {err}");
+    }
+}

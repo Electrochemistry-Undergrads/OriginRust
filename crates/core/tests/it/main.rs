@@ -4,6 +4,7 @@
 
 mod anova_extras;
 mod best_subsets;
+mod colstats_groups;
 mod comparison_plot;
 mod cross_sheet_formulas;
 mod data_on_top;
@@ -14,6 +15,7 @@ mod fill_sidelines;
 mod find_xy;
 mod fit_residuals;
 mod formula_format_defaults;
+mod graph_summary_arrangements;
 mod implicit_compare;
 mod independent_formulas_matrices;
 mod label_frames;

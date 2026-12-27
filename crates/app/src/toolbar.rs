@@ -20,7 +20,7 @@
 
 mod format;
 
-use crate::actions::{Action, GraphTool, ViewOp};
+use crate::actions::{Action, DataTool, GraphTool, ViewOp};
 use crate::buttons;
 use crate::dialogs::analysis::AnalysisKind;
 use crate::menus::{self, Cmd, MenuContext, NOT_YET};
@@ -28,6 +28,7 @@ use crate::obj_align::Arrange;
 use crate::panels::PanelId;
 use argos_core::layers::NewLayerKind;
 use argos_core::shape::ShapeKind;
+use argos_core::sheetops::MoveTo;
 use argos_core::template::Template;
 use argos_core::{Designation, WindowId};
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, vec2};
@@ -44,11 +45,22 @@ pub enum Bar {
     Graphs2D,
     Tools,
     ObjectEdit,
+    Column,
+    Mask,
 }
 
 impl Bar {
-    pub const ALL: [Bar; 7] =
-        [Bar::Standard, Bar::Edit, Bar::Format, Bar::Graph, Bar::Graphs2D, Bar::Tools, Bar::ObjectEdit];
+    pub const ALL: [Bar; 9] = [
+        Bar::Standard,
+        Bar::Edit,
+        Bar::Format,
+        Bar::Graph,
+        Bar::Graphs2D,
+        Bar::Tools,
+        Bar::ObjectEdit,
+        Bar::Column,
+        Bar::Mask,
+    ];
 
     /// Origin's name of the bar (the list of View > Toolbars).
     pub fn name(self) -> &'static str {
@@ -60,6 +72,8 @@ impl Bar {
             Bar::Graphs2D => "2D Graphs",
             Bar::Tools => "Tools",
             Bar::ObjectEdit => "Object Edit",
+            Bar::Column => "Column",
+            Bar::Mask => "Mask",
         }
     }
 }
@@ -206,6 +220,19 @@ pub enum Icon {
     Back,
     Group,
     Ungroup,
+    // Column and Mask
+    MoveFirst,
+    MoveLeft,
+    MoveRight,
+    MoveLast,
+    SwapColumns,
+    Sparkline,
+    MaskRange,
+    UnmaskRange,
+    MaskColour,
+    Eye,
+    MaskSwap,
+    MaskOff,
 }
 
 pub struct Button {
@@ -257,6 +284,12 @@ fn is_tool(cmd: &Cmd) -> bool {
             | Cmd::ScaleOut
             | Cmd::ShapeTool(_)
     )
+}
+
+/// True for the commands of the Mask bar that have no menu entry (their `menu` is empty).
+#[cfg(test)]
+fn is_bar_only(cmd: &Cmd) -> bool {
+    matches!(cmd, Cmd::MaskRange { .. } | Cmd::SwapMask)
 }
 
 #[cfg(test)]
@@ -340,13 +373,6 @@ fn build(bar: Bar) -> Vec<Item> {
             b(Fx, "Set Column Values", Cmd::SetColumnValues, "Set Column Values"),
             b(Filter, "Worksheet Query", Cmd::FilterRows, "Worksheet Query"),
             gap(),
-            b(Letter('X'), "Set as X", Cmd::SetAs(Designation::X), "X"),
-            b(Letter('Y'), "Set as Y", Cmd::SetAs(Designation::Y), "Y"),
-            b(Letter('Z'), "Set as Z", Cmd::SetAs(Designation::Z), "Z"),
-            b(ErrorBar, "Set as Y Error", Cmd::SetAs(Designation::YError), "Y Error"),
-            b(Tag, "Set as Label", Cmd::SetAs(Designation::Label), "Label"),
-            b(Disregard, "Set as Disregard", Cmd::SetAs(Designation::Disregard), "Disregard"),
-            gap(),
             b(Cascade, "Cascade", Cmd::Cascade, "Cascade"),
             b(TileH, "Tile Horizontally", Cmd::TileHorizontally, "Tile Horizontally"),
             b(TileV, "Tile Vertically", Cmd::TileVertically, "Tile Vertically"),
@@ -425,6 +451,34 @@ fn build(bar: Bar) -> Vec<Item> {
             tool(Icon::Region, "Region", Cmd::ShapeTool(ShapeKind::Region)),
             tool(Slope, "Slope", Cmd::SlopeTool),
             tool(Hand, "Pan", Cmd::PanTool),
+        ],
+        Bar::Column => vec![
+            b(Letter('X'), "Set as X", Cmd::SetAs(Designation::X), "X"),
+            b(Letter('Y'), "Set as Y", Cmd::SetAs(Designation::Y), "Y"),
+            b(Letter('Z'), "Set as Z", Cmd::SetAs(Designation::Z), "Z"),
+            b(ErrorBar, "Set as Y Error Bars", Cmd::SetAs(Designation::YError), "Y Error"),
+            b(Tag, "Set as Labels", Cmd::SetAs(Designation::Label), "Label"),
+            b(Disregard, "Set as Disregard", Cmd::SetAs(Designation::Disregard), "Disregard"),
+            gap(),
+            b(Letter('G'), "Set as Grouping", Cmd::SetAs(Designation::Group), "Group"),
+            b(Letter('S'), "Set as Subject", Cmd::SetAs(Designation::Subject), "Subject"),
+            gap(),
+            b(MoveFirst, "Move to First", Cmd::MoveColumns(MoveTo::First), "To First"),
+            b(MoveLeft, "Move Left", Cmd::MoveColumns(MoveTo::Left), "Left"),
+            b(MoveRight, "Move Right", Cmd::MoveColumns(MoveTo::Right), "Right"),
+            b(MoveLast, "Move to Last", Cmd::MoveColumns(MoveTo::Last), "To Last"),
+            gap(),
+            b(SwapColumns, "Swap Columns", Cmd::SwapColumns, "Swap Columns"),
+            b(Sparkline, "Add Sparkline", Cmd::AddSparklines, "Add or Update Sparklines"),
+        ],
+        Bar::Mask => vec![
+            b(MaskRange, "Mask Range", Cmd::MaskRange { unmask: false }, ""),
+            b(UnmaskRange, "Unmask Range", Cmd::MaskRange { unmask: true }, ""),
+            gap(),
+            b(MaskColour, "Change Mask Color", Cmd::MaskColor, "Change Color"),
+            b(Eye, "Hide Masked Points", Cmd::ToggleHideMasked, "Hide Masked Points"),
+            b(MaskSwap, "Swap Mask", Cmd::SwapMask, ""),
+            b(MaskOff, "Disable Masking", Cmd::ToggleMasking, "Disable Masking"),
         ],
         Bar::ObjectEdit => vec![
             b_arrange(AlignLeft, "Align Left", Arrange::Left),
@@ -636,10 +690,22 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
         Some(Cmd::ScaleIn) => c.tool == GraphTool::ScaleIn,
         Some(Cmd::ScaleOut) => c.tool == GraphTool::ScaleOut,
         Some(Cmd::ShapeTool(kind)) => c.tool == GraphTool::Draw(kind),
+        // The mask tool is pressed while it is on with this choice; the two switches while they are set.
+        Some(Cmd::MaskRange { unmask }) => c.tool == GraphTool::Data(DataTool::Mask) && c.mask_unmasking == unmask,
+        Some(Cmd::ToggleHideMasked) => menus::masked_hidden(ui.ctx()),
+        Some(Cmd::ToggleMasking) => menus::masking_disabled(ui.ctx()),
         _ => button.on,
     };
+    // A pressed switch says what its click does now.
+    let tip = match button.cmd {
+        Some(Cmd::ToggleHideMasked) if on => "Show Masked Points",
+        Some(Cmd::ToggleMasking) if on => "Enable Masking",
+        _ => tip,
+    };
     let enabled = on || matches!(resolved, Some(Ok(_)));
-    let sense = if enabled && !on { Sense::click() } else { Sense::hover() };
+    // A pressed mask tool or switch can still be clicked (a click ends the tool or turns the switch off).
+    let switch = matches!(button.cmd, Some(Cmd::MaskRange { .. } | Cmd::ToggleHideMasked | Cmd::ToggleMasking));
+    let sense = if enabled && (!on || switch) { Sense::click() } else { Sense::hover() };
     let (rect, response) = ui.allocate_exact_size(vec2(CELL, CELL), sense);
     let label = format!("{} toolbar: {}", bar.name(), tip);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &label));
@@ -1265,6 +1331,66 @@ impl Pen<'_> {
                 self.fill_rect(2.0, 2.0, 10.0, 10.0, true);
                 self.rect(6.0, 6.0, 14.0, 14.0, false);
             }
+            MoveFirst | MoveLeft | MoveRight | MoveLast => {
+                // A column (accent) with an arrow away from it; First and Last put a bar at the arrow's end.
+                let to_left = matches!(icon, MoveFirst | MoveLeft);
+                let x0 = if to_left { 10.0 } else { 2.5 };
+                self.fill_rect(x0, 3.0, x0 + 3.5, 13.0, true);
+                let (from, to) = if to_left { ((x0 - 1.0, 8.0), (2.5, 8.0)) } else { ((x0 + 4.5, 8.0), (14.0, 8.0)) };
+                self.arrow(from, to, false);
+                if matches!(icon, MoveFirst | MoveLast) {
+                    let bar_x = if to_left { 1.5 } else { 14.5 };
+                    self.line(&[(bar_x, 3.0), (bar_x, 13.0)], false);
+                }
+            }
+            SwapColumns => {
+                // Two columns, an arrow each way: right above, left below.
+                self.rect(1.5, 3.0, 5.5, 13.0, false);
+                self.fill_rect(10.5, 3.0, 14.5, 13.0, true);
+                self.arrow((6.5, 6.0), (9.5, 6.0), false);
+                self.arrow((9.5, 10.0), (6.5, 10.0), true);
+            }
+            Sparkline => {
+                // A cell frame with a small zigzag line.
+                self.rect(1.5, 2.5, 14.5, 13.5, false);
+                self.line(&[(3.5, 10.5), (6.0, 6.5), (8.5, 9.5), (11.0, 5.0), (12.5, 7.0)], true);
+            }
+            MaskRange | UnmaskRange => {
+                // A grid with a block in its middle: filled for Mask Range, an outline for Unmask Range.
+                self.line(&[(1.5, 5.5), (14.5, 5.5)], false);
+                self.line(&[(1.5, 10.5), (14.5, 10.5)], false);
+                self.line(&[(5.5, 1.5), (5.5, 14.5)], false);
+                self.line(&[(10.5, 1.5), (10.5, 14.5)], false);
+                if icon == MaskRange {
+                    self.fill_rect(5.5, 5.5, 10.5, 10.5, true);
+                } else {
+                    self.rect(5.5, 5.5, 10.5, 10.5, true);
+                }
+            }
+            MaskColour => {
+                // A block with three dots beside it: the colour of the mask.
+                self.fill_rect(2.5, 4.5, 9.0, 11.5, true);
+                for y in [4.0, 8.0, 12.0] {
+                    self.dot((12.5, y), 1.2, false);
+                }
+            }
+            Eye => {
+                // An eye: two arcs and a pupil.
+                self.line(&[(1.5, 8.0), (4.0, 4.5), (8.0, 3.5), (12.0, 4.5), (14.5, 8.0)], false);
+                self.line(&[(1.5, 8.0), (4.0, 11.5), (8.0, 12.5), (12.0, 11.5), (14.5, 8.0)], false);
+                self.dot((8.0, 8.0), 2.2, true);
+            }
+            MaskSwap => {
+                // A filled block and an outline with an arrow from one to the other.
+                self.fill_rect(1.5, 5.5, 5.5, 10.5, true);
+                self.rect(10.5, 5.5, 14.5, 10.5, false);
+                self.arrow((6.5, 8.0), (9.5, 8.0), true);
+            }
+            MaskOff => {
+                // The block with a line through it: masking is off.
+                self.fill_rect(3.0, 4.0, 13.0, 12.0, true);
+                self.line(&[(1.5, 13.5), (14.5, 2.5)], false);
+            }
             Group => {
                 self.rect(1.5, 1.5, 14.5, 14.5, true);
                 self.fill_rect(4.0, 4.0, 8.0, 8.0, false);
@@ -1311,24 +1437,27 @@ mod tests {
     fn every_button_with_a_command_sends_the_command_of_the_menu_entry_it_is_named_after() {
         for (bar, button) in buttons() {
             let Some(cmd) = &button.cmd else { continue };
-            if is_tool(cmd) || is_order(cmd) {
+            if is_tool(cmd) || is_order(cmd) || is_bar_only(cmd) {
                 assert!(button.menu.is_empty(), "{}: tools have no menu entry", button.tip);
                 continue;
             }
             // Origin's Add New Columns button adds one column where the menu entry asks how many (T305).
             let wanted = if *cmd == Cmd::AddOneColumn { &Cmd::AddColumns } else { cmd };
             let mut found = false;
+            // The column bar's buttons are named after the menu bar's Set As and Mask entries and the
+            // column's right-click menu (Move Columns, Swap Columns, Add or Update Sparklines).
+            let mut check = |item: &menus::Item| {
+                let name = menus::plain(&item.label);
+                if name.trim_end_matches("...") == button.menu && item.cmd.as_ref() == Some(wanted) {
+                    found = true;
+                }
+            };
             for kind in [WindowKind::None, WindowKind::Workbook, WindowKind::Graph] {
                 for m in menus::bar(kind) {
-                    walk(&m.entries, &mut |item| {
-                        let name = menus::plain(&item.label);
-                        let name = name.trim_end_matches("...");
-                        if name == button.menu && item.cmd.as_ref() == Some(wanted) {
-                            found = true;
-                        }
-                    });
+                    walk(&m.entries, &mut check);
                 }
             }
+            walk(&menus::column_header_menu(), &mut check);
             assert!(found, "{} > {}: no menu entry {:?} with the command {cmd:?}", bar.name(), button.tip, button.menu);
         }
     }
@@ -1340,6 +1469,7 @@ mod tests {
             match &button.cmd {
                 Some(cmd) if is_tool(cmd) => assert_eq!(bar, Bar::Tools, "{}", button.tip),
                 Some(cmd) if is_order(cmd) => assert_eq!(bar, Bar::ObjectEdit, "{}", button.tip),
+                Some(cmd) if is_bar_only(cmd) => assert!(button.menu.is_empty(), "{}", button.tip),
                 Some(_) => assert!(!button.menu.is_empty(), "{}: {} has no menu name", bar.name(), button.tip),
                 None => {}
             }
@@ -1374,6 +1504,31 @@ mod tests {
         );
         assert_eq!(&tips(Bar::Edit)[..3], ["Cut", "Copy", "Paste"]);
         assert_eq!(&tips(Bar::Standard)[..2], ["New Project", "New Workbook"]);
+        assert!(!tips(Bar::Standard).contains(&"Set as X"), "the Set as buttons moved to the Column bar");
+        assert_eq!(
+            tips(Bar::Column),
+            [
+                "Set as X",
+                "Set as Y",
+                "Set as Z",
+                "Set as Y Error Bars",
+                "Set as Labels",
+                "Set as Disregard",
+                "Set as Grouping",
+                "Set as Subject",
+                "Move to First",
+                "Move Left",
+                "Move Right",
+                "Move to Last",
+                "Swap Columns",
+                "Add Sparkline",
+            ]
+        );
+        assert_eq!(
+            tips(Bar::Mask),
+            ["Mask Range", "Unmask Range", "Change Mask Color", "Hide Masked Points", "Swap Mask", "Disable Masking"]
+        );
+        assert_eq!(Bar::ALL.len(), 9, "the Column and Mask bars join the seven");
     }
 
     #[test]

@@ -395,9 +395,15 @@ pub fn anderson_darling(data: &[f64]) -> Option<TestResult> {
     let z: Vec<f64> = x.iter().map(|v| (v - mean) / sd).collect();
     let s: f64 = (0..n).map(|i| (2.0 * i as f64 + 1.0) * (ln_cdf(z[i]) + ln_cdf(-z[n - 1 - i]))).sum();
     let a2 = -nf - s / nf;
-    let a = a2 * (1.0 + 0.75 / nf + 2.25 / (nf * nf));
-    let p = ad_normal_p(a);
-    Some(TestResult { statistic: a2, p: p.clamp(0.0, 1.0) })
+    Some(TestResult { statistic: a2, p: anderson_darling_p(a2, n) })
+}
+
+/// The p-value of an Anderson-Darling statistic `a2` (the unadjusted A squared) for `n` numbers: the statistic is
+/// adjusted for the sample size (`A2 (1 + 0.75/n + 2.25/n^2)`) and its p-value taken from the formulas of
+/// D'Agostino and Stephens. Also used to check a published row (see `graph_summary::moment_limits`).
+pub fn anderson_darling_p(a2: f64, n: usize) -> f64 {
+    let nf = n as f64;
+    ad_normal_p(a2 * (1.0 + 0.75 / nf + 2.25 / (nf * nf))).clamp(0.0, 1.0)
 }
 
 // ----- D'Agostino ------------------------------------------------------------------------------------

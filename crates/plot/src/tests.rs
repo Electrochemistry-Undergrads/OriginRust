@@ -5164,3 +5164,404 @@ fn a_missing_value_does_not_shift_the_segment_groups() {
     // group 1: lone (1,1), then (3,100) alone after the gap: two moves, no line; group 2: one move, two lines
     assert_eq!((path.matches('M').count(), path.matches('L').count()), (3, 2), "{path}");
 }
+
+// ----- pie geometry (T837): start, direction, view angle, thickness, exploded slices ----------
+
+/// A pie of the probe's values with `style` on its plot.
+fn pie_with(template: Template, style: argos_core::graph::PieStyle) -> (Project, WindowId) {
+    let (mut p, g) = pie_variant(template);
+    p.graph_mut(g).unwrap().layers[0].plots[0].pie = style;
+    (p, g)
+}
+
+/// The angles of the wedges in azimuth degrees (0 at 3 o'clock, clockwise on the page), not reduced.
+fn azimuths(ws: &[crate::pie::Wedge]) -> Vec<(f64, f64, f64)> {
+    ws.iter().map(|w| (w.start.to_degrees() - 90.0, w.end.to_degrees() - 90.0, w.mid.to_degrees() - 90.0)).collect()
+}
+
+#[test]
+fn pie_wedges_case_a_clockwise_from_270_with_slice_2_exploded() {
+    // Reference numbers from mpmath (T837 brief, case A): values 3,5,2,7,4, azimuth 270, view 90, R 100,
+    // displacement 25 (so the move is 25 in the plane of the disk).
+    let w = crate::pie::wedges(
+        &[3.0, 5.0, 2.0, 7.0, 4.0],
+        (270.0f64 + 90.0).to_radians(),
+        false,
+        &[false, true, false, false, false],
+        25.0,
+        1.0,
+    );
+    let a = azimuths(&w);
+    let edges = [270.0, 321.4285714286, 407.1428571429, 441.4285714286, 561.4285714286, 630.0];
+    for i in 0..5 {
+        assert!((a[i].0 - edges[i]).abs() < 1e-6 && (a[i].1 - edges[i + 1]).abs() < 1e-6, "{i}: {a:?}");
+    }
+    assert!((w[1].offset.0 - 24.93009493).abs() < 1e-6, "{:?}", w[1].offset);
+    assert!((w[1].offset.1 - 1.868252343).abs() < 1e-6, "{:?}", w[1].offset);
+    assert_eq!(w[0].offset, (0.0, 0.0));
+    assert_eq!(w[2].offset, (0.0, 0.0));
+    assert!(w[1].exploded && !w[0].exploded);
+}
+
+#[test]
+fn pie_wedges_case_b_counter_clockwise_from_75_with_slice_1_exploded() {
+    // Case B of the brief: values 45.4,35.7,9.3,0.4,8.9,0.3; azimuth 75, counter-clockwise, view 90, explode row 1.
+    let values = [45.4, 35.7, 9.3, 0.4, 8.9, 0.3];
+    let mut ex = [false; 6];
+    ex[0] = true;
+    let w = crate::pie::wedges(&values, (75.0f64 + 90.0).to_radians(), true, &ex, 25.0, 1.0);
+    let a = azimuths(&w);
+    let close = |x: f64, y: f64| (x - y).abs() < 1e-6;
+    assert!(close(a[0].0, 75.0) && close(a[0].1, -88.44) && close(a[0].2, -6.72), "{a:?}");
+    assert!(close(a[1].1, -216.96), "{a:?}");
+    assert!(close(a[5].0, -283.92) && close(a[5].1, -285.0), "{a:?}");
+    assert!((w[0].offset.0 - 24.82824658).abs() < 1e-6, "{:?}", w[0].offset);
+    assert!((w[0].offset.1 + 2.925435299).abs() < 1e-6, "{:?}", w[0].offset);
+    assert!(w[0].start > w[0].end, "the sweep runs down when counter-clockwise");
+}
+
+#[test]
+fn pie_wedges_case_c_view_33_with_slices_2_and_4_exploded_by_20() {
+    // Case C: values 3,5,2,7,4; azimuth 32.4, clockwise, view 33 (ratio sin 33 = 0.544639035), explode rows 2 and 4,
+    // displacement 20.
+    let ratio = 33.0f64.to_radians().sin();
+    assert!((ratio - 0.544639035).abs() < 1e-9);
+    let ex = [false, true, false, true, false];
+    let w = crate::pie::wedges(&[3.0, 5.0, 2.0, 7.0, 4.0], (32.4f64 + 90.0).to_radians(), false, &ex, 20.0, ratio);
+    let a = azimuths(&w);
+    let edges = [32.4, 83.82857143, 169.5428571, 203.8285714, 323.8285714, 392.4];
+    assert!((a[0].0 - edges[0]).abs() < 1e-6 && (a[4].1 - edges[5]).abs() < 1e-6, "{a:?}");
+    for i in 0..4 {
+        assert!((a[i].1 - edges[i + 1]).abs() < 1e-6, "{i}: {a:?}");
+    }
+    assert!(
+        (w[1].offset.0 + 11.94850439).abs() < 1e-6 && (w[1].offset.1 - 8.735189098).abs() < 1e-6,
+        "{:?}",
+        w[1].offset
+    );
+    assert!(
+        (w[3].offset.0 + 2.15007187).abs() < 1e-6 && (w[3].offset.1 + 10.82965372).abs() < 1e-6,
+        "{:?}",
+        w[3].offset
+    );
+}
+
+#[test]
+fn pie_projection_gives_the_ellipse_and_band_of_the_help_numbers() {
+    use argos_core::graph::PieStyle;
+    // View 33 and thickness 33 on a radius of 100: the band is 0.33 cos 33 of the radius (the measured 3D pie's 0.278).
+    let s = PieStyle { view_angle_deg: Some(33.0), thickness_pct: Some(33.0), ..PieStyle::default() };
+    let (ratio, band) = crate::pie::projection(false, &s, 100.0);
+    assert!((ratio - 0.544639035).abs() < 1e-9, "{ratio}");
+    assert!((band - 27.67612874).abs() < 1e-6, "{band}");
+    let s = PieStyle { view_angle_deg: Some(60.0), thickness_pct: Some(20.0), ..PieStyle::default() };
+    let (ratio, band) = crate::pie::projection(false, &s, 100.0);
+    assert!((ratio - 0.8660254038).abs() < 1e-9 && (band - 10.0).abs() < 1e-9, "{ratio} {band}");
+    // View 90 is flat: no band whatever the thickness.
+    let s = PieStyle { view_angle_deg: Some(90.0), thickness_pct: Some(50.0), ..PieStyle::default() };
+    assert_eq!(crate::pie::projection(true, &s, 100.0), (1.0, 0.0));
+}
+
+#[test]
+fn pie_start_270_on_the_bw_pie_is_the_default_picture() {
+    use argos_core::graph::PieStyle;
+    let (p, g) = pie_variant(Template::PieBw);
+    let plain = svg_of(&p, g);
+    let (p, g) = pie_with(Template::PieBw, PieStyle { start_azimuth_deg: Some(270.0), ..PieStyle::default() });
+    assert_eq!(svg_of(&p, g), plain);
+}
+
+#[test]
+fn pie_view_60_with_slice_2_exploded_draws_two_cut_faces() {
+    use argos_core::graph::PieStyle;
+    // Case A at view 60: the faces are the last edge of slice 1 (azimuth 321.4) and the last edge of slice 2
+    // (407.1); a cut face is one polygon: one move, three lines, no arc.
+    let style = PieStyle { view_angle_deg: Some(60.0), explode: vec![1], ..PieStyle::default() };
+    let (p, g) = pie_with(Template::PieBw, style);
+    let svg = svg_of(&p, g);
+    let d = doc(&svg);
+    let plots = with_class(&d, "plots");
+    let ds: Vec<&str> = paths_in(plots[0]).iter().filter_map(|n| n.attribute("d")).collect();
+    let faces =
+        ds.iter().filter(|d| d.matches('M').count() == 1 && d.matches('L').count() == 3 && !d.contains('A')).count();
+    assert_eq!(faces, 2);
+}
+
+/// The x and y of the text `t` in the picture.
+fn text_xy(svg: &str, t: &str) -> (f64, f64) {
+    let d = doc(svg);
+    let n = d.descendants().find(|n| n.has_tag_name("text") && n.text() == Some(t)).unwrap_or_else(|| panic!("{t}"));
+    (n.attribute("x").unwrap().parse().unwrap(), n.attribute("y").unwrap().parse().unwrap())
+}
+
+/// The numbers of path data in order (the commands are skipped).
+fn path_numbers(d: &str) -> Vec<f64> {
+    d.split(|c: char| c.is_ascii_alphabetic() || c == ' ')
+        .filter(|t| !t.is_empty())
+        .map(|t| t.parse().unwrap())
+        .collect()
+}
+
+/// The path data of the plot layer, in draw order.
+fn plot_paths(svg: &str) -> Vec<String> {
+    let d = doc(svg);
+    paths_in(with_class(&d, "plots")[0]).iter().filter_map(|n| n.attribute("d")).map(String::from).collect()
+}
+
+#[test]
+fn pie_view_60_on_the_bw_pie_is_an_ellipse_with_a_band() {
+    use argos_core::graph::PieStyle;
+    // View 60 and thickness 20: the ellipse is sin 60 = 0.8660 as high as wide, the band 0.2 cos 60 = 0.1 of the radius.
+    let style = PieStyle { view_angle_deg: Some(60.0), thickness_pct: Some(20.0), ..PieStyle::default() };
+    let (p, g) = pie_with(Template::PieBw, style);
+    let svg = svg_of(&p, g);
+    // A rim part of the band: move, arc to its lower corner, one line down the band, arc back, close.
+    let ds = plot_paths(&svg);
+    let rim = ds.iter().find(|d| d.matches('A').count() == 2 && d.matches('L').count() == 1).expect("a band");
+    let (before, after) = rim.split_once('L').unwrap();
+    let pre = path_numbers(before); // px py rx ry 0 0 1 qx qy
+    let post = path_numbers(after); // qx2 qy2 ...
+    let (rx, ry) = (pre[2], pre[3]);
+    assert!((ry / rx - 0.8660).abs() < 2e-3, "{rx} {ry}");
+    let band = (post[1] - pre[8]) / rx;
+    assert!((band - 0.1).abs() < 1e-3, "band {band} of the radius");
+}
+
+#[test]
+fn an_exploded_slices_label_moves_with_its_slice() {
+    use argos_core::graph::PieStyle;
+    // Case A in 3D: slice 2 (5 of 21, 23.81 %) moves by its offset, and its label with it; slice 1 stays.
+    let (p, g) = pie_variant(Template::Pie3D);
+    let plain = svg_of(&p, g);
+    let (p, g) = pie_with(Template::Pie3D, PieStyle { explode: vec![1], ..PieStyle::default() });
+    let moved = svg_of(&p, g);
+    let (x0, y0) = text_xy(&plain, "23.81%");
+    let (x1, y1) = text_xy(&moved, "23.81%");
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    // The offset direction: (sin m, -slant cos m) for the slice's middle m (clockwise from 12 o'clock, radians).
+    let w = crate::pie::wedges(&[3.0, 5.0, 2.0, 7.0, 4.0], 122.4f64.to_radians(), false, &[false; 5], 0.0, 1.0);
+    let m = w[1].mid;
+    let (ex, ey) = (m.sin(), -crate::pie::SLANT * m.cos());
+    let norm = (ex * ex + ey * ey).sqrt();
+    assert!(((dx * dx + dy * dy).sqrt()) > 1.0, "the label moved by {dx} {dy}");
+    assert!((dx / (dx * dx + dy * dy).sqrt() - ex / norm).abs() < 1e-3, "{dx} {dy} against {ex} {ey}");
+    assert!((dy / (dx * dx + dy * dy).sqrt() - ey / norm).abs() < 1e-3, "{dx} {dy} against {ex} {ey}");
+    assert_eq!(text_xy(&plain, "14.29%"), text_xy(&moved, "14.29%"), "slice 1 stays");
+}
+
+#[test]
+fn counter_clockwise_runs_the_first_slice_to_the_left_of_twelve() {
+    use argos_core::graph::PieStyle;
+    // 3 of 21 (14.29 %) from 12 o'clock to the left: its share prints on the left side of the pie.
+    let (p, g) = pie_with(Template::PieBw, PieStyle { counter_clockwise: true, ..PieStyle::default() });
+    let ccw = svg_of(&p, g);
+    let (q, h) = pie_variant(Template::PieBw);
+    let cw = svg_of(&q, h);
+    let (x_ccw, _) = text_xy(&ccw, "14.29%");
+    let (x_cw, _) = text_xy(&cw, "14.29%");
+    assert!(x_ccw < x_cw - 20.0, "counter-clockwise {x_ccw} against clockwise {x_cw}");
+    let d = doc(&ccw);
+    let node = d.descendants().find(|n| n.has_tag_name("text") && n.text() == Some("14.29%")).unwrap();
+    assert_eq!(node.attribute("text-anchor"), Some("end"), "the label is on the left");
+}
+
+#[test]
+fn the_azimuth_stays_clockwise_with_counter_clockwise_slices() {
+    // Starting Azimuth 0 (3 o'clock) with counter-clockwise slices: the first slice lies above 3 o'clock, not below.
+    let w = crate::pie::wedges(&[3.0, 5.0, 2.0, 7.0, 4.0], 90.0f64.to_radians(), true, &[false; 5], 0.0, 1.0);
+    let m = w[0].mid;
+    // The page point of the middle (y down): x = sin(angle), y = -cos(angle) with the angle from 12 o'clock.
+    assert!(m.sin() > 0.0, "x right of the centre");
+    assert!(-m.cos() < 0.0, "y above the centre (smaller page y)");
+}
+
+#[test]
+fn exploded_side_faces_are_drawn_back_to_front() {
+    use crate::pie::{Body, SLANT, side_keyed, wedges};
+    use crate::scene::Stroke;
+    // Values 3,5,2,7,4 from 12 o'clock with slices 1, 3 and 5 exploded: in slice order the keys are 49.6, 89.2, 69.2
+    // (not sorted), so the faces must come out sorted by the height of their lower edge.
+    let w = wedges(&[3.0, 5.0, 2.0, 7.0, 4.0], 0.0, false, &[true, false, true, false, true], 25.0, SLANT);
+    let body = Body { cx: 0.0, cy: 0.0, rx: 100.0, ry: SLANT * 100.0, t: 27.8 };
+    let black = vec![Color::BLACK; 5];
+    let keyed = side_keyed(&body, &w, &black, &Stroke::solid(Color::BLACK, 0.5));
+    assert!(keyed.len() > 3, "{}", keyed.len());
+    let keys: Vec<f64> = keyed.iter().map(|k| k.0).collect();
+    assert!(keys.windows(2).all(|p| p[0] <= p[1]), "{keys:?}");
+}
+
+#[test]
+fn a_share_never_lies_over_a_slice_pulled_out_beside_it() {
+    use argos_core::graph::PieStyle;
+    // Slices 2 to 5 are 1 % each, at 82.8 to 97.2 degrees from 12 o'clock, so their shares are pushed apart. Slices 4
+    // and 5 are pulled out by 25 %: they reach 1.25 radii to the right, the ellipse of the labels only 1.12.
+    for explode in [vec![3, 4], vec![1, 2, 3, 4]] {
+        let x: Vec<f64> = (1..=6).map(f64::from).collect();
+        let (mut p, g) = project(Template::PieBw, x, vec![vec![23.0, 1.0, 1.0, 1.0, 1.0, 73.0]]);
+        p.graph_mut(g).unwrap().layers[0].plots[0].pie =
+            PieStyle { explode: explode.clone(), displacement_pct: 25.0, ..PieStyle::default() };
+        let svg = svg_of(&p, g);
+        let d = doc(&svg);
+        // the first slice is whole: its path starts at the centre and holds the radius
+        let first = plot_paths(&svg).into_iter().find(|d| d.contains('A')).unwrap();
+        let (cx, cy, r) = {
+            let n = path_numbers(&first);
+            (n[0], n[1], path_numbers(&first[first.find('A').unwrap()..])[0])
+        };
+        let shares: Vec<(f64, f64, f64)> = d
+            .descendants()
+            .filter(|n| n.has_tag_name("text") && n.text() == Some("1%"))
+            .map(|n| {
+                let get = |k: &str| n.attribute(k).unwrap().parse::<f64>().unwrap();
+                (get("x"), get("y") - 0.35 * get("font-size"), get("font-size"))
+            })
+            .collect();
+        assert_eq!(shares.len(), 4);
+        for (x, y, size) in shares {
+            for &i in &explode {
+                // the rim of slice i on the page, from its two ends and its middle
+                let lo = (82.8 + 3.6 * (i as f64 - 1.0)).to_radians();
+                let (a, b, m) = (lo, lo + 3.6f64.to_radians(), lo + 1.8f64.to_radians());
+                let top = cy - 0.25 * r * m.cos() - r * a.cos();
+                let bottom = cy - 0.25 * r * m.cos() - r * b.cos();
+                let rim = cx + 0.25 * r * m.sin() + r * m.sin();
+                if y + 0.5 * size > top && y - 0.5 * size < bottom {
+                    assert!(x > rim, "the share at {x}, {y} starts inside slice {} (rim {rim})", i + 1);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_share_does_not_lie_over_the_straight_edge_of_a_slice_pulled_out() {
+    use argos_core::graph::PieStyle;
+    // Slice 6 (0.5 %) is pulled out by 60 %: only its straight edges pass the height of the share of slice 7.
+    let values = vec![8.8, 9.6, 2.6, 10.5, 9.1, 0.5, 1.3];
+    let x: Vec<f64> = (1..=7).map(f64::from).collect();
+    let (mut p, g) = project(Template::PieBw, x, vec![values.clone()]);
+    p.graph_mut(g).unwrap().layers[0].plots[0].pie =
+        PieStyle { start_azimuth_deg: Some(53.0), explode: vec![4, 5], displacement_pct: 60.0, ..PieStyle::default() };
+    let svg = svg_of(&p, g);
+    let d = doc(&svg);
+    let first = plot_paths(&svg).into_iter().find(|d| d.contains('A')).unwrap();
+    let n = path_numbers(&first);
+    let (cx, cy) = (n[0], n[1]);
+    let r = path_numbers(&first[first.find('A').unwrap()..])[0];
+    let total: f64 = values.iter().sum();
+    let label =
+        d.descendants().find(|n| n.has_tag_name("text") && n.text() == Some("3.07%")).expect("the share of slice 7");
+    let get = |k: &str| label.attribute(k).unwrap().parse::<f64>().unwrap();
+    let y = get("y") - 0.35 * get("font-size");
+    // slice 6 on the page: its apex moved along its middle, and both edges, crossed at the height of the share
+    let from = (143.0 + values[..5].iter().sum::<f64>() / total * 360.0).to_radians();
+    let to = from + (values[5] / total * 360.0).to_radians();
+    let mid = 0.5 * (from + to);
+    let apex = (cx + 0.6 * r * mid.sin(), cy - 0.6 * r * mid.cos());
+    let mut crossed = 0;
+    for edge in [from, to] {
+        let along = (y - apex.1) / (-r * edge.cos());
+        if (0.0..=1.0).contains(&along) {
+            crossed += 1;
+            let edge_x = apex.0 + along * r * edge.sin();
+            assert!(edge_x > cx && get("x") > edge_x, "the share at {} starts left of the edge at {edge_x}", get("x"));
+        }
+    }
+    assert!(crossed > 0, "the slice passes the height of the share");
+}
+
+#[test]
+fn a_counter_clockwise_pie_draws_the_two_cut_faces_of_its_exploded_slice() {
+    use argos_core::graph::PieStyle;
+    // Case A run counter-clockwise from 270 at view 60, slice 2 exploded: its lower edge (128.6 degrees) and the
+    // edge of slice 1 that meets it (218.6 degrees) face the viewer, so two faces are drawn.
+    let style =
+        PieStyle { view_angle_deg: Some(60.0), explode: vec![1], counter_clockwise: true, ..PieStyle::default() };
+    let (p, g) = pie_with(Template::PieBw, style);
+    let ds = plot_paths(&svg_of(&p, g));
+    let faces =
+        ds.iter().filter(|d| d.matches('M').count() == 1 && d.matches('L').count() == 3 && !d.contains('A')).count();
+    assert_eq!(faces, 2);
+}
+
+#[test]
+fn the_flat_pie_takes_the_view_thickness_and_explode_settings() {
+    use argos_core::graph::PieStyle;
+    let style =
+        PieStyle { view_angle_deg: Some(60.0), thickness_pct: Some(20.0), explode: vec![1], ..PieStyle::default() };
+    let (p, g) = pie_with(Template::Pie, style);
+    let svg = svg_of(&p, g);
+    let ds = plot_paths(&svg);
+    let arc = ds.iter().find(|d| d.contains('A')).unwrap();
+    let nums = path_numbers(&arc[arc.find('A').unwrap()..]);
+    assert!((nums[1] / nums[0] - 0.8660).abs() < 2e-3, "{nums:?}");
+    assert!(ds.iter().any(|d| d.matches('A').count() == 2 && d.matches('L').count() == 1), "a band");
+    let faces =
+        ds.iter().filter(|d| d.matches('M').count() == 1 && d.matches('L').count() == 3 && !d.contains('A')).count();
+    assert_eq!(faces, 2, "the cut faces of slice 2");
+    for s in ["14.29%", "23.81%", "9.52%", "33.33%", "19.05%"] {
+        assert!(texts(&doc(&svg)).iter().any(|t| t == s), "{s}");
+    }
+}
+
+#[test]
+fn a_masked_row_and_a_range_leave_their_slices_out_of_the_pie() {
+    use argos_core::data_range::DataRange;
+    // Values 3,5,2,7 in rows 1 to 4. Row 2 (5) is masked and Hide Masked Points is on: 25 / 16.67 / 58.33 %.
+    let (mut p, g) = project(Template::Pie, vec![1.0, 2.0, 3.0, 4.0], vec![vec![3.0, 5.0, 2.0, 7.0]]);
+    let plot = p.graph(g).unwrap().layers[0].plots[0].clone();
+    p.column_mut(plot.y).unwrap().mask.insert(1);
+    p.hide_masked = true;
+    assert_eq!(p.pie_rows(&plot), vec![0, 2, 3]);
+    let t = texts(&doc(&svg_of(&p, g)));
+    for s in ["25%", "16.67%", "58.33%"] {
+        assert!(t.iter().any(|x| x == s), "{s} in {t:?}");
+    }
+    // Hide Masked Points off: the masked row is a slice again.
+    p.hide_masked = false;
+    assert_eq!(p.pie_rows(&plot), vec![0, 1, 2, 3]);
+    // Set As Begin at row 2 with the same mask: rows 3 and 4 (2 and 7) are left: 22.22 / 77.78 %.
+    p.hide_masked = true;
+    p.column_mut(plot.y).unwrap().data_range = Some(DataRange { begin: 1, end: None });
+    assert_eq!(p.pie_rows(&plot), vec![2, 3]);
+    let t = texts(&doc(&svg_of(&p, g)));
+    for s in ["22.22%", "77.78%"] {
+        assert!(t.iter().any(|x| x == s), "{s} in {t:?}");
+    }
+}
+
+#[test]
+fn a_row_filter_takes_its_rows_out_of_the_pie() {
+    // Filter col(B) > 2 (the values 3, 5, 7 of rows 1, 2, 4): 20 / 33.33 / 46.67 %.
+    let (mut p, g) = project(Template::Pie, vec![1.0, 2.0, 3.0, 4.0], vec![vec![3.0, 5.0, 2.0, 7.0]]);
+    let plot = p.graph(g).unwrap().layers[0].plots[0].clone();
+    let book = p.workbooks().next().unwrap().id;
+    assert_eq!(p.set_row_filter(book, 0, "col(B)>2").unwrap(), 3);
+    assert_eq!(p.pie_rows(&plot), vec![0, 1, 3]);
+    let t = texts(&doc(&svg_of(&p, g)));
+    for s in ["20%", "33.33%", "46.67%"] {
+        assert!(t.iter().any(|x| x == s), "{s} in {t:?}");
+    }
+}
+
+#[test]
+fn a_masked_slice_of_the_3d_pie_is_not_drawn_when_hidden() {
+    // The rows the drawing uses and the rows pie_rows gives agree: a masked row leaves no band behind either.
+    let (mut p, g) = project(Template::Pie3D, vec![1.0, 2.0, 3.0], vec![vec![3.0, 5.0, 2.0]]);
+    let plot = p.graph(g).unwrap().layers[0].plots[0].clone();
+    p.column_mut(plot.y).unwrap().mask.insert(1);
+    p.hide_masked = true;
+    let t = texts(&doc(&svg_of(&p, g)));
+    assert!(t.iter().any(|x| x == "60%") && t.iter().any(|x| x == "40%"), "{t:?}");
+    assert!(!t.iter().any(|x| x.starts_with("50") || x == "100%"), "{t:?}");
+}
+
+#[test]
+fn typing_the_shown_3d_thickness_keeps_the_band() {
+    use argos_core::graph::PieStyle;
+    // The box shows 33.2 for the 3D pie with no view angle; typing it must not change the band (0.278 of the radius).
+    let untouched = crate::pie::projection(true, &PieStyle::default(), 100.0).1;
+    let typed = PieStyle { thickness_pct: Some(crate::pie::PIE_THICKNESS_3D_SHOWN), ..PieStyle::default() };
+    let typed = crate::pie::projection(true, &typed, 100.0).1;
+    assert!((untouched - typed).abs() / 100.0 < 1e-3, "{untouched} against {typed}");
+}

@@ -150,12 +150,13 @@ pub enum Job {
         level: f64,
         arrangement: analysis::GraphArrangement,
     },
-    /// Statistics on Columns with weight columns, which are looked up once the project is loaded; `instrumental` when
-    /// they hold errors.
+    /// Statistics on Columns with weight or group columns, which are looked up once the project is loaded;
+    /// `instrumental` when the weight columns hold errors.
     Statistics {
         spec: analysis::StatisticsSpec,
         weights: Vec<String>,
         instrumental: bool,
+        groups: Vec<String>,
     },
     /// Discriminant analysis; the test columns are looked up once the project is loaded.
     Discriminant {
@@ -185,12 +186,15 @@ pub enum Job {
 }
 
 impl Job {
-    /// Statistics on Columns with the weights `method` names.
+    /// Statistics on Columns with the weights `method` names and the group columns `groups`. Without weight or group
+    /// columns the job is the plain tool, with the statistical weighting of `method` if it asks for it.
     pub fn statistics(
         mut spec: analysis::StatisticsSpec,
         weights: Vec<String>,
         method: WeightMethodArg,
+        groups: Vec<String>,
     ) -> Result<Job> {
+        let instrumental = method == WeightMethodArg::Instrumental;
         match (method, weights.is_empty()) {
             (WeightMethodArg::Statistical, true) => spec.weights = analysis::StatWeights::Statistical,
             (WeightMethodArg::Statistical, false) => {
@@ -198,12 +202,12 @@ impl Job {
             }
             (WeightMethodArg::Instrumental, true) => bail!("instrumental weighting needs the columns with the errors"),
             (WeightMethodArg::Direct, true) => {}
-            (_, false) => {
-                let instrumental = method == WeightMethodArg::Instrumental;
-                return Ok(Job::Statistics { spec, weights, instrumental });
-            }
+            (_, false) => return Ok(Job::Statistics { spec, weights, instrumental, groups }),
         }
-        Ok(Job::Tool(Tool::Statistics(spec)))
+        if groups.is_empty() {
+            return Ok(Job::Tool(Tool::Statistics(spec)));
+        }
+        Ok(Job::Statistics { spec, weights, instrumental: false, groups })
     }
 }
 
@@ -425,7 +429,7 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         }
         Job::ContinuousWavelet { scales, wavelet, param } => {
             let scales = named_columns(project, book, sheet, std::slice::from_ref(&scales))?[0];
-            Tool::ContinuousWavelet(analysis::CwtSpec { scales, wavelet, param })
+            Tool::ContinuousWavelet(analysis::CwtSpec { scales, wavelet, param, outputs: Default::default() })
         }
         Job::Fft { imaginary, mut spec } => {
             spec.imaginary = Some(named_columns(project, book, sheet, std::slice::from_ref(&imaginary))?[0]);
@@ -469,13 +473,19 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             let groups = if groups.is_empty() { Vec::new() } else { named_columns(project, book, sheet, &groups)? };
             Tool::GraphSummary(analysis::GraphSummarySpec { groups, level, arrangement })
         }
-        Job::Statistics { mut spec, weights, instrumental } => {
-            let columns = named_columns(project, book, sheet, &weights)?;
-            spec.weights = if instrumental {
-                analysis::StatWeights::Instrumental(columns)
-            } else {
-                analysis::StatWeights::Direct(columns)
-            };
+        Job::Statistics { mut spec, weights, instrumental, groups } => {
+            // Without weight columns the weighting of the spec (statistical, or none) stays.
+            if !weights.is_empty() {
+                let columns = named_columns(project, book, sheet, &weights)?;
+                spec.weights = if instrumental {
+                    analysis::StatWeights::Instrumental(columns)
+                } else {
+                    analysis::StatWeights::Direct(columns)
+                };
+            }
+            if !groups.is_empty() {
+                spec.groups = named_columns(project, book, sheet, &groups)?;
+            }
             Tool::Statistics(spec)
         }
         Job::Discriminant { mut spec, test } => {

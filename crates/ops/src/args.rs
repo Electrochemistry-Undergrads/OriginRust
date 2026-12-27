@@ -299,6 +299,10 @@ pub struct FitArgs {
     /// Parameters shared between the columns of a --global fit.
     #[arg(long, value_delimiter = ',', value_name = "PARAMS", requires = "global")]
     pub share: Vec<String>,
+    /// Join all the --y columns into one data set and fit it once (Origin's "Concatenate Fit"): one set of
+    /// parameters and one curve. Not with --global, --regress, --compare, --rank or --z.
+    #[arg(long, conflicts_with = "global")]
+    pub concatenate: bool,
     /// Confidence level of the parameter limits.
     #[arg(long, default_value_t = 0.95)]
     pub confidence: f64,
@@ -1230,6 +1234,25 @@ pub struct StyleArgs {
     /// Sunburst plots: the order of the wedges of a ring: worksheet (default, first appearance) or size (largest first).
     #[arg(long, value_name = "ORDER")]
     pub sunburst_order: Option<String>,
+    /// Pie plots (-t pie, pie-3d, pie-bw): where the first slice starts, in degrees clockwise from 3 o'clock on the page
+    /// (default 270 = 12 o'clock for the flat pies, 32.4 for the 3D colour pie).
+    #[arg(long, value_name = "DEGREES", allow_hyphen_values = true)]
+    pub pie_start: Option<f64>,
+    /// Pie plots: the slices run counter-clockwise from the start.
+    #[arg(long)]
+    pub pie_ccw: bool,
+    /// Pie plots: the view angle in degrees, 10 to 90 (90 = flat; default 90 for the flat pies, the 3D pie's own slant).
+    #[arg(long, value_name = "DEGREES")]
+    pub pie_view: Option<f64>,
+    /// Pie plots: the thickness of the side band in % of the radius, 0 to 100 (default 33 for the flat pies).
+    #[arg(long, value_name = "PCT")]
+    pub pie_thickness: Option<f64>,
+    /// Pie plots: the exploded slices, comma-separated worksheet rows, 1-based (e.g. 2,4).
+    #[arg(long, value_name = "ROWS", value_delimiter = ',')]
+    pub pie_explode: Vec<usize>,
+    /// Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub pie_displacement: Option<f64>,
     /// Add a free text label to the first layer: "TEXT@X,Y", where X and Y are fractions of the
     /// layer frame (0,0 is its top left corner, 1,1 its bottom right; the label's text starts
     /// there). The text may use Origin's escapes, for example --label "\b(Zn-LMO)@0.85,0.1".
@@ -1697,6 +1720,37 @@ pub enum WeightMethodArg {
     Instrumental,
     /// The weight is 1/value, without a weight column.
     Statistical,
+}
+
+/// The interpolation rule of the quantiles, by Origin's names (T839).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum QuantileMethodArg {
+    /// Empirical distribution with averaging: Origin's default.
+    Averaging,
+    /// Nearest neighbor.
+    Nearest,
+    /// Empirical distribution.
+    Empirical,
+    /// Weighted average, right: the position (n + 1) p.
+    Right,
+    /// Weighted average, left: the position n p.
+    Left,
+    /// Tukey hinges: the quartiles; other percentiles use averaging.
+    Tukey,
+}
+
+impl QuantileMethodArg {
+    pub fn of(self) -> argos_core::analysis::QuantileMethod {
+        use argos_core::analysis::QuantileMethod as Q;
+        match self {
+            Self::Averaging => Q::Averaging,
+            Self::Nearest => Q::NearestNeighbor,
+            Self::Empirical => Q::Empirical,
+            Self::Right => Q::WeightedRight,
+            Self::Left => Q::WeightedLeft,
+            Self::Tukey => Q::Tukey,
+        }
+    }
 }
 
 /// The divisor of the variance of weighted or unweighted data, by Origin's names.
@@ -2731,6 +2785,10 @@ pub enum AnalyzeTool {
     /// One level of the discrete wavelet transform of each column (Origin's Signal Processing >
     /// Wavelet > Decompose, `dwt`): approximation and detail coefficients in a new sheet.
     WaveletDecompose(tool::WaveletDecompose),
+    /// Several levels of the discrete wavelet transform (Origin's Wavelet > Multi-Scale DWT, `mdwt`): the approximation
+    /// of the last level and the details, coarsest first, in a new sheet.
+    #[command(name = "wavelet-mdwt")]
+    WaveletMultiScale(tool::WaveletMultiScale),
     /// Rebuild a signal from approximation coefficients (the column) and detail coefficients
     /// (Origin's Wavelet > Reconstruction, `idwt`).
     WaveletReconstruct(tool::WaveletReconstruct),
@@ -3055,7 +3113,8 @@ pub enum AnalyzeTool {
     /// Graphical summary (Statistics > Descriptive Statistics > Graphical Summary): for each --y column (and each
     /// group of the --groups columns) a report of descriptive statistics, confidence intervals of the mean, median
     /// and standard deviation and the Anderson-Darling normality test, and a graph with a histogram and normal
-    /// curve, an interval plot and a normal probability plot.
+    /// curve, an interval plot and a normal probability plot. --arrangement puts the groups into panel rows on
+    /// one graph per variable, per group or in all (see --arrangement for what each draws).
     #[command(name = "graphsummary", alias = "graph-summary")]
     GraphSummary(tool::GraphSummary),
     /// Sort the rows of the sheet by one column.
@@ -3085,6 +3144,8 @@ pub enum MatrixAction {
     Transform(TransformArgs),
     /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
     Filter(MatrixFilterArgs),
+    /// One level of a 2D wavelet transform (Origin's Wavelet > 2D Decompose, or 2D Reconstruction from the sheets ca, ch, cv, cd).
+    Wavelet2d(Wavelet2dArgs),
     /// Volume between the plane Z = 0 and the matrix surface (2D Volume Integrate, T835).
     Integrate(MatrixTargetArgs),
     /// Replace the cells that meet a condition (Edit > Replace, T835).
@@ -3515,6 +3576,31 @@ pub struct MatrixExportArgs {
     /// Write the X and Y coordinates too.
     #[arg(long)]
     pub xy: bool,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Wavelet2dOp {
+    /// The matrix (even rows and columns) into the sheets ca, ch, cv and cd of a new matrix book.
+    Decompose,
+    /// The matrix book's sheets ca, ch, cv and cd back into one matrix.
+    Reconstruct,
+}
+
+#[derive(Args, Debug)]
+pub struct Wavelet2dArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// Decompose a matrix, or reconstruct one from its four quarter sheets.
+    #[arg(value_enum)]
+    pub op: Wavelet2dOp,
+    /// The wavelet: haar, db2 to db10, b11, b13, b15, b22, b24, b26, b28, b31, b33, b35 or b37.
+    #[arg(long, default_value = "haar")]
+    pub wavelet: String,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]

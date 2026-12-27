@@ -1525,6 +1525,13 @@ pub enum Action {
         layer: usize,
         shape: usize,
     },
+    /// Mask toolbar: starts the graph's mask tool, unmasking when `unmask` (Mask Range or Unmask Range).
+    MaskTool {
+        graph: WindowId,
+        unmask: bool,
+    },
+    /// Mask toolbar: swaps the mask of every cell of the column's data (Swap Mask on a graph).
+    SwapPlotMask(ColumnId),
     /// Masks (`mask`) or unmasks the Y cells of the data points inside a drawn rectangle or ellipse (T413).
     MaskRegion {
         graph: WindowId,

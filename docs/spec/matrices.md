@@ -25,6 +25,7 @@ X-Functions used are `mdim`, `msetvalue`, `mtranspose`, `mflip`, `mrotate90`, `m
 - Coordinates: column `j` (0-based) has X = `x_from + j * (x_to - x_from) / (cols - 1)`, row `i` has
   Y = `y_from + i * (y_to - y_from) / (rows - 1)`; with a single column or row the coordinate is the first
   value. Row 0 is the row of `y_from`, whichever of `y_from` and `y_to` is larger. Ranges may be reversed.
+  Both ends are finite numbers: the window and `argos matrix` refuse others, as a project file with one cannot be opened.
   (Measured: a 4 x 3 matrix with X 10 to 40 and Y 1 to 3 has column X values 10, 20, 30, 40 and row Y values
   1, 2, 3; a reversed range 5 to -5 gives 5, 0, -5.)
 - A new matrix sheet is 32 x 32, all missing, with X and Y both 1 to 10 whatever the number of columns and rows

@@ -474,6 +474,22 @@ pub struct WaveletDecompose {
 
 #[derive(Args, Debug)]
 #[group(skip)]
+pub struct WaveletMultiScale {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// haar, db2..db10, b11, b13, b15, b22, b24, b26, b28, b31, b33, b35, b37.
+    #[arg(long, default_value = "haar")]
+    pub wavelet: String,
+    #[arg(long, value_enum, default_value_t = WaveletExtArg::Periodic)]
+    pub ext: WaveletExtArg,
+    /// Number of levels, 1 or more. A level above the limit of the signal is refused with the limit: periodic, how
+    /// often its length halves evenly; zero-padded, until one point is left. Missing values count as 0.
+    #[arg(long, default_value_t = 1)]
+    pub level: usize,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
 pub struct WaveletReconstruct {
     #[command(flatten)]
     pub target: TargetArgs,
@@ -1052,6 +1068,18 @@ pub struct Stats {
     /// The divisor of the variance.
     #[arg(long, value_enum, default_value_t = DivisorArg::Df)]
     pub divisor: DivisorArg,
+    /// Group columns (comma separated): one data set per group, with the group values in the result.
+    #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
+    pub group: Vec<String>,
+    /// All the columns as one data set, in the order given (Combined as Single Dataset).
+    #[arg(long)]
+    pub combined: bool,
+    /// A sheet of the l lowest and l highest values of each data set (l = 5, or n / 2 below ten numbers).
+    #[arg(long)]
+    pub extremes: bool,
+    /// The interpolation rule of the quartiles, the median, the IQR and the percentiles.
+    #[arg(long, value_enum, default_value_t = QuantileMethodArg::Averaging)]
+    pub quantile_method: QuantileMethodArg,
 }
 
 #[derive(Args, Debug)]
@@ -1519,13 +1547,23 @@ pub struct Rowstats {
     #[command(flatten)]
     pub target: TargetArgs,
     /// Add these quantities (comma separated): sem, min, max, n, sum, q1, median, q3 (the row's quartiles, as
-    /// Origin's rowquantiles), missing, and the quantities of the stats tool but for limits and sumweights
-    /// (variance, cv, geomean, mode, mad, range, indexmin, ...; an index counts the chosen columns).
+    /// Origin's rowquantiles), missing, limits (the 95 % limits of the mean, see --level), and the quantities of the
+    /// stats tool but for sumweights (variance, cv, geomean, mode, mad, range, indexmin, ...; an index counts the
+    /// chosen columns).
     #[arg(long, value_delimiter = ',')]
     pub add: Vec<String>,
     /// Leave out the mean and the standard deviation.
     #[arg(long)]
     pub no_mean_sd: bool,
+    /// Confidence level of the limits of the mean (with limits in --add).
+    #[arg(long, default_value_t = 0.95)]
+    pub level: f64,
+    /// Percentiles in percent (comma separated, for example 10,90): one column each, P10, P90, ...
+    #[arg(long, value_delimiter = ',')]
+    pub percentiles: Vec<f64>,
+    /// The interpolation rule of the quartiles and the percentiles.
+    #[arg(long, value_enum, default_value_t = QuantileMethodArg::Averaging)]
+    pub quantile_method: QuantileMethodArg,
 }
 
 #[derive(Args, Debug)]
@@ -2955,8 +2993,11 @@ pub struct GraphSummary {
     /// Confidence level of the intervals, in percent.
     #[arg(long, default_value_t = 95.0)]
     pub level: f64,
-    /// Graph arrangement: separate (one graph per variable and group). The other three Origin arrangements
-    /// (per-variable, per-group, all-in-one) are not available yet.
+    /// Graph arrangement: separate (one graph per variable and group, the default), per-variable (one graph per
+    /// variable with a panel row per group), per-group (one graph per group with a row per variable) or all-in-one
+    /// (one graph with a row per variable and group). Each panel row has a histogram with the normal curve, a box
+    /// chart and the intervals of the mean and median; the table under the panels has the numbers of the report.
+    /// A graph holds up to 40 rows; more rows continue on further graphs.
     #[arg(long, default_value = "separate")]
     pub arrangement: String,
 }

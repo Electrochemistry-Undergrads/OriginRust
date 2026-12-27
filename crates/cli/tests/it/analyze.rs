@@ -3434,11 +3434,64 @@ fn graphsummary_runs_from_the_command_line() {
         assert!(exported.contains(needle), "{needle} missing in {exported}");
     }
     let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "per-group"]);
-    assert!(!ok && err.contains("not available yet"), "{err}");
+    assert!(ok, "{err}");
     let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "nonsense"]);
     assert!(!ok && err.contains("--arrangement"), "{err}");
     let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--level", "120"]);
     assert!(!ok && err.contains("between 0 and 100"), "{err}");
+}
+
+/// T794: the three arrangements from the command line. Two variables and three groups of unequal size make the
+/// graphs; each arrangement is saved to a project and `info` lists its graphs by name.
+#[test]
+fn graphsummary_arrangements_make_their_graphs_from_the_command_line() {
+    let dir = scratch("gsum_arr");
+    let path = dir.join("grid.csv");
+    let mut text = String::from("Height,Mass,Lot\n");
+    let height: [&[f64]; 3] = [
+        &[12.1, 14.3, 11.8, 13.0, 15.2, 12.7, 13.9],
+        &[10.4, 9.8, 11.1, 10.9],
+        &[16.0, 15.2, 14.8, 17.1, 15.9, 16.4, 14.1],
+    ];
+    let mass: [&[f64]; 3] =
+        [&[3.1, 2.8, 3.5, 3.0, 2.9, 3.3, 3.2], &[4.4, 4.1, 3.9, 4.6], &[5.2, 5.0, 4.8, 5.6, 5.1, 4.9, 5.4]];
+    for (g, lot) in ["a", "b", "c"].iter().enumerate() {
+        for (h, m) in height[g].iter().zip(mass[g].iter()) {
+            text.push_str(&format!("{h},{m},{lot}\n"));
+        }
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let cases = [
+        ("per-variable", vec!["Height", "Mass"]),
+        ("per-group", vec!["Lot=a", "Lot=b", "Lot=c"]),
+        ("all-in-one", vec!["Graphical Summary"]),
+    ];
+    for (word, names) in cases {
+        let project = dir.join(format!("{word}.argos"));
+        let (ok, _, err) = argos(&[
+            "analyze",
+            "graphsummary",
+            file,
+            "--y",
+            "Height,Mass",
+            "--groups",
+            "Lot",
+            "--arrangement",
+            word,
+            "--save",
+            project.to_str().unwrap(),
+        ]);
+        assert!(ok, "{word}: {err}");
+        let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
+        assert!(ok, "{err}");
+        for name in names {
+            assert!(info.contains(name), "{word}: graph {name} missing in {info}");
+        }
+    }
+    // A wrong option is refused with the words it takes.
+    let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "Height", "--arrangement", "per-row"]);
+    assert!(!ok && err.contains("--arrangement") && err.contains("all-in-one"), "{err}");
 }
 
 /// K-means cluster analysis (spec `statistics.md` section 18): Origin's measured 12-case example in two variables.
@@ -3957,6 +4010,59 @@ fn wavelet_file(dir: &Path) -> PathBuf {
 }
 
 #[test]
+fn wavelet_mdwt_writes_the_levels_coarsest_first() {
+    // Haar, periodic, two levels of the ramp 0..15 (the file of the test below). By hand: ca1[k] = (4k+1)/sqrt2,
+    // cd1[k] = -1/sqrt2, so ca2[k] = 8k+3 for k = 0..3 and cd2[k] = -2. The report order is CA2, CD2, CD1.
+    let dir = scratch("mdwt");
+    let data = wavelet_file(&dir);
+    let out = dir.join("mdwt.csv");
+    let (ok, stdout, stderr) = argos(&[
+        "analyze",
+        "wavelet-mdwt",
+        data.to_str().unwrap(),
+        "--y",
+        "ramp",
+        "--wavelet",
+        "haar",
+        "--level",
+        "2",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Multi-scale wavelet decomposition"), "{stdout}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    let header = text.lines().nth(1).unwrap();
+    assert!(
+        header.contains("Approx Coeff of Haar mdwt on") && header.contains("Detail Coeff of Haar mdwt on"),
+        "{text}"
+    );
+    let rows: Vec<Vec<f64>> = numeric_rows(&text);
+    assert_eq!(rows.len(), 4, "{text}");
+    let s = 2f64.sqrt();
+    assert!((rows[0][0] - 3.0).abs() < 1e-12, "{rows:?}");
+    assert!((rows[0][1] + 2.0).abs() < 1e-12, "{rows:?}");
+    assert!((rows[0][2] + 1.0 / s).abs() < 1e-12, "{rows:?}");
+    assert!((rows[3][0] - 27.0).abs() < 1e-12, "{rows:?}");
+}
+
+/// T803: Multi-Scale DWT refuses a level above the limit of the signal before computing, and names the limit.
+#[test]
+fn wavelet_mdwt_refuses_a_level_above_the_limit_of_the_signal() {
+    // 16 points: periodic, the length halves evenly 4 times; zero-padded, until one point is left, also 4.
+    let dir = scratch("mdwt-limit");
+    let data = wavelet_file(&dir);
+    for ext in ["periodic", "pad0"] {
+        let (ok, _, stderr) =
+            argos(&["analyze", "wavelet-mdwt", data.to_str().unwrap(), "--y", "ramp", "--level", "5", "--ext", ext]);
+        assert!(!ok, "{ext}: a level of 5 is refused");
+        assert!(stderr.contains("level 5 is too high: 16 points allow 4 levels"), "{ext}: {stderr}");
+    }
+    let (ok, _, stderr) = argos(&["analyze", "wavelet-mdwt", data.to_str().unwrap(), "--y", "ramp", "--level", "40"]);
+    assert!(!ok && stderr.contains("allow 4 levels"), "{stderr}");
+}
+
+#[test]
 fn wavelet_decompose_writes_the_coefficients_and_reconstruct_gives_them_back() {
     let dir = scratch("wavelet");
     let data = wavelet_file(&dir);
@@ -4415,6 +4521,139 @@ fn stats_and_rowstats_take_every_quantity_weights_and_a_divisor() {
     assert!(out.contains("Range") && out.contains("Index of Maximum"), "{out}");
     let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--add", "sumweights"]);
     assert!(!ok && err.contains("unknown quantity") && !err.contains("sumweights, "), "{err}");
+}
+
+#[test]
+fn stats_groups_extremes_and_the_quantile_rule_from_the_command_line() {
+    // T839. The group values follow the brief: group a holds 5, 6, 4, 8 and group b 7.5, 9, 11 and 3 (one empty group
+    // cell and one missing value are left out). Quartiles with the right rule: a has Q1 (n + 1) / 4 = 1.25, so
+    // 0.75 * 4 + 0.25 * 5 = 4.25.
+    let dir = scratch("stats-groups");
+    let path = dir.join("groups.csv");
+    std::fs::write(&path, "g,val\na,5\nb,7.5\na,6\nb,9\na,4\nb,11\na,8\nb,\n,10\nb,3\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = argos(&["analyze", "stats", file, "--y", "B", "--group", "g", "--add", "indexmin,indexmax"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Index of Minimum") && out.contains("Index of Maximum"), "{out}");
+    let export = dir.join("out.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "stats",
+        file,
+        "--y",
+        "B",
+        "--group",
+        "g",
+        "--quantile-method",
+        "right",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let text = std::fs::read_to_string(&export).unwrap();
+    let header: Vec<&str> = text.lines().next().unwrap().split(',').collect();
+    let q1 = header.iter().position(|h| *h == "Q1").unwrap_or_else(|| panic!("no Q1 in {text}"));
+    let first: Vec<&str> = text.lines().nth(1).unwrap().split(',').collect();
+    assert_eq!(first[q1].parse::<f64>().unwrap(), 4.25, "{text}");
+    let (ok, out, err) = argos(&["analyze", "stats", file, "--y", "B", "--extremes"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("ExtremeValues"), "{out}");
+    // A data column cannot be a group, and the rule names are checked by the parser.
+    let (ok, _, err) = argos(&["analyze", "stats", file, "--y", "B", "--group", "B"]);
+    assert!(!ok && err.contains("is a data column and a group column"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "stats", file, "--y", "B", "--quantile-method", "median"]);
+    assert!(!ok && err.contains("median"), "{err}");
+}
+
+#[test]
+fn rowstats_limits_and_percentiles_from_the_command_line() {
+    // T839: the brief's rows, 2, 4, 9, 5 with limits 0.315565877 and 9.684434123 (scipy.stats.t).
+    let dir = scratch("rowstats-limits");
+    let path = dir.join("rows.csv");
+    std::fs::write(&path, "a,b,c,d\n2,4,9,5\n10,11,,15\n7,,,\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "rowstats",
+        file,
+        "--y",
+        "a,b,c,d",
+        "--add",
+        "limits",
+        "--percentiles",
+        "10,90",
+        "--quantile-method",
+        "nearest",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Lower 95% CL of Mean") && out.contains("Upper 95% CL of Mean"), "{out}");
+    assert!(out.contains("P10") && out.contains("P90"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--add", "limits", "--level", "1.5"]);
+    assert!(!ok && err.contains("between 0 and 1"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--percentiles", "101"]);
+    assert!(!ok && err.contains("between 0 and 100"), "{err}");
+}
+
+#[test]
+fn rowstats_quantile_rule_and_level_give_the_numbers_from_the_command_line() {
+    // T839: row 1 holds 2, 4, 9, 5. scipy.stats.t at 90 %: limits 1.535942818711729 and 8.464057181288272; the right
+    // rule gives P10 = 2 (position 0.5, the first value) and the IQR 5.5 (Q1 2.5, Q3 8).
+    let dir = scratch("rowstats-rule");
+    let path = dir.join("rows.csv");
+    std::fs::write(&path, "a,b,c,d\n2,4,9,5\n10,11,,15\n7,,,\n").unwrap();
+    let file = path.to_str().unwrap();
+    let export = dir.join("out.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "rowstats",
+        file,
+        "--y",
+        "a,b,c,d",
+        "--add",
+        "limits,iqr",
+        "--level",
+        "0.9",
+        "--percentiles",
+        "10",
+        "--quantile-method",
+        "right",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let text = std::fs::read_to_string(&export).unwrap();
+    let header: Vec<&str> = text.lines().next().unwrap().split(',').collect();
+    // The second line says the unit of each column ("across 2 columns"); the numbers of row 1 come third.
+    let first: Vec<&str> = text.lines().nth(2).unwrap().split(',').collect();
+    let value = |name: &str| {
+        let i = header.iter().position(|h| *h == name).unwrap_or_else(|| panic!("no {name} in {text}"));
+        first[i].parse::<f64>().unwrap()
+    };
+    assert!((value("Lower 90% CL of Mean") - 1.535942818711729).abs() < 1e-9, "{text}");
+    assert!((value("Upper 90% CL of Mean") - 8.464057181288272).abs() < 1e-9, "{text}");
+    assert_eq!(value("P10"), 2.0, "{text}");
+    assert_eq!(value("IQR"), 5.5, "{text}");
+}
+
+#[test]
+fn stats_combined_from_the_command_line_pools_the_columns() {
+    // T839: a holds 1, 2, 4 and b holds 3, 5, 6: one row of six numbers, mean 21 / 6 = 3.5.
+    let dir = scratch("stats-combined");
+    let path = dir.join("two.csv");
+    std::fs::write(&path, "a,b\n1,3\n2,5\n4,6\n").unwrap();
+    let file = path.to_str().unwrap();
+    let export = dir.join("out.csv");
+    let (ok, _, err) =
+        argos(&["analyze", "stats", file, "--y", "a,b", "--combined", "--export", export.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    let text = std::fs::read_to_string(&export).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 2, "one row for the combined set: {text}");
+    let header: Vec<&str> = lines[0].split(',').collect();
+    // The label "A, B" is quoted, so the numbers start after its closing quote.
+    let row: Vec<&str> = lines[1].split_once("\",").unwrap().1.split(',').collect();
+    let value = |name: &str| row[header.iter().position(|h| *h == name).unwrap() - 1].parse::<f64>().unwrap();
+    assert_eq!((value("N"), value("Mean")), (6.0, 3.5), "{text}");
 }
 
 #[test]

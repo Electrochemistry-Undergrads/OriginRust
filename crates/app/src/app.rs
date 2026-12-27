@@ -4089,6 +4089,8 @@ impl ArgosApp {
                     GraphTool::Data(t) => Some(t),
                     _ => None,
                 };
+                // Any tool starts with masking; Unmask Range sets its own choice after this (MaskTool).
+                state.set_mask_unmasking(false);
                 state.reader_point = None;
                 match tool {
                     GraphTool::Reader => {
@@ -4257,6 +4259,14 @@ impl ArgosApp {
                 let _ = self.doc.edit("Remove from Favorites", |p| Ok::<_, String>(p.remove_favorite(id)));
             }
             Action::DataEdit(edit) => self.data_edit(edit),
+            Action::MaskTool { graph, unmask } => {
+                self.apply(Action::GraphTool { graph, tool: GraphTool::Data(DataTool::Mask) }, ctx);
+                self.graphs.entry(graph).or_default().set_mask_unmasking(unmask);
+            }
+            Action::SwapPlotMask(column) => match self.doc.swap_plot_mask(column) {
+                Ok(report) => self.say(format!("{} cell(s) changed", report.changed)),
+                Err(e) => self.warn(e.to_string()),
+            },
             Action::AddText { graph, layer, at } => {
                 let state = self.graphs.entry(graph).or_default();
                 state.text_tool = false;
@@ -8638,6 +8648,8 @@ impl ArgosApp {
             M::Expand => Some(Form::Expand { cols: 2, rows: 2 }),
             M::Shrink => Some(Form::Shrink { cols: 2, rows: 2 }),
             M::SpecialFilter => Some(Form::special_filter()),
+            M::Dwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: false }),
+            M::Idwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: true }),
             M::Replace => Some(Form::replace()),
             M::Interpolate => Some(Form::interpolate()),
             M::ExportAscii => Some(Form::export_ascii()),
@@ -8983,6 +8995,7 @@ impl ArgosApp {
             ai_link: self.live.active(),
             layer,
             tool: graph.and_then(|g| self.graphs.get(&g)).map_or(GraphTool::Pointer, |s| s.tool()),
+            mask_unmasking: graph.and_then(|g| self.graphs.get(&g)).is_some_and(|s| s.mask_unmasking()),
             curve: graph.and_then(|g| self.graph_curve(g)),
             graph_pick: graph.and_then(|g| self.graphs.get(&g)).and_then(|s| s.selected).map(|(_, k)| k),
             graph_paste: crate::shape_clip::has(),
@@ -9794,9 +9807,14 @@ impl ArgosApp {
                 Outcome::Open => {}
                 Outcome::Closed => self.matrix_dialog = None,
                 Outcome::Done => {
-                    let message = self.matrix_dialog.take().and_then(|d| d.message);
+                    let made = d.makes_window();
+                    let message = d.message.take();
+                    self.matrix_dialog = None;
                     if let Some(m) = message {
                         self.say(m);
+                    }
+                    if let Some(new) = made.then(|| self.doc.project().matrix_books().last().map(|b| b.id)).flatten() {
+                        self.focus(new);
                     }
                 }
             }
@@ -11347,6 +11365,31 @@ impl ArgosApp {
                         self.focus(book);
                     }
                 }
+                // The Fit window with every Y column of the first sheet joined (Concatenate Fit, T836).
+                "fit-concat" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    let (kind_name, page) = arg.split_once(':').unwrap_or((arg, ""));
+                    if let (Some(book), Some(kind)) = (book, FitKind::from_name(kind_name)) {
+                        let ys: Vec<ColumnId> = project
+                            .workbooks()
+                            .next()
+                            .and_then(|b| b.sheets.first())
+                            .map(|s| {
+                                s.columns.iter().filter(|c| c.designation == Designation::Y).map(|c| c.id).collect()
+                            })
+                            .unwrap_or_default();
+                        self.fit = FitDialog::new(self.doc.project(), book, None, kind);
+                        if let Some(d) = &mut self.fit {
+                            d.join_columns(&ys);
+                            match page {
+                                "data" => d.open_data_page(),
+                                "residuals" => d.open_residual_plots(),
+                                _ => {}
+                            }
+                        }
+                        self.focus(book);
+                    }
+                }
                 // The same window on the page Residual Plots.
                 "fit-residuals" => {
                     let book = project.workbooks().next().map(|b| b.id);
@@ -11627,10 +11670,11 @@ impl eframe::App for ArgosApp {
             if !self.status_bar_hidden {
                 egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| self.status_bar(ui));
             }
-            if tb.shown(Bar::Graphs2D) {
+            let bottom = [Bar::Graphs2D, Bar::Column, Bar::Mask];
+            if tb.any(&bottom) {
                 egui::TopBottomPanel::bottom("toolbar_2d_graphs")
                     .frame(bar_frame())
-                    .show(ctx, |ui| toolbar::show_row(ui, &[Bar::Graphs2D], tb, &c, &mut actions));
+                    .show(ctx, |ui| toolbar::show_row(ui, &bottom, tb, &c, &mut actions));
             }
         }
         if !full {

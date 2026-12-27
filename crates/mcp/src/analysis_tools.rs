@@ -248,6 +248,25 @@ pub fn registry() -> Vec<ToolDesc> {
                 &["df", "n", "wdf", "ws", "wvr"],
                 "Variance divisor: N-1, N, sum of weights w minus 1, w, or w - (sum of squared weights)/w.",
             ),
+            maybe(
+                "group",
+                "[string]",
+                "Group columns: one data set per group, with the group values in the result. A column cannot be \
+                 both a data column and a group column.",
+            ),
+            flag("combined", false, "All the columns as one data set, in the order given."),
+            flag(
+                "extremes",
+                false,
+                "A sheet with the l lowest and l highest values of each data set (l = 5, or n/2 below ten numbers).",
+            ),
+            choice(
+                "quantile_method",
+                "averaging",
+                &["averaging", "nearest", "empirical", "right", "left", "tukey"],
+                "Interpolation of the quartiles, median, IQR and percentiles: averaging (Origin's default), nearest, \
+                 empirical, right and left (weighted averages), tukey (quartiles only).",
+            ),
         ],
         None,
     );
@@ -871,13 +890,24 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
                 "wvr" => analysis::VarianceDivisor::Wvr,
                 _ => analysis::VarianceDivisor::Df,
             };
+            spec.combined = o.flag("combined", false)?;
+            spec.extremes = o.flag("extremes", false)?;
+            let rule = ["averaging", "nearest", "empirical", "right", "left", "tukey"];
+            spec.quantile = match o.pick("quantile_method", "averaging", &rule)?.as_str() {
+                "nearest" => analysis::QuantileMethod::NearestNeighbor,
+                "empirical" => analysis::QuantileMethod::Empirical,
+                "right" => analysis::QuantileMethod::WeightedRight,
+                "left" => analysis::QuantileMethod::WeightedLeft,
+                "tukey" => analysis::QuantileMethod::Tukey,
+                _ => analysis::QuantileMethod::Averaging,
+            };
             let methods = ["direct", "instrumental", "statistical"];
             let method = match o.pick("weight_method", "direct", &methods)?.as_str() {
                 "instrumental" => WeightMethodArg::Instrumental,
                 "statistical" => WeightMethodArg::Statistical,
                 _ => WeightMethodArg::Direct,
             };
-            Job::statistics(spec, o.strings("weights")?, method)?
+            Job::statistics(spec, o.strings("weights")?, method, o.strings("group")?)?
         }
         "fft" => {
             let interval = o.opt_num("interval")?;

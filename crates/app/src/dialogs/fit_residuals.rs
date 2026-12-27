@@ -12,6 +12,11 @@ pub(super) enum Allowed {
     NoLackOfFit,
     /// A straight line with X errors or an orthogonal distance regression: the regular residuals only.
     RegularOnly,
+    /// A concatenated fit (T836): the summary statistics, and the lack-of-fit test where `lack_of_fit` is set
+    /// (not for a joined fit with X errors). No columns, outliers or residual plots: they need the rows of each column.
+    SummaryOnly {
+        lack_of_fit: bool,
+    },
     /// A surface fit.
     Nothing,
 }
@@ -21,9 +26,21 @@ impl Allowed {
         matches!(self, Allowed::Everything | Allowed::NoLackOfFit)
     }
 
+    /// Whether the lack-of-fit test is allowed.
+    fn lack_of_fit(self) -> bool {
+        matches!(self, Allowed::Everything | Allowed::SummaryOnly { lack_of_fit: true })
+    }
+
+    /// Whether the residual plots are allowed: the regular residuals of a fit with X errors are plotted, a
+    /// concatenated fit has no plots.
+    fn plots(self) -> bool {
+        !matches!(self, Allowed::Nothing | Allowed::SummaryOnly { .. })
+    }
+
     fn why_not(self) -> &'static str {
         match self {
             Allowed::NoLackOfFit => "Not available for a global fit.",
+            Allowed::SummaryOnly { .. } => "Not available for a concatenated fit.",
             Allowed::Nothing => "Not available for a surface fit.",
             _ => "Not available for a fit with errors of X.",
         }
@@ -41,15 +58,24 @@ impl ResidualControls {
         if allowed == Allowed::Nothing {
             return ResidualOptions::default();
         }
-        o.lack_of_fit &= allowed == Allowed::Everything;
+        o.lack_of_fit &= allowed.lack_of_fit();
         if !allowed.others() {
             o.columns.clear();
             o.outliers = false;
             o.plot_type = ResidualType::Regular;
         }
+        if !allowed.plots() {
+            o.plots.clear();
+        }
         o.columns.sort_by_key(|c| ResidualColumn::ALL.iter().position(|a| a == c));
         o.plots.sort_by_key(|p| ResidualPlot::ALL.iter().position(|a| a == p));
         o
+    }
+
+    /// Test hook: the residual plots that are ticked (as the boxes of the Residual Plots page would leave them).
+    #[cfg(test)]
+    pub fn set_plots_for_test(&mut self, plots: Vec<ResidualPlot>) {
+        self.0.plots = plots;
     }
 
     /// The statistics and tests of Origin's Quantities group.
@@ -61,7 +87,7 @@ impl ResidualControls {
         tick(ui, any, allowed, &mut o.norm, "Norm of Residuals", "The square root of the residual sum of squares.");
         tick(
             ui,
-            allowed == Allowed::Everything,
+            allowed.lack_of_fit(),
             allowed,
             &mut o.lack_of_fit,
             "Lack of Fit Test",
@@ -124,7 +150,7 @@ impl ResidualControls {
                 ResidualPlot::Lag => "Each residual against the one before it: shows whether they are independent.",
                 ResidualPlot::Normal => "Normally distributed residuals follow the line.",
             };
-            tick_in_list(ui, true, allowed, &mut self.0.plots, plot, plot.label(), hover);
+            tick_in_list(ui, allowed.plots(), allowed, &mut self.0.plots, plot, plot.label(), hover);
         }
         let mut together = !self.0.separate_graphs;
         if ui

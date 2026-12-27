@@ -118,6 +118,7 @@ pub mod upset;
 mod util;
 pub mod vartest;
 pub mod wavelet;
+pub mod wavelet2d;
 pub mod weibullfit;
 pub mod welch_anova;
 pub mod western;
@@ -233,8 +234,9 @@ pub use roc::{CutRule, Roc, RocError, RocOptions, RocPoint, roc};
 pub use signal::{convolve, correlate, deconvolve, hilbert};
 pub use smooth::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth, smooth_xy};
 pub use stats::{
-    MoreStats, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, percentile_origin,
-    quantile_origin, quantiles_with, row_stats, stats, stats_with,
+    MoreStats, QuantileMethod, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, percentile_origin,
+    percentiles_with_method, quantile_by, quantile_origin, quantiles_with, row_stats, stats, stats_with,
+    stats_with_method, tukey_hinges,
 };
 pub use stemleaf::{StemLeaf, StemLeafError, StemLeafOptions, StemLine, auto_leaf_unit, stem_and_leaf};
 pub use stft::{StftOptions, StftOutput, StftResult, stft};
@@ -248,5 +250,6 @@ pub use vartest::{
     vartest_two, wald_difference_interval, wald_interval,
 };
 pub use wavelet::{Extension as WaveletExtension, Threshold as WaveletThreshold, Wavelet, WaveletError};
+pub use wavelet2d::{Dwt2, dwt2, idwt2};
 pub use welch_anova::{GamesHowell, WelchAnova, WelchError, welch_anova};
 pub use xyzarea::{SurfaceArea, XyzAreaError, delaunay, xyz_surface_area};

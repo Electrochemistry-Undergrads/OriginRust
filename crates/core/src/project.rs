@@ -945,10 +945,12 @@ impl Project {
     }
 
     /// Adds a matrix book that a conversion or an importer built from `sheets`. The book gets a
-    /// fresh window id and name, and every sheet a fresh data id.
+    /// fresh window id and name, and every sheet a fresh data id. An X or Y range that is not finite
+    /// becomes the column or row numbers: the project file cannot hold it.
     pub fn adopt_matrix_book(&mut self, long_name: &str, mut sheets: Vec<MatrixSheet>) -> WindowId {
         let id = WindowId(self.fresh_id());
         for s in &mut sheets {
+            s.mend_ranges();
             s.data_id = self.fresh_id();
         }
         let mut book = MatrixBook::new(id, self.unique_name("MBook"), 0);
@@ -1392,6 +1394,7 @@ impl Project {
             indexed: None,
             stat: None,
             sunburst: Default::default(),
+            pie: Default::default(),
             sankey: Default::default(),
             size_from: None,
             color_from: None,

@@ -38,7 +38,7 @@ fn project() -> (Project, Vec<ColumnId>, ColumnId) {
 /// The graphs of a project in their order, as the things a reader sees: name, labels, links, table and curves.
 fn picture(p: &Project) -> Vec<String> {
     p.graphs()
-        .map(|gr: &Graph| {
+        .flat_map(|gr: &Graph| {
             let mut out = vec![format!("name {}", gr.long_name), format!("layers {}", gr.layers.len())];
             for (k, layer) in gr.layers.iter().enumerate() {
                 let texts: Vec<&str> = layer.labels.iter().map(|l| l.text.as_str()).collect();
@@ -53,7 +53,6 @@ fn picture(p: &Project) -> Vec<String> {
             }
             out
         })
-        .flatten()
         .collect()
 }
 

@@ -3054,6 +3054,14 @@ pub enum MatrixAction {
     Transform(TransformArgs),
     /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
     Filter(MatrixFilterArgs),
+    /// Volume between the plane Z = 0 and the matrix surface (2D Volume Integrate, T835).
+    Integrate(MatrixTargetArgs),
+    /// Replace the cells that meet a condition (Edit > Replace, T835).
+    Replace(Box<MatrixReplaceArgs>),
+    /// Interpolate or extrapolate a matrix onto a new grid, as a new matrix (T835).
+    Interpolate(Box<MatrixInterpolateArgs>),
+    /// Write a matrix as ASCII text (File > Export > ASCII, T835).
+    Export(MatrixExportArgs),
     /// Write a matrix as worksheet columns (direct, or three XYZ columns).
     ToSheet(ToSheetArgs),
     /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
@@ -3354,6 +3362,128 @@ pub struct MatrixFilterArgs {
     /// Write the result here instead of back to the project.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
+}
+
+/// A project and the matrix in it, for the tools that only read or change one matrix.
+#[derive(Args, Debug)]
+pub struct MatrixTargetArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+}
+
+/// The condition of `argos matrix replace` (Origin's `cond`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ReplaceConditionArg {
+    /// Equal (=), within the tolerance.
+    Eq,
+    /// Less than (<).
+    Lt,
+    /// Less than or equal (<=).
+    Le,
+    /// Greater than (>).
+    Gt,
+    /// Greater than or equal (>=).
+    Ge,
+    /// Not equal (<>).
+    Ne,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixReplaceArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The condition that a cell must meet.
+    #[arg(long, value_enum, default_value_t = ReplaceConditionArg::Eq)]
+    pub condition: ReplaceConditionArg,
+    /// The value to find, or -- for a missing value.
+    #[arg(long, allow_hyphen_values = true)]
+    pub find: String,
+    /// The new value, or -- for a missing value.
+    #[arg(long, allow_hyphen_values = true)]
+    pub replace: String,
+    /// The absolute error of "equal": a value closer than this to the value to find is equal.
+    #[arg(long, default_value_t = 0.01)]
+    pub tolerance: f64,
+    /// Compare the absolute value of each cell with the value to find.
+    #[arg(long)]
+    pub absolute: bool,
+    /// A negative cell gets the negative of the new value.
+    #[arg(long)]
+    pub keep_sign: bool,
+    /// Cells that do not meet the condition become missing.
+    #[arg(long)]
+    pub else_missing: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+/// The method of `argos matrix interpolate`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum InterpolateMethodArg {
+    Nearest,
+    Bilinear,
+    /// Cubic splines with not-a-knot ends (Origin's default).
+    Spline,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixInterpolateArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The method.
+    #[arg(long, value_enum, default_value_t = InterpolateMethodArg::Spline)]
+    pub method: InterpolateMethodArg,
+    /// Number of columns of the new matrix (default: as the input).
+    #[arg(long)]
+    pub cols: Option<usize>,
+    /// Number of rows of the new matrix (default: as the input).
+    #[arg(long)]
+    pub rows: Option<usize>,
+    /// X range of the new matrix, from:to (default: the input's).
+    #[arg(long, allow_hyphen_values = true)]
+    pub x_range: Option<String>,
+    /// Y range of the new matrix, from:to (default: the input's).
+    #[arg(long, allow_hyphen_values = true)]
+    pub y_range: Option<String>,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+/// The separator of `argos matrix export`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AsciiSeparatorArg {
+    Tab,
+    Comma,
+    Space,
+    CommaTab,
+    CommaSpace,
+    /// Only for a .csv file.
+    Semicolon,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixExportArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The text file: .dat or .txt, or .csv (a comma or semicolon separator).
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// The separator between the numbers (default: tab, or comma for a .csv file).
+    #[arg(long, value_enum)]
+    pub separator: Option<AsciiSeparatorArg>,
+    /// Write the X and Y coordinates too.
+    #[arg(long)]
+    pub xy: bool,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]

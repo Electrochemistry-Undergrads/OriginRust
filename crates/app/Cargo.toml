@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 argos-calc.workspace = true
 argos-cli.workspace = true
+argos-ops.workspace = true
 argos-core.workspace = true
 argos-fit.workspace = true
 argos-io.workspace = true

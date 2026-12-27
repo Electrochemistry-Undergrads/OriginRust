@@ -1,6 +1,6 @@
 # T835: Matrix tools: 2D Volume Integrate, Replace, 2D Interpolate/Extrapolate, export as ASCII
 
-**Status:** claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`), not measured in Origin: matrices spec 7o. Left out as the brief says (see "Left out").
 Size: M
 
 ## Goal

@@ -1,8 +1,11 @@
 //! Worksheets as delimited text and Excel workbooks.
 
 use anyhow::{Context, Result};
+use argos_core::ids::ColumnId;
+use argos_core::matrix_convert::{LabelSource, M2wMethod, XyLayout, matrix_to_worksheet};
 use argos_core::{Project, WindowId, Worksheet};
 use argos_io::excel::{ExcelExportOptions, ExportOutcome};
+use argos_io::export::{AsciiExportOptions, Separator};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -45,6 +48,68 @@ pub fn write_sheet(ws: &Worksheet, path: &Path) -> Result<()> {
     let file = std::fs::File::create(path).with_context(|| format!("could not create '{}'", path.display()))?;
     let mut out = std::io::BufWriter::new(file);
     argos_io::export::write_delimited(ws, &mut out, &opts)
+        .with_context(|| format!("could not write '{}'", path.display()))?;
+    Ok(())
+}
+
+/// How a matrix is written as ASCII text (File > Export > ASCII of a matrix window, T835).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MatrixAsciiOptions {
+    pub separator: Separator,
+    /// Write the X and Y coordinates too: the first line holds the X values (after a missing value
+    /// in its first field) and every other line starts with its Y value.
+    pub xy: bool,
+    /// Origin's "csv" file type: with a semicolon separator the numbers use a decimal comma.
+    pub csv: bool,
+}
+
+/// The worksheet that a matrix sheet is exported as. It is not added to any project; with `xy` the
+/// coordinates are in the first row and column, as `matrix_to_sheet` in the command line writes them.
+pub fn matrix_export_sheet(project: &Project, book: WindowId, sheet: usize, xy: bool) -> Result<Worksheet> {
+    let m = project.matrix_sheet(book, sheet).context("matrix sheet not found")?;
+    let method = if xy {
+        M2wMethod::Direct {
+            layout: XyLayout::XAcrossColumns,
+            labels: LabelSource::FirstRow,
+            coords_in_first_column: true,
+        }
+    } else {
+        M2wMethod::Direct { layout: XyLayout::None, labels: LabelSource::None, coords_in_first_column: false }
+    };
+    // the identifiers only need to be unique within this worksheet
+    let mut next = 0u64;
+    let ws = matrix_to_worksheet(m, &method, "Sheet1", || {
+        next += 1;
+        ColumnId(next)
+    });
+    Ok(ws)
+}
+
+/// Writes a matrix sheet as ASCII text (T835): one line per matrix row, the first row first, with
+/// full precision and `--` for a missing value. Refuses a `csv` file with a separator other than
+/// comma or semicolon.
+pub fn write_matrix_ascii(
+    project: &Project,
+    book: WindowId,
+    sheet: usize,
+    opts: &MatrixAsciiOptions,
+    path: &Path,
+) -> Result<()> {
+    if opts.csv && !matches!(opts.separator, Separator::Comma | Separator::Semicolon) {
+        anyhow::bail!("a csv file takes a comma or a semicolon as separator");
+    }
+    let ws = matrix_export_sheet(project, book, sheet, opts.xy)?;
+    let export = AsciiExportOptions {
+        separator: opts.separator,
+        csv: opts.csv,
+        long_names: false,
+        units: false,
+        comments: false,
+        ..AsciiExportOptions::default()
+    };
+    let file = std::fs::File::create(path).with_context(|| format!("could not create '{}'", path.display()))?;
+    let mut out = std::io::BufWriter::new(file);
+    argos_io::export::write_delimited_full(&ws, &mut out, &export)
         .with_context(|| format!("could not write '{}'", path.display()))?;
     Ok(())
 }

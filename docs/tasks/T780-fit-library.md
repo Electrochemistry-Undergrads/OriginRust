@@ -94,6 +94,7 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
   - One row far off, or on the wrong level (500 rows, 3 to 20 periods, 0.5 % noise): 2 to 5 of 100, and 15 of 100 with a duty
     of 2 to 5 %. One or two edges are then off by a row; the rest of the wave is right. A row more than about ten times the
     height off (at 500 rows) is a pulse of its own for SquareWaveMod: that is the smallest sum of squares.
+  - Several bad rows: with 10 of 500 rows far off, about 80 of 100 miss.
   - X from 4 to 7 of 0 to 10 missing: 1 of 100 with 5 to 50 periods, mostly by one row; 3 of 100 for SquareWaveMod with 3 to 5
     periods, where the edges that are left can fit another period.
   - 20 % noise and many periods (100 to 400 on 5000 rows): about half of the starts are 1 to 15 % above.

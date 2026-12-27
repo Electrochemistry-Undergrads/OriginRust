@@ -46,7 +46,8 @@ pub(super) fn guess(x: &[f64], y: &[f64], half: bool) -> [f64; 5] {
                 wave = rows.improved(wave, half);
             }
             let gain = rows.gain(wave);
-            if best.is_none_or(|b| gain > b.0) {
+            // More than rounding: the small steps can move an edge exactly onto a row, with the same gain.
+            if best.is_none_or(|b| gain > b.0 * (1.0 + 1e-9)) {
                 best = Some((gain, wave));
             }
             if exact {

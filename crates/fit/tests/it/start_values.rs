@@ -521,6 +521,37 @@ fn random_square_waves_reach_their_true_wave() {
     assert!(bad.is_empty(), "{} misses:\n{}", bad.len(), bad.join("\n"));
 }
 
+/// Square waves of 8 rows: the start itself must be right. Of two waves that pass the same rows, one can have an edge exactly
+/// on a row, which rounding then counts for the wrong level; that once happened in 2 of 100.
+#[test]
+fn a_short_square_wave_has_no_edge_on_a_row() {
+    let mut seed = 88172645463325252u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let x: Vec<f64> = (0..8).map(|i| 10.0 * f64::from(i) / 7.0).collect();
+    let mut bad = Vec::new();
+    for name in ["SquareWave", "SquareWaveMod"] {
+        let f = library::get(name).unwrap();
+        for _ in 0..1000 {
+            let period = 10.0 / 2.5f64.powf(next());
+            let mut truth = vec![3.0, 1.0, period * next(), period];
+            if name == "SquareWaveMod" {
+                truth.insert(3, 0.3 + 0.4 * next());
+            }
+            let y: Vec<f64> = x.iter().map(|&x| f.eval(&truth, x) + 0.02 * (next() - 0.5)).collect();
+            let guess = (f.init.as_ref().unwrap())(&x, &y);
+            if x.iter().zip(&y).any(|(&x, &y)| (f.eval(&guess, x) - y).abs() > 0.1) {
+                bad.push(format!("{name}: {y:?}, guess {guess:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} misses, the first: {}", bad.len(), bad[0]);
+}
+
 /// Square waves of 500 rows with one bad row, and with a part of X missing: the starting values find the wave. One bad row
 /// far above or below once took the place of a level, and one row on the wrong level was taken for a pulse. Over a gap of
 /// many periods the number of the next edge was wrong.

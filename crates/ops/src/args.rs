@@ -1680,6 +1680,37 @@ pub enum WeightMethodArg {
     Statistical,
 }
 
+/// The interpolation rule of the quantiles, by Origin's names (T839).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum QuantileMethodArg {
+    /// Empirical distribution with averaging: Origin's default.
+    Averaging,
+    /// Nearest neighbor.
+    Nearest,
+    /// Empirical distribution.
+    Empirical,
+    /// Weighted average, right: the position (n + 1) p.
+    Right,
+    /// Weighted average, left: the position n p.
+    Left,
+    /// Tukey hinges: the quartiles; other percentiles use averaging.
+    Tukey,
+}
+
+impl QuantileMethodArg {
+    pub fn of(self) -> argos_core::analysis::QuantileMethod {
+        use argos_core::analysis::QuantileMethod as Q;
+        match self {
+            Self::Averaging => Q::Averaging,
+            Self::Nearest => Q::NearestNeighbor,
+            Self::Empirical => Q::Empirical,
+            Self::Right => Q::WeightedRight,
+            Self::Left => Q::WeightedLeft,
+            Self::Tukey => Q::Tukey,
+        }
+    }
+}
+
 /// The divisor of the variance of weighted or unweighted data, by Origin's names.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum DivisorArg {

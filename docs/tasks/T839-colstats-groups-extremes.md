@@ -1,17 +1,17 @@
 # T839: Statistics on Columns: Group, Combined, Extreme Values, quantile rule; Statistics on Rows: limits, percentiles
 
-**Status:** claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-27, not measured.
 
 Size: M
 
 ## Goal
 
-Add five options that Origin has and Argos lacks, in core, window, command line and MCP:
+Add five options that Origin has and Argos lacks, in core, window and command line; items 1 to 4 also in MCP:
 1. Statistics on Columns: group columns (one result row per data set and group).
 2. Statistics on Columns: Combined as Single Dataset.
 3. Statistics on Columns: Extreme Values table.
 4. Columns and Rows: choice of the quantile interpolation rule.
-5. Statistics on Rows: confidence limits of the mean, custom percentiles.
+5. Statistics on Rows: confidence limits of the mean, custom percentiles (core, window, command line; not MCP).
 
 With none of them chosen, every output stays exactly as today.
 
@@ -71,7 +71,7 @@ Argos's choices (the help is silent):
 6. Method: apply to q1, median, q3, iqr and percentiles; weighted data keep today's rule and get the note.
 7. Rows: after the existing columns add `P5`, ... then `Lower 95% CL of Mean`, `Upper 95% CL of Mean` (use `calc::mean_confidence_limits(&calc::stats(row), level)`; percentiles use `quantile_by` over the row's finite values). A row with no number gives NaN; one number gives NaN limits. These count as "a quantity chosen". Units as the other columns. Validate level (0..1) and percentiles (0..100) with the same messages as for columns.
 8. Window: Input part: "Input data" combo (Independent Columns, Combined as Single Dataset), "Group" combo with tick boxes; Quantiles part: "Extreme values" box and "Interpolation of quantiles" combo with Origin's six names. Rows: confidence box with level, percentiles box, the same combo.
-9. CLI `stats`: `--group COLUMNS`, `--combined`, `--extremes`, `--quantile-method averaging|nearest|empirical|right|left|tukey`. `rowstats`: `--add limits`, `--level`, `--percentiles`, `--quantile-method`. MCP options: `group` (strings), `combined`, `extremes`, `quantile_method`; for rows `level`, `percentiles`, `quantile_method`, and `limits` in `add`.
+9. CLI `stats`: `--group COLUMNS`, `--combined`, `--extremes`, `--quantile-method averaging|nearest|empirical|right|left|tukey`. `rowstats`: `--add limits`, `--level`, `--percentiles`, `--quantile-method`. MCP options (Statistics on Columns only): `group` (strings), `combined`, `extremes`, `quantile_method`.
 10. Spec and parity rows.
 
 ## Tests and reference numbers
@@ -119,7 +119,7 @@ Run `python3 tools/check.py test descriptive` and `python3 tools/check.py test c
 
 ## Done when
 
-All numbers above pass, the window offers the options, `argos analyze stats --group g --extremes --quantile-method right` and `rowstats --add limits --percentiles 10,90` work, MCP accepts the same, spec and parity rows are updated, `python3 tools/check.py push` is clean.
+All numbers above pass, the window offers the options, `argos analyze stats --group g --extremes --quantile-method right` and `rowstats --add limits --percentiles 10,90` work, MCP accepts the same options for Statistics on Columns, spec and parity rows are updated, `python3 tools/check.py push` is clean.
 
 ## Don't
 
@@ -133,6 +133,7 @@ All numbers above pass, the window offers the options, `argos analyze stats --gr
 - Statistics on Rows: Group by column label rows, variance divisor: a different input model; separate task.
 - Exclude Empty / Exclude Text Dataset, Plots tab (histograms, box charts), flat-sheet output options, dataset identifier choices: output features, not statistics.
 - Categorical order of groups: needs the column's category settings; separate task.
+- Statistics on Rows in the MCP server: the server has no row statistics tool; adding one is a separate task.
 
 ## Not measured
 

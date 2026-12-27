@@ -2541,6 +2541,60 @@ mod tests {
     }
 
     #[test]
+    fn statistics_take_groups_the_quantile_rule_and_extremes() {
+        // T839: group x holds 1 and 4 (rows 1 and 3), group y 2. The nearest rule gives the median 1 for x (position 1),
+        // averaging gives 2.5.
+        let mut s = sheet_with(3, &["A", "B"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        *s.project.column_mut(ids[0]).unwrap().numeric_mut().unwrap() = [1.0, 2.0, 4.0].into();
+        s.project.column_mut(ids[1]).unwrap().data = ColumnData::text(vec!["x".into(), "y".into(), "x".into()]);
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": {
+            "group": ["B"], "quantile_method": "nearest", "extremes": true
+        }});
+        let out = match analyze(&mut s.ctx(), &request) {
+            Ok(o) => o.value,
+            Err(e) => panic!("{}", e.message),
+        };
+        assert_eq!(out["table"]["rows"].as_array().unwrap().len(), 2, "{out}");
+        let at = |name: &str| {
+            let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == name).unwrap();
+            out["table"]["rows"][0]["values"][i].as_f64().unwrap()
+        };
+        assert_eq!((at("Median"), at("N")), (1.0, 2.0), "{out}");
+        // A data column cannot be a group.
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": {"group": ["A"]}});
+        let e = analyze(&mut s.ctx(), &request).err().expect("refused");
+        assert!(e.message.contains("is a data column and a group column"), "{}", e.message);
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": {"quantile_method": "median"}});
+        assert!(analyze(&mut s.ctx(), &request).is_err());
+    }
+
+    #[test]
+    fn statistics_combined_and_extremes_answer_the_combined_set() {
+        // T839: A holds 1, 2, 4 and B 3, 5, 6: one row of six numbers (mean 3.5), and an Extreme Values sheet.
+        let mut s = sheet_with(3, &["A", "B"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        *s.project.column_mut(ids[0]).unwrap().numeric_mut().unwrap() = [1.0, 2.0, 4.0].into();
+        *s.project.column_mut(ids[1]).unwrap().numeric_mut().unwrap() = [3.0, 5.0, 6.0].into();
+        let request =
+            json!({"tool": "statistics", "columns": ["A", "B"], "options": {"combined": true, "extremes": true}});
+        let out = match analyze(&mut s.ctx(), &request) {
+            Ok(o) => o.value,
+            Err(e) => panic!("{}", e.message),
+        };
+        assert_eq!(out["table"]["rows"].as_array().unwrap().len(), 1, "{out}");
+        let at = |name: &str| {
+            let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == name).unwrap();
+            out["table"]["rows"][0]["values"][i].as_f64().unwrap()
+        };
+        assert_eq!((at("N"), at("Mean")), (6.0, 3.5), "{out}");
+        assert!(
+            out["more_sheets"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("Extreme")),
+            "{out}"
+        );
+    }
+
+    #[test]
     fn analyze_matches_the_library_called_directly() {
         let mut s = sheet_with(50, &["A", "B"]);
         let id = s.project.workbooks().next().unwrap().sheets[0].columns[0].id;

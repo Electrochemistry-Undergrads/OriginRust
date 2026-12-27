@@ -451,8 +451,50 @@ and the limits keep theirs.
 
 In the window the boxes stand under Moments and Quantiles, and Computation Control has Weight Method, Weighting Range and
 Variance Divisor of Moment. Command line: `--weights COLUMNS`, `--weight-method direct|instrumental|statistical`,
-`--divisor df|n|wdf|ws|wvr`; MCP `statistics`: `add`, `weights`, `weight_method`, `divisor`. Not done: Extreme Values, the
-other interpolation rules of the quantiles, grouping columns, Combined as Single Dataset.
+`--divisor df|n|wdf|ws|wvr`; MCP `statistics`: `add`, `weights`, `weight_method`, `divisor`.
+
+**Groups, Combined, Extreme Values and the interpolation rule (T839; OriginLab's published help, not measured:
+[Statistics on Columns](https://docs.originlab.com/origin-help/statistics-on-columns/), [Statistics on Rows](https://docs.originlab.com/origin-help/descstatsrow-dialog/)).**
+- Input data: Independent Columns (each column a data set) or Combined as Single Dataset (the chosen columns appended in the order
+  chosen into one data set labelled `B, C`; units kept when all agree; with weights each column's weights are appended the same way).
+- Group: several group columns; one data set per group and column, in the order of the group keys (numbers first, ascending; then
+  text), data sets first (`A/g1, A/g2, B/g1, ...`). A row with an empty, NaN, masked or filtered group cell is left out, with its
+  data. A group column cannot also be a data column; more than 1000 groups are refused. The group values go into the result sheet
+  right after the `Data` column (text, or numbers when every value is a number). The index of minimum and maximum is the position in
+  the input column (or in the appended list when combined), not in the group.
+- Extreme values (a sheet `ExtremeValues`, with the table of statistics first): for each data set the l lowest and the l highest
+  values, l = 5 for ten or more numbers, else n / 2 rounded down (n counts the non-missing values; fewer than two numbers give no
+  rows and a note). Columns: `Data`, the group columns, `Rank` (1 is the smallest in `Lowest`), `Lowest`, `Highest` (ascending
+  with the rank, so the last row is the maximum). Weights are not used there. Units: the data's unit when all inputs agree.
+- Interpolation of quantiles (`argos_calc::quantile_by`, Origin's six names): Empirical Distribution with Averaging (the default; it
+  is `percentile_origin`, and the default quartiles stay `quantile_origin`), Nearest Neighbor, Empirical Distribution, Weighted
+  Average Right (position `(n + 1) p`, x(n + 1) taken as x(n)), Weighted Average Left (position `n p`, x(0) taken as x(1)), and
+  Tukey Hinges. The rules use `n p = j + g`: whole `j` with `g = 0` (within rounding) is special-cased as Origin's help says. Nearest
+  Neighbor: `g != 1/2` gives `x(k)`, `k` the whole part of `np + 1/2`; `g = 1/2` gives `x(j)` for even `j`, `x(j + 1)` for odd `j`.
+  Tukey Hinges: `m = n/2` (n even) or `(n+1)/2`, `k = m/2` (m even) or `(m+1)/2`; Q1 is `x(k)` when m is odd, else the mean of `x(k), x(k+1)`;
+  Q2 is `x(m)` for odd n, else the mean of `x(m), x(m+1)`; Q3 is `x(n-k+1)` when m is odd (the help prints `x(n-k-1)`, a typing
+  error: with n = 5 it would give Q3 = Q1), else the mean of `x(n-k), x(n-k+1)`. Tukey defines only the quartiles: other percents
+  use averaging, and a note says so. The rule applies to Q1, median, Q3, IQR and the percentiles; MAD and Robust CV keep the median.
+  With weights the weighted averaging rule is used whatever the choice, and a note says so.
+- Checks (`crates/calc/tests/it/quantile_rules.rs`): the brief's sets A = 7 1 12 4 9 15 2 20 5 10 and B = 3 8 1 9 4 6 2 at 25, 50,
+  75, 10 and 90 percent for all six rules, and C = 11 3 5 2 8 13 for the Weighted Average Right and Tukey quartiles; the five non-Tukey rules equal numpy's `averaged_inverted_cdf`,
+  `closest_observation`, `inverted_cdf`, `weibull`, `interpolated_inverted_cdf` on sets A and B (checked in this task; for C only the
+  Weighted Average Right quartiles, 2.75 and 11.5, are tested). Groups, combined, extremes and the
+  refusals: `crates/core/tests/it/colstats_groups.rs`; window: `crates/app/src/app/ui_tests/descriptive_statistics.rs`.
+- Command line: `analyze stats --group COLUMNS --combined --extremes --quantile-method averaging|nearest|empirical|right|left|tukey`.
+  MCP `statistics`: `group`, `combined`, `extremes`, `quantile_method`.
+
+**Statistics on Rows: limits and percentiles (T839).** The window's Confidence limits box (level) and Percentiles (%) box, and
+`analyze rowstats --add limits --level 0.95 --percentiles 10,90 --quantile-method ...` add, after the other columns, `P10`, `P90`
+... and `Lower 95% CL of Mean`, `Upper 95% CL of Mean`: the mean -/+ t(1 - (1 - level)/2, n - 1) * SD / sqrt(n) of the row's numbers,
+checked against scipy.stats.t (row 2, 4, 9, 5: 0.315565877 and 9.684434123). A row with one number or none gives missing limits.
+Percentiles use the chosen rule over the row's finite numbers. Not done: an MCP `rowstats` tool (there is none in Argos yet; the
+options exist on the command line and in the window only), the Group option of Statistics on Rows (T839 leaves it out), and the
+Plots tab, flat-sheet output and the other output options of Origin's dialog.
+
+**Not measured (T839):** the grouped and combined output layout and its headings, the group order, the Extreme Values table layout
+and its rounding of n/2, every interpolation rule except averaging, the Tukey Q3 correction, the row limits and row percentile
+headings. Argos's choices are marked above; none can be checked without Origin.
 
 ## 9. Curve math: subtract a reference curve and simple math (`subtract_ref`, `mathtool`)
 

@@ -1132,7 +1132,20 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 )
             }
         }
-        AnalyzeTool::Stats(tool::Stats { target, all, add, level, percentiles, weights, weight_method, divisor }) => {
+        AnalyzeTool::Stats(tool::Stats {
+            target,
+            all,
+            add,
+            level,
+            percentiles,
+            weights,
+            weight_method,
+            divisor,
+            group,
+            combined,
+            extremes,
+            quantile_method,
+        }) => {
             let mut spec = if all { analysis::StatisticsSpec::all() } else { analysis::StatisticsSpec::default() };
             for name in &add {
                 spec.add(name).map_err(|e| anyhow!(e))?;
@@ -1140,7 +1153,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             spec.level = level;
             spec.percentiles = percentiles;
             spec.divisor = divisor.of();
-            (target, Job::statistics(spec, weights, weight_method)?)
+            spec.combined = combined;
+            spec.extremes = extremes;
+            spec.quantile = quantile_method.of();
+            (target, Job::statistics(spec, weights, weight_method, group)?)
         }
         AnalyzeTool::Ttest(tool::Ttest { target, test, mean, difference, unequal, tail, alpha, .. }) => {
             let kind = match test {
@@ -1499,10 +1515,18 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Rowstats(tool::Rowstats { target, add, no_mean_sd }) => {
-            let mut spec = analysis::RowStatsSpec { mean: !no_mean_sd, sd: !no_mean_sd, ..Default::default() };
+        AnalyzeTool::Rowstats(tool::Rowstats { target, add, no_mean_sd, level, percentiles, quantile_method }) => {
+            let mut spec = analysis::RowStatsSpec {
+                mean: !no_mean_sd,
+                sd: !no_mean_sd,
+                level,
+                percentiles,
+                quantile: quantile_method.of(),
+                ..Default::default()
+            };
             for name in &add {
                 match name.trim().to_ascii_lowercase().as_str() {
+                    "limits" | "cl" | "ci" => spec.confidence_limits = true,
                     "sem" => spec.sem = true,
                     "min" => spec.min = true,
                     "max" => spec.max = true,
@@ -1515,7 +1539,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     other => match analysis::StatQuantity::parse(other) {
                         Some(q) if q != analysis::StatQuantity::SumWeights => spec.more.set(q, true),
                         _ => bail!(
-                            "unknown quantity {other:?}; use sem, min, max, n, sum, q1, median, q3, missing, {}",
+                            "unknown quantity {other:?}; use sem, min, max, n, sum, q1, median, q3, missing, limits, {}",
                             analysis::StatQuantity::keys().replace("sumweights, ", "")
                         ),
                     },

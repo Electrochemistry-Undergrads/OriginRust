@@ -3,7 +3,9 @@
 
 use super::analysis::parse_percentiles;
 use argos_core::ColumnId;
-use argos_core::analysis::{RowStatsSpec, StatQuantities, StatQuantity, StatWeights, StatisticsSpec, VarianceDivisor};
+use argos_core::analysis::{
+    QuantileMethod, RowStatsSpec, StatQuantities, StatQuantity, StatWeights, StatisticsSpec, VarianceDivisor,
+};
 use eframe::egui::{self, DragValue};
 
 /// Origin's Weight Method.
@@ -38,6 +40,30 @@ pub(super) struct DescriptiveState {
     method: WeightMethod,
     /// The weight columns in the order they were ticked (indexes into the sheet's columns).
     weights: Vec<usize>,
+    /// The group columns in the order they were ticked (indexes into the sheet's columns, T839).
+    groups: Vec<usize>,
+}
+
+/// Origin's Interpolation of Quantiles, in its order (T839).
+const RULES: [QuantileMethod; 6] = [
+    QuantileMethod::Averaging,
+    QuantileMethod::NearestNeighbor,
+    QuantileMethod::Empirical,
+    QuantileMethod::WeightedRight,
+    QuantileMethod::WeightedLeft,
+    QuantileMethod::Tukey,
+];
+
+/// The Interpolation of Quantiles combo box, the same for both statistics.
+fn rule_box(ui: &mut egui::Ui, id: &'static str, rule: &mut QuantileMethod) {
+    ui.horizontal(|ui| {
+        ui.label("Interpolation of quantiles");
+        egui::ComboBox::from_id_salt(id).selected_text(rule.name()).width(300.0).show_ui(ui, |ui| {
+            for m in RULES {
+                ui.selectable_value(rule, m, m.name());
+            }
+        });
+    });
 }
 
 fn quantity_boxes(ui: &mut egui::Ui, set: &mut StatQuantities, quantities: &[StatQuantity]) {
@@ -82,6 +108,8 @@ impl DescriptiveState {
         spec.percentiles = parse_percentiles(&self.percentiles)?;
         let columns: Vec<ColumnId> =
             self.weights.iter().filter_map(|&i| sheet.get(i)).map(|c| c.0).filter(|id| !inputs.contains(id)).collect();
+        spec.groups =
+            self.groups.iter().filter_map(|&i| sheet.get(i)).map(|c| c.0).filter(|id| !inputs.contains(id)).collect();
         spec.weights = match self.method {
             WeightMethod::None => StatWeights::None,
             WeightMethod::Statistical => StatWeights::Statistical,
@@ -93,7 +121,40 @@ impl DescriptiveState {
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, sheet: &[(ColumnId, String)], inputs: &[ColumnId]) {
+        let short = |name: &str| name.split("  ").next().unwrap_or("").to_string();
+        // Input Data: the columns as separate data sets, or all of them as one (T839).
+        self.groups.retain(|&i| sheet.get(i).is_some_and(|c| !inputs.contains(&c.0)));
         let d = &mut self.spec;
+        ui.label("Input Data");
+        ui.horizontal(|ui| {
+            ui.label("Input data");
+            let text = if d.combined { "Combined as Single Dataset" } else { "Independent Columns" };
+            egui::ComboBox::from_id_salt("stats_input_data").selected_text(text).width(260.0).show_ui(ui, |ui| {
+                ui.selectable_value(&mut d.combined, false, "Independent Columns");
+                ui.selectable_value(&mut d.combined, true, "Combined as Single Dataset");
+            });
+        });
+        ui.horizontal(|ui| {
+            ui.label("Group");
+            let chosen: Vec<String> = self.groups.iter().map(|&i| short(&sheet[i].1)).collect();
+            let text = if chosen.is_empty() { "(no group)".to_string() } else { chosen.join(", ") };
+            // Stays open, so that several columns can be ticked.
+            egui::ComboBox::from_id_salt("stats_groups")
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                .selected_text(text)
+                .width(220.0)
+                .show_ui(ui, |ui| {
+                    for (j, (id, name)) in sheet.iter().enumerate().filter(|(_, c)| !inputs.contains(&c.0)) {
+                        let mut on = self.groups.contains(&j);
+                        if ui.checkbox(&mut on, name).changed() {
+                            self.groups.retain(|&k| sheet[k].0 != *id);
+                            if on {
+                                self.groups.push(j);
+                            }
+                        }
+                    }
+                });
+        });
         ui.label("Moments");
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut d.n, "N");
@@ -116,7 +177,9 @@ impl DescriptiveState {
             ui.checkbox(&mut d.q3, "Q3");
             ui.checkbox(&mut d.max, "Maximum");
             quantity_boxes(ui, &mut d.more, &QUANTILES);
+            ui.checkbox(&mut d.extremes, "Extreme values");
         });
+        rule_box(ui, "stats_quantile", &mut d.quantile);
         // T244: any percentiles, one result column each.
         ui.horizontal(|ui| {
             let name = ui.label("Percentiles (%)");
@@ -138,7 +201,6 @@ impl DescriptiveState {
         });
         if matches!(self.method, WeightMethod::Direct | WeightMethod::Instrumental) {
             self.weights.retain(|&i| sheet.get(i).is_some_and(|c| !inputs.contains(&c.0)));
-            let short = |name: &str| name.split("  ").next().unwrap_or("").to_string();
             ui.horizontal(|ui| {
                 ui.label("Weighting Range");
                 let chosen: Vec<String> = self.weights.iter().map(|&i| short(&sheet[i].1)).collect();
@@ -184,8 +246,8 @@ impl DescriptiveState {
     }
 }
 
-/// The boxes of Statistics on Rows.
-pub(super) fn row_quantities(ui: &mut egui::Ui, r: &mut RowStatsSpec) {
+/// The boxes of Statistics on Rows. `percentiles` is the Percentiles (%) box, as on the columns page (T839).
+pub(super) fn row_quantities(ui: &mut egui::Ui, r: &mut RowStatsSpec, percentiles: &mut String) {
     ui.label("Statistics of each row across the chosen columns, added as new columns.");
     ui.horizontal_wrapped(|ui| {
         ui.checkbox(&mut r.mean, "Mean");
@@ -203,4 +265,15 @@ pub(super) fn row_quantities(ui: &mut egui::Ui, r: &mut RowStatsSpec) {
         quantity_boxes(ui, &mut r.more, &MOMENTS[..MOMENTS.len() - 1]);
         quantity_boxes(ui, &mut r.more, &QUANTILES);
     });
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut r.confidence_limits, "Confidence limits of the mean, level");
+        ui.add_enabled(r.confidence_limits, DragValue::new(&mut r.level).speed(0.001).range(0.5..=0.9999));
+    });
+    ui.horizontal(|ui| {
+        let name = ui.label("Percentiles (%)");
+        ui.add(egui::TextEdit::singleline(percentiles).desired_width(160.0))
+            .labelled_by(name.id)
+            .on_hover_text("For example 10 90 or 2.5, 97.5; empty for none");
+    });
+    rule_box(ui, "stats_row_quantile", &mut r.quantile);
 }

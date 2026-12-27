@@ -819,6 +819,8 @@ struct StatsOptions {
     desc: DescriptiveState,
     /// Statistics on Rows: which quantities to add.
     rows: RowStatsSpec,
+    /// Statistics on Rows: the Percentiles (%) box (T839).
+    row_percentiles: String,
     /// Stem-and-leaf options (T275); the leaf unit comes from `stem_auto_unit` and `stem_unit`.
     stem: StemLeafOptions,
     stem_auto_unit: bool,
@@ -882,6 +884,7 @@ impl Default for StatsOptions {
             listwise: false,
             desc: DescriptiveState::default(),
             rows: RowStatsSpec::default(),
+            row_percentiles: String::new(),
             stem: StemLeafOptions::default(),
             stem_auto_unit: true,
             stem_unit: 1.0,
@@ -2840,7 +2843,11 @@ impl AnalysisDialog {
                 indexed: self.rank.indexed,
                 comparisons: self.rank.comparisons(),
             }),
-            AnalysisKind::RowStatistics => Tool::RowStatistics(self.stats.rows),
+            AnalysisKind::RowStatistics => {
+                let mut rows = self.stats.rows.clone();
+                rows.percentiles = parse_percentiles(&self.stats.row_percentiles)?;
+                Tool::RowStatistics(rows)
+            }
             AnalysisKind::RowTTest => Tool::RowTTest(self.row_ttest.spec(false)),
             AnalysisKind::RowTTestPaired => Tool::RowTTest(self.row_ttest.spec(true)),
             AnalysisKind::Grubbs => Tool::Grubbs(OutlierSpec { alpha: self.stats.alpha }),
@@ -3914,7 +3921,9 @@ impl AnalysisDialog {
                     });
                 }
             }
-            AnalysisKind::RowStatistics => super::descriptive_options::row_quantities(ui, &mut self.stats.rows),
+            AnalysisKind::RowStatistics => {
+                super::descriptive_options::row_quantities(ui, &mut self.stats.rows, &mut self.stats.row_percentiles)
+            }
             AnalysisKind::RowTTest => self.row_ttest.ui(ui, &self.sheet_columns, false),
             AnalysisKind::RowTTestPaired => self.row_ttest.ui(ui, &self.sheet_columns, true),
             AnalysisKind::Correlation => {

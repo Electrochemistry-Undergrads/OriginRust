@@ -251,26 +251,43 @@ pub(super) struct Weights {
 
 impl StatWeights {
     /// The weights of the rows `used` of the `k`-th input, or `None` without weighting.
+    ///
+    /// A weight that cannot be used (a value of 0 with statistical weights, a negative weight, an error of 0) is not an
+    /// error here: it is left out (NaN) and returned with its row (0-based) and message. The caller refuses the run only
+    /// when that row is in a data set, so a row left out by its group cell does not stop the others (T839).
     pub(super) fn of(
         &self,
         inp: &Input<'_>,
         k: usize,
         used: std::ops::Range<usize>,
         sheet: &Worksheet,
-    ) -> Result<Option<Weights>, AnalysisError> {
+    ) -> Result<(Option<Weights>, Vec<(usize, String)>), AnalysisError> {
         let (columns, instrumental) = match self {
-            Self::None => return Ok(None),
+            Self::None => return Ok((None, Vec::new())),
             Self::Statistical => {
-                let values: Vec<f64> = inp.y[used.clone()].iter().map(|v| 1.0 / v).collect();
-                if let Some(i) = values.iter().position(|w| *w <= 0.0 || w.is_infinite()) {
-                    return Err(AnalysisError::BadOption(format!(
-                        "column {}, row {}: statistical weighting (1/value) needs values above 0",
-                        inp.short,
-                        used.start + i + 1
-                    )));
-                }
+                let mut refused = Vec::new();
+                let values: Vec<f64> = used
+                    .clone()
+                    .map(|row| {
+                        let w = 1.0 / inp.y[row];
+                        if w <= 0.0 || w.is_infinite() {
+                            refused.push((
+                                row,
+                                format!(
+                                    "column {}, row {}: statistical weighting (1/value) needs values above 0",
+                                    inp.short,
+                                    row + 1
+                                ),
+                            ));
+                            f64::NAN
+                        } else {
+                            w
+                        }
+                    })
+                    .collect();
                 let name = format!("{} by 1/value", inp.short);
-                return Ok(Some(Weights { values, plain: false, unit: String::new(), name }));
+                let weights = Weights { values, plain: false, unit: String::new(), name };
+                return Ok((Some(weights), refused));
             }
             Self::Direct(c) => (c, false),
             Self::Instrumental(c) => (c, true),
@@ -279,18 +296,21 @@ impl StatWeights {
         let c = sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id))?;
         let read = sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
         let mut values = vec![f64::NAN; used.len()];
+        let mut refused = Vec::new();
         for i in used.clone().filter(|&i| !inp.y[i].is_nan()) {
             let v = read.get(i).copied().unwrap_or(f64::NAN);
             let w = if instrumental { 1.0 / (v * v) } else { v };
             if w < 0.0 || w.is_infinite() {
                 let why = if instrumental { "an error of 0 has no weight" } else { "a weight must be 0 or larger" };
-                return Err(AnalysisError::BadOption(format!("column {}, row {}: {why}", c.short_name, i + 1)));
+                refused.push((i, format!("column {}, row {}: {why}", c.short_name, i + 1)));
+                continue;
             }
             values[i - used.start] = w;
         }
         let name = format!("{} by {}{}", inp.short, if instrumental { "1/error^2 of " } else { "" }, c.short_name);
         let unit = if instrumental { String::new() } else { c.units.clone() };
-        Ok(Some(Weights { values, plain: !instrumental && c.units.is_empty(), unit, name }))
+        let weights = Weights { values, plain: !instrumental && c.units.is_empty(), unit, name };
+        Ok((Some(weights), refused))
     }
 
     /// Checks the number of weight columns for `inputs` data columns.
@@ -307,25 +327,45 @@ impl StatWeights {
     }
 }
 
+/// Adds `text` to `notes` unless the same text is there already: a note for each data set is written once.
+pub(super) fn push_once<T: PartialEq + Into<String>>(notes: &mut Vec<String>, text: T) {
+    let text = text.into();
+    if !notes.contains(&text) {
+        notes.push(text);
+    }
+}
+
 /// Notes for the quantities of `spec.more` that cannot be computed for the column, or need a word to be read.
-pub(super) fn notes(spec: &StatisticsSpec, inp: &Input<'_>, start: usize, data: &[f64], notes: &mut Vec<String>) {
+///
+/// `label` names the data set with its group; `column` only its column, for the note that is the same for every group.
+pub(super) fn notes(
+    spec: &StatisticsSpec,
+    label: &str,
+    column: &str,
+    first_row: usize,
+    data: &[f64],
+    notes: &mut Vec<String>,
+) {
     let on = |q| spec.more.contains(q);
     let any = |q: &[StatQuantity]| q.iter().any(|q| on(*q));
     use StatQuantity::{GeometricMean, GeometricSd, HarmonicMean, IndexMax, IndexMin, Kurtosis, Skewness};
     let low = data.iter().filter(|v| **v <= 0.0).count();
     if low > 0 && any(&[GeometricMean, GeometricSd, HarmonicMean]) {
-        notes.push(format!(
-            "{}: {low} value(s) at or below 0. The geometric and harmonic mean are 0 with a value of 0 and missing with \
+        push_once(
+            notes,
+            format!(
+                "{}: {low} value(s) at or below 0. The geometric and harmonic mean are 0 with a value of 0 and missing with \
              a negative one; the geometric SD is missing.",
-            inp.short
-        ));
+                label
+            ),
+        );
     }
-    if start > 0 && any(&[IndexMin, IndexMax]) {
-        notes.push(format!("{}: the index counts from row {}, the first row used.", inp.short, start + 1));
+    if first_row > 0 && any(&[IndexMin, IndexMax]) {
+        push_once(notes, format!("{column}: the index counts from row {}, the first row used.", first_row + 1));
     }
     let no_shape = matches!(spec.divisor, VarianceDivisor::Wdf | VarianceDivisor::Ws);
     let shape = "Skewness and kurtosis are missing with the variance divisors WDF and WS, as in Origin.";
     if no_shape && any(&[Skewness, Kurtosis]) && !notes.iter().any(|n| n == shape) {
-        notes.push(shape.to_string());
+        push_once(notes, shape);
     }
 }

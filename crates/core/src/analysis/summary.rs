@@ -14,7 +14,7 @@ use super::*;
 use crate::graph::{AxisSide, DataLabels, Font, LabelForm, LabelPosition, PlotKind, ScaleKind, TextLabel};
 
 /// The most groups one run takes; a near-unique grouping column (an ID) is refused.
-const MAX_GROUPS: usize = 1000;
+pub(super) const MAX_GROUPS: usize = 1000;
 
 /// Origin's "Graph Arrangement". Only [`GraphArrangement::SeparateGraphs`] is made so far; the other three are
 /// refused with a message.
@@ -130,14 +130,14 @@ fn numbers(c: &SheetColumn) -> Vec<f64> {
 
 /// One group-column value of the Graphical Summary: a number kept exactly, or text.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-enum GroupKey {
+pub(super) enum GroupKey {
     /// The f64 bits, with -0.0 folded into 0.0 (NaN cells never become keys).
     Num(u64),
     Text(String),
 }
 
 impl GroupKey {
-    fn of(c: &Column, row: usize) -> Option<GroupKey> {
+    pub(super) fn of(c: &Column, row: usize) -> Option<GroupKey> {
         if let Some(t) = c.data.text_cell(row) {
             let t = t.trim();
             return (!t.is_empty()).then(|| GroupKey::Text(t.to_string()));
@@ -147,7 +147,7 @@ impl GroupKey {
     }
 
     /// Numbers print with full round-trip precision, so 2023.5 and 2024 stay apart.
-    fn label(&self) -> String {
+    pub(super) fn label(&self) -> String {
         match self {
             GroupKey::Num(b) => format!("{}", f64::from_bits(*b)),
             GroupKey::Text(t) => t.clone(),
@@ -155,7 +155,7 @@ impl GroupKey {
     }
 
     /// A total order: numbers first (by `f64::total_cmp`), then text (by bytes).
-    fn compare(&self, other: &GroupKey) -> Ordering {
+    pub(super) fn compare(&self, other: &GroupKey) -> Ordering {
         match (self, other) {
             (GroupKey::Num(a), GroupKey::Num(b)) => f64::from_bits(*a).total_cmp(&f64::from_bits(*b)),
             (GroupKey::Num(_), GroupKey::Text(_)) => Ordering::Less,
@@ -166,7 +166,7 @@ impl GroupKey {
 }
 
 /// Group keys compare column by column with `GroupKey::compare`.
-fn compare_keys(a: &[GroupKey], b: &[GroupKey]) -> Ordering {
+pub(super) fn compare_keys(a: &[GroupKey], b: &[GroupKey]) -> Ordering {
     a.iter().zip(b).map(|(x, y)| x.compare(y)).find(|o| *o != Ordering::Equal).unwrap_or(Ordering::Equal)
 }
 

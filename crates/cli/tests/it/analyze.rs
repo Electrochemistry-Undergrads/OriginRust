@@ -4387,6 +4387,139 @@ fn stats_and_rowstats_take_every_quantity_weights_and_a_divisor() {
 }
 
 #[test]
+fn stats_groups_extremes_and_the_quantile_rule_from_the_command_line() {
+    // T839. The group values follow the brief: group a holds 5, 6, 4, 8 and group b 7.5, 9, 11 and 3 (one empty group
+    // cell and one missing value are left out). Quartiles with the right rule: a has Q1 (n + 1) / 4 = 1.25, so
+    // 0.75 * 4 + 0.25 * 5 = 4.25.
+    let dir = scratch("stats-groups");
+    let path = dir.join("groups.csv");
+    std::fs::write(&path, "g,val\na,5\nb,7.5\na,6\nb,9\na,4\nb,11\na,8\nb,\n,10\nb,3\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = argos(&["analyze", "stats", file, "--y", "B", "--group", "g", "--add", "indexmin,indexmax"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Index of Minimum") && out.contains("Index of Maximum"), "{out}");
+    let export = dir.join("out.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "stats",
+        file,
+        "--y",
+        "B",
+        "--group",
+        "g",
+        "--quantile-method",
+        "right",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let text = std::fs::read_to_string(&export).unwrap();
+    let header: Vec<&str> = text.lines().next().unwrap().split(',').collect();
+    let q1 = header.iter().position(|h| *h == "Q1").unwrap_or_else(|| panic!("no Q1 in {text}"));
+    let first: Vec<&str> = text.lines().nth(1).unwrap().split(',').collect();
+    assert_eq!(first[q1].parse::<f64>().unwrap(), 4.25, "{text}");
+    let (ok, out, err) = argos(&["analyze", "stats", file, "--y", "B", "--extremes"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("ExtremeValues"), "{out}");
+    // A data column cannot be a group, and the rule names are checked by the parser.
+    let (ok, _, err) = argos(&["analyze", "stats", file, "--y", "B", "--group", "B"]);
+    assert!(!ok && err.contains("is a data column and a group column"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "stats", file, "--y", "B", "--quantile-method", "median"]);
+    assert!(!ok && err.contains("median"), "{err}");
+}
+
+#[test]
+fn rowstats_limits_and_percentiles_from_the_command_line() {
+    // T839: the brief's rows, 2, 4, 9, 5 with limits 0.315565877 and 9.684434123 (scipy.stats.t).
+    let dir = scratch("rowstats-limits");
+    let path = dir.join("rows.csv");
+    std::fs::write(&path, "a,b,c,d\n2,4,9,5\n10,11,,15\n7,,,\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "rowstats",
+        file,
+        "--y",
+        "a,b,c,d",
+        "--add",
+        "limits",
+        "--percentiles",
+        "10,90",
+        "--quantile-method",
+        "nearest",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Lower 95% CL of Mean") && out.contains("Upper 95% CL of Mean"), "{out}");
+    assert!(out.contains("P10") && out.contains("P90"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--add", "limits", "--level", "1.5"]);
+    assert!(!ok && err.contains("between 0 and 1"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--percentiles", "101"]);
+    assert!(!ok && err.contains("between 0 and 100"), "{err}");
+}
+
+#[test]
+fn rowstats_quantile_rule_and_level_give_the_numbers_from_the_command_line() {
+    // T839: row 1 holds 2, 4, 9, 5. scipy.stats.t at 90 %: limits 1.535942818711729 and 8.464057181288272; the right
+    // rule gives P10 = 2 (position 0.5, the first value) and the IQR 5.5 (Q1 2.5, Q3 8).
+    let dir = scratch("rowstats-rule");
+    let path = dir.join("rows.csv");
+    std::fs::write(&path, "a,b,c,d\n2,4,9,5\n10,11,,15\n7,,,\n").unwrap();
+    let file = path.to_str().unwrap();
+    let export = dir.join("out.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "rowstats",
+        file,
+        "--y",
+        "a,b,c,d",
+        "--add",
+        "limits,iqr",
+        "--level",
+        "0.9",
+        "--percentiles",
+        "10",
+        "--quantile-method",
+        "right",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let text = std::fs::read_to_string(&export).unwrap();
+    let header: Vec<&str> = text.lines().next().unwrap().split(',').collect();
+    // The second line says the unit of each column ("across 2 columns"); the numbers of row 1 come third.
+    let first: Vec<&str> = text.lines().nth(2).unwrap().split(',').collect();
+    let value = |name: &str| {
+        let i = header.iter().position(|h| *h == name).unwrap_or_else(|| panic!("no {name} in {text}"));
+        first[i].parse::<f64>().unwrap()
+    };
+    assert!((value("Lower 90% CL of Mean") - 1.535942818711729).abs() < 1e-9, "{text}");
+    assert!((value("Upper 90% CL of Mean") - 8.464057181288272).abs() < 1e-9, "{text}");
+    assert_eq!(value("P10"), 2.0, "{text}");
+    assert_eq!(value("IQR"), 5.5, "{text}");
+}
+
+#[test]
+fn stats_combined_from_the_command_line_pools_the_columns() {
+    // T839: a holds 1, 2, 4 and b holds 3, 5, 6: one row of six numbers, mean 21 / 6 = 3.5.
+    let dir = scratch("stats-combined");
+    let path = dir.join("two.csv");
+    std::fs::write(&path, "a,b\n1,3\n2,5\n4,6\n").unwrap();
+    let file = path.to_str().unwrap();
+    let export = dir.join("out.csv");
+    let (ok, _, err) =
+        argos(&["analyze", "stats", file, "--y", "a,b", "--combined", "--export", export.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    let text = std::fs::read_to_string(&export).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 2, "one row for the combined set: {text}");
+    let header: Vec<&str> = lines[0].split(',').collect();
+    // The label "A, B" is quoted, so the numbers start after its closing quote.
+    let row: Vec<&str> = lines[1].split_once("\",").unwrap().1.split(',').collect();
+    let value = |name: &str| row[header.iter().position(|h| *h == name).unwrap() - 1].parse::<f64>().unwrap();
+    assert_eq!((value("N"), value("Mean")), (6.0, 3.5), "{text}");
+}
+
+#[test]
 fn acceptance_sampling_designs_and_evaluates_plans_without_a_data_file() {
     // scipy (tools/acceptance-ref.py): AQL 1 %, LTPD 5 %, risks 5 % and 10 % give n 132, c 3.
     let (ok, out, err) = argos(&["analyze", "acceptance", "--aql", "0.01", "--ltpd", "0.05"]);

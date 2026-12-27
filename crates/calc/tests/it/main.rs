@@ -84,6 +84,7 @@ mod origin_xyzarea;
 mod peak_integration;
 mod power_rate_reference;
 mod qpcr_reference;
+mod quantile_rules;
 mod rarechart_reference;
 mod reducegroup_reference;
 mod reference_rank_comparisons;

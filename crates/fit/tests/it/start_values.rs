@@ -472,7 +472,7 @@ fn a_reflected_x_gives_the_same_curve() {
 fn random_square_waves_reach_their_true_wave() {
     // Rows, the numbers of periods, the duties of SquareWaveMod, the noise (Gaussian, parts of the height), the waves.
     let sets = [
-        (60, (3.0, 11.0), (0.2, 0.8), 0.005, 40),
+        (60, (3.0f64, 11.0f64), (0.2, 0.8), 0.005, 40),
         (60, (0.4, 2.0), (0.2, 0.8), 0.005, 40),
         (500, (3.0, 50.0), (0.2, 0.8), 0.005, 40),
         (5000, (3.0, 10.0), (0.2, 0.8), 0.005, 40),
@@ -507,10 +507,13 @@ fn random_square_waves_reach_their_true_wave() {
                 let rss = |p: &[f64]| -> f64 { x.iter().zip(&y).map(|(&x, &y)| (f.eval(p, x) - y).powi(2)).sum() };
                 let guess = (f.init.as_ref().unwrap())(&x, &y);
                 // The whole fit is slow with many rows; it does not move the edges.
-                let from = if n > 5000 { rss(&guess) } else { fit(&f, &x, &y, &FitOptions::default()).unwrap().stats.rss };
+                let from =
+                    if n > 5000 { rss(&guess) } else { fit(&f, &x, &y, &FitOptions::default()).unwrap().stats.rss };
                 let part = from / rss(&truth);
                 if !(part <= 1.01) {
-                    bad.push(format!("{name} {n} rows, noise {noise}: {part} times that of {truth:?}, guess {guess:?}"));
+                    bad.push(format!(
+                        "{name} {n} rows, noise {noise}: {part} times that of {truth:?}, guess {guess:?}"
+                    ));
                 }
             }
         }

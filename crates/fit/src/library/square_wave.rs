@@ -83,10 +83,7 @@ fn edges(x: &[f64], y: &[f64]) -> Vec<Edge> {
         }
         high = split;
     }
-    (1..x.len())
-        .filter(|&i| high[i] != high[i - 1])
-        .map(|i| Edge { lo: x[i - 1], hi: x[i], rising: high[i] })
-        .collect()
+    (1..x.len()).filter(|&i| high[i] != high[i - 1]).map(|i| Edge { lo: x[i - 1], hi: x[i], rising: high[i] }).collect()
 }
 
 /// For each value whether it belongs to the second of the two levels, with a `price` for each change of the level.
@@ -195,7 +192,8 @@ fn through(edges: &[Edge], step: f64, half: bool, span: f64) -> (Wave, f64) {
         // One kind of edge, half a period apart.
         if let (Some(r), Some(f)) = (rises.first(), falls.first()) {
             let apart = 0.5 * (f.1 + f.2 - r.1 - r.2);
-            let by = if step.is_finite() { (apart / step - 0.5).round() } else { f64::from(u8::from(apart > 0.0)) - 1.0 };
+            let by =
+                if step.is_finite() { (apart / step - 0.5).round() } else { f64::from(u8::from(apart > 0.0)) - 1.0 };
             falls.iter_mut().for_each(|v| v.0 += by);
         }
         falls.iter_mut().for_each(|v| v.0 += 0.5);

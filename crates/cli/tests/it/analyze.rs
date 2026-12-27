@@ -1512,6 +1512,158 @@ fn anova_with_dunnett_comparison() {
     assert!(!ok && err.contains("from 1"), "{err}");
 }
 
+/// T840: the means plot and the grouping letters of the three-way and repeated measures ANOVA, and the refusals.
+#[test]
+fn means_plots_and_letters_of_the_three_way_and_repeated_measures_from_the_command_line() {
+    let dir = scratch("means-plot");
+    // The 24 rows of the three-way ANOVA test (crates/core/src/analysis/anova3.rs).
+    let rows = [
+        (1, 1, 1, 15.814),
+        (1, 2, 2, 15.4569),
+        (2, 1, 2, 17.6589),
+        (2, 3, 1, 16.2762),
+        (1, 2, 1, 14.8436),
+        (1, 3, 2, 15.9664),
+        (2, 2, 2, 20.2379),
+        (1, 1, 1, 16.4812),
+        (1, 3, 1, 14.5347),
+        (2, 1, 2, 17.82),
+        (2, 3, 2, 15.9952),
+        (1, 2, 1, 13.867),
+        (2, 1, 1, 17.812),
+        (2, 2, 2, 20.4605),
+        (1, 1, 2, 17.4733),
+        (1, 3, 1, 15.7478),
+        (2, 2, 1, 16.2572),
+        (2, 3, 2, 15.4057),
+        (1, 2, 2, 14.5925),
+        (2, 1, 1, 16.4532),
+        (2, 3, 1, 17.6181),
+        (1, 1, 2, 16.3418),
+        (1, 3, 2, 16.499),
+        (2, 2, 1, 17.66),
+    ];
+    let mut text = "A,B,C,Y\n".to_string();
+    for (a, b, c, y) in rows {
+        text += &format!("L{a},L{b},L{c},{y}\n");
+    }
+    let path = dir.join("three.csv");
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let export = dir.join("three-report.csv");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "anova3",
+        file,
+        "--y",
+        "A,B,C,Y",
+        "--means-plot",
+        "se",
+        "--letters",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Grouping Letters (Tukey): A (Tukey"), "{out}");
+    let sheet = std::fs::read_to_string(&export).unwrap();
+    for block in ["Means Plot (SE as Error): A*B*C", "Grouping Letters (Tukey): A*B"] {
+        assert!(sheet.contains(block), "{block} is not in the report");
+    }
+    // Repeated measures: the one-way design takes SE; SD is refused with a clear message.
+    let rm_path = dir.join("rm.csv");
+    let mut rm = "level,Y,subject\n".to_string();
+    let data = [
+        [22.5244, 23.5244, 24.5244, 25.5244],
+        [18.138, 19.677, 22.5219, 24.6265],
+        [17.0564, 21.0059, 19.8137, 22.3672],
+        [23.5919, 22.9043, 26.4075, 24.4996],
+        [19.4001, 19.1614, 18.8032, 21.3784],
+        [20.3396, 22.2064, 23.9391, 25.4933],
+        [21.2722, 21.8676, 23.4055, 25.5475],
+        [15.6833, 19.3813, 19.8708, 19.163],
+    ];
+    for (s, row) in data.iter().enumerate() {
+        for (l, v) in row.iter().enumerate() {
+            rm += &format!("L{l},{v},S{s}\n");
+        }
+    }
+    std::fs::write(&rm_path, rm).unwrap();
+    let rm_file = rm_path.to_str().unwrap();
+    let rm_export = dir.join("rm-report.csv");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "rmanova",
+        rm_file,
+        "--y",
+        "level,Y,subject",
+        "--means-plot",
+        "se",
+        "--letters",
+        "--export",
+        rm_export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Grouping Letters (Tukey)"), "{out}");
+    assert!(std::fs::read_to_string(&rm_export).unwrap().contains("Means Plot (SE as Error): level"));
+    let (ok, _, err) = argos(&["analyze", "rmanova", rm_file, "--y", "level,Y,subject", "--means-plot", "sd"]);
+    assert!(!ok && err.contains("standard error as error bar only"), "{err}");
+}
+
+/// T840: the means plot graphs are saved in the project and come back with their axes, ticks and legend.
+#[test]
+fn means_plot_graphs_survive_a_save_and_a_load() {
+    let dir = scratch("means-save");
+    let mut text = "Group,Y\n".to_string();
+    for (g, values) in [("oak", [4.1, 5.3, 3.8]), ("ash", [7.4, 9.9, 8.8]), ("elm", [5.0, 5.4, 5.1])] {
+        for v in values {
+            text += &format!("{g},{v}\n");
+        }
+    }
+    let data = dir.join("groups.csv");
+    std::fs::write(&data, text).unwrap();
+    let project = dir.join("means.argos");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "anova",
+        data.to_str().unwrap(),
+        "--indexed",
+        "--y",
+        "Group,Y",
+        "--means-plot",
+        "sd,se",
+        "--save",
+        project.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let p = argos_io::project_file::load(&project).unwrap();
+    let graph = |name: &str| {
+        p.graphs().find(|g| g.long_name == name).unwrap_or_else(|| panic!("no graph {name} after the load")).clone()
+    };
+    let se = graph("Means Plot (SE as Error): Factor");
+    let sd = graph("Means Plot (SD as Error): Factor");
+    // Means, standard deviations and standard errors with numpy (ddof=1).
+    let means = [4.4, 8.7, 5.166666666666667];
+    let deviations = [0.7937253933193772, 1.252996408614167, 0.20816659994661343];
+    for (g, divisor) in [(&se, 3f64.sqrt()), (&sd, 1.0)] {
+        let layer = &g.layers[0];
+        let plot = &layer.plots[0];
+        assert_eq!(plot.kind, argos_core::graph::PlotKind::LineSymbol);
+        let numbers = |id| p.column(id).expect("the plotted column").numeric().unwrap()[..3].to_vec();
+        for (got, want) in numbers(plot.y).iter().zip(means) {
+            assert!((got - want).abs() < 1e-12, "mean {got} {want}");
+        }
+        for (got, sd) in numbers(plot.y_error.expect("the error bars are kept")).iter().zip(deviations) {
+            assert!((got - sd / divisor).abs() < 1e-12, "error bar {got}, SD {sd} / {divisor}");
+        }
+        assert_eq!((layer.x_axis.title.as_deref(), layer.y_axis.title.as_deref()), (Some("Factor"), Some("Mean")));
+        assert_eq!((layer.x_axis.min, layer.x_axis.max), (Some(0.5), Some(3.5)));
+        let ticks: Vec<&str> = layer.x_axis.special_ticks.iter().map(|t| t.label.as_str()).collect();
+        assert_eq!(ticks, ["oak", "ash", "elm"]);
+        assert!(!layer.legend.visible, "one line: no legend");
+        assert_eq!(layer.plots.len(), 1);
+    }
+}
+
 /// T773: indexed input, the added tables and Welch's ANOVA; the numbers of `crates/calc/tests/it/anova_variance_reference.rs`.
 #[test]
 fn anova_with_a_factor_column_equal_variance_tests_power_and_welchs_test() {

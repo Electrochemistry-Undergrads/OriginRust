@@ -60,6 +60,4 @@ T819, T820, T821, T823, T825, T826, T833.
 
 ## Not caused by a comparison, seen on the way
 
-- One-way ANOVA of data with a spread above about 1e154: the squares overflow, both sums of squares become 0 and every pair counts as
-  significant (`sums_of_squares` in `crates/calc/src/anova.rs`, found with T833). Dividing by the largest deviation first would do.
 - Settings that Argos has but the `.opj` export does not write: folder comments (User Tree), layout pages.

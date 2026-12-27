@@ -409,7 +409,14 @@ pub(super) fn crosstab(
             "The row range was ignored: the table counts every row of the first column (as a row range given to Origin in one notation was).".to_string(),
         );
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet,
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 #[cfg(test)]

@@ -236,6 +236,14 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
     );
     // T833: the grouping letters table of the one-way ANOVA.
     parity(&dir, "anova", &["B", "C", "D"], json!({"letters": true}), &["anova", "--y", "B,C,D", "--letters"]);
+    // T840: the means plot of the one-way ANOVA, with SD and SE.
+    parity(
+        &dir,
+        "anova",
+        &["B", "C", "D"],
+        json!({"means_plot": ["sd", "se"]}),
+        &["anova", "--y", "B,C,D", "--means-plot", "sd,se"],
+    );
     parity(
         &dir,
         "histogram",

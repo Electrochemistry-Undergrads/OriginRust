@@ -61,7 +61,7 @@ pub use argos_calc::{StftOptions, StftOutput};
 pub use argos_fit::multipeak::{FitBaseline, PeakBounds, PeakShape};
 
 pub use acf::AcfSpec;
-pub use anova_extras::{AnovaExtras, MAX_COMPARED_LEVELS};
+pub use anova_extras::{AnovaExtras, MAX_COMPARED_LEVELS, MeansError};
 pub use argos_calc::CutRule;
 pub use argos_calc::DiscreteFamily as DistDiscreteFamily;
 pub use argos_calc::Family as DistFamily;
@@ -838,6 +838,10 @@ pub struct ThreeWayAnovaSpec {
     /// Means comparison methods (Origin lists the seven without Dunnett; several can be ticked).
     pub comparisons: Vec<MeansComparison>,
     pub comparison_alpha: f64,
+    /// Grouping letters tables of the means comparisons (T840): one per method and effect (A, B, C, A*B, ...).
+    pub letters: bool,
+    /// Means plots, one graph per effect in the model and error kind (T840). Empty: none.
+    pub means_plots: Vec<MeansError>,
     /// Power of the F tests for the actual sample size.
     pub power_actual: bool,
     /// Power for these hypothetical sample sizes (Origin's default `50 100 200`; empty: not asked).
@@ -858,6 +862,8 @@ impl Default for ThreeWayAnovaSpec {
             descriptive_overall: true,
             comparisons: vec![MeansComparison::Tukey],
             comparison_alpha: 0.05,
+            letters: false,
+            means_plots: Vec::new(),
             power_actual: false,
             power_sizes: Vec::new(),
             power_alpha: 0.05,
@@ -903,6 +909,10 @@ pub struct RmAnovaSpec {
     pub comparison_alpha: f64,
     /// Significance level (Input tab): the confidence limits of the descriptive statistics and the verdicts.
     pub alpha: f64,
+    /// Grouping letters tables of the means comparisons (T840); the cells of the two-way design get none.
+    pub letters: bool,
+    /// Means plot with the standard error as error bar (T840): one-way design only, SD is not offered.
+    pub means_plots: Vec<MeansError>,
 }
 
 impl RmAnovaSpec {
@@ -919,6 +929,8 @@ impl RmAnovaSpec {
             control: 0,
             comparison_alpha: 0.05,
             alpha: 0.05,
+            letters: false,
+            means_plots: Vec::new(),
         }
     }
 }
@@ -3524,6 +3536,7 @@ mod gage;
 mod lifedist;
 mod manhattan;
 mod manip;
+mod means_plot;
 mod montecarlo;
 mod multivariate;
 mod partcorr;
@@ -3901,18 +3914,21 @@ impl Project {
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                (xy_graph, more_xy_graphs) = split_graphs(out.graphs);
             }
             Tool::ThreeWayAnova(spec) => {
                 let out = anova3::three_way_anova(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                (xy_graph, more_xy_graphs) = split_graphs(out.graphs);
             }
             Tool::RmAnova(spec) => {
                 let out = rmanova::rm_anova(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                (xy_graph, more_xy_graphs) = split_graphs(out.graphs);
             }
             Tool::PartialCorrelation(spec) => {
                 let out = partcorr::partial_correlation(spec, sheet, &request.columns, request.rows)?;
@@ -4003,6 +4019,7 @@ impl Project {
                 notes = out.notes;
                 graph_plots = out.plots;
                 comparison_pairs = out.comparison_pairs;
+                (xy_graph, more_xy_graphs) = split_graphs(out.graphs);
                 if rows_left_out > 0 {
                     notes.push(format!("{rows_left_out} rows with a missing factor level or no number were left out."));
                 }
@@ -5974,6 +5991,12 @@ pub(crate) fn take_rows(data: &ColumnData, order: &[usize], rows: usize) -> Colu
             ColumnData::mixed_with_blanks(out, moved)
         }
     }
+}
+
+/// The first graph of a tool's report and the others (the means plots of the ANOVAs, T840).
+fn split_graphs(graphs: Vec<dist::XyGraph>) -> (Option<dist::XyGraph>, Vec<dist::XyGraph>) {
+    let mut graphs = graphs.into_iter();
+    (graphs.next(), graphs.collect())
 }
 
 #[cfg(test)]

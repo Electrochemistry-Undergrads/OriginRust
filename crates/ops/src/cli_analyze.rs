@@ -1387,6 +1387,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             power_alpha,
             no_descriptive,
             alpha,
+            letters,
+            means_plot,
         }) => {
             no_x_range(&target, "the three-way ANOVA")?;
             if target.y.len() != 4 {
@@ -1407,6 +1409,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     descriptive_overall: !no_descriptive,
                     comparisons,
                     comparison_alpha,
+                    letters,
+                    means_plots: means_errors(&means_plot),
                     power_actual: power,
                     power_sizes,
                     power_alpha,
@@ -1425,6 +1429,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             cell_comparison,
             no_descriptive,
             alpha,
+            letters,
+            means_plot,
         }) => {
             no_x_range(&target, "the repeated measures ANOVA")?;
             // Before the columns are counted: an option of the other design is the likelier mistake.
@@ -1475,6 +1481,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             spec.control = control - 1;
             spec.comparison_alpha = comparison_alpha;
             spec.alpha = alpha;
+            spec.letters = letters;
+            spec.means_plots = means_errors(&means_plot);
             (target, Job::Tool(Tool::RmAnova(spec)))
         }
         AnalyzeTool::PartialCorr(tool::PartialCorr {
@@ -2893,7 +2901,18 @@ fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
         power_sizes: args.power_sizes,
         power_alpha: args.power_alpha,
         letters: args.letters,
+        means_plots: means_errors(&args.means_plot),
     }
+}
+
+/// The error bars of the means plots the command line asked for (T840), in the order given.
+fn means_errors(args: &[MeansErrorArg]) -> Vec<analysis::MeansError> {
+    args.iter()
+        .map(|a| match a {
+            MeansErrorArg::Sd => analysis::MeansError::Sd,
+            MeansErrorArg::Se => analysis::MeansError::Se,
+        })
+        .collect()
 }
 
 /// The tools that read factor columns have no X column to limit; say so before running instead of failing in

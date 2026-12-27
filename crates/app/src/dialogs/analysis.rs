@@ -2774,7 +2774,7 @@ impl AnalysisDialog {
             AnalysisKind::Anova => Tool::Anova(AnovaSpec {
                 indexed: self.anova.indexed,
                 equal_variance: self.anova.equal_variance,
-                extras: self.anova.extras(!self.anova.equal_variance, self.stats.comparison)?,
+                extras: self.anova.extras(!self.anova.equal_variance, self.stats.comparison, false)?,
                 alpha: self.stats.alpha,
                 comparison: self.stats.comparison,
                 control: self.stats.control,
@@ -2828,7 +2828,7 @@ impl AnalysisDialog {
                     interaction: self.stats.two_way_interaction,
                     comparison: self.stats.comparison,
                     alpha: self.stats.alpha,
-                    extras: self.anova.extras(false, self.stats.comparison)?,
+                    extras: self.anova.extras(false, self.stats.comparison, true)?,
                 })
             }
             AnalysisKind::Anova3 => Tool::ThreeWayAnova(self.anova3.spec()?),

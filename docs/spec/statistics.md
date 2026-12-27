@@ -214,8 +214,44 @@ scipy) agree with the Sig column (`crates/core/tests/it/anova_extras.rs`).
 **Command line:** `analyze anova` and `anova2` `--letters` (needs all pairs, so not Dunnett). **Window:** "Grouping Letters
 Table" in the Means Comparison settings of One-Way ANOVA and Two-Way ANOVA.
 
-**Not built:** the table in the one-way and two-way repeated measures ANOVA and in the three-way ANOVA; letters on a graph;
-the Means Plot.
+**T840:** the same table in the three-way ANOVA (one per method and effect A, B, C, A*B, titled "Grouping Letters (<method>): <effect>"),
+in the one-way repeated measures ANOVA ("Grouping Letters (<method>)"; Dunnett gives the note above) and in the two-way repeated
+measures ANOVA for factors A and B ("Grouping Letters (<method>): <factor>"). The cells of the two-way repeated measures design and
+the mixed design get no table, only the note "Grouping letters are not made for the cells." or "... for the mixed design.".
+The one-way and two-way ANOVA keep their own titles above. Checked: the three-way letters of the brief's data follow Argos's
+Tukey comparison of section 25 (its standard error `sqrt(MSE/2 (1/ni + 1/nj))` is measured in Origin, section 25); the repeated
+measures letters follow the standard Tukey test with error DF 21 (scipy).
+
+**Not built:** letters on a graph; the cells of the two-way repeated measures design; the mixed design; Dunnett for the two-way
+repeated measures ANOVA.
+
+### 2.6 Means plot (T840; OriginLab's published help; the layout is Argos's choice, not measured in Origin)
+
+OriginLab's help: one-way ANOVA has "Means Plot (SD as Error)" and "Means Plot (SE as Error)" as two boxes; two-way and three-way
+have one "Mean Plot" box ("the means plot for main effects and interactions"); one-way repeated measures has "Means Plot (SE as Error)".
+Two-way repeated measures has none. Nothing here was run in Origin.
+
+- X positions 1, 2, 3, ... in the order of the report's levels, with the level names as tick labels; Y title "Mean" with the
+  unit in brackets; X title is the factor name. Graph long name "Means Plot (<SD|SE> as Error): <effect>".
+- Error bars: the SD or SEM of the numbers of each group or cell itself. A group of one number gets no error bar (NaN).
+  Repeated measures use `RmLevel::se`, so SE only.
+- One graph per effect in the model and per error kind: main effects (one line, no legend); A*B, A*C, B*C with X = the levels of
+  the first factor and one line per level of the second ("<factor> = <level>"); A*B*C with X = the levels of A and one line per
+  B/C cell ("<B> / <C>"). More than 30 lines: no graph, and a note.
+- The plot data are columns after everything else on the report sheet, one label-started block per graph, so no existing column
+  moves. Plots of a means plot are in the graph's first layer; the first graph is the tool's main graph.
+- Refusals: SD for repeated measures; any means plot for the two-way repeated measures ANOVA ("Origin offers the means plot for the
+  one-way design only").
+
+**Checked:** the reference means, SD and SE of the brief's data (one-way, two-way, three-way, repeated measures) agree with
+scipy and numpy to 1e-8 relative (`crates/core/tests/it/anova_extras.rs`). The three-way comparisons, and so their letters, use
+the standard error of section 25, which Origin prints (`crates/calc/tests/it/origin_t81.rs`).
+
+**Refusal (T840):** the one-way ANOVA refuses finite numbers whose squares do not fit a double: when the smallest and largest
+number differ, their spread (largest minus smallest) is above 1e150, below 1e-150, or overflows. Equal numbers (any size) are
+not refused and give sums of squares 0 and no F; infinite input is not refused (its own handling).
+
+**Not built:** Bar Chart, Box Chart, Means Comparison Plot, Residual Plots; the categorical order of levels; a plot-data sheet of its own.
 
 ## 3 Frequency counts and histogram
 
@@ -2734,7 +2770,8 @@ implemented:
   one, and means that differ by rounding only are equal in the comparisons.
 **Not reproduced, labelled:** Origin's Dunn-Sidak block of the three-way ANOVA prints a "Prob" column above 1 and swapped limits
 (it looks broken), and its Holm blocks pair each p with a threshold in a rotated order; Argos prints the correct Dunn-Sidak p and
-lists the Holm methods by increasing p as in the one-way ANOVA. Not built: the Mean Plot tab and graphs, the Raw layout, the Output
+lists the Holm methods by increasing p as in the one-way ANOVA. Built since T840: the Mean Plot tab and its graphs (section 2.6; the layout is Argos's,
+not measured in Origin) and the Grouping Letters Table (section 2.5). Not built: the Raw layout, the Output
 tab (Plot Data, optional tables). **Argos's own, unmeasured:** the sheet layout (one block per table, the long-format comparison
 blocks), the defaults of the dialog (all descriptive statistics, Tukey, Levene and power off), models with an interaction switched
 off (computed by the same type III rule), empty cells (refused), and Levene on a design with spread (the standard formula, as scipy's
@@ -2852,6 +2889,12 @@ groups with S_jj (DF N - k, the exact test there), family all pairs of cells. Wi
 A + subjects + B: the interaction sum of squares joins the within error (df (N - 1)(p - 1)), B is the plain mean over all
 subjects, and there are no cell comparisons. A subject in two groups is refused; a subject missing a level is left out
 with a note; a group of one subject is accepted if another group has two or more.
+
+**T840 (the boxes from OriginLab's published help, their layout Argos's own; not measured in Origin):** the one-way repeated
+measures window has a Plots tab with "Means Plot (SE as Error)" only (one graph); SD is refused. Its Means Comparison has
+"Grouping Letters Table" (the letters of section 2.5), off by default and grey with no method or with Dunnett alone; on the
+command line Dunnett gives a note instead. The two-way design has no means plot; its letters are for factors A and B, with a
+note that the cells get none when Interactions is on. The mixed design gets only a note.
 
 Not measured: the reports as drawn (no run of this session saw Origin), the Raw layout (not built), missing values, the
 Holm blocks of the two-way runs, the cell comparisons of both two-way designs, the Plots and Output tabs' graphs, the

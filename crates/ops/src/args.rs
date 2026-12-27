@@ -1640,6 +1640,15 @@ pub enum BracketLabelsArg {
     PValues,
 }
 
+/// The error bars of a means plot (T840): standard deviation or standard error of each group.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum MeansErrorArg {
+    /// Standard deviation of each group.
+    Sd,
+    /// Standard error of each group's mean.
+    Se,
+}
+
 /// The tables a one-way or two-way ANOVA can add (T773).
 #[derive(Args, Debug, Clone)]
 pub struct AnovaExtraArgs {
@@ -1670,6 +1679,10 @@ pub struct AnovaExtraArgs {
     /// Grouping letters table of the means comparison (needs all pairs, so not Dunnett).
     #[arg(long)]
     pub letters: bool,
+    /// Means plot of the group means with these error bars (comma-separated: sd, se). Not for the two-way repeated
+    /// measures ANOVA; repeated measures take se only.
+    #[arg(long, value_enum, value_delimiter = ',')]
+    pub means_plot: Vec<MeansErrorArg>,
 }
 
 /// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison, a two-sample t-test or a rank test

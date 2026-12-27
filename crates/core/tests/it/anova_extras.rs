@@ -6,7 +6,7 @@ use argos_core::analysis::{
     Request, RowRange, Tool, TwoWayAnovaSpec,
 };
 use argos_core::compplot::{ComparisonPlotOptions, read_pairs};
-use argos_core::{ColumnData, ColumnId, Designation, Project, WindowId};
+use argos_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
 
 const GROUPS: [&[f64]; 4] = [
     &[4.1, 5.3, 3.8, 4.9, 6.2],
@@ -464,11 +464,11 @@ fn two_way_grouping_letters_follow_the_brief() {
 
 #[test]
 fn no_comparison_pairs_means_no_grouping_letters_table() {
-    // The mean of all numbers overflows, so there is no error mean square and nothing is compared; both group means are finite.
+    // An infinite number: there is no error mean square and nothing is compared.
     let mut p = Project::new();
     let book = p.add_workbook("huge");
     let ids = vec![
-        add(&mut p, book, "huge", ColumnData::numeric(vec![1.7e308, 1.7e308, 1.7e308])),
+        add(&mut p, book, "huge", ColumnData::numeric(vec![1.7e308, f64::INFINITY, 1.7e308])),
         add(&mut p, book, "small", ColumnData::numeric(vec![1.0, 2.0, 3.0])),
     ];
     let spec = AnovaSpec { comparison: Some(MeansComparison::Tukey), extras: letters_on(), ..Default::default() };
@@ -480,6 +480,11 @@ fn no_comparison_pairs_means_no_grouping_letters_table() {
     if let Ok((sheet, _)) = run(&mut p, book, &ids, Tool::Anova(welch)) {
         assert!(!sheet.iter().any(|c| c.0.starts_with("Grouping Letters")), "Welch: no pair, no table");
     }
+    // Finite numbers whose mean overflows are refused with a reason (T840), so no table there either.
+    let huge = add(&mut p, book, "finite", ColumnData::numeric(vec![1.7e308, 1.7e308, 1.7e308]));
+    let spec = AnovaSpec { comparison: Some(MeansComparison::Tukey), extras: letters_on(), ..Default::default() };
+    let e = run(&mut p, book, &[huge, ids[1]], Tool::Anova(spec)).expect_err("too large to square");
+    assert!(e.to_string().contains("too large or too small"), "{e}");
 }
 
 #[test]
@@ -517,4 +522,606 @@ fn grouping_letters_of_a_design_with_many_cells_give_factor_tables_only() {
         run(&mut p, book, &ids, Tool::TwoWayAnova(TwoWayAnovaSpec { interaction: false, ..spec })).unwrap();
     assert!(sheet.iter().any(|c| c.0 == "Grouping Letters: A"));
     assert!(!sheet.iter().any(|c| c.0.starts_with("Grouping Letters: A*B")));
+}
+
+// ----- T840: means plots, letters of the three-way and repeated measures ANOVA, refusals -------------------------
+
+use argos_core::analysis::{MeansError, Report, RmAnovaSpec, RmTerm, ThreeWayAnovaSpec};
+
+/// One column of the report sheet: long name, comments, texts and numbers.
+type Col = (String, String, Vec<String>, Vec<f64>);
+
+fn columns_of(p: &Project, book: WindowId) -> Vec<Col> {
+    let sheet = p.workbook(book).unwrap().sheets.last().unwrap();
+    sheet
+        .columns
+        .iter()
+        .map(|c| {
+            (
+                c.long_name.clone(),
+                c.comments.clone(),
+                c.text().map(<[String]>::to_vec).unwrap_or_default(),
+                c.numeric().map(<[f64]>::to_vec).unwrap_or_default(),
+            )
+        })
+        .collect()
+}
+
+/// The first column called `name` after the label column `block`.
+fn after<'a>(cols: &'a [Col], block: &str, name: &str) -> &'a Col {
+    let at = cols.iter().position(|c| c.0 == block).unwrap_or_else(|| panic!("no block {block}"));
+    cols[at + 1..].iter().find(|c| c.0 == name).unwrap_or_else(|| panic!("no {name} after {block}"))
+}
+
+/// The graph ids of a report: the new graph, then the others.
+fn graphs(r: &Report) -> Vec<WindowId> {
+    r.new_graph.into_iter().chain(r.more_graphs.iter().copied()).collect()
+}
+
+/// The lines of a graph's first layer: (legend name, mean column, error bar column).
+fn lines(p: &Project, graph: WindowId) -> Vec<(String, Vec<f64>, Vec<f64>)> {
+    let g = p.graph(graph).expect("the graph exists");
+    g.layers[0]
+        .plots
+        .iter()
+        .map(|pl| {
+            let mean = p.column(pl.y).unwrap().numeric().unwrap().to_vec();
+            let err = p.column(pl.y_error.expect("an error bar")).unwrap().numeric().unwrap().to_vec();
+            (pl.label.clone().unwrap_or_default(), mean, err)
+        })
+        .collect()
+}
+
+fn analyze(p: &mut Project, book: WindowId, ids: &[ColumnId], tool: Tool) -> Result<(Report, Vec<Col>), AnalysisError> {
+    let r = p.analyze_to(&Request { columns: ids.to_vec(), rows: RowRange::All, tool }, &OutputTarget::NewSheet)?;
+    Ok((r, columns_of(p, book)))
+}
+
+/// Two factors (x, y; p, q, r) and the data of the two-way ANOVA example (T840 reference table).
+fn two_way_indexed(numeric_a: bool) -> (Project, WindowId, Vec<ColumnId>) {
+    let data =
+        [10.0, 11.0, 12.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 11.0, 12.0, 13.5, 13.0, 15.0, 16.0, 20.0, 21.0, 22.5];
+    let bs = ["p", "p", "p", "q", "q", "q", "r", "r", "r"];
+    let mut p = Project::new();
+    let book = p.add_workbook("two-way");
+    let a = if numeric_a {
+        ColumnData::numeric((0..18).map(|i| if i < 9 { 1.0 } else { 2.0 }).collect())
+    } else {
+        ColumnData::text((0..18).map(|i| if i < 9 { "x".to_string() } else { "y".to_string() }).collect())
+    };
+    let b = ColumnData::text((0..18).map(|i| bs[i % 9].to_string()).collect());
+    let ids = vec![
+        add(&mut p, book, "A", a),
+        add(&mut p, book, "B", b),
+        add(&mut p, book, "Y", ColumnData::numeric(data.to_vec())),
+    ];
+    (p, book, ids)
+}
+
+/// The 24 rows of the three-way ANOVA test (`anova3.rs`), the levels named "L1", "L2", ...
+fn three_way_indexed() -> (Project, WindowId, Vec<ColumnId>) {
+    let rows: [[f64; 4]; 24] = [
+        [1.0, 1.0, 1.0, 15.814],
+        [1.0, 2.0, 2.0, 15.4569],
+        [2.0, 1.0, 2.0, 17.6589],
+        [2.0, 3.0, 1.0, 16.2762],
+        [1.0, 2.0, 1.0, 14.8436],
+        [1.0, 3.0, 2.0, 15.9664],
+        [2.0, 2.0, 2.0, 20.2379],
+        [1.0, 1.0, 1.0, 16.4812],
+        [1.0, 3.0, 1.0, 14.5347],
+        [2.0, 1.0, 2.0, 17.82],
+        [2.0, 3.0, 2.0, 15.9952],
+        [1.0, 2.0, 1.0, 13.867],
+        [2.0, 1.0, 1.0, 17.812],
+        [2.0, 2.0, 2.0, 20.4605],
+        [1.0, 1.0, 2.0, 17.4733],
+        [1.0, 3.0, 1.0, 15.7478],
+        [2.0, 2.0, 1.0, 16.2572],
+        [2.0, 3.0, 2.0, 15.4057],
+        [1.0, 2.0, 2.0, 14.5925],
+        [2.0, 1.0, 1.0, 16.4532],
+        [2.0, 3.0, 1.0, 17.6181],
+        [1.0, 1.0, 2.0, 16.3418],
+        [1.0, 3.0, 2.0, 16.499],
+        [2.0, 2.0, 1.0, 17.66],
+    ];
+    let mut p = Project::new();
+    let book = p.add_workbook("three-way");
+    let mut ids = Vec::new();
+    for (k, name) in ["A", "B", "C"].into_iter().enumerate() {
+        let text = rows.iter().map(|r| format!("L{}", r[k])).collect();
+        ids.push(add(&mut p, book, name, ColumnData::text(text)));
+    }
+    ids.push(add(&mut p, book, "Y", ColumnData::numeric(rows.iter().map(|r| r[3]).collect())));
+    (p, book, ids)
+}
+
+/// The ROWS of the repeated measures tests: 8 subjects, 4 levels (`rmanova.rs`).
+const RM_ROWS: [[f64; 4]; 8] = [
+    [22.5244, 23.5244, 24.5244, 25.5244],
+    [18.138, 19.677, 22.5219, 24.6265],
+    [17.0564, 21.0059, 19.8137, 22.3672],
+    [23.5919, 22.9043, 26.4075, 24.4996],
+    [19.4001, 19.1614, 18.8032, 21.3784],
+    [20.3396, 22.2064, 23.9391, 25.4933],
+    [21.2722, 21.8676, 23.4055, 25.5475],
+    [15.6833, 19.3813, 19.8708, 19.163],
+];
+
+/// The one-way design: a level column "level" with L0..L3, the data and the subject.
+fn rm_one_way() -> (Project, WindowId, Vec<ColumnId>) {
+    let (mut level, mut y, mut subject) = (Vec::new(), Vec::new(), Vec::new());
+    for (s, row) in RM_ROWS.iter().enumerate() {
+        for (l, v) in row.iter().enumerate() {
+            level.push(format!("L{l}"));
+            y.push(*v);
+            subject.push(format!("S{s}"));
+        }
+    }
+    let mut p = Project::new();
+    let book = p.add_workbook("rm1");
+    let ids = vec![
+        add(&mut p, book, "level", ColumnData::text(level)),
+        add(&mut p, book, "Y", ColumnData::numeric(y)),
+        add(&mut p, book, "subject", ColumnData::text(subject)),
+    ];
+    (p, book, ids)
+}
+
+/// The 2 x 2 design of the same rows: cell (a, b) is level 2a + b; interaction for the two-way tests.
+fn rm_two_way() -> (Project, WindowId, Vec<ColumnId>) {
+    let (mut a, mut b, mut y, mut s) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for (subject, row) in RM_ROWS.iter().enumerate() {
+        for (level, v) in row.iter().enumerate() {
+            a.push(format!("a{}", level / 2));
+            b.push(format!("b{}", level % 2));
+            y.push(*v);
+            s.push(format!("S{subject}"));
+        }
+    }
+    let mut p = Project::new();
+    let book = p.add_workbook("rm2");
+    let ids = vec![
+        add(&mut p, book, "A", ColumnData::text(a)),
+        add(&mut p, book, "B", ColumnData::text(b)),
+        add(&mut p, book, "Y", ColumnData::numeric(y)),
+        add(&mut p, book, "subject", ColumnData::text(s)),
+    ];
+    (p, book, ids)
+}
+
+#[test]
+fn means_plots_are_off_by_default() {
+    let (mut p, book, ids) = raw();
+    let (r, _) = analyze(&mut p, book, &ids, Tool::Anova(AnovaSpec::default())).unwrap();
+    assert!(graphs(&r).is_empty());
+    let (mut p, book, ids) = rm_one_way();
+    let (r, _) = analyze(&mut p, book, &ids, Tool::RmAnova(RmAnovaSpec::new(false))).unwrap();
+    assert!(graphs(&r).is_empty());
+}
+
+#[test]
+fn one_way_means_plot_gives_sd_and_se_graphs_with_the_group_statistics() {
+    let (mut p, book, ids) = raw();
+    let spec = AnovaSpec {
+        extras: AnovaExtras { means_plots: vec![MeansError::Sd, MeansError::Se], ..Default::default() },
+        ..Default::default()
+    };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    let g = graphs(&r);
+    assert_eq!(g.len(), 2, "one graph per error kind");
+    assert_eq!(p.graph(g[0]).unwrap().long_name, "Means Plot (SD as Error): Factor");
+    assert_eq!(p.graph(g[1]).unwrap().long_name, "Means Plot (SE as Error): Factor");
+    // The label column holds the group names; the means and their spread are those of each group (scipy).
+    assert_eq!(after(&cols, "Means Plot (SD as Error): Factor", "Position").3, [1.0, 2.0, 3.0, 4.0]);
+    let mean = &after(&cols, "Means Plot (SD as Error): Factor", "Mean").3;
+    for (got, want) in mean.iter().zip([4.86, 8.442857142857145, 5.166666666666667, 7.2375]) {
+        close(*got, want);
+    }
+    let sd = &after(&cols, "Means Plot (SD as Error): Factor", "SD").3;
+    for (got, want) in sd.iter().zip([0.9607288899580361, 2.7621592657780996, 0.20816659994661352, 4.754527917079225]) {
+        close(*got, want);
+    }
+    let se = &after(&cols, "Means Plot (SE as Error): Factor", "SE").3;
+    for (got, want) in se.iter().zip([0.4296510211788167, 1.0439980712573733, 0.12018504251546645, 1.6809794657537356])
+    {
+        close(*got, want);
+    }
+    // The graph's plot: a line and symbol plot of the means with the spread as Y error bars.
+    let plots = lines(&p, g[1]);
+    assert_eq!(plots.len(), 1);
+    for (got, want) in plots[0].2.iter().zip(se.iter()) {
+        close(*got, *want);
+    }
+    let plot = &p.graph(g[0]).unwrap().layers[0].plots[0];
+    assert!(matches!(plot.kind, argos_core::graph::PlotKind::LineSymbol));
+    assert_eq!(plot.label.as_deref(), Some("Factor"));
+}
+
+#[test]
+fn one_number_in_a_group_has_no_error_bar() {
+    let mut p = Project::new();
+    let book = p.add_workbook("single");
+    let ids = vec![
+        add(&mut p, book, "g1", ColumnData::numeric(vec![1.0, 2.0, 3.0])),
+        add(&mut p, book, "g2", ColumnData::numeric(vec![5.0])),
+    ];
+    let spec = AnovaSpec {
+        extras: AnovaExtras { means_plots: vec![MeansError::Sd], ..Default::default() },
+        comparison: None,
+        ..Default::default()
+    };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    assert_eq!(graphs(&r).len(), 1);
+    let sd = &after(&cols, "Means Plot (SD as Error): Factor", "SD").3;
+    assert!(sd[0].is_finite() && sd[1].is_nan(), "{sd:?}");
+    assert_eq!(after(&cols, "Means Plot (SD as Error): Factor", "Mean").3, [2.0, 5.0]);
+}
+
+#[test]
+fn two_way_means_plots_are_main_effects_and_the_interaction_with_lines_of_b() {
+    let (mut p, book, ids) = two_way_indexed(false);
+    let spec = TwoWayAnovaSpec {
+        comparison: None,
+        extras: AnovaExtras { means_plots: vec![MeansError::Se], ..Default::default() },
+        ..Default::default()
+    };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::TwoWayAnova(spec)).unwrap();
+    let g = graphs(&r);
+    assert_eq!(g.len(), 3, "A, B and A*B");
+    assert_eq!(p.graph(g[2]).unwrap().long_name, "Means Plot (SE as Error): A*B");
+    // A: the two levels; the reference table of T840 (scipy: means and SE of x and y).
+    let a = lines(&p, g[0]);
+    assert_eq!(a.len(), 1);
+    close(a[0].1[0], 13.333333333333334);
+    close(a[0].1[1], 16.0);
+    close(a[0].2[0], 0.7817359599705717);
+    close(a[0].2[1], 1.396921217853351);
+    // A*B: X = x, y; one line per level of B (named "B = level"), the cells x/p = 11 and SE 0.5773502692.
+    let ab = lines(&p, g[2]);
+    assert_eq!(ab.iter().map(|l| l.0.as_str()).collect::<Vec<_>>(), ["B = p", "B = q", "B = r"]);
+    close(ab[0].1[0], 11.0);
+    close(ab[0].2[0], 0.5773502691896258);
+    close(ab[1].1[1], 14.666666666666666);
+    close(ab[2].1[0], 16.0);
+    close(ab[2].1[1], 21.166666666666668);
+    close(ab[2].2[1], 0.7264831572567789);
+    // The data of the plot are at the end of the report, after the ANOVA table.
+    let table = cols.iter().position(|c| c.0 == "Source").unwrap();
+    let plot_block = cols.iter().position(|c| c.0 == "Means Plot (SE as Error): A").unwrap();
+    assert!(plot_block > table);
+    // Main effect of B: the three levels.
+    close(lines(&p, g[1])[0].1[2], 18.583333333333332);
+}
+
+#[test]
+fn two_way_numeric_factor_levels_are_named_by_their_numbers() {
+    let (mut p, book, ids) = two_way_indexed(true);
+    let spec = TwoWayAnovaSpec {
+        comparison: None,
+        extras: AnovaExtras { means_plots: vec![MeansError::Se], ..Default::default() },
+        ..Default::default()
+    };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::TwoWayAnova(spec)).unwrap();
+    assert_eq!(graphs(&r).len(), 3);
+    // The level labels of the A axis are the numbers 1 and 2 as the sheet writes them.
+    let block = cols.iter().find(|c| c.0 == "Means Plot (SE as Error): A").unwrap();
+    assert_eq!(block.2, ["1", "2"]);
+}
+
+#[test]
+fn three_way_means_plots_are_one_graph_per_effect_in_the_model() {
+    let (mut p, book, ids) = three_way_indexed();
+    let spec = ThreeWayAnovaSpec { means_plots: vec![MeansError::Se], ..Default::default() };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::ThreeWayAnova(spec)).unwrap();
+    let g = graphs(&r);
+    assert_eq!(g.len(), 7, "A, B, C, A*B, A*C, B*C and A*B*C");
+    // A: the two levels with the means and SE of the reference (scipy).
+    let a = lines(&p, g[0]);
+    close(a[0].1[0], 15.63485);
+    close(a[0].1[1], 17.471241666666668);
+    close(a[0].2[0], 0.2961543671240838);
+    close(a[0].2[1], 0.45480446205573677);
+    // B: three levels.
+    close(lines(&p, g[1])[0].1[0], 16.9818);
+    close(lines(&p, g[1])[0].1[2], 16.005387499999998);
+    // A*B*C: X = the two levels of A, one line per B / C cell; cell L2 / L2 / L2 is 20.3492 with SE 0.1113.
+    let abc = lines(&p, g[6]);
+    assert_eq!(abc.len(), 6, "B has three levels and C two");
+    let line = abc.iter().find(|l| l.0 == "L2 / L2").expect("the L2 / L2 line");
+    close(line.1[1], 20.3492);
+    close(line.2[1], 0.11129999999999994);
+    assert_eq!(p.graph(g[6]).unwrap().long_name, "Means Plot (SE as Error): A*B*C");
+    // The plot data are the last columns of the report.
+    assert!(cols.iter().any(|c| c.0 == "Means Plot (SE as Error): A*B*C"));
+}
+
+#[test]
+fn three_way_letters_follow_the_tukey_comparison_of_each_effect() {
+    let (mut p, book, ids) = three_way_indexed();
+    let spec = ThreeWayAnovaSpec { letters: true, ..Default::default() };
+    let (_, cols) = analyze(&mut p, book, &ids, Tool::ThreeWayAnova(spec)).unwrap();
+    // Sorted by mean, each with its letters (brief: Argos's Tukey convention of the three-way ANOVA).
+    let table = |block: &str| {
+        let texts = &cols.iter().find(|c| c.0 == block).unwrap().2;
+        let letters = &after(&cols, block, "Letters").2;
+        texts.iter().cloned().zip(letters.iter().cloned()).collect::<Vec<(String, String)>>()
+    };
+    let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+    assert_eq!(table("Grouping Letters (Tukey): A"), [pair("L2", "A"), pair("L1", "B")]);
+    assert_eq!(table("Grouping Letters (Tukey): B"), [pair("L1", "A"), pair("L2", "A"), pair("L3", "B")]);
+    assert_eq!(table("Grouping Letters (Tukey): C"), [pair("L2", "A"), pair("L1", "B")]);
+    assert_eq!(
+        table("Grouping Letters (Tukey): A*B"),
+        [
+            pair("L2 / L2", "A"),
+            pair("L2 / L1", "B"),
+            pair("L1 / L1", "BC"),
+            pair("L2 / L3", "BC"),
+            pair("L1 / L3", "CD"),
+            pair("L1 / L2", "D"),
+        ]
+    );
+}
+
+#[test]
+fn three_way_letters_are_not_made_without_a_method() {
+    let (mut p, book, ids) = three_way_indexed();
+    let spec = ThreeWayAnovaSpec { letters: true, comparisons: Vec::new(), ..Default::default() };
+    let (_, cols) = analyze(&mut p, book, &ids, Tool::ThreeWayAnova(spec)).unwrap();
+    assert!(!cols.iter().any(|c| c.0.starts_with("Grouping Letters")));
+}
+
+/// The one-way repeated measures ANOVA: the level means with their SE (scipy), and Tukey's letters with error DF 21.
+#[test]
+fn rm_one_way_means_plot_has_the_se_and_the_letters_of_tukey() {
+    let (mut p, book, ids) = rm_one_way();
+    let spec = RmAnovaSpec { letters: true, means_plots: vec![MeansError::Se], ..RmAnovaSpec::new(false) };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::RmAnova(spec)).unwrap();
+    let g = graphs(&r);
+    assert_eq!(g.len(), 1);
+    assert_eq!(p.graph(g[0]).unwrap().long_name, "Means Plot (SE as Error): level");
+    let mean = &after(&cols, "Means Plot (SE as Error): level", "Mean").3;
+    for (got, want) in mean.iter().zip([19.7507375, 21.2160375, 22.4107625, 23.5749875]) {
+        close(*got, want);
+    }
+    let se = &after(&cols, "Means Plot (SE as Error): level", "SE").3;
+    for (got, want) in se.iter().zip([0.9602521197837094, 0.5913771823154768, 0.9448137968361617, 0.8353881188314933]) {
+        close(*got, want);
+    }
+    // Brief: L3 "A", L2 "AB", L1 "BC", L0 "C" (the standard Tukey test with error DF 21 gives these letters too).
+    let texts = &cols.iter().find(|c| c.0 == "Grouping Letters (Tukey)").unwrap().2;
+    let letters = &after(&cols, "Grouping Letters (Tukey)", "Letters").2;
+    assert_eq!(texts, &["L3", "L2", "L1", "L0"]);
+    assert_eq!(letters, &["A", "AB", "BC", "C"]);
+}
+
+#[test]
+fn rm_one_way_refuses_sd_and_dunnett_gives_a_note_not_a_table() {
+    let (mut p, book, ids) = rm_one_way();
+    let spec = RmAnovaSpec { means_plots: vec![MeansError::Sd], ..RmAnovaSpec::new(false) };
+    let err = analyze(&mut p, book, &ids, Tool::RmAnova(spec)).expect_err("refused");
+    assert!(err.to_string().contains("standard error as error bar only"), "{err}");
+
+    let spec = RmAnovaSpec { letters: true, comparisons: vec![MeansComparison::Dunnett], ..RmAnovaSpec::new(false) };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::RmAnova(spec)).unwrap();
+    assert!(!cols.iter().any(|c| c.0.starts_with("Grouping Letters")));
+    assert!(r.notes.iter().any(|n| n.starts_with("Grouping letters need all pairs")), "{:?}", r.notes);
+}
+
+#[test]
+fn rm_two_way_letters_for_factor_a_and_b_and_no_table_for_the_cells() {
+    let (mut p, book, ids) = rm_two_way();
+    let spec = RmAnovaSpec {
+        interaction: true,
+        letters: true,
+        comparisons: vec![MeansComparison::Tukey],
+        ..RmAnovaSpec::new(true)
+    };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::RmAnova(spec)).unwrap();
+    // Brief: A: a1 22.992875 "A", a0 20.4833875 "B"; B: b1 22.3955125 "A", b0 21.08075 "B".
+    let letters = |block: &str| {
+        let texts = cols.iter().find(|c| c.0 == block).unwrap().2.clone();
+        let l = after(&cols, block, "Letters").2.clone();
+        texts.into_iter().zip(l).collect::<Vec<(String, String)>>()
+    };
+    assert_eq!(letters("Grouping Letters (Tukey): A"), [("a1".into(), "A".into()), ("a0".into(), "B".into())]);
+    assert_eq!(letters("Grouping Letters (Tukey): B"), [("b1".into(), "A".into()), ("b0".into(), "B".into())]);
+    assert!(r.notes.iter().any(|n| n == "Grouping letters are not made for the cells."), "{:?}", r.notes);
+}
+
+#[test]
+fn rm_two_way_refuses_any_means_plot() {
+    let (mut p, book, ids) = rm_two_way();
+    let spec = RmAnovaSpec { means_plots: vec![MeansError::Se], ..RmAnovaSpec::new(true) };
+    let err = analyze(&mut p, book, &ids, Tool::RmAnova(spec)).expect_err("refused");
+    assert!(err.to_string().contains("one-way design only"), "{err}");
+}
+
+#[test]
+fn rm_mixed_design_gets_a_note_for_its_letters() {
+    // Between-subjects factor A: subjects 0 to 3 have the cells of a0, subjects 4 to 7 those of a1.
+    let (mut a, mut b, mut y, mut s) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for subject in 0..8 {
+        let (level_a, cells): (&str, [f64; 2]) = if subject < 4 {
+            ("a0", [RM_ROWS[subject][0], RM_ROWS[subject][1]])
+        } else {
+            ("a1", [RM_ROWS[subject - 4][2], RM_ROWS[subject - 4][3]])
+        };
+        for (level_b, v) in ["b0", "b1"].into_iter().zip(cells) {
+            a.push(level_a.to_string());
+            b.push(level_b.to_string());
+            y.push(v);
+            s.push(format!("S{subject}"));
+        }
+    }
+    let mut p = Project::new();
+    let book = p.add_workbook("mixed");
+    let ids = vec![
+        add(&mut p, book, "A", ColumnData::text(a)),
+        add(&mut p, book, "B", ColumnData::text(b)),
+        add(&mut p, book, "Y", ColumnData::numeric(y)),
+        add(&mut p, book, "subject", ColumnData::text(s)),
+    ];
+    let spec = RmAnovaSpec {
+        between: Some(RmTerm::A),
+        letters: true,
+        comparisons: vec![MeansComparison::Tukey],
+        ..RmAnovaSpec::new(true)
+    };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::RmAnova(spec)).unwrap();
+    assert!(r.notes.iter().any(|n| n == "Grouping letters are not made for the mixed design."), "{:?}", r.notes);
+    assert!(!cols.iter().any(|c| c.0.starts_with("Grouping Letters")));
+}
+
+#[test]
+fn huge_numbers_are_refused_in_the_report_and_small_ones_are_not() {
+    let mut p = Project::new();
+    let book = p.add_workbook("huge");
+    let ids = vec![
+        add(&mut p, book, "g1", ColumnData::numeric(vec![1e160, 2e160, 3e160])),
+        add(&mut p, book, "g2", ColumnData::numeric(vec![5e160, 6e160, 8e160])),
+    ];
+    let err = analyze(&mut p, book, &ids, Tool::Anova(AnovaSpec::default())).expect_err("refused");
+    assert!(err.to_string().contains("too large or too small for sums of squares"), "{err}");
+    let ids = vec![
+        add(&mut p, book, "s1", ColumnData::numeric(vec![1e-60, 2e-60, 3e-60])),
+        add(&mut p, book, "s2", ColumnData::numeric(vec![5e-60, 6e-60, 8e-60])),
+    ];
+    let (_, cols) = analyze(&mut p, book, &ids, Tool::Anova(AnovaSpec::default())).unwrap();
+    let f = cols.iter().flat_map(|c| c.3.iter()).any(|v| (*v - 16.9).abs() < 1e-9);
+    assert!(f, "the F of 1, 2, 3 and 5, 6, 8 is 16.9 (scipy)");
+}
+
+#[test]
+fn more_than_thirty_lines_give_no_graph_and_a_note() {
+    // Factor B with 31 levels, two numbers per cell: the A*B graph would need 31 lines.
+    let (mut a, mut b, mut y) = (Vec::new(), Vec::new(), Vec::new());
+    for level_b in 0..31 {
+        for level_a in ["x", "y"] {
+            for rep in 0..2 {
+                a.push(level_a.to_string());
+                b.push(format!("b{level_b}"));
+                y.push((level_b * 3 + rep) as f64 + if level_a == "y" { 1.0 } else { 0.0 });
+            }
+        }
+    }
+    let mut p = Project::new();
+    let book = p.add_workbook("many");
+    let ids = vec![
+        add(&mut p, book, "A", ColumnData::text(a)),
+        add(&mut p, book, "B", ColumnData::text(b)),
+        add(&mut p, book, "Y", ColumnData::numeric(y)),
+    ];
+    let spec = TwoWayAnovaSpec {
+        comparison: None,
+        extras: AnovaExtras { means_plots: vec![MeansError::Se], ..Default::default() },
+        ..Default::default()
+    };
+    let (r, _) = analyze(&mut p, book, &ids, Tool::TwoWayAnova(spec)).unwrap();
+    assert_eq!(graphs(&r).len(), 2, "A and B; the A*B graph is left out");
+    assert!(r.notes.iter().any(|n| n.contains("has 31 lines") && n.contains("no graph is made")), "{:?}", r.notes);
+}
+
+#[test]
+fn the_multiple_comparisons_plot_still_reads_a_report_with_a_means_plot() {
+    let (mut p, book, ids) = raw();
+    let spec = AnovaSpec {
+        extras: AnovaExtras { means_plots: vec![MeansError::Se], ..Default::default() },
+        ..Default::default()
+    };
+    analyze(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    let at = p.workbook(book).unwrap().sheets.len() - 1;
+    assert!(read_pairs(&p.workbook(book).unwrap().sheets[at]).is_ok());
+    p.comparison_plot(book, at, &ComparisonPlotOptions::default()).unwrap();
+}
+
+/// Equal lists, with NaN equal to NaN (the report has blank numbers as NaN).
+fn same(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y || (x.is_nan() && y.is_nan()))
+}
+
+#[test]
+fn one_undo_removes_the_report_sheet_and_all_its_graphs() {
+    let (p, _, ids) = raw();
+    let mut doc = Document::new(p);
+    let book = doc.project().workbooks().next().unwrap().id;
+    let sheets = doc.project().workbook(book).unwrap().sheets.len();
+    let graphs_before = doc.project().graphs().count();
+    let spec = AnovaSpec {
+        extras: AnovaExtras { means_plots: vec![MeansError::Sd, MeansError::Se], ..Default::default() },
+        ..Default::default()
+    };
+    let request = Request { columns: ids.clone(), rows: RowRange::All, tool: Tool::Anova(spec) };
+    let r = doc.apply("One-way ANOVA", |p| p.analyze_to(&request, &OutputTarget::NewSheet)).unwrap();
+    assert_eq!(graphs(&r).len(), 2);
+    assert_eq!(doc.project().workbook(book).unwrap().sheets.len(), sheets + 1);
+    assert_eq!(doc.project().graphs().count(), graphs_before + 2);
+    doc.undo();
+    assert_eq!(doc.project().workbook(book).unwrap().sheets.len(), sheets, "the report sheet is gone");
+    assert_eq!(doc.project().graphs().count(), graphs_before, "both means plots are gone");
+    doc.redo();
+    assert_eq!(doc.project().graphs().count(), graphs_before + 2, "redo brings both back");
+}
+
+#[test]
+fn the_report_with_a_means_plot_keeps_the_first_columns_of_the_report_without_it() {
+    let (mut p, book, ids) = raw();
+    let (_, plain) = analyze(&mut p, book, &ids, Tool::Anova(AnovaSpec::default())).unwrap();
+    let (mut p2, book2, ids2) = raw();
+    let spec = AnovaSpec {
+        extras: AnovaExtras { means_plots: vec![MeansError::Sd, MeansError::Se], ..Default::default() },
+        ..Default::default()
+    };
+    let (_, with) = analyze(&mut p2, book2, &ids2, Tool::Anova(spec)).unwrap();
+    assert!(with.len() > plain.len(), "the means plot adds columns");
+    for (a, b) in plain.iter().zip(&with) {
+        assert_eq!(a.0, b.0, "names");
+        assert_eq!(a.1, b.1, "comments");
+        assert_eq!(a.2, b.2, "texts");
+        assert!(same(&a.3, &b.3), "numbers of {}", a.0);
+    }
+}
+
+#[test]
+fn means_plot_axes_tick_labels_titles_and_legend() {
+    let (mut p, book, ids) = raw();
+    for id in &ids {
+        p.column_mut(*id).unwrap().units = "mm".into();
+    }
+    let spec = AnovaSpec {
+        extras: AnovaExtras { means_plots: vec![MeansError::Se], ..Default::default() },
+        ..Default::default()
+    };
+    let (r, _) = analyze(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    let g = graphs(&r);
+    assert_eq!(g.len(), 1);
+    let layer = &p.graph(g[0]).unwrap().layers[0];
+    // X runs from 0.5 to k + 0.5 for the k = 4 groups; the level names are the tick labels at 1 to 4.
+    assert_eq!((layer.x_axis.min, layer.x_axis.max), (Some(0.5), Some(4.5)));
+    let ticks: Vec<(f64, &str)> = layer.x_axis.special_ticks.iter().map(|t| (t.value, t.label.as_str())).collect();
+    let want: Vec<(f64, &str)> = (1..=4).map(|i| (i as f64, NAMES[i - 1])).collect();
+    assert_eq!(ticks, want);
+    assert_eq!(layer.x_axis.title.as_deref(), Some("Factor"));
+    assert_eq!(layer.y_axis.title.as_deref(), Some("Mean (mm)"), "the unit of the data goes in the Y title");
+    assert!(!layer.legend.visible, "one line: no legend");
+}
+
+#[test]
+fn several_lines_of_a_means_plot_show_their_legend() {
+    let (mut p, book, ids) = two_way_indexed(false);
+    let spec = TwoWayAnovaSpec {
+        comparison: None,
+        extras: AnovaExtras { means_plots: vec![MeansError::Se], ..Default::default() },
+        ..Default::default()
+    };
+    let (r, _) = analyze(&mut p, book, &ids, Tool::TwoWayAnova(spec)).unwrap();
+    let all = graphs(&r);
+    let interaction = all.iter().find(|g| p.graph(**g).unwrap().long_name.ends_with("A*B")).expect("the A*B graph");
+    let layer = &p.graph(*interaction).unwrap().layers[0];
+    assert_eq!(layer.plots.len(), 3, "one line per level of B");
+    assert!(layer.legend.visible, "several lines: the legend shows their names");
+    let main = all.iter().find(|g| p.graph(**g).unwrap().long_name.ends_with(": A")).expect("the A graph");
+    assert!(!p.graph(*main).unwrap().layers[0].legend.visible, "one line: no legend");
 }

@@ -9805,7 +9805,6 @@ impl ArgosApp {
                     if let Some(new) = made.then(|| self.doc.project().matrix_books().last().map(|b| b.id)).flatten() {
                         self.focus(new);
                     }
-                    }
                 }
             }
         }

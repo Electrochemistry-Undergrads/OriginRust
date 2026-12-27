@@ -260,6 +260,13 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         &["crosstab", "--y", "A,D,E", "--contingency", "--association", "gamma,lambda", "--contribution"],
     );
     parity(&dir, "graphsummary", &["B", "C"], json!({"level": 90.0}), &["graphsummary", "--y", "B,C", "--level", "90"]);
+    parity(
+        &dir,
+        "graphsummary",
+        &["B", "C"],
+        json!({"level": 90.0, "arrangement": "all-in-one"}),
+        &["graphsummary", "--y", "B,C", "--level", "90", "--arrangement", "all-in-one"],
+    );
     parity(&dir, "corr", &["A", "B", "C"], json!({"spearman": true}), &["corr", "--y", "A,B,C", "--spearman"]);
     parity(&dir, "mannwhitney", &["C", "D"], json!({}), &["mannwhitney", "--y", "C,D"]);
     // T791: the pairwise comparisons of the rank tests.

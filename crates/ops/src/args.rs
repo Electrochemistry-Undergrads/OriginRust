@@ -3063,7 +3063,8 @@ pub enum AnalyzeTool {
     /// Graphical summary (Statistics > Descriptive Statistics > Graphical Summary): for each --y column (and each
     /// group of the --groups columns) a report of descriptive statistics, confidence intervals of the mean, median
     /// and standard deviation and the Anderson-Darling normality test, and a graph with a histogram and normal
-    /// curve, an interval plot and a normal probability plot.
+    /// curve, an interval plot and a normal probability plot. --arrangement puts the groups into panel rows on
+    /// one graph per variable, per group or in all (see --arrangement for what each draws).
     #[command(name = "graphsummary", alias = "graph-summary")]
     GraphSummary(tool::GraphSummary),
     /// Sort the rows of the sheet by one column.

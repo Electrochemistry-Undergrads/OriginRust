@@ -6,6 +6,7 @@ mod cross_sheet_formulas;
 mod cwt_outputs;
 mod data_on_top;
 mod fill_sidelines;
+mod graph_summary_save;
 mod label_frames;
 mod label_whiteout;
 mod multi_y_legends;

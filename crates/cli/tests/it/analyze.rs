@@ -3434,11 +3434,64 @@ fn graphsummary_runs_from_the_command_line() {
         assert!(exported.contains(needle), "{needle} missing in {exported}");
     }
     let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "per-group"]);
-    assert!(!ok && err.contains("not available yet"), "{err}");
+    assert!(ok, "{err}");
     let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "nonsense"]);
     assert!(!ok && err.contains("--arrangement"), "{err}");
     let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--level", "120"]);
     assert!(!ok && err.contains("between 0 and 100"), "{err}");
+}
+
+/// T794: the three arrangements from the command line. Two variables and three groups of unequal size make the
+/// graphs; each arrangement is saved to a project and `info` lists its graphs by name.
+#[test]
+fn graphsummary_arrangements_make_their_graphs_from_the_command_line() {
+    let dir = scratch("gsum_arr");
+    let path = dir.join("grid.csv");
+    let mut text = String::from("Height,Mass,Lot\n");
+    let height: [&[f64]; 3] = [
+        &[12.1, 14.3, 11.8, 13.0, 15.2, 12.7, 13.9],
+        &[10.4, 9.8, 11.1, 10.9],
+        &[16.0, 15.2, 14.8, 17.1, 15.9, 16.4, 14.1],
+    ];
+    let mass: [&[f64]; 3] =
+        [&[3.1, 2.8, 3.5, 3.0, 2.9, 3.3, 3.2], &[4.4, 4.1, 3.9, 4.6], &[5.2, 5.0, 4.8, 5.6, 5.1, 4.9, 5.4]];
+    for (g, lot) in ["a", "b", "c"].iter().enumerate() {
+        for (h, m) in height[g].iter().zip(mass[g].iter()) {
+            text.push_str(&format!("{h},{m},{lot}\n"));
+        }
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let cases = [
+        ("per-variable", vec!["Height", "Mass"]),
+        ("per-group", vec!["Lot=a", "Lot=b", "Lot=c"]),
+        ("all-in-one", vec!["Graphical Summary"]),
+    ];
+    for (word, names) in cases {
+        let project = dir.join(format!("{word}.argos"));
+        let (ok, _, err) = argos(&[
+            "analyze",
+            "graphsummary",
+            file,
+            "--y",
+            "Height,Mass",
+            "--groups",
+            "Lot",
+            "--arrangement",
+            word,
+            "--save",
+            project.to_str().unwrap(),
+        ]);
+        assert!(ok, "{word}: {err}");
+        let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
+        assert!(ok, "{err}");
+        for name in names {
+            assert!(info.contains(name), "{word}: graph {name} missing in {info}");
+        }
+    }
+    // A wrong option is refused with the words it takes.
+    let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "Height", "--arrangement", "per-row"]);
+    assert!(!ok && err.contains("--arrangement") && err.contains("all-in-one"), "{err}");
 }
 
 /// K-means cluster analysis (spec `statistics.md` section 18): Origin's measured 12-case example in two variables.

@@ -63,16 +63,22 @@ fn at_position(sorted: &[f64], h: f64) -> f64 {
 /// data Origin documents the limits with `sd / sqrt(n)`, not with its standard error `sd / sqrt(sum of weights)`.
 /// NaN for fewer than two numbers or a level outside (0, 1).
 pub fn mean_confidence_limits(s: &Stats, level: f64) -> (f64, f64) {
+    mean_limits(s.n, s.mean, s.sd, level)
+}
+
+/// The Student t interval of a mean from the published numbers alone: `n` numbers with this mean and standard
+/// deviation (see [`mean_confidence_limits`]). NaN for fewer than two numbers or a level outside (0, 1).
+pub fn mean_limits(n: usize, mean: f64, sd: f64, level: f64) -> (f64, f64) {
     use statrs::distribution::{ContinuousCDF, StudentsT};
-    if s.n < 2 || !(level > 0.0 && level < 1.0) || !s.sd.is_finite() {
+    if n < 2 || !(level > 0.0 && level < 1.0) || !sd.is_finite() {
         return (f64::NAN, f64::NAN);
     }
-    let Ok(t) = StudentsT::new(0.0, 1.0, (s.n - 1) as f64) else {
+    let Ok(t) = StudentsT::new(0.0, 1.0, (n - 1) as f64) else {
         return (f64::NAN, f64::NAN);
     };
     let crit = t.inverse_cdf(1.0 - (1.0 - level) / 2.0);
-    let half = crit * (s.sd / (s.n as f64).sqrt());
-    (s.mean - half, s.mean + half)
+    let half = crit * (sd / (n as f64).sqrt());
+    (mean - half, mean + half)
 }
 
 /// Statistics of one row across several columns (Origin `rowstats`). A row without a number gives NaN in

@@ -2971,8 +2971,11 @@ pub struct GraphSummary {
     /// Confidence level of the intervals, in percent.
     #[arg(long, default_value_t = 95.0)]
     pub level: f64,
-    /// Graph arrangement: separate (one graph per variable and group). The other three Origin arrangements
-    /// (per-variable, per-group, all-in-one) are not available yet.
+    /// Graph arrangement: separate (one graph per variable and group, the default), per-variable (one graph per
+    /// variable with a panel row per group), per-group (one graph per group with a row per variable) or all-in-one
+    /// (one graph with a row per variable and group). Each panel row has a histogram with the normal curve, a box
+    /// chart and the intervals of the mean and median; the table under the panels has the numbers of the report.
+    /// A graph holds up to 40 rows; more rows continue on further graphs.
     #[arg(long, default_value = "separate")]
     pub arrangement: String,
 }

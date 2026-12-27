@@ -1,6 +1,6 @@
 # T803: Wavelets: pseudo-frequency, Multi-Scale DWT, 2D Decompose and Reconstruction
 
-**Status:** built on `wip/T803-wavelets-2d` (2026-12-26), not yet merged: Continuous Wavelet's Use Pseudo-Frequency and Coefficient
+**Status:** built on `wip/T803-wavelets-2d` (2026-12-26), review round 1 fixed, not yet merged: Continuous Wavelet's Use Pseudo-Frequency and Coefficient
 Matrix (window, undo, heat map); Multi-Scale DWT (window, menu, CLI); 2D Decompose and 2D Reconstruction (matrix window menu, undo,
 `argos matrix wavelet2d`). Left: see the end of this brief.
 **Size:** M. **Spec:** `docs/spec/analysis-tools.md` 19.9 (new), 19.8 (updated).
@@ -22,14 +22,24 @@ image plot, Multi-Scale DWT (`mdwt`), and 2D Decompose and Reconstruction (`dwt2
 
 ## How it was checked
 
-- UI: `ui_tests/matrix_wavelet2d.rs` clicks Analysis > Signal Processing > Wavelet > 2D Decompose... and 2D Reconstruction...,
+- UI: `continuous_wavelet_apply_then_ok_makes_one_pseudo_column_one_matrix_and_one_graph` (Apply then OK: one pseudo column, one matrix,
+  one graph, one undo step); `matrix_wavelet2d.rs` clicks Analysis > Signal Processing > Wavelet > 2D Decompose... and 2D Reconstruction...,
   then checks the sheets, that the new book is active, the reconstruction equals the input, and two undo steps.
   `ui_tests.rs` `continuous_wavelet_pseudo_frequency_and_coefficient_matrix_write_their_outputs` clicks the two check boxes.
 - CLI: `matrix.rs` `wavelet2d_decomposes_into_four_sheets_and_reconstructs_the_matrix` (4 x 6 matrix of 10(r+1)+(c+1); the
   approximation by hand: (11+12+21+22)/2 = 33 and (35+36+45+46)/2 = 81; no diagonal detail for a plane) and
   `wavelet2d_refuses_an_odd_size_and_an_unknown_wavelet`.
-- `cwt.rs` (`morlet_centre_frequency_is_the_0_8125_printed_on_the_page`): the DFT bin rule gives 0.8125 for Morlet wave number 5.
-  The page's wording (the modulus) gives bin 1 (1/16), so the wording is not reproduced; the number is.
+- `cwt.rs` `centre_frequencies_are_the_pywt_values_and_the_morlet_peaks`: pywt's centre frequencies (Morlet 0.8125 and 0.9375,
+  Mexican hat 0.25, DGauss 1 to 8) and Morlet peaks within 1/32 of m/2pi; numpy reproduces the fine-grid DFT rule
+  (1024 points over the support).
+- `cwt.rs` `pseudo_frequency_and_the_matrix_rows_are_placed_as_origin_places_them` (core, `analysis/wavelet.rs`): uneven scales
+  1, 2, 4, 8, 16 give pseudo-frequencies Fc/(s dt); the matrix row of scale 4 holds that column of the results.
+- Other core tests in `analysis/wavelet.rs`: `the_matrix_follows_the_rows_of_the_run_trailing_blanks_and_masked_cells`,
+  `each_signal_keeps_its_own_x_and_one_pseudo_column_needs_one_step`.
+- `matrix_wavelet.rs` `the_x_and_y_range_goes_to_the_quarters_and_back` (range X 10..24, Y 100..150).
+- `wavelet2d.rs` `the_quarters_are_named_as_pywavelets_and_the_diagram_name_them` (pywt quarters for Haar; the diagram's ch and cv)
+  and `reconstruction_refuses_quarters_of_other_sizes_and_missing_values`.
+- `wavelet.rs` `multi_scale_levels_are_limited_as_the_lengths_allow`.
 - `wavelet_2d_pywt.rs`: the 2D quarters for Haar, DB2 and Bior2.2 on a 4 x 6 matrix against a numpy implementation of the rule
   (PyWavelets' filters, index `2k+1-j`). Haar also equals `pywt.dwt2(mode="periodization")` exactly, orientation and sign included.
   For DB2 and Bior2.2 `pywt.dwt2` is shifted by one sample (its even-length alignment differs), so it is not the reference there.
@@ -42,7 +52,8 @@ image plot, Multi-Scale DWT (`mdwt`), and 2D Decompose and Reconstruction (`dwt2
 - `argos_calc::cwt::{centre_frequency, pseudo_frequency}`: `Fa = Fc / (floor(s) * dt)`; refuses scales below 1.
 - `argos_calc::wavelet2d::{dwt2, idwt2, Dwt2}`: one level of the periodic 2D transform; both sides even and at least 2; a
   missing value is refused.
-- `argos analyze wavelet-mdwt FILE --y COL --wavelet W --ext periodic|zero --level N`: the approximation `CA<N>` and the details
+- `argos analyze wavelet-mdwt FILE --y COL --wavelet W --ext periodic|pad0 --level N`; a level above the limit of the signal is refused
+  with the limit (test `wavelet_mdwt_refuses_a_level_above_the_limit_of_the_signal`): the approximation `CA<N>` and the details
   `CD<N>`..`CD1` in a new sheet.
 
 ## Tried as a user
@@ -53,13 +64,14 @@ spread 0. Missing values are refused in the core tests (`matrix_wavelet2d.rs`, `
 
 ## Left
 
-- The Continuous Wavelet outputs have no command-line or script option (`argos analyze continuous-wavelet` and Origin's `upf`, `mcoef`
-  are not wired to them); the MCP route is the same as the command line's.
+- The Continuous Wavelet outputs (pseudo-frequency column, coefficient matrix) have no command-line or script option: `argos analyze cwt`
+  writes only the results sheet. MCP has the same route as the command line.
 - No contour plot for the coefficient matrix: the heat map is the image plot.
 - The 2D window's Wavelet Type is set in the window only; `argos matrix wavelet2d` takes `--wavelet`.
 - MCP has no route for the 2D items (no neighbouring matrix tool has one).
-- Not checked against Origin: the pseudo-frequency of DGauss and Mexican hat, and of Morlet wave numbers other than 5 (same rule);
-  Origin's `mdwt` missing values and length limits; the labelling of `ch` and `cv` against Origin's diagram (`Algorithm_DWT2.webp`).
-- The pseudo-frequency of DGauss and Mexican hat, and of Morlet wave numbers other than 5, is the same rule and not checked against Origin.
-- Not measured: Origin's `mdwt` missing values and length limits; the labelling of `ch` and `cv` in Origin's diagram (`Algorithm_DWT2.webp`
-  was not compared); the 2D window has no extension choice (Argos uses periodic, as the page says).
+- Tick labels: the matrix's Y axis shows row numbers (or the scale values only when the scales are evenly spaced); the scale or
+  pseudo-frequency column is not drawn as tick labels. Matrices hold no per-row labels yet.
+- Auto Apply is barred while a CWT output is ticked (use Apply); after Apply, changing an option and pressing OK adds a new set of
+  outputs and does not replace the earlier ones.
+- Not measured against Origin: the pseudo-frequency of DGauss and Mexican hat, and of Morlet wave numbers other than 5 (same rule);
+  Origin's `mdwt` missing values and length limits; the 2D window has no extension choice (Argos uses periodic, as the page says).

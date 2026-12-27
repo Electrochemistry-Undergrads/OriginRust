@@ -250,6 +250,19 @@ pub struct FitArgs {
     /// by short or long name; without it the sheet's own X-error column is used.
     #[arg(long, value_name = "COLUMN")]
     pub xerr: Option<String>,
+    /// For --model linearx: the computation method, york (default), fv or deming (Origin's "Computation
+    /// Method"). FV and Deming are from Origin's help, not measured; Deming needs no X-error column.
+    #[arg(long, value_name = "york|fv|deming")]
+    pub xerr_method: Option<String>,
+    /// For --xerr-method york: the correlation between the X and Y errors, from -1 to 1 (0 by default).
+    #[arg(long, value_name = "R", allow_hyphen_values = true)]
+    pub xy_corr: Option<f64>,
+    /// For --xerr-method deming: the standard deviation of X (only its ratio with --sd-y matters; 1 by default).
+    #[arg(long, value_name = "SD")]
+    pub sd_x: Option<f64>,
+    /// For --xerr-method deming: the standard deviation of Y (1 by default).
+    #[arg(long, value_name = "SD")]
+    pub sd_y: Option<f64>,
     /// Multiple linear regression of the first Y column on these independent variables
     /// (comma-separated columns); --fix Intercept=VALUE holds the intercept.
     #[arg(long, value_delimiter = ',', value_name = "COLUMNS", conflicts_with_all = ["compare", "rank", "global"])]
@@ -1040,6 +1053,24 @@ pub struct StyleArgs {
     /// Write the curve's parameters at the top left of the layer.
     #[arg(long)]
     pub hist_table: bool,
+    /// Violins: the kernel bandwidth: scott (default), silverman, sd:K (K standard deviations) or a number.
+    #[arg(long, value_name = "RULE", allow_hyphen_values = true)]
+    pub violin_bandwidth: Option<String>,
+    /// Violins: how far the curve reaches past the values, in percent of the bandwidth (default 200).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub violin_extend: Option<f64>,
+    /// Violins: the widths scaled by count (of values), width (all the same, default) or area (all the same area).
+    #[arg(long, value_name = "MODE")]
+    pub violin_scale: Option<String>,
+    /// Violins: the amplitude of the curves in percent of the widest violin, 1 to 1000 (default 100).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub violin_scale_max: Option<f64>,
+    /// Violins: the column with two levels whose values draw the left and the right half of each violin.
+    #[arg(long, value_name = "COLUMN")]
+    pub violin_split: Option<String>,
+    /// Violins: with --violin-split, scale the two halves between themselves, not across all violins.
+    #[arg(long)]
+    pub violin_scale_within: bool,
     /// 2D kernel density (-t kde-2d): the bandwidth method: bivariate (default, the Bivariate Kernel Density
     /// Estimator) or thumb (Rule of Thumb).
     #[arg(long, value_name = "METHOD")]
@@ -1273,7 +1304,8 @@ pub struct PlotArgs {
     /// to the next column's at the same row with drop lines, X and Y exchanged; scatter-rug is a scatter
     /// with a rug (one short line per point) beside the bottom and left axes; violin draws each
     /// Y column as a mirrored kernel density silhouette, like box (also violin-box, violin-point,
-    /// violin-quartile, violin-stick and half-violin, which differ in the marks inside); ridgeline draws
+    /// violin-quartile, violin-stick and half-violin, which differ in the marks inside; split-violin takes two or
+    /// more Y columns, the last one with exactly two levels that give the halves of each violin); ridgeline draws
     /// each Y column as a density curve on its own baseline, the columns stacked up the page; hexbin bins
     /// the X column against the first Y column into hexagons coloured by their count (see --hex-bins);
     /// parallel (two or more Y columns) draws one vertical axis per column and one line per row, coloured by a
@@ -3042,6 +3074,14 @@ pub enum MatrixAction {
     Transform(TransformArgs),
     /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
     Filter(MatrixFilterArgs),
+    /// Volume between the plane Z = 0 and the matrix surface (2D Volume Integrate, T835).
+    Integrate(MatrixTargetArgs),
+    /// Replace the cells that meet a condition (Edit > Replace, T835).
+    Replace(Box<MatrixReplaceArgs>),
+    /// Interpolate or extrapolate a matrix onto a new grid, as a new matrix (T835).
+    Interpolate(Box<MatrixInterpolateArgs>),
+    /// Write a matrix as ASCII text (File > Export > ASCII, T835).
+    Export(MatrixExportArgs),
     /// Write a matrix as worksheet columns (direct, or three XYZ columns).
     ToSheet(ToSheetArgs),
     /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
@@ -3342,6 +3382,128 @@ pub struct MatrixFilterArgs {
     /// Write the result here instead of back to the project.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
+}
+
+/// A project and the matrix in it, for the tools that only read or change one matrix.
+#[derive(Args, Debug)]
+pub struct MatrixTargetArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+}
+
+/// The condition of `argos matrix replace` (Origin's `cond`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ReplaceConditionArg {
+    /// Equal (=), within the tolerance.
+    Eq,
+    /// Less than (<).
+    Lt,
+    /// Less than or equal (<=).
+    Le,
+    /// Greater than (>).
+    Gt,
+    /// Greater than or equal (>=).
+    Ge,
+    /// Not equal (<>).
+    Ne,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixReplaceArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The condition that a cell must meet.
+    #[arg(long, value_enum, default_value_t = ReplaceConditionArg::Eq)]
+    pub condition: ReplaceConditionArg,
+    /// The value to find, or -- for a missing value.
+    #[arg(long, allow_hyphen_values = true)]
+    pub find: String,
+    /// The new value, or -- for a missing value.
+    #[arg(long, allow_hyphen_values = true)]
+    pub replace: String,
+    /// The absolute error of "equal": a value closer than this to the value to find is equal.
+    #[arg(long, default_value_t = 0.01)]
+    pub tolerance: f64,
+    /// Compare the absolute value of each cell with the value to find.
+    #[arg(long)]
+    pub absolute: bool,
+    /// A negative cell gets the negative of the new value.
+    #[arg(long)]
+    pub keep_sign: bool,
+    /// Cells that do not meet the condition become missing.
+    #[arg(long)]
+    pub else_missing: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+/// The method of `argos matrix interpolate`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum InterpolateMethodArg {
+    Nearest,
+    Bilinear,
+    /// Cubic splines with not-a-knot ends (Origin's default).
+    Spline,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixInterpolateArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The method.
+    #[arg(long, value_enum, default_value_t = InterpolateMethodArg::Spline)]
+    pub method: InterpolateMethodArg,
+    /// Number of columns of the new matrix (default: as the input).
+    #[arg(long)]
+    pub cols: Option<usize>,
+    /// Number of rows of the new matrix (default: as the input).
+    #[arg(long)]
+    pub rows: Option<usize>,
+    /// X range of the new matrix, from:to (default: the input's).
+    #[arg(long, allow_hyphen_values = true)]
+    pub x_range: Option<String>,
+    /// Y range of the new matrix, from:to (default: the input's).
+    #[arg(long, allow_hyphen_values = true)]
+    pub y_range: Option<String>,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+/// The separator of `argos matrix export`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AsciiSeparatorArg {
+    Tab,
+    Comma,
+    Space,
+    CommaTab,
+    CommaSpace,
+    /// Only for a .csv file.
+    Semicolon,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixExportArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The text file: .dat or .txt, or .csv (a comma or semicolon separator).
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// The separator between the numbers (default: tab, or comma for a .csv file).
+    #[arg(long, value_enum)]
+    pub separator: Option<AsciiSeparatorArg>,
+    /// Write the X and Y coordinates too.
+    #[arg(long)]
+    pub xy: bool,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]

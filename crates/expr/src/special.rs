@@ -142,7 +142,7 @@ const BERNOULLI: [f64; 12] = [
 ];
 
 /// The `k`-th derivative of the digamma function, `k` from 0 to 6.
-fn polygamma(x: f64, k: f64) -> f64 {
+pub(crate) fn polygamma(x: f64, k: f64) -> f64 {
     let k = k.trunc();
     if x.is_nan() || !(0.0..=6.0).contains(&k) || (x <= 0.0 && x == x.floor()) {
         return NA;

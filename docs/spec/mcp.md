@@ -356,6 +356,7 @@ special:["linear","linearx","poly:N","formula","fdf"]}` (the catalog of
  "book": "string?", "sheet": "string?", "y": ["string"], "rows": "FROM:TO", "x_range": "FROM:TO",
  "init": {"A": 1.0}, "fix": {"B": 0.0}, "bounds": {"A": [0, 10]},
  "weighting": "none|instrumental|statistical|direct", "yerr": ["string"], "xerr": "string?",
+ "xerr_method": "york|fv|deming", "xy_correlation": 0.0, "sd_x": 1.0, "sd_y": 1.0,
  "confidence": 0.95, "bands": "none|confidence|prediction|both", "band_level": 95,
  "max_iterations": 400, "tolerance": 1e-9, "scale_errors": true,
  "find_x": [0.5], "find_y": [2.5], "find_x_columns": 1, "find_limits": false,

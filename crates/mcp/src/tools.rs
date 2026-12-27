@@ -1045,6 +1045,10 @@ fn session_options(raw: &Value, command: &str) -> Result<Map<String, Value>, Too
             "x_range",
             "yerr",
             "xerr",
+            "xerr_method",
+            "xy_correlation",
+            "sd_x",
+            "sd_y",
             "algorithm",
             "confidence",
             "bands",
@@ -1773,6 +1777,10 @@ struct FitArgs {
     weighting: Option<String>,
     yerr: Vec<String>,
     xerr: Option<String>,
+    xerr_method: Option<String>,
+    xy_correlation: Option<f64>,
+    sd_x: Option<f64>,
+    sd_y: Option<f64>,
     algorithm: Option<String>,
     confidence: Option<f64>,
     bands: Option<String>,
@@ -1831,6 +1839,10 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     };
     spec.yerr = a.yerr.clone();
     spec.xerr = a.xerr.clone();
+    spec.xerr_method = a.xerr_method.clone();
+    spec.xy_correlation = a.xy_correlation;
+    spec.sd_x = a.sd_x;
+    spec.sd_y = a.sd_y;
     spec.algorithm =
         match one_of("algorithm", a.algorithm.as_deref().unwrap_or("lm"), &["lm", "simplex", "odr"])?.as_str() {
             "simplex" => AlgorithmKind::Simplex,

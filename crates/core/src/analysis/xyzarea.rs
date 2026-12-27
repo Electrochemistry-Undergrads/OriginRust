@@ -87,7 +87,14 @@ pub(super) fn xyz_area(sheet: &Worksheet, columns: &[ColumnId], rows: RowRange) 
     if r.skipped > 0 {
         notes.push(format!("{} rows with a missing X, Y or Z were left out", r.skipped));
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet: Vec::new(),
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 #[cfg(test)]

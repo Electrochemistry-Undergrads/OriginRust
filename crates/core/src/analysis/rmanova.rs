@@ -2,8 +2,10 @@
 //! Measures ANOVA): reads the level, data and subject columns itself (levels and subjects may be text), lays the
 //! report out and leaves the numbers to `argos_calc::rm_anova`. See `docs/spec/statistics.md`, section 26.
 
+use super::anova_extras::{MeansError, add_letters};
+use super::means_plot::{self, MeansPlot};
 use super::rmmixed;
-use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
+use super::statistics::{GROUPING_LETTERS_DUNNETT, Output, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
 use calc::RmTerm;
 
@@ -86,6 +88,18 @@ pub(super) fn rm_anova(
     if spec.interaction && !spec.two_way {
         return Err(AnalysisError::BadOption("the interaction belongs to the two-way design".into()));
     }
+    if spec.two_way && !spec.means_plots.is_empty() {
+        return Err(AnalysisError::BadOption(
+            "Origin offers the means plot for the one-way design only; the two-way repeated measures ANOVA has none"
+                .into(),
+        ));
+    }
+    if spec.means_plots.contains(&MeansError::Sd) {
+        return Err(AnalysisError::BadOption(
+            "the means plot of repeated measures has the standard error as error bar only (SE); SD is not offered"
+                .into(),
+        ));
+    }
     let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
     let level_cols: Vec<&Column> = columns[..factors].iter().map(|&id| column(id)).collect::<Result<_, _>>()?;
     let (cy, cs) = (column(columns[factors])?, column(columns[factors + 1])?);
@@ -160,7 +174,11 @@ pub(super) fn rm_anova(
     if let Some(between) = spec.between {
         let names = level_cols.iter().map(|c| c.display_name().to_string()).collect();
         let design = rmmixed::Design { between, names, levels, subjects, entries, left_out };
-        return rmmixed::mixed(spec, design);
+        let mut out = rmmixed::mixed(spec, design)?;
+        if spec.letters {
+            out.notes.push("Grouping letters are not made for the mixed design.".to_string());
+        }
+        return Ok(out);
     }
     let cell_of = |a: usize, b: usize| if spec.two_way { a * level_counts[1] + b } else { a };
     let mut grid: Vec<Vec<Option<f64>>> = vec![vec![None; cells]; subjects.len()];
@@ -317,6 +335,31 @@ pub(super) fn rm_anova(
             }));
         }
         rmmixed::write_comparisons(spec, blocks, &mut on_sheet, &mut notes);
+        // Grouping letters of factor A and of factor B, for each method (T840); the cells get none.
+        if spec.letters {
+            for &method in &spec.comparisons {
+                for t in [RmTerm::A, RmTerm::B] {
+                    let (_, list) = r.compare_factor(t, method, spec.comparison_alpha);
+                    let stats = r.level_stats(t, spec.alpha);
+                    let means: Vec<f64> = stats.iter().map(|l| l.mean).collect();
+                    let names: Vec<String> = (0..means.len()).map(|i| level_name(t, i)).collect();
+                    add_letters(
+                        &format!("Grouping Letters ({}): {}", method.label(), term_name(t)),
+                        &names,
+                        &means,
+                        &cy.units,
+                        &list,
+                        method.label(),
+                        spec.comparison_alpha,
+                        &mut on_sheet,
+                        &mut notes,
+                    );
+                }
+            }
+            if spec.interaction {
+                notes.push("Grouping letters are not made for the cells.".to_string());
+            }
+        }
         notes.push(format!(
             "The two-way comparisons take one error mean square, that of all the within-subjects error terms \
                  together{}, with the degrees of freedom of the compared factor's own error{}.",
@@ -371,9 +414,50 @@ pub(super) fn rm_anova(
                 list.iter().filter(|c| c.significant).count(),
                 list.len()
             ));
+            if spec.letters {
+                if dunnett {
+                    notes.push(GROUPING_LETTERS_DUNNETT.to_string());
+                } else {
+                    let stats = r.level_stats(RmTerm::A, spec.alpha);
+                    let means: Vec<f64> = stats.iter().map(|l| l.mean).collect();
+                    let names: Vec<String> = (0..means.len()).map(|i| level_name(RmTerm::A, i)).collect();
+                    add_letters(
+                        &format!("Grouping Letters ({})", method.label()),
+                        &names,
+                        &means,
+                        &cy.units,
+                        &list,
+                        method.label(),
+                        spec.comparison_alpha,
+                        &mut on_sheet,
+                        &mut notes,
+                    );
+                }
+            }
         }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    // The means plot of the one-way design, after everything else (T840): the level means with their standard errors.
+    let mut graphs = Vec::new();
+    if !spec.two_way && !spec.means_plots.is_empty() {
+        let stats: Vec<calc::SampleStats> = r
+            .level_stats(RmTerm::A, spec.alpha)
+            .iter()
+            .map(|l| calc::SampleStats { n: r.n, mean: l.mean, sd: f64::NAN, sem: l.se })
+            .collect();
+        let names: Vec<String> = (0..stats.len()).map(|i| level_name(RmTerm::A, i)).collect();
+        let effect = term_name(RmTerm::A);
+        let lines = [(effect.clone(), stats)];
+        let plot = MeansPlot {
+            effect: &effect,
+            x_name: &effect,
+            x_levels: &names,
+            lines: &lines,
+            errors: &spec.means_plots,
+            units: &cy.units,
+        };
+        means_plot::add(&plot, &mut on_sheet, &mut graphs, &mut notes);
+    }
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs })
 }
 
 /// Why `kept` complete subjects of `count` are not enough. A factor of which every subject has one level only is

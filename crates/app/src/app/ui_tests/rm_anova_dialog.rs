@@ -1,5 +1,6 @@
 //! The one-way repeated measures ANOVA window: Dunnett's test and its Control Level.
 
+use super::anova_extras::{means_graphs, tab, ticked};
 use super::*;
 
 #[test]
@@ -123,4 +124,155 @@ fn an_unticked_repeat_box_gives_the_mixed_design_with_its_comparisons() {
         .flat_map(|c| (0..c.data.len()).map(|r| c.cell_text(r)).filter(|t| !t.is_empty()).collect::<Vec<_>>())
         .collect();
     assert_eq!(between, ["Intercept", "group", "Error"]);
+}
+
+/// Eight subjects and four levels, as the report of the CLI test (the numbers of the core tests).
+const RM_ROWS: [[f64; 4]; 8] = [
+    [22.5244, 23.5244, 24.5244, 25.5244],
+    [18.138, 19.677, 22.5219, 24.6265],
+    [17.0564, 21.0059, 19.8137, 22.3672],
+    [23.5919, 22.9043, 26.4075, 24.4996],
+    [19.4001, 19.1614, 18.8032, 21.3784],
+    [20.3396, 22.2064, 23.9391, 25.4933],
+    [21.2722, 21.8676, 23.4055, 25.5475],
+    [15.6833, 19.3813, 19.8708, 19.163],
+];
+
+/// Clicks the checkbox of this label (by its role, so that no other widget of the same name is hit).
+fn tick_box(h: &mut Harness<'static, ArgosApp>, label: &str) {
+    // The tab scrolls, and its last box can lie below the visible part.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, label).scroll_to_me();
+    settle(h);
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, label).click();
+    settle(h);
+}
+
+/// The one-way repeated measures data: a level column L0..L3, the data and the subject.
+fn rm_text() -> String {
+    let mut text = "level,Y,subject\n".to_string();
+    for (s, row) in RM_ROWS.iter().enumerate() {
+        for (l, v) in row.iter().enumerate() {
+            text += &format!("L{l},{v},S{s}\n");
+        }
+    }
+    text
+}
+
+/// Plots tab of the one-way repeated measures window: only the SE box, and one graph for it.
+#[test]
+fn the_one_way_repeated_measures_plots_tab_has_only_se_and_makes_one_graph() {
+    let mut h = start(vec![csv_file("rm-means", "rm", &rm_text())]);
+    show_window(&mut h, "Book1 - rm.csv");
+    menu_path(&mut h, &["Statistics", "ANOVA", "One-Way Repeated Measures ANOVA..."]);
+    tab(&mut h, "Plots");
+    assert!(!has_label(&h, "Means Plot (SD as Error)"), "the SD is not offered");
+    click(&mut h, "Means Plot (SE as Error)");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let graphs = means_graphs(project(&h));
+    assert_eq!(graphs.len(), 1, "{graphs:?}");
+    assert!(graphs[0].contains("(SE as Error)"));
+}
+
+/// The letters box of the one-way repeated measures window: grey with no method and with Dunnett alone; active with
+/// Dunnett and Tukey.
+#[test]
+fn the_repeated_measures_letters_box_is_grey_without_all_pairs() {
+    let mut h = start(vec![csv_file("rm-letters", "rm", &rm_text())]);
+    show_window(&mut h, "Book1 - rm.csv");
+    menu_path(&mut h, &["Statistics", "ANOVA", "One-Way Repeated Measures ANOVA..."]);
+    tab(&mut h, "Means Comparison");
+    let letters_grey = |h: &Harness<'static, ArgosApp>| {
+        h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Grouping Letters Table")
+            .accesskit_node()
+            .is_disabled()
+    };
+    assert!(!letters_grey(&h), "Tukey alone: active");
+    tick_box(&mut h, "Grouping Letters Table");
+    assert!(ticked(&h, "Grouping Letters Table"), "the box is on");
+    click(&mut h, "Tukey");
+    assert!(letters_grey(&h), "no method: grey");
+    click(&mut h, "Dunnett");
+    assert!(letters_grey(&h), "Dunnett alone: grey");
+    click(&mut h, "Tukey");
+    assert!(!letters_grey(&h), "Dunnett and Tukey: active");
+    assert!(ticked(&h, "Dunnett") && ticked(&h, "Tukey"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let names: Vec<String> = project(&h)
+        .workbooks()
+        .next()
+        .unwrap()
+        .sheets
+        .iter()
+        .flat_map(|s| s.columns.iter().map(|c| c.long_name.clone()))
+        .collect();
+    assert!(names.iter().any(|n| n == "Grouping Letters (Tukey)"), "the Tukey table: {names:?}");
+}
+
+/// The two-way repeated measures window has no Plots tab; its letters for A and B come with a note for the cells when
+/// Interactions is on, and with one Repeat box unticked (the mixed design) only the mixed design note.
+#[test]
+fn the_two_way_repeated_measures_window_has_no_plots_and_notes_its_letters() {
+    // The same eight subjects as the one-way data: level L0..L3 is a0 b0, a0 b1, a1 b0, a1 b1.
+    let text = {
+        let mut t = "a,b,y,subject\n".to_string();
+        for (s, row) in RM_ROWS.iter().enumerate() {
+            for (l, v) in row.iter().enumerate() {
+                t += &format!("a{},b{},{v},S{s}\n", l / 2, l % 2);
+            }
+        }
+        t
+    };
+    let mut h = start(vec![csv_file("rm2-letters", "rm2", &text)]);
+    show_window(&mut h, "Book1 - rm2.csv");
+    menu_path(&mut h, &["Statistics", "ANOVA", "Two-Way Repeated Measures ANOVA..."]);
+    assert!(!has_label(&h, "Plots"), "no Plots tab in the two-way design");
+    tab(&mut h, "Means Comparison");
+    click(&mut h, "Tukey");
+    tick_box(&mut h, "Grouping Letters Table");
+    assert!(ticked(&h, "Grouping Letters Table"), "the letters box is on");
+    h.query_all_by_label("Input").last().expect("the Input tab").click();
+    settle(&mut h);
+    click(&mut h, "Interactions");
+    click(&mut h, "OK");
+    assert!(
+        h.state().analysis.is_none(),
+        "{:?}",
+        h.state().analysis.as_ref().and_then(|d| d.problem().map(str::to_string))
+    );
+    let notes: Vec<String> = h.state().logs.results.iter().flat_map(|r| r.lines.clone()).collect();
+    assert!(notes.iter().any(|n| n == "Grouping letters are not made for the cells."), "{notes:?}");
+    let sheet = project(&h).workbooks().next().unwrap().sheets.last().unwrap();
+    let tables = sheet.columns.iter().filter(|c| c.long_name.starts_with("Grouping Letters (Tukey)")).count();
+    assert!(tables >= 2, "the tables for A and B: {tables}");
+
+    // The mixed design: one Repeat box unticked, and its note only.
+    // B between subjects: each subject has the levels of one level of B only.
+    let mixed_text = {
+        let mut t = "a,b,y,subject\n".to_string();
+        for (s, row) in RM_ROWS.iter().enumerate() {
+            for (l, v) in row.iter().enumerate() {
+                t += &format!("a{},b{},{v},S{s}-{}\n", l / 2, l % 2, l % 2);
+            }
+        }
+        t
+    };
+    let mut mixed = start(vec![csv_file("rm2-mixed", "rm2", &mixed_text)]);
+    show_window(&mut mixed, "Book1 - rm2.csv");
+    menu_path(&mut mixed, &["Statistics", "ANOVA", "Two-Way Repeated Measures ANOVA..."]);
+    tab(&mut mixed, "Means Comparison");
+    click(&mut mixed, "Tukey");
+    tick_box(&mut mixed, "Grouping Letters Table");
+    mixed.query_all_by_label("Input").last().expect("the Input tab").click();
+    settle(&mut mixed);
+    click(&mut mixed, "Factor B: Repeat");
+    click(&mut mixed, "OK");
+    assert!(
+        mixed.state().analysis.is_none(),
+        "{:?}",
+        mixed.state().analysis.as_ref().and_then(|d| d.problem().map(str::to_string))
+    );
+    let notes: Vec<String> = mixed.state().logs.results.iter().flat_map(|r| r.lines.clone()).collect();
+    assert!(notes.iter().any(|n| n == "Grouping letters are not made for the mixed design."), "{notes:?}");
 }

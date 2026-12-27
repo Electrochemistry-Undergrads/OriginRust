@@ -1,10 +1,11 @@
 //! The options of Statistics > ANOVA > One-Way Repeated Measures ANOVA and Two-Way Repeated Measures ANOVA (T81),
 //! laid out as Origin's dialogs (`docs/spec/statistics.md` 26): Input, [Descriptive Statistics (two-way)] and Means
-//! Comparison tabs. The two-way window has a "Repeat" box per factor (one unticked gives the mixed design). The Raw
-//! data layout and the Plots and Output tabs are not built (the results go to a new sheet).
+//! Comparison tabs, and (one-way only, T840) a Plots tab with the "Means Plot (SE as Error)" box; the Means
+//! Comparison tabs have the Grouping Letters Table. The two-way window has a "Repeat" box per factor (one unticked gives
+//! the mixed design). The Raw data layout and the Output tab are not built (the results go to a new sheet).
 
 use argos_core::ColumnId;
-use argos_core::analysis::{MeansComparison, RmAnovaSpec, RmCellComparison, RmTerm};
+use argos_core::analysis::{MeansComparison, MeansError, RmAnovaSpec, RmCellComparison, RmTerm};
 use eframe::egui::{self, DragValue, Ui};
 
 /// The eight means comparison methods of the dialogs (the two-way one leaves Dunnett out), in Origin's order, with its labels.
@@ -31,6 +32,7 @@ enum Tab {
     Input,
     Descriptive,
     Means,
+    Plots,
 }
 
 /// The state of a repeated measures window.
@@ -56,6 +58,10 @@ pub struct RmState {
     pub levels: Vec<String>,
     /// The name of the level picked in that list; until then the control is the first level.
     chosen: Option<String>,
+    /// The grouping letters tables of the means comparisons (T840).
+    pub letters: bool,
+    /// The one-way window's "Means Plot (SE as Error)" box (T840); the SD is not offered for repeated measures.
+    pub means_se: bool,
 }
 
 impl RmState {
@@ -82,6 +88,8 @@ impl RmState {
             control: 0,
             levels: Vec::new(),
             chosen: None,
+            letters: false,
+            means_se: false,
         }
     }
 
@@ -126,7 +134,14 @@ impl RmState {
         spec.comparison_alpha = self.comparison_alpha;
         spec.control = self.control.min(self.levels.len().saturating_sub(1));
         spec.alpha = self.alpha;
+        spec.letters = self.letters && self.letters_possible();
+        spec.means_plots = if !self.two_way && self.means_se { vec![MeansError::Se] } else { Vec::new() };
         Ok(spec)
+    }
+
+    /// The letters need a method of all pairs: a method other than Dunnett's is ticked (T840).
+    fn letters_possible(&self) -> bool {
+        METHODS.iter().zip(self.methods).any(|((m, _), on)| on && *m != MeansComparison::Dunnett)
     }
 
     /// The chosen columns: the factor(s), the data and the subject.
@@ -152,6 +167,9 @@ impl RmState {
                 ui.selectable_value(&mut self.tab, Tab::Descriptive, "Descriptive Statistics");
             }
             ui.selectable_value(&mut self.tab, Tab::Means, "Means Comparison");
+            if !self.two_way {
+                ui.selectable_value(&mut self.tab, Tab::Plots, "Plots");
+            }
         });
         ui.separator();
         match self.tab {
@@ -255,6 +273,16 @@ impl RmState {
                 } else {
                     "Pairs of the level means with the error mean square of the table."
                 });
+                // Grey with no method, or with Dunnett's alone: the letters need all pairs (T840).
+                let possible = self.letters_possible();
+                ui.add_enabled(possible, egui::Checkbox::new(&mut self.letters, "Grouping Letters Table")).on_hover_text(
+                    "The groups sorted by mean, each with letters: groups that share a letter do not differ significantly. Not with Dunnett alone.",
+                );
+            }
+            Tab::Plots => {
+                ui.checkbox(&mut self.means_se, "Means Plot (SE as Error)").on_hover_text(
+                    "The graph of the level means with their standard errors. Its data go to the end of the report sheet.",
+                );
             }
         }
     }
@@ -320,5 +348,21 @@ mod tests {
         two.columns = [0, 0, 1, 2];
         assert!(two.picked(&cols).is_err());
         assert!(RmState::new(true, &[], 2).picked(&columns(2)).is_err());
+    }
+
+    #[test]
+    fn the_letters_and_the_one_way_means_plot_reach_the_spec() {
+        let mut one = RmState::new(false, &[], 3);
+        one.letters = true;
+        one.means_se = true;
+        let spec = one.spec().unwrap();
+        assert!(spec.letters && spec.means_plots == [MeansError::Se], "Tukey is the start method");
+        // Dunnett alone gives no letters: they need all pairs.
+        one.methods = [false, false, false, false, false, true, false, false];
+        assert!(!one.spec().unwrap().letters);
+        // The two-way design has no means plot.
+        let mut two = RmState::new(true, &[], 4);
+        two.means_se = true;
+        assert!(two.spec().unwrap().means_plots.is_empty());
     }
 }

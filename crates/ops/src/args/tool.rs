@@ -1428,6 +1428,12 @@ pub struct Anova3 {
     /// Significance level of the F tests.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
+    /// Grouping letters tables of the means comparisons, one per method and effect.
+    #[arg(long)]
+    pub letters: bool,
+    /// Means plots of the effects in the model, with these error bars (comma-separated: sd, se).
+    #[arg(long, value_enum, value_delimiter = ',')]
+    pub means_plot: Vec<MeansErrorArg>,
 }
 
 #[derive(Args, Debug)]
@@ -1463,6 +1469,12 @@ pub struct Rmanova {
     /// Significance level (confidence limits of the descriptive statistics and the verdicts).
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
+    /// Grouping letters tables of the means comparisons (one per method and factor; not for the cells).
+    #[arg(long)]
+    pub letters: bool,
+    /// Means plot of the one-way design with these error bars (only se is offered).
+    #[arg(long, value_enum, value_delimiter = ',')]
+    pub means_plot: Vec<MeansErrorArg>,
 }
 
 #[derive(Args, Debug)]

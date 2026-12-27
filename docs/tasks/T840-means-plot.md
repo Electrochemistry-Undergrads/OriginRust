@@ -1,6 +1,6 @@
 # T840: Means Plot of the ANOVAs; Grouping Letters for three-way and repeated measures ANOVA; numbers too large to square are refused
 
-**Status:** claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-27, not measured (the layouts and titles are Argos's; the three-way standard error is Origin's, `docs/spec/statistics.md` section 25).
 
 Size: M
 

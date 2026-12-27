@@ -6,9 +6,19 @@ use super::statistics::{Output, check_alpha, label_column, num, number_column, s
 use super::*;
 use calc::{EqualVarianceTest, Levene};
 
+/// The error bars of a means plot: the standard deviation or the standard error of each group (T840).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MeansError {
+    Sd,
+    Se,
+}
+
 /// The blocks an ANOVA report can add. Nothing is on by default.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnovaExtras {
+    /// Means plots, one per error bar kind listed (Origin's "Mean Plot" of the two-way and three-way, and the
+    /// "Means Plot (SD as Error)" and "(SE as Error)" of the one-way ANOVA). Empty: no plot.
+    pub means_plots: Vec<MeansError>,
     /// Tests for equal variances of the groups (of the cells of a two-way design).
     pub variance_tests: Vec<EqualVarianceTest>,
     pub variance_alpha: f64,
@@ -25,6 +35,7 @@ pub struct AnovaExtras {
 impl Default for AnovaExtras {
     fn default() -> Self {
         AnovaExtras {
+            means_plots: Vec::new(),
             variance_tests: Vec::new(),
             variance_alpha: 0.05,
             effect_size: false,
@@ -392,5 +403,5 @@ pub(super) fn welch(spec: &AnovaSpec, inputs: &[Input<'_>], units: &str) -> Resu
             );
         }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs })
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs, graphs: Vec::new() })
 }

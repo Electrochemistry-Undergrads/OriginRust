@@ -142,6 +142,8 @@ pub enum AnovaError {
     EmptyGroup(usize),
     /// Every group has one number: there is no within-group variation to compare with.
     NoReplication,
+    /// The numbers are so large or so small that their squares do not fit a double (finite numbers only).
+    OutOfRange,
 }
 
 impl std::fmt::Display for AnovaError {
@@ -152,6 +154,10 @@ impl std::fmt::Display for AnovaError {
             AnovaError::NoReplication => {
                 write!(f, "every group has a single number; the ANOVA needs at least one group with two")
             }
+            AnovaError::OutOfRange => write!(
+                f,
+                "the numbers are too large or too small for sums of squares; divide or multiply them by a constant first"
+            ),
         }
     }
 }
@@ -203,6 +209,20 @@ pub fn anova_one_way(groups: &[&[f64]]) -> Result<Anova, AnovaError> {
         stats.iter().map(|s| s.mean * s.n as f64).sum::<f64>() / n
     };
     let numbers: Vec<Vec<f64>> = groups.iter().map(|g| g.iter().copied().filter(|v| !v.is_nan()).collect()).collect();
+    // The squares of the deviations from the mean must fit a double: refuse finite numbers whose spread (largest
+    // minus smallest) would overflow or whose squares would vanish. Equal numbers have no spread and are not refused.
+    // Infinite input keeps its own handling (the comparisons of such data must not panic: its test).
+    let all: Vec<f64> = numbers.iter().flatten().copied().collect();
+    if all.iter().all(|v| v.is_finite()) {
+        let lo = all.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = all.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        if lo < hi {
+            let spread = hi - lo;
+            if !spread.is_finite() || spread > 1e150 || spread < 1e-150 {
+                return Err(AnovaError::OutOfRange);
+            }
+        }
+    }
     let level = numbers.iter().fold(0.0_f64, |m, g| m.max(largest(g)));
     let (ss_model, ss_error) = sums_of_squares(&numbers, level);
     let (df_model, df_error) = (k - 1.0, n - k);
@@ -842,5 +862,43 @@ mod tests {
         assert_eq!(anova_one_way(&[&[1.0, 2.0]]), Err(AnovaError::TooFewGroups));
         assert_eq!(anova_one_way(&[&[1.0, 2.0], &[f64::NAN]]), Err(AnovaError::EmptyGroup(1)));
         assert_eq!(anova_one_way(&[&[1.0], &[2.0]]), Err(AnovaError::NoReplication));
+    }
+
+    #[test]
+    fn numbers_too_large_or_too_small_for_squares_are_refused() {
+        let big = [[1e160, 2e160, 3e160], [5e160, 6e160, 8e160]];
+        let small = [[1e-320, 2e-320, 3e-320], [5e-320, 6e-320, 8e-320]];
+        for groups in [big, small] {
+            let refs: Vec<&[f64]> = groups.iter().map(|g| &g[..]).collect();
+            assert_eq!(anova_one_way(&refs), Err(AnovaError::OutOfRange));
+        }
+        // Infinite input is not refused here: it keeps its own handling (see infinite_data_do_not_panic_in_comparisons).
+        assert!(anova_one_way(&[&[1.0, f64::INFINITY], &[2.0, 3.0]]).is_ok());
+        // Scaled down to 1e-60 the squares fit: F of 1,2,3 and 5,6,8 is 16.9 (scipy.stats.f_oneway).
+        let scaled = [[1e-60, 2e-60, 3e-60], [5e-60, 6e-60, 8e-60]];
+        let refs: Vec<&[f64]> = scaled.iter().map(|g| &g[..]).collect();
+        let a = anova_one_way(&refs).unwrap();
+        assert!((a.f - 16.9).abs() < 1e-9, "F = {}", a.f);
+        // Equal numbers have no spread at all: still a valid (zero) result, not a refusal, at any size.
+        for v in [1e200, 1.1e-140, 1e308] {
+            let equal = [[v, v, v], [v, v, v]];
+            let refs: Vec<&[f64]> = equal.iter().map(|g| &g[..]).collect();
+            let a = anova_one_way(&refs).unwrap_or_else(|e| panic!("{v}: {e}"));
+            assert_eq!(a.model.sum_sq, 0.0, "{v}");
+            assert_eq!(a.error.sum_sq, 0.0, "{v}");
+            assert!(a.f.is_nan(), "{v}: F is {}", a.f);
+        }
+        // The spread decides: just above 1e150 is refused, just below is not; the same below 1e-150.
+        let edge = |lo: f64, hi: f64| {
+            let g = [[lo, lo, lo], [hi, hi, hi]];
+            let refs: Vec<&[f64]> = g.iter().map(|g| &g[..]).collect();
+            anova_one_way(&refs)
+        };
+        assert!(edge(0.0, 1.0000001e150).is_err());
+        assert!(edge(0.0, 0.9999e150).is_ok());
+        assert!(edge(0.0, 1.0001e-150).is_ok());
+        assert!(edge(0.0, 0.9999e-150).is_err());
+        // The message says what to do.
+        assert!(AnovaError::OutOfRange.to_string().contains("divide or multiply them by a constant first"));
     }
 }

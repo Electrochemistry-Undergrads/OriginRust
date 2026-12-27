@@ -24,10 +24,11 @@ pub(super) fn guess(x: &[f64], y: &[f64], half: bool) -> [f64; 5] {
     let (from, to) = min_max(&x);
     let span = to - from;
     let rows = Rows::new(x.iter().map(|v| v - from).collect(), &y);
+    // Without two levels, or a wave with them: a level.
+    let level = [rows.mean, rows.mean, from, 0.5, if span > 0.0 { span } else { 1.0 }];
     let edges = edges(&rows.x, &y);
     if !(span > 0.0 && span.is_finite()) || edges.is_empty() {
-        let mean = y.iter().sum::<f64>() / y.len().max(1) as f64;
-        return [mean, mean, from, 0.5, if span > 0.0 { span } else { 1.0 }];
+        return level;
     }
     let mut best: Option<(f64, Wave)> = None;
     for step in steps(&edges) {
@@ -37,6 +38,7 @@ pub(super) fn guess(x: &[f64], y: &[f64], half: bool) -> [f64; 5] {
             wave = rows.improved(wave, half);
         }
         let gain = rows.gain(wave);
+        let exact = exact && gain > 0.0;
         if exact || best.is_none_or(|b| gain > b.0) {
             best = Some((gain, wave));
         }
@@ -45,9 +47,10 @@ pub(super) fn guess(x: &[f64], y: &[f64], half: bool) -> [f64; 5] {
             break;
         }
     }
-    let (_, wave) = best.expect("there is at least one numbering");
-    let (a, b) = rows.levels(wave);
-    [a, b, (from + wave.x0).rem_euclid(wave.period), wave.duty, wave.period]
+    match best.and_then(|(_, w)| rows.levels(w).map(|l| (w, l))) {
+        Some((w, (a, b))) => [a, b, (from + w.x0).rem_euclid(w.period), w.duty, w.period],
+        None => level,
+    }
 }
 
 /// The place of an edge is after row `lo` and not after row `hi`.
@@ -252,15 +255,21 @@ impl Rows {
         Rows { x, sums, mean }
     }
 
-    /// Rows on the high level, and the sum of their Y over the mean.
-    fn high(&self, w: Wave) -> (f64, f64) {
-        let last = *self.x.last().expect("there are rows");
+    /// Rows on the high level, and the sum of their Y over the mean; `None` when all rows are on one level, and for a wave
+    /// with more periods than rows, which the data do not show and which would take long.
+    fn high(&self, w: Wave) -> Option<(f64, f64)> {
+        let all = self.x.len() as f64;
+        let last = *self.x.last()?;
+        if !(w.period * all > last && w.period.is_finite() && w.x0.is_finite()) {
+            return None;
+        }
+        let first = w.x0.rem_euclid(w.period);
         let (mut n, mut sum) = (0.0, 0.0);
-        let mut k = (-w.x0 / w.period).floor();
+        let mut k = -1.0;
         loop {
-            let start = w.x0 + k * w.period;
+            let start = first + k * w.period;
             if start > last {
-                return (n, sum);
+                return (n > 0.0 && n < all).then_some((n, sum));
             }
             let i = self.x.partition_point(|v| *v < start);
             let j = i + self.x[i..].partition_point(|v| *v <= start + w.duty * w.period);
@@ -273,21 +282,12 @@ impl Rows {
     /// What the wave takes off the sum of squares about the mean, with its levels by least squares.
     fn gain(&self, w: Wave) -> f64 {
         let all = self.x.len() as f64;
-        // More periods than rows are not seen in the data, and would take long.
-        if !(w.period * all > self.x[self.x.len() - 1] && w.period.is_finite() && w.x0.is_finite()) {
-            return f64::NEG_INFINITY;
-        }
-        let (n, sum) = self.high(w);
-        if n == 0.0 || n == all { 0.0 } else { sum * sum / n + sum * sum / (all - n) }
+        self.high(w).map_or(0.0, |(n, sum)| sum * sum / n + sum * sum / (all - n))
     }
 
-    fn levels(&self, w: Wave) -> (f64, f64) {
+    fn levels(&self, w: Wave) -> Option<(f64, f64)> {
         let all = self.x.len() as f64;
-        let (n, sum) = self.high(w);
-        if n == 0.0 || n == all {
-            return (self.mean, self.mean);
-        }
-        (self.mean + sum / n, self.mean - sum / (all - n))
+        self.high(w).map(|(n, sum)| (self.mean + sum / n, self.mean - sum / (all - n)))
     }
 
     /// Moves the edges by small steps as long as the sum of squares falls: the first and the last edge of the data, which
@@ -328,5 +328,58 @@ impl Rows {
             }
         }
         wave(at)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Data that are no square wave give finite starting values that are no worse than a level, and at once: the window
+    /// computes them after every change.
+    #[test]
+    fn other_data_give_a_finite_start_that_is_no_worse_than_a_level() {
+        let noise = |i: usize| (37.0 * (i + 1) as f64).sin() + (59.0 * (i * i + 1) as f64).cos();
+        for n in [1, 2, 3, 7, 60, 400] {
+            for by in 0..5 {
+                // Even, tightening, very uneven and repeated X, and one place for all.
+                let place = |i: usize| match by {
+                    0 => i as f64,
+                    1 => (i as f64).sqrt(),
+                    2 => 1.2f64.powi(i as i32),
+                    3 => (i / 3) as f64,
+                    _ => 4.0,
+                };
+                let x: Vec<f64> = (0..n).map(place).collect();
+                let curves: [&dyn Fn(usize) -> f64; 5] = [
+                    &noise,
+                    &|i| f64::from(u8::from(i % 2 == 0)),
+                    &|i| i as f64,
+                    &|i| if i == n / 2 { 1e6 } else { noise(i) },
+                    &|_| 2.0,
+                ];
+                for (which, curve) in curves.iter().enumerate() {
+                    let y: Vec<f64> = (0..n).map(curve).collect();
+                    let mean = y.iter().sum::<f64>() / n as f64;
+                    let level: f64 = y.iter().map(|v| (v - mean).powi(2)).sum();
+                    for half in [true, false] {
+                        let [a, b, x0, duty, period] = guess(&x, &y, half);
+                        let wave = |x: f64| if ((x - x0) / period).rem_euclid(1.0) <= duty { a } else { b };
+                        let sum: f64 = x.iter().zip(&y).map(|(x, y)| (wave(*x) - y).powi(2)).sum();
+                        assert!(period > 0.0 && period.is_finite(), "{n} {by} {which} {half}: period {period}");
+                        assert!(sum <= level * (1.0 + 1e-9) + 1e-9, "{n} {by} {which} {half}: {sum}, level {level}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// A period far below the distance of the rows once was counted through the whole range of X.
+    #[test]
+    fn a_wave_with_more_periods_than_rows_is_not_counted() {
+        let rows = Rows::new(vec![0.0, 1.0, 2.0], &[1.0, 2.0, 1.0]);
+        for (x0, period) in [(0.0, 1e-300), (0.0, 0.0), (f64::NAN, 1.0), (0.0, f64::INFINITY)] {
+            assert!(rows.high(Wave { x0, duty: 0.5, period }).is_none(), "x0 {x0}, period {period}");
+        }
     }
 }

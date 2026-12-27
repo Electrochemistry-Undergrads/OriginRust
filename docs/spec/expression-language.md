@@ -577,7 +577,7 @@ Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-worksp
 | `token(s, n)` | Argos's own (T430, for Flash Fill; not an Origin function): word `n` of `s`, a word being a run of letters and digits; a negative `n` counts from the end (-1 the last); empty text for 0, a fraction or no such word. `token("Smith, John A.", 2)` is `John`, `token("2024-03-17", -1)` is `17` | used by Flash Fill's formulas |
 | `NumBreak(s[,offset[,decimal]])` | Origin 2026 SR1 (T265, as above): from the 1-based `offset` (default 1), the 1-based position of the first character whose kind (number or not) differs from the one at `offset`; 0 when none, or when `offset` is past the end. `NumBreak("Club45North")` 5, with offset 5: 7, with offset 7: 0. OriginLab's page also shows -1 for one no-change case while its Return section says 0; Argos gives 0 | same |
 | `value(s[,decimal])` | the number in a text, missing for `Hello`, `12.5v`, `42y` and `1,234`; -1 for `-1e3 m` (`expr_strings`) | same (3.3) |
-| `text(x)`, `text(x,fmt)` | in measured General columns, `fmt` `*` or none: general; empty: `@SD` significant digits (default 14); `*n`: n significant digits; `.n`: n decimals; `E*n`: engineering with a unit prefix; a missing value is `--` | same for these forms at default settings; an omitted format on a direct numeric column/cell uses its column format; other format codes give the general form (Origin returned the code itself or an odd number) |
+| `text(x)`, `text(x,fmt)` | in measured General columns, `fmt` `*` or none: general; empty: `@SD` significant digits (default 14); `*n`: n significant digits; `.n`: n decimals; `E*n`: engineering with a unit prefix; the custom formats below; a missing value is `--` | the same, compared with Origin's measured numbers (suite `expr_text`); an omitted format on a direct numeric column/cell uses its column format |
 
 How general-format `text(x)` writes numbers (General source column, literal/arithmetic default, or explicit `*`): up to five decimals with trailing zeros dropped (`3.14159`, `1234.5678`, `0.00123`), `E` form from the exponent -4 downward and for seven or more integer digits that do not round-trip (`1.23456E-4`, `1.23457E6`, `1E15`; 1000000 stays `1000000`). `*3`: `3.14`, `1.23E+03`, `-42.0`, `1.00E+10`, `0.00`. `.2`: `1234.57`, `1.23E-04`, `-42.00`. `E*3`: `1.23k`, `12.3k`, `1.23m`, `-500m`, `10.0G`. Halves round away from zero. Where the exponent thresholds between the measured points are unknown they were chosen to reproduce every measured value (`crates/expr/src/text.rs`, test `text_of_numbers_matches_origin_formats`).
 
@@ -588,6 +588,91 @@ How a bare column read decides between number and text: the result of the whole 
 Argos uses literal, case-sensitive, non-overlapping matches, preserving Unicode text. An absent occurrence leaves the text unchanged. An empty search or an invalid occurrence (negative, fractional, missing or nonfinite) also leaves it unchanged; these are Argos's guard choices for cases the reference does not specify. The first three arguments accept text columns or numbers written as text; the occurrence is numeric, so formulas can read it from another column. Text-returning function calls accept an optional `$` suffix (`upper(substitute(col(A)$,"clean","raw")$)$`); numeric functions do not. Unsuffixed calls remain accepted. Set Column Values lists `substitute` under Function > Text, and Auto recalculation tracks every source column.
 
 Origin's `ifelse(c,"a","b")` and `c ? "a" : "b"` came out empty in the probe (a column formula set from a script); Argos accepts text branches. String-expression `%()` substitution is described below; user-configured global/`@SD` format settings remain unsupported (fresh defaults below). For a number cell `col(A)$` is Origin's displayed text (a `-1e3` typed into a cell reads back as typed); Argos has no per-cell typed text, so it writes the number as `text(x)` does.
+
+### Custom numeric formats (T810)
+
+One reader and writer (`crates/expr/src/numfmt.rs`) serves `text()`, `format()`, Column Properties' Custom Display,
+the Custom format of axis tick labels and the import of `.opju` columns. The forms and results are those of
+OriginLab's published page "Custom Numeric Formats" (labtalk/ref/origin-formats); every example of that page is a test.
+The degree letters `D[<space>]M[S][F][n]` and their four results are those of "Converting Numeric to String"
+(labtalk/guide/numeric-string-conversion).
+
+| Form | Meaning | Example |
+|---|---|---|
+| `*`, `*n`, `.n` | general, n significant digits, n decimals | `.5` of 71.46378651763725 is `71.46379` |
+| `*n*`, `.n*` | trailing zeros dropped | `*5*` of 30.95010 is `30.95` |
+| `.n,` | thousands separators | `.2,` gives `12,345.68` |
+| `S*n`, `S.n`, `S.n#` | `1E3` form; `#` shows the coefficient only | `S*5` gives `1.2346E+04` |
+| `P*n` | 10 with a raised exponent | `1.2346×10⁴` |
+| `E*`, `E*n`, `E.n` | engineering with SI letters | `E*5` gives `12.346k` |
+| `2.n`, `L.n` | power of 2 (trailing zeros dropped), power of e | `1×2³²`, `1.00×e⁷` |
+| `#n`, `##...` | whole number padded with zeros | `#2` of 1 is `01` |
+| `##+##`, `#+##M`, `#.##` | the whole number split before its last digits | `123+46`, `123+46M` |
+| `#%`, `#.##%`, `#.00%` | percent; `#` decimals drop zeros, `0` keeps them | `#.##%` of 0.021 is `2.1%` |
+| `# ##/##`, `# #/8`, `#/8` | mixed or plain fraction, largest or fixed denominator | `71 32/69`, `71 4/8` |
+| `* "pi"`, `#/4 "pi"`, `#/# "pi"` | decimal or fraction of pi | `0.31831π`, `π/4`, `π/3` |
+| `-`, `+` in front | long minus sign, plus sign | `+.2` gives `+71.46` |
+| `"$".2`, `*3 "km"` | quoted text before or after | `$71.46`, `71.5 km` |
+| `D[ ]M[S][F][n]` | degrees, minutes, and with `S` seconds; a blank spaces the parts, `F` drops the marks, `n` decimals of the last part | `D MS` gives `37° 20' 33"`, `DMF1` gives `37 20.6` |
+| `D MDn [EW NS EWB NSB]`, `Dn EW`, `Dn NS` | degrees and decimal minutes, decimal degrees | `N 42° 19.506`, `72.641° W` |
+| `D0`..`D19`, `T0`..`T16`, `D<format>`, `T<format>` | built-in and custom date and time | `D2` gives `Oct 6` |
+| `CM0`..`CM2`, `CD0`..`CD2` | month and weekday names of a number | `CD0` of 6 is `Sat` |
+| `%x`, `%X`, `%#x`, `%#08x`, `%#014I64X` | hexadecimal | `0xffffff` |
+
+A string has at most 64 characters. A column shows `*n` and `.n` as its Significant digits and Decimal places
+displays do; `text()` keeps its own measured rules for them. Column Properties and the axis dialog refuse a string
+that is none of these and say why. `text()` writes such a string itself (`text(1,"abc")` is `abc`, `0.00` is `0.00`;
+measured), `%` alone reads as the empty code, and `*0` or `*16` give up to five decimals or six digits in
+scientific form (measured). `DM` and what follows are degrees; `DMM-dd-yyyy` and `DM-d` stay dates. `.n,` keeps its
+separators in `text()` also where `.n` there turns to the `E` form. `#%` and the other percentages round the decimal
+number (0.285 is 29%), not its binary product with 100. A `2.n` or `L.n` mantissa is at least 1 at the places shown.
+
+The other users of a format ask what its numbers mean (`NumberFormat::meaning`: number, date, date and time, time of day,
+elapsed time, month, weekday), so that a custom format counts as the built-in one does. The parsed form decides, not a `D`
+in the string: a `D` form is a date, `TDDD:HH` and `THH:mm "Day"` are times (an elapsed time counts days as a duration, as
+`T12` does), `CM` is a month and `CD` a weekday. Users are the value label of a straight line, the Rise Time gadget
+(crossings of a custom time are written as times), the stability study (start and expiry dates turn to `yyyy-MM-dd` when the
+format does not tell day, month and year), the time window of Data Manipulation > Reduce by Group, Insert Variables (a sheet
+index goes in as text into a month column), the kinds in Go To's Column Browser, and a cell's own number format, which a date,
+time, month or weekday column does not take. The ticks of an axis with a custom date or time format keep the full digits of a Julian day, the major ticks,
+the minor ticks and the ticks after an axis break, so `THH:mm:ss.##` shows 15 seconds as `00:00:15.00`. An X column in a
+custom date format gives the axis labels in that format (`Dyyyy-MM-dd` gives `2026-11-06`), not the default pattern. Where
+the ticks are closer than the format can show, the labels follow the rule of a built-in date column (workbook-model.md):
+`Dyyyy-MM-dd` over two days gives `2026-11-01 12:00`, over some hours `12:00`; `THH:mm` over some days gets the date in front.
+The column's own date is used as far as it names a day (`DMMM` and `DMMM HH:mm` do not; they give `11/1/2026 12:00`), and
+its time as far as it tells the ticks apart (`Tss` over four minutes gives `12:00`, `12:01`). Each set of labels is decided
+by its own step, as for a built-in column: the major ticks, the ticks after a break, labelled minor ticks, a special tick
+(by the step of the axis). A discrete axis shows the time that its values have (graphing.md, "Discrete scale").
+Steps of a day or more keep the column's date as it is, so `DMMM` repeats the month, as a built-in month display does. A
+format that is typed for the axis itself stays as typed.
+
+The labels differ from those of a built-in column in four cases:
+
+- X values below 240 days in a custom time format with `H` are durations and keep all their hours (`36:00`); the axis of a
+  built-in Time column writes a date there.
+- An elapsed format (`TDDD:HH`) stays elapsed at any size; a built-in elapsed column gives dates on the axis.
+- A small or negative number that has no date stays a plain number where a date is needed (`-3` for `Dyyyy-MM-dd`); a
+  built-in column writes a date before the year 0.
+- Ticks closer than a second show the fraction (`07:12:30.200`); a built-in column repeats the second.
+
+Format Cells shows an imported cell's custom format as `Custom: ...`.
+Excel export writes a date or time format as `yyyy-mm-dd hh:mm:ss` or `[hh]:mm:ss`, `.n`, `.n,`, `#%`, `#.0%`, `S.n`,
+`###` and quoted text as Excel number formats, and the rest as plain numbers; the export names each column.
+
+A formula string cannot hold a quote: write `"*3 " + char(34) + "km" + char(34)`.
+
+Differences from the measured numbers, kept as known cases: `.15` writes a few 17th digits differently, and
+`D*3` gives a control character in Origin (Argos writes the string).
+
+Not measured (Argos's choices): `DMF` alone has seconds (one page prints `42 19 30` for it, while the letters of the
+other page would give no seconds, as `DMF1` = `37 20.6` has none), and the forms neither page prints (`DM`, `DM1`,
+`DMS2`, `D MSF`); the `#` forms hold the value in 32 bits in `text()` (measured there), while a column and a tick label
+show the whole number; `.n,` of a large number in `text()`; `##+##` pads the part before the sign to the number of `#` (42 is `00+42`);
+a fraction with no rest drops it and a whole part of 0 is left out (`-1/4`); a `pi` fraction is not reduced
+(`4π/4`) and a factor of 1 is left out; `* "pi"` of pi is `π`; the rounding of the geographic forms; `%x` of a
+negative or too large number (two's complement, held in 32 bits); the labels of an automatic axis whose ticks are closer
+than the column's custom date or time format shows (they follow Argos's rule for built-in date columns, see above); `.n?,` (column alignment) is refused; typing
+into a `pi` column takes the stored value, not a multiple of pi.
 
 ### Percent string-expression substitution
 

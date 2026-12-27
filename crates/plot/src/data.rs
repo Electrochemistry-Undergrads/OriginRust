@@ -1600,17 +1600,20 @@ pub(crate) fn linked_frame(f: &Frame, parent: Rect) -> Rect {
 }
 
 /// The X axis as it is drawn when it differs from the stored one: an X column in a date, time or
-/// date-time format gives date tick labels, unless the axis has a tick format of its own.
+/// date-time format gives date tick labels, unless the axis has a tick format of its own. A custom
+/// date or time format is used as it is written, so the labels read as the column does; where it cannot tell the ticks
+/// apart, the labels show more (`TickFormat::Column`).
 pub(crate) fn date_axis<'p, 'a: 'p>(axis: &Axis, pds: impl IntoIterator<Item = &'p PlotData<'a>>) -> Option<Axis> {
     if axis.tick_format != TickFormat::Auto {
         return None;
     }
-    let pattern = pds.into_iter().find_map(|pd| match pd.x_format {
-        Some(NumberFormat::Date(d) | NumberFormat::DateTime(d, _)) => Some(d),
-        Some(NumberFormat::Time(_)) => Some(DatePattern::default()),
+    let format = pds.into_iter().find_map(|pd| match pd.x_format {
+        Some(NumberFormat::Date(d) | NumberFormat::DateTime(d, _)) => Some(TickFormat::DateTime(d)),
+        Some(NumberFormat::Time(_)) => Some(TickFormat::DateTime(DatePattern::default())),
+        Some(NumberFormat::Custom(code)) if code.is_date_time() => Some(TickFormat::Column(code)),
         _ => None,
     })?;
     let mut drawn = axis.clone();
-    drawn.tick_format = TickFormat::DateTime(pattern);
+    drawn.tick_format = format;
     Some(drawn)
 }

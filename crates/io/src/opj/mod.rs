@@ -10,6 +10,8 @@
 //! first pass and read one column at a time on the second, so memory use is about the
 //! size of the decoded numbers, not of the file.
 
+#[cfg(test)]
+mod custom_format_tests;
 pub(crate) mod dataset;
 mod details;
 pub(crate) mod field;
@@ -262,8 +264,9 @@ fn custom_format_text(storage: &[u8]) -> Option<String> {
     }
 }
 
-/// The custom formats that are a number of digits: `.2` decimal places, `*3` significant digits, `S.2` and `S*3` the
-/// same in scientific and `E.2`, `E*3` in engineering notation.
+/// The display of a column's custom format: a number of digits (`.2` decimal places, `*3` significant digits,
+/// `S.2` and `S*3` the same in scientific and `E.2`, `E*3` in engineering notation) is Argos's own display of that
+/// kind, every other string that can be read is kept as a custom format.
 fn custom_format(text: &str) -> Option<argos_core::format::NumberFormat> {
     use argos_core::format::NumberFormat as F;
     let text = text.trim();
@@ -280,8 +283,17 @@ fn custom_format(text: &str) -> Option<argos_core::format::NumberFormat> {
         (Some('S'), _, Some(n)) => Some(F::Scientific(n - 1)),
         (Some('E'), Some(n), _) => Some(F::EngineeringSi(n)),
         (Some('E'), _, Some(n)) => Some(F::EngineeringSig(n)),
-        _ => None,
+        _ => argos_core::format::FormatCode::new(text).ok().map(F::Custom),
     }
+}
+
+/// The custom format of a column that cannot be read, when it has one.
+fn unread_custom_format(rec: &window::WinColumn) -> Option<String> {
+    let value_type = *rec.record.get(0x1E)?;
+    if value_type >> 4 != 5 || !matches!(value_type & 0x0F, 0 | 9) {
+        return None;
+    }
+    custom_format_text(&rec.storage).filter(|t| custom_format(t).is_none())
 }
 
 /// Origin's Date display list in the order of `wks.colN.subformat` 1 to 20 (workbook-model.md, measured
@@ -780,6 +792,11 @@ impl<V: Values> Builder<V> {
                     col.width = column_width(&rec.record);
                     if let Some(f) = column_display(rec) {
                         col.format = f;
+                    } else if let Some(text) = unread_custom_format(rec) {
+                        self.warnings.push(format!(
+                            "Column '{short}' of '{}' has the custom display format '{text}', which Argos cannot read; it shows as General.",
+                            w.name
+                        ));
                     }
                     self.apply_formula(&mut col, layer, rec, &short);
                     // T474: a date or time column with a display Argos knows shows its dates

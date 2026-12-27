@@ -19,7 +19,8 @@ fn grid_text() -> String {
 /// Opens the window, ticks the group column "grp" and chooses `arrangement`, then OK. Returns the harness and the
 /// number of graphs before the run.
 fn run_with(tag: &str, arrangement: &str) -> (Harness<'static, ArgosApp>, usize) {
-    let data = csv_file("gsum_arr", tag, &grid_text());
+    // Each test has its own folder: csv_file clears the folder, and the tests run in parallel.
+    let data = csv_file(&format!("gsum_arr_{tag}"), tag, &grid_text());
     let mut h = start(vec![data]);
     show_window(&mut h, &format!("Book1 - {tag}.csv"));
     let before = project(&h).graphs().count();
@@ -37,7 +38,9 @@ fn run_with(tag: &str, arrangement: &str) -> (Harness<'static, ArgosApp>, usize)
         assert!(!h.get_by_label(label).accesskit_node().is_disabled(), "{label} is enabled");
     }
     click(&mut h, arrangement);
-    assert!(h.get(By::new().role(egui::accesskit::Role::ComboBox).value(arrangement)).accesskit_node().value().is_some());
+    assert!(
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value(arrangement)).accesskit_node().value().is_some()
+    );
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "OK closes the window");
     (h, before)

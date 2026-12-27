@@ -3417,8 +3417,11 @@ fn graphsummary_arrangements_make_their_graphs_from_the_command_line() {
     let dir = scratch("gsum_arr");
     let path = dir.join("grid.csv");
     let mut text = String::from("Height,Mass,Lot\n");
-    let height: [&[f64]; 3] =
-        [&[12.1, 14.3, 11.8, 13.0, 15.2, 12.7, 13.9], &[10.4, 9.8, 11.1, 10.9], &[16.0, 15.2, 14.8, 17.1, 15.9, 16.4, 14.1]];
+    let height: [&[f64]; 3] = [
+        &[12.1, 14.3, 11.8, 13.0, 15.2, 12.7, 13.9],
+        &[10.4, 9.8, 11.1, 10.9],
+        &[16.0, 15.2, 14.8, 17.1, 15.9, 16.4, 14.1],
+    ];
     let mass: [&[f64]; 3] =
         [&[3.1, 2.8, 3.5, 3.0, 2.9, 3.3, 3.2], &[4.4, 4.1, 3.9, 4.6], &[5.2, 5.0, 4.8, 5.6, 5.1, 4.9, 5.4]];
     for (g, lot) in ["a", "b", "c"].iter().enumerate() {

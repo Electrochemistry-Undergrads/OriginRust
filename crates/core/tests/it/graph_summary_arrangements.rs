@@ -12,12 +12,10 @@ const HEIGHT: [f64; 21] = [
     12.1, 14.3, 11.8, 13.0, 15.2, 12.7, 13.9, 10.4, 9.8, 11.1, 10.9, 16.0, 15.2, 14.8, 17.1, 15.9, 16.4, 14.1, 15.5,
     16.8, 13.7,
 ];
-const MASS: [f64; 21] = [
-    3.1, 2.8, 3.5, 3.0, 2.9, 3.3, 3.2, 4.4, 4.1, 3.9, 4.6, 5.2, 5.0, 4.8, 5.6, 5.1, 4.9, 5.4, 5.3, 4.7, 5.0,
-];
-const GROUP: [&str; 21] = [
-    "a", "a", "a", "a", "a", "a", "a", "b", "b", "b", "b", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c",
-];
+const MASS: [f64; 21] =
+    [3.1, 2.8, 3.5, 3.0, 2.9, 3.3, 3.2, 4.4, 4.1, 3.9, 4.6, 5.2, 5.0, 4.8, 5.6, 5.1, 4.9, 5.4, 5.3, 4.7, 5.0];
+const GROUP: [&str; 21] =
+    ["a", "a", "a", "a", "a", "a", "a", "b", "b", "b", "b", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c"];
 
 fn project() -> (Project, WindowId, Vec<ColumnId>, ColumnId) {
     let mut p = Project::new();
@@ -26,9 +24,8 @@ fn project() -> (Project, WindowId, Vec<ColumnId>, ColumnId) {
     p.column_mut(h).unwrap().long_name = "Height".into();
     let m = p.add_column(book, 0, Designation::Y, ColumnData::numeric(MASS.to_vec())).unwrap();
     p.column_mut(m).unwrap().long_name = "Mass".into();
-    let g = p
-        .add_column(book, 0, Designation::Y, ColumnData::text(GROUP.iter().map(|s| s.to_string()).collect()))
-        .unwrap();
+    let g =
+        p.add_column(book, 0, Designation::Y, ColumnData::text(GROUP.iter().map(|s| s.to_string()).collect())).unwrap();
     p.column_mut(g).unwrap().long_name = "Lot".into();
     (p, book, vec![h, m], g)
 }
@@ -152,7 +149,20 @@ fn expected() -> Vec<(&'static str, [f64; 12])> {
 fn assert_table(t: &ResultTable) {
     assert_eq!(
         t.headers,
-        ["N", "Mean", "Mean upper", "Mean lower", "SD", "SD upper", "SD lower", "Minimum", "Median", "Maximum", "A-Squared", "P-Value"]
+        [
+            "N",
+            "Mean",
+            "Mean upper",
+            "Mean lower",
+            "SD",
+            "SD upper",
+            "SD lower",
+            "Minimum",
+            "Median",
+            "Maximum",
+            "A-Squared",
+            "P-Value"
+        ]
     );
     let want = expected();
     let names: Vec<&str> = t.rows.iter().map(|r| r.0.as_str()).collect();
@@ -217,7 +227,8 @@ fn run_graphs(
     arrangement: GraphArrangement,
 ) -> (argos_core::analysis::Report, Vec<WindowId>) {
     let spec = GraphSummarySpec { groups, level: 95.0, arrangement };
-    let r = p.analyze(&Request { columns: vars.to_vec(), rows: RowRange::All, tool: Tool::GraphSummary(spec) }).unwrap();
+    let r =
+        p.analyze(&Request { columns: vars.to_vec(), rows: RowRange::All, tool: Tool::GraphSummary(spec) }).unwrap();
     let g = graphs_of(&r);
     (r, g)
 }
@@ -248,7 +259,10 @@ fn assert_fits(gr: &Graph) {
     }
     let panels: Vec<_> = gr.layers[..n - 1].iter().map(|l| l.frame).collect();
     for f in &panels {
-        assert!(f.left >= 0.0 && f.top >= 0.0 && f.left + f.width <= 1.0 && f.top + f.height <= 1.0, "{f:?} leaves the page");
+        assert!(
+            f.left >= 0.0 && f.top >= 0.0 && f.left + f.width <= 1.0 && f.top + f.height <= 1.0,
+            "{f:?} leaves the page"
+        );
     }
     for (i, a) in panels.iter().enumerate() {
         for b in &panels[i + 1..] {
@@ -295,7 +309,10 @@ fn per_variable_draws_a_row_per_group_and_links_each_column_to_its_first_panel()
     }
     // The table: Origin's columns and the groups in order, under the panels.
     let cells = table_of(gr);
-    assert_eq!(cells[0], ["Lot", "N", "Mean", "95% UCI", "95% LCI", "SD", "95% UCI", "95% LCI", "Min", "Median", "Max", "AD", "P"]);
+    assert_eq!(
+        cells[0],
+        ["Lot", "N", "Mean", "95% UCI", "95% LCI", "SD", "95% UCI", "95% LCI", "Min", "Median", "Max", "AD", "P"]
+    );
     let rows: Vec<&str> = cells[1..].iter().map(|c| c[0].as_str()).collect();
     assert_eq!(rows, ["a", "b", "c"]);
     assert_eq!(cells[1][1], "7", "N of group a");
@@ -348,7 +365,11 @@ fn all_in_one_draws_every_variable_group_in_one_graph() {
                 assert!(link.is_none(), "band {band} is the first of its variable");
             } else {
                 let link = link.expect("a row of the same variable is linked");
-                assert_eq!((link.parent, link.x.clone()), (3 * root + col, ScaleLink::Straight), "band {band} column {col}");
+                assert_eq!(
+                    (link.parent, link.x.clone()),
+                    (3 * root + col, ScaleLink::Straight),
+                    "band {band} column {col}"
+                );
             }
         }
     }
@@ -393,7 +414,9 @@ fn an_extreme_number_is_an_outlier_beyond_one_and_a_half_quartile_ranges() {
     // n = 9: Q1 = 2 (h = 2.25, the third number), Q3 = 4 (h = 6.75, the seventh), IQR 2; the fences are -1 and 7.
     let mut p = Project::new();
     let book = p.add_workbook("out");
-    let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 2.0, 3.0, 3.0, 3.0, 4.0, 4.0, 30.0])).unwrap();
+    let y = p
+        .add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 2.0, 3.0, 3.0, 3.0, 4.0, 4.0, 30.0]))
+        .unwrap();
     let (_r, graphs) = run_graphs(&mut p, &[y], Vec::new(), GraphArrangement::AllInOne);
     let gr = p.graph(graphs[0]).unwrap();
     // The outliers plot is the box chart's fifth plot (after the outline, the median and the two whiskers).
@@ -412,7 +435,8 @@ fn project_with(y: Vec<f64>, g: Option<Vec<&str>>) -> (Project, Vec<ColumnId>, O
     let yid = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
     p.column_mut(yid).unwrap().long_name = "V".into();
     let gid = g.map(|g| {
-        let id = p.add_column(book, 0, Designation::Y, ColumnData::text(g.into_iter().map(String::from).collect())).unwrap();
+        let id =
+            p.add_column(book, 0, Designation::Y, ColumnData::text(g.into_iter().map(String::from).collect())).unwrap();
         p.column_mut(id).unwrap().long_name = "G".into();
         id
     });
@@ -469,15 +493,31 @@ fn a_group_of_one_row_is_left_out_and_a_group_of_two_is_drawn_with_a_note() {
 fn text_and_numeric_group_columns_name_their_bands_exactly() {
     let mut p = Project::new();
     let book = p.add_workbook("kinds");
-    let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 5.0, 4.0, 6.0, 7.0, 9.0])).unwrap();
-    let num = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2023.5, 2023.5, 2023.5, 2023.5, 2024.0, 2024.0, 2024.0, 2024.0])).unwrap();
+    let y = p
+        .add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 5.0, 4.0, 6.0, 7.0, 9.0]))
+        .unwrap();
+    let num = p
+        .add_column(
+            book,
+            0,
+            Designation::Y,
+            ColumnData::numeric(vec![2023.5, 2023.5, 2023.5, 2023.5, 2024.0, 2024.0, 2024.0, 2024.0]),
+        )
+        .unwrap();
     p.column_mut(num).unwrap().long_name = "Year".into();
     let (_r, graphs) = run_graphs(&mut p, &[y], vec![num], GraphArrangement::AllInOne);
     let gr = p.graph(graphs[0]).unwrap();
     let labels: Vec<&str> = (0..2).map(|b| gr.layers[3 * b].labels[0].text.as_str()).collect();
     assert_eq!(labels, ["A Year=2023.5", "A Year=2024"], "the column has no long name: its display name A");
     // A text group column: the same, with the text.
-    let txt = p.add_column(book, 0, Designation::Y, ColumnData::text(["x", "x", "x", "x", "yy", "yy", "yy", "yy"].map(String::from).to_vec())).unwrap();
+    let txt = p
+        .add_column(
+            book,
+            0,
+            Designation::Y,
+            ColumnData::text(["x", "x", "x", "x", "yy", "yy", "yy", "yy"].map(String::from).to_vec()),
+        )
+        .unwrap();
     p.column_mut(txt).unwrap().long_name = "Shift".into();
     let (_r, graphs) = run_graphs(&mut p, &[y], vec![txt], GraphArrangement::PerGroup);
     let names: Vec<String> = graphs.iter().map(|w| p.graph(*w).unwrap().long_name.clone()).collect();

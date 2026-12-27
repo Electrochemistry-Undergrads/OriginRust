@@ -164,7 +164,14 @@ impl Page {
     }
 }
 
-fn value_pair(cols: &mut Vec<SheetColumn>, name: &str, title: &str, units: &str, xs: Vec<f64>, ys: Vec<f64>) -> (usize, usize) {
+fn value_pair(
+    cols: &mut Vec<SheetColumn>,
+    name: &str,
+    title: &str,
+    units: &str,
+    xs: Vec<f64>,
+    ys: Vec<f64>,
+) -> (usize, usize) {
     let at = cols.len();
     cols.push(value_column(&format!("{name} X"), title, units, Designation::X, xs));
     cols.push(value_column(&format!("{name} Y"), title, "", Designation::Y, ys));
@@ -190,14 +197,7 @@ pub(super) fn push_band(cols: &mut Vec<SheetColumn>, hist: Vec<SheetColumn>, d: 
     let lower = d.sorted.iter().copied().find(|v| *v >= fence_lo).unwrap_or(d.q1).min(d.q1);
     let upper = d.sorted.iter().rev().copied().find(|v| *v <= fence_hi).unwrap_or(d.q3).max(d.q3);
     let outliers: Vec<f64> = d.sorted.iter().copied().filter(|v| *v < fence_lo || *v > fence_hi).collect();
-    let (x, y) = value_pair(
-        cols,
-        "Box",
-        t,
-        u,
-        vec![d.q1, d.q3, d.q3, d.q1, d.q1],
-        vec![0.7, 0.7, 1.3, 1.3, 0.7],
-    );
+    let (x, y) = value_pair(cols, "Box", t, u, vec![d.q1, d.q3, d.q3, d.q1, d.q1], vec![0.7, 0.7, 1.3, 1.3, 0.7]);
     plots.push(Plot { x, y, role: Role::BoxOutline, label: None });
     let (x, y) = value_pair(cols, "Median", t, u, vec![d.median, d.median], vec![0.7, 1.3]);
     plots.push(Plot { x, y, role: Role::BoxMedian, label: None });
@@ -308,7 +308,8 @@ pub(super) fn pages(
                 let table = std::iter::once(table_header(&first, level_pct))
                     .chain(shown.iter().map(|i| {
                         let s = &subsets[*i];
-                        let label = if s.group_values.is_empty() { s.var_label.clone() } else { s.group_values.join(", ") };
+                        let label =
+                            if s.group_values.is_empty() { s.var_label.clone() } else { s.group_values.join(", ") };
                         table_row(label, &s.row)
                     }))
                     .collect();
@@ -508,7 +509,8 @@ impl Project {
                     gr.layers[3 * band + 2].x_axis.title = Some(format!("{x_title} (confidence intervals)"));
                 }
             }
-            let mut title = TextLabel::new(page.title.clone(), 0.0, -(TOP_IN + LABEL_IN - 0.4) / FRAME_IN, font.clone());
+            let mut title =
+                TextLabel::new(page.title.clone(), 0.0, -(TOP_IN + LABEL_IN - 0.4) / FRAME_IN, font.clone());
             title.font.size_pt = 14.0;
             gr.layers[0].labels.push(title);
             let table_font = small(8.0);
@@ -519,7 +521,8 @@ impl Project {
             for p in &b.plots {
                 let layer = 3 * band + p.role.column();
                 let label_col = p.label.map(|l| ids[l]);
-                self.add_plot_xy(graph, layer, Some(ids[p.x]), ids[p.y], None).expect("the graph and the new columns exist");
+                self.add_plot_xy(graph, layer, Some(ids[p.x]), ids[p.y], None)
+                    .expect("the graph and the new columns exist");
                 if let Some(gr) = self.graph_mut(graph)
                     && let Some(plot) = gr.layers[layer].plots.last_mut()
                 {

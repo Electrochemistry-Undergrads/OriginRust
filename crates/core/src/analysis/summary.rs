@@ -567,7 +567,10 @@ fn histogram_and_curve(
         first: 0,
         last: values.len() - 1,
     };
-    let hist = statistics::histogram(&HistogramSpec { freq: FreqOptions::default(), graph: true }, std::slice::from_ref(&inp))?;
+    let hist = statistics::histogram(
+        &HistogramSpec { freq: FreqOptions::default(), graph: true },
+        std::slice::from_ref(&inp),
+    )?;
     let centers: Vec<f64> = numbers(&hist.on_sheet[0]);
     let ends: Vec<f64> = numbers(&hist.on_sheet[1]);
     let width = if centers.len() >= 2 { centers[1] - centers[0] } else { ends[0] - centers[0] };

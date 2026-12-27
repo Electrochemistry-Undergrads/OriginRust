@@ -4010,6 +4010,59 @@ fn wavelet_file(dir: &Path) -> PathBuf {
 }
 
 #[test]
+fn wavelet_mdwt_writes_the_levels_coarsest_first() {
+    // Haar, periodic, two levels of the ramp 0..15 (the file of the test below). By hand: ca1[k] = (4k+1)/sqrt2,
+    // cd1[k] = -1/sqrt2, so ca2[k] = 8k+3 for k = 0..3 and cd2[k] = -2. The report order is CA2, CD2, CD1.
+    let dir = scratch("mdwt");
+    let data = wavelet_file(&dir);
+    let out = dir.join("mdwt.csv");
+    let (ok, stdout, stderr) = argos(&[
+        "analyze",
+        "wavelet-mdwt",
+        data.to_str().unwrap(),
+        "--y",
+        "ramp",
+        "--wavelet",
+        "haar",
+        "--level",
+        "2",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Multi-scale wavelet decomposition"), "{stdout}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    let header = text.lines().nth(1).unwrap();
+    assert!(
+        header.contains("Approx Coeff of Haar mdwt on") && header.contains("Detail Coeff of Haar mdwt on"),
+        "{text}"
+    );
+    let rows: Vec<Vec<f64>> = numeric_rows(&text);
+    assert_eq!(rows.len(), 4, "{text}");
+    let s = 2f64.sqrt();
+    assert!((rows[0][0] - 3.0).abs() < 1e-12, "{rows:?}");
+    assert!((rows[0][1] + 2.0).abs() < 1e-12, "{rows:?}");
+    assert!((rows[0][2] + 1.0 / s).abs() < 1e-12, "{rows:?}");
+    assert!((rows[3][0] - 27.0).abs() < 1e-12, "{rows:?}");
+}
+
+/// T803: Multi-Scale DWT refuses a level above the limit of the signal before computing, and names the limit.
+#[test]
+fn wavelet_mdwt_refuses_a_level_above_the_limit_of_the_signal() {
+    // 16 points: periodic, the length halves evenly 4 times; zero-padded, until one point is left, also 4.
+    let dir = scratch("mdwt-limit");
+    let data = wavelet_file(&dir);
+    for ext in ["periodic", "pad0"] {
+        let (ok, _, stderr) =
+            argos(&["analyze", "wavelet-mdwt", data.to_str().unwrap(), "--y", "ramp", "--level", "5", "--ext", ext]);
+        assert!(!ok, "{ext}: a level of 5 is refused");
+        assert!(stderr.contains("level 5 is too high: 16 points allow 4 levels"), "{ext}: {stderr}");
+    }
+    let (ok, _, stderr) = argos(&["analyze", "wavelet-mdwt", data.to_str().unwrap(), "--y", "ramp", "--level", "40"]);
+    assert!(!ok && stderr.contains("allow 4 levels"), "{stderr}");
+}
+
+#[test]
 fn wavelet_decompose_writes_the_coefficients_and_reconstruct_gives_them_back() {
     let dir = scratch("wavelet");
     let data = wavelet_file(&dir);

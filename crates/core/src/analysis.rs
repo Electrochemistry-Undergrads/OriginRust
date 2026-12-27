@@ -116,7 +116,8 @@ pub use survival::KaplanMeierSpec;
 pub use timepivot::{PivotBy, PivotPeriod, PivotStat, TimePivotSpec};
 pub use timeseries::{MovingAverageSpec, TrendAnalysisSpec, TrendModel};
 pub use wavelet::{
-    CwtSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
+    CwtSpec, MultiScaleSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec,
+    WaveletThresholdKind,
 };
 pub use weibullfit::WeibullFitSpec;
 pub use western::WesternSpec;
@@ -1234,6 +1235,8 @@ pub enum Tool {
     Decimate(DecimateSpec),
     /// Signal Processing > Wavelet > Decompose (Origin's `dwt`, measured; analysis-tools.md 19.2).
     WaveletDecompose(WaveletDecomposeSpec),
+    /// Signal Processing > Wavelet > Multi-Scale DWT (Origin's `mdwt`, 19.9): the decomposition over several levels.
+    WaveletMultiScale(MultiScaleSpec),
     /// Signal Processing > Wavelet > Reconstruction (Origin's `idwt`, measured; analysis-tools.md 19.3).
     WaveletReconstruct(WaveletReconstructSpec),
     /// Signal Processing > Wavelet > Denoise (Origin's `wtdenoise`, measured; analysis-tools.md 19.4).
@@ -1469,6 +1472,7 @@ impl Tool {
             Tool::Coherence(_) => "Coherence",
             Tool::Decimate(_) => "Decimation",
             Tool::WaveletDecompose(_) => "Wavelet decomposition",
+            Tool::WaveletMultiScale(_) => "Multi-scale wavelet decomposition",
             Tool::WaveletReconstruct(_) => "Wavelet reconstruction",
             Tool::WaveletDenoise(_) => "Wavelet denoising",
             Tool::WaveletSmooth(_) => "Wavelet smoothing",
@@ -1617,6 +1621,7 @@ impl Tool {
             Tool::Coherence(_) => "Coherence",
             Tool::Decimate(_) => "Decimate",
             Tool::WaveletDecompose(_) => "DWT",
+            Tool::WaveletMultiScale(_) => "MDWT",
             Tool::WaveletReconstruct(_) => "IDWT",
             Tool::WaveletDenoise(_) => "WTDenoise",
             Tool::WaveletSmooth(_) => "WTSmooth",
@@ -3488,6 +3493,8 @@ impl Project {
         let mut summary_graphs: Vec<summary::SummaryGraph> = Vec::new();
         // The result graphs of an FFT or IFFT.
         let mut fft_graphs: Vec<fft::FftGraph> = Vec::new();
+        // Continuous Wavelet's scales and the rows of each signal it used (T803: its pseudo-frequency and matrix).
+        let mut cwt_runs: Option<wavelet::CwtRuns> = None;
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
@@ -4503,6 +4510,7 @@ impl Project {
                 }
             }
             Tool::WaveletDecompose(spec) => wavelet::run_decompose(spec, &inputs, &mut on_sheet)?,
+            Tool::WaveletMultiScale(spec) => wavelet::run_multiscale(spec, &inputs, &mut on_sheet)?,
             Tool::WaveletReconstruct(spec) => {
                 let (_, _, dcol) = self.locate(spec.detail).ok_or(AnalysisError::NoSuchColumn(spec.detail))?;
                 let dshort = dcol.short_name.clone();
@@ -4515,7 +4523,7 @@ impl Project {
                 let (_, _, scol) = self.locate(spec.scales).ok_or(AnalysisError::NoSuchColumn(spec.scales))?;
                 let sshort = scol.short_name.clone();
                 let scales = scol.numeric().ok_or_else(|| AnalysisError::NotNumeric(sshort.clone()))?;
-                wavelet::run_cwt(spec, &inputs, scales, &sshort, &mut on_sheet)?
+                cwt_runs = Some(wavelet::run_cwt(spec, &inputs, scales, &sshort, &mut on_sheet)?);
             }
             Tool::TraceInterp(spec) => {
                 xyz_trace::check_points(spec.points)?;
@@ -5159,6 +5167,11 @@ impl Project {
             ws.columns.insert(at, column);
             new_columns.push(id);
         }
+        // T803: Continuous Wavelet's pseudo-frequency and coefficient matrix are worked out before anything is written.
+        let cwt_extra = match (&request.tool, cwt_runs.as_ref()) {
+            (Tool::ContinuousWavelet(spec), Some(runs)) if spec.outputs.any() => Some(wavelet::cwt_extras(spec, runs)?),
+            _ => None,
+        };
         let mut new_sheet = None;
         let mut new_graph = None;
         let mut sheet_name = String::new();
@@ -5218,6 +5231,20 @@ impl Project {
                 more_sheet_indices.push(b.sheets.len() - 1);
             }
         }
+        let mut cwt_heat = None;
+        if let (Tool::ContinuousWavelet(spec), Some(extra)) = (&request.tool, cwt_extra) {
+            notes.extend(extra.note);
+            let mut labels = extra.uneven_scales.then_some(spec.scales);
+            if let Some(values) = extra.pseudo {
+                labels = Some(self.add_pseudo_frequency(spec.scales, values)?);
+            }
+            if let Some(sheets) = extra.matrix {
+                let names: Vec<&str> = sheets.iter().map(|s| s.name.as_str()).collect();
+                let label = format!("CWT coefficients of {}", names.join(", "));
+                let book = self.adopt_matrix_book(&label, sheets);
+                cwt_heat = Some(self.coefficient_heat_map(book, labels)?);
+            }
+        }
         if !graph_plots.is_empty() {
             new_graph = Some(self.histogram_graph(&sheet_column_ids, &graph_plots));
         }
@@ -5236,6 +5263,9 @@ impl Project {
             } else {
                 more_graphs.push(id);
             }
+        }
+        if new_graph.is_none() {
+            new_graph = cwt_heat;
         }
         let columns = if count == 1 { "1 column".to_string() } else { format!("{count} columns") };
         // Name the added columns, so that the result can be found without opening the sheet.

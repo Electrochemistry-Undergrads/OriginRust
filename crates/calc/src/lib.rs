@@ -118,6 +118,7 @@ pub mod upset;
 mod util;
 pub mod vartest;
 pub mod wavelet;
+pub mod wavelet2d;
 pub mod weibullfit;
 pub mod welch_anova;
 pub mod western;
@@ -248,5 +249,6 @@ pub use vartest::{
     vartest_two, wald_difference_interval, wald_interval,
 };
 pub use wavelet::{Extension as WaveletExtension, Threshold as WaveletThreshold, Wavelet, WaveletError};
+pub use wavelet2d::{Dwt2, dwt2, idwt2};
 pub use welch_anova::{GamesHowell, WelchAnova, WelchError, welch_anova};
 pub use xyzarea::{SurfaceArea, XyzAreaError, delaunay, xyz_surface_area};

@@ -88,6 +88,8 @@ pub enum AnalysisKind {
     Decimate,
     /// Signal Processing > Wavelet > Decompose (Origin's `dwt`; options in `wavelet.rs`).
     WaveletDecompose,
+    /// Signal Processing > Wavelet > Multi-Scale DWT (Origin's `mdwt`; options in `wavelet.rs`, 19.9).
+    MultiScaleDwt,
     /// Signal Processing > Wavelet > Reconstruction (Origin's `idwt`).
     WaveletReconstruct,
     /// Signal Processing > Wavelet > Denoise (Origin's `wtdenoise`).
@@ -262,7 +264,7 @@ pub enum AnalysisKind {
 }
 
 impl AnalysisKind {
-    pub const ALL: [AnalysisKind; 36] = [
+    pub const ALL: [AnalysisKind; 37] = [
         AnalysisKind::Integrate,
         AnalysisKind::IntegrateRanges,
         AnalysisKind::CvCharge,
@@ -289,6 +291,7 @@ impl AnalysisKind {
         AnalysisKind::Coherence,
         AnalysisKind::Decimate,
         AnalysisKind::WaveletDecompose,
+        AnalysisKind::MultiScaleDwt,
         AnalysisKind::WaveletReconstruct,
         AnalysisKind::WaveletDenoise,
         AnalysisKind::WaveletSmooth,
@@ -330,6 +333,7 @@ impl AnalysisKind {
             AnalysisKind::Coherence => "Coherence...",
             AnalysisKind::Decimate => "Decimation...",
             AnalysisKind::WaveletDecompose => "Decompose...",
+            AnalysisKind::MultiScaleDwt => "Multi-Scale DWT...",
             AnalysisKind::WaveletReconstruct => "Reconstruction...",
             AnalysisKind::WaveletDenoise => "Denoise...",
             AnalysisKind::WaveletSmooth => "Smooth...",
@@ -462,6 +466,7 @@ impl AnalysisKind {
             "coherence" => AnalysisKind::Coherence,
             "decimate" => AnalysisKind::Decimate,
             "wavelet-decompose" => AnalysisKind::WaveletDecompose,
+            "wavelet-mdwt" => AnalysisKind::MultiScaleDwt,
             "wavelet-reconstruct" => AnalysisKind::WaveletReconstruct,
             "wavelet-denoise" => AnalysisKind::WaveletDenoise,
             "wavelet-smooth" => AnalysisKind::WaveletSmooth,
@@ -2465,6 +2470,7 @@ impl AnalysisDialog {
             }
             AnalysisKind::Decimate => Tool::Decimate(self.decimate),
             AnalysisKind::WaveletDecompose => self.wavelet.decompose_tool(),
+            AnalysisKind::MultiScaleDwt => self.wavelet.multiscale_tool(),
             AnalysisKind::WaveletReconstruct => {
                 let detail = self
                     .reference_choices
@@ -3064,6 +3070,7 @@ impl AnalysisDialog {
             }
             AnalysisKind::Decimate => decimate_options(ui, &mut self.decimate),
             AnalysisKind::WaveletDecompose => super::wavelet::decompose_options(ui, &mut self.wavelet.decompose),
+            AnalysisKind::MultiScaleDwt => super::wavelet::multiscale_options(ui, &mut self.wavelet.multiscale),
             AnalysisKind::WaveletReconstruct => {
                 self.reference_options(ui);
                 super::wavelet::reconstruct_options(ui, &mut self.wavelet.reconstruct);
@@ -3072,7 +3079,7 @@ impl AnalysisDialog {
             AnalysisKind::WaveletSmooth => super::wavelet::smooth_options(ui, &mut self.wavelet.smooth),
             AnalysisKind::ContinuousWavelet => {
                 self.reference_options(ui);
-                super::wavelet::cwt_options(ui, &mut self.wavelet.cwt);
+                super::wavelet::cwt_options(ui, &mut self.wavelet.cwt, &mut self.wavelet.cwt_outputs);
             }
             AnalysisKind::TraceInterp => trace_interp_options(
                 ui,
@@ -4127,6 +4134,7 @@ impl AnalysisDialog {
             AnalysisKind::Coherence => "cohere",
             AnalysisKind::Decimate => "decimate",
             AnalysisKind::WaveletDecompose => "dwt",
+            AnalysisKind::MultiScaleDwt => "mdwt",
             AnalysisKind::WaveletReconstruct => "idwt",
             AnalysisKind::WaveletDenoise => "wtdenoise",
             AnalysisKind::WaveletSmooth => "wtsmooth",
@@ -4265,6 +4273,7 @@ impl AnalysisDialog {
             AnalysisKind::Coherence => "The magnitude-squared coherence of the input signals with a second signal",
             AnalysisKind::Decimate => "Keep every n-th point of the input signals",
             AnalysisKind::WaveletDecompose => "One level of the discrete wavelet transform of the input signals",
+            AnalysisKind::MultiScaleDwt => "Several levels of the discrete wavelet transform of the input signals",
             AnalysisKind::WaveletReconstruct => "Rebuild a signal from approximation and detail coefficients",
             AnalysisKind::WaveletDenoise => "Remove noise from the input signals by thresholding wavelet coefficients",
             AnalysisKind::WaveletSmooth => "Smooth the input signals by dropping wavelet detail coefficients",
@@ -4446,6 +4455,7 @@ impl AnalysisDialog {
             AnalysisKind::Stft => "A frequency column and one spectrum column per segment in a new sheet",
             AnalysisKind::Decimate => "The kept points of each input, with their X, in a new sheet",
             AnalysisKind::WaveletDecompose => "The approximation and detail coefficients of each input in a new sheet",
+            AnalysisKind::MultiScaleDwt => "The last approximation and the details of each level in a new sheet",
             AnalysisKind::WaveletReconstruct => "The rebuilt signal in a new sheet",
             AnalysisKind::ContinuousWavelet => {
                 "One column of coefficients per scale (rows are the samples) in a new sheet"
@@ -4791,6 +4801,12 @@ impl AnalysisDialog {
         )
     }
 
+    /// True for Continuous Wavelet with Use Pseudo-Frequency or Coefficient Matrix ticked (T803): every run adds a
+    /// column, or a matrix and a graph.
+    fn cwt_outputs_on(&self) -> bool {
+        self.kind == AnalysisKind::ContinuousWavelet && self.wavelet.cwt_outputs.any()
+    }
+
     /// True when FFT or IFFT makes a result graph, so that every run writes a new sheet and new graphs.
     fn makes_fft_graphs(&self) -> bool {
         match self.kind {
@@ -4889,10 +4905,12 @@ impl AnalysisDialog {
         let output = self.output_target()?;
         let mode = if Project::can_link(&request.tool) { self.recalc } else { RecalcMode::None };
         // A histogram makes a graph that plots the new columns, which must stay; so do the FFT graphs.
+        // Continuous Wavelet with its pseudo-frequency or matrix makes new columns, a matrix and a graph on each run.
         let previous = if matches!(
             self.kind,
             AnalysisKind::Histogram | AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
         ) || self.makes_fft_graphs()
+            || self.cwt_outputs_on()
         {
             None
         } else {
@@ -5205,7 +5223,8 @@ impl AnalysisDialog {
                     let allowed = !matches!(
                         self.kind,
                         AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
-                    ) && !self.makes_fft_graphs();
+                    ) && !self.makes_fft_graphs()
+                        && !self.cwt_outputs_on();
                     if !allowed {
                         self.auto_apply = false;
                     }
@@ -5240,7 +5259,7 @@ impl AnalysisDialog {
         if matches!(pressed, Some(DialogButton::Ok | DialogButton::Apply)) {
             // OK right after an Auto Apply run with the same options: the results are in place.
             if pressed == Some(DialogButton::Ok)
-                && self.auto_apply
+                && (self.auto_apply || self.cwt_outputs_on())
                 && current_key.is_some()
                 && current_key == self.applied_key
                 && let Some(report) = self.applied_report.clone()

@@ -557,9 +557,9 @@ mod tests {
             y_range: (0.0, 1.0),
         };
         let s = interpolate(&input, &o).unwrap();
-        for c in 0..21 {
+        for c in 0..21usize {
             // new column c lies at c / 20; the nodes are c' / 10. Odd c are midpoints.
-            let expected = if c % 2 == 1 { (c + 1) / 2 } else { c / 2 };
+            let expected = c.div_ceil(2);
             assert_eq!(s.value(0, c), expected as f64, "new column {c}");
         }
     }

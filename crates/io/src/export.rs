@@ -106,6 +106,24 @@ pub fn write_selection(
     out: &mut dyn Write,
     opts: &AsciiExportOptions,
 ) -> Result<(), IoError> {
+    write_selection_with(sheet, columns, rows, out, opts, true)
+}
+
+/// Like [`write_delimited`], but every column is written to the last row of the sheet, so that a
+/// missing value at the end of a column is `--` too (T835: a matrix has no ragged columns).
+pub fn write_delimited_full(sheet: &Worksheet, out: &mut dyn Write, opts: &AsciiExportOptions) -> Result<(), IoError> {
+    let all: Vec<usize> = (0..sheet.columns.len()).collect();
+    write_selection_with(sheet, &all, 0..sheet.row_count(), out, opts, false)
+}
+
+fn write_selection_with(
+    sheet: &Worksheet,
+    columns: &[usize],
+    rows: std::ops::Range<usize>,
+    out: &mut dyn Write,
+    opts: &AsciiExportOptions,
+    trim: bool,
+) -> Result<(), IoError> {
     let io_err = |e: std::io::Error| IoError::Io { path: PathBuf::from(format!("<{}>", sheet.name)), source: e };
     let cols: Vec<&Column> = columns.iter().filter_map(|&i| sheet.columns.get(i)).collect();
 
@@ -138,7 +156,7 @@ pub fn write_selection(
         let first = opts.row_labels.then_some(name);
         put_line(first, line.iter().map(|f| quote(f, opts)).collect()).map_err(io_err)?;
     }
-    let used: Vec<usize> = cols.iter().map(|c| used_rows(c)).collect();
+    let used: Vec<usize> = cols.iter().map(|c| if trim { used_rows(c) } else { usize::MAX }).collect();
     for row in rows.start..rows.end.min(sheet.row_count()) {
         let first = opts.row_labels.then(|| (row + 1).to_string());
         let fields = cols.iter().zip(&used).map(|(c, n)| cell(c, row, *n, opts)).collect();

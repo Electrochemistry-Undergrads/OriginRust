@@ -438,7 +438,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T832](T832-linear-fit-x-error-methods.md) | Fit Linear with X Error: the FV and Deming methods and the correlation between X and Y errors | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T833](T833-grouping-letters.md) | Grouping Letters Table of the one-way and two-way ANOVA | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T834](T834-formula-densities.md) | Formula functions kernelwidth, ksdensity and ks2density; gamfit and wblfit in Before Formula Scripts | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
-| [T835](T835-matrix-tools.md) | Matrix tools: 2D Volume Integrate, Replace, 2D Interpolate/Extrapolate, export as ASCII | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T835](T835-matrix-tools.md) | Matrix tools: 2D Volume Integrate, Replace, 2D Interpolate/Extrapolate, export as ASCII | M | done 2026-12-26, not measured (matrices 7o); left: Bicubic Convolution, Biquadratic, Bicubic Lagrange and Renka-Cline of minterp2, integ2's interpolation option, Look In scopes, image export |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |

@@ -31,6 +31,7 @@ mod custom_color_palette_act;
 mod custom_color_palette_export;
 mod custom_color_palette_riff;
 mod custom_color_wells;
+mod custom_formats;
 mod data_range_row_statistics;
 mod data_range_statistics;
 mod descriptive_statistics;
@@ -77,6 +78,7 @@ mod lollipop;
 mod matrix_columns;
 mod matrix_expand;
 mod matrix_special_filter;
+mod matrix_tools;
 mod matrix_window;
 mod multi_y;
 mod multipeak;
@@ -5985,6 +5987,96 @@ fn the_descriptive_menu_fits_distributions() {
     assert_eq!(h.state().doc.undo_label(), Some("Distribution fit"));
 }
 
+/// T838: Distribution Fit with the Discrete type: the window ticks Binomial and Poisson by default; the counts of a
+/// column give the parameter table (no goodness-of-fit columns), and every run writes the Descriptive Statistics and
+/// Quantiles tables.
+#[test]
+fn the_descriptive_menu_fits_discrete_distributions() {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-discrete-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("counts.csv");
+    // Two columns of ten counts out of the sample size 10 (the first column t is the X column). A: Binomial p = 0.4, Poisson lambda = 4; B: p = 0.3,
+    // lambda = 3 (the means of the counts).
+    std::fs::write(&path, "t,k,j\n1,3,2\n2,5,4\n3,2,3\n4,4,5\n5,6,1\n6,3,0\n7,4,3\n8,5,2\n9,2,6\n10,6,4\n").unwrap();
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - counts.csv");
+    menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Distribution Fit..."]);
+    assert!(h.state().analysis.is_some(), "the distribution fit window is open");
+    h.get(By::new().role(egui::accesskit::Role::RadioButton).label("Discrete")).click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let (sheet, estimate) = result_column(&h, "Estimate");
+    assert!(sheet.starts_with("DistFit"), "{sheet}");
+    assert_eq!(estimate.len(), 4, "Binomial and Poisson for each of the two columns: {estimate:?}");
+    let want = [0.4, 4.0, 0.3, 3.0];
+    assert!(estimate.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12), "{estimate:?}");
+    let (_, mean) = result_column(&h, "Mean");
+    assert!((mean[0] - 4.0).abs() < 1e-12 && (mean[1] - 3.0).abs() < 1e-12, "{mean:?}");
+    let b = project(&h).workbooks().next().unwrap();
+    let ws = b.sheets.iter().find(|s| s.name == sheet).unwrap();
+    assert!(ws.columns.iter().all(|c| c.long_name != "Test" && c.long_name != "P-value"), "no goodness-of-fit columns");
+    assert_eq!(h.state().doc.undo_label(), Some("Distribution fit"));
+}
+
+/// T838: the discrete type of the Distribution Fit window. The window's texts make no promise of the continuous tests
+/// for the discrete type, and the tests use its controls: the radio, the ticks and the number box. Each case starts a fresh project, because the input of a window
+/// is the selection of the active sheet, which the run before has changed.
+fn discrete_window_run(ticks: [bool; 2], sample_size: u32) -> Harness<'static, ArgosApp> {
+    let dir =
+        std::env::temp_dir().join(format!("argos-app-ui-discrete2-{}-{ticks:?}-{sample_size}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("counts.csv");
+    std::fs::write(&path, "t,k,j\n1,3,2\n2,5,4\n3,2,3\n4,4,5\n5,6,1\n6,3,0\n7,4,3\n8,5,2\n9,2,6\n10,6,4\n").unwrap();
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - counts.csv");
+    menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Distribution Fit..."]);
+    assert!(h.state().analysis.is_some(), "the distribution fit window is open");
+    let dialog = h.state().analysis.as_ref().unwrap();
+    let (description, output) = (dialog.description(), dialog.output_text());
+    assert!(description.contains("maximum likelihood") && !description.contains("and test the fit"), "{description}");
+    assert!(output.contains("continuous") && output.contains("Descriptive Statistics and Quantiles"), "{output}");
+    h.get(By::new().role(egui::accesskit::Role::RadioButton).label("Discrete")).click();
+    settle(&mut h);
+    // the last number box of the window; the ones before it are the row and X limits
+    let boxes = h.query_all_by_role(egui::accesskit::Role::SpinButton).count();
+    type_into_number(&mut h, boxes - 1, &sample_size.to_string());
+    for (name, on) in ["Binomial", "Poisson"].into_iter().zip(ticks) {
+        if !on {
+            click(&mut h, name);
+        }
+    }
+    click(&mut h, "OK");
+    h
+}
+
+#[test]
+fn the_discrete_window_sample_size_20_gives_the_proportions_of_each_column() {
+    // Sample size 20, both ticked: the pooled proportions are 40 / (10 * 20) = 0.2 (column k) and 30 / 200 = 0.15 (j).
+    let h = discrete_window_run([true, true], 20);
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (_, est) = result_column(&h, "Estimate");
+    let want = [0.2, 4.0, 0.15, 3.0];
+    assert!(est.len() == 4 && est.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12), "{est:?}");
+}
+
+#[test]
+fn the_discrete_window_unticked_poisson_leaves_the_binomial() {
+    let h = discrete_window_run([true, false], 20);
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (_, est) = result_column(&h, "Estimate");
+    assert!(est.len() == 2 && (est[0] - 0.2).abs() < 1e-12 && (est[1] - 0.15).abs() < 1e-12, "{est:?}");
+}
+
+#[test]
+fn the_discrete_window_refuses_no_tick_with_the_continuous_message() {
+    let h = discrete_window_run([false, false], 20);
+    assert!(h.state().analysis.is_some(), "the window stays open");
+    assert_eq!(h.state().analysis.as_ref().and_then(|a| a.problem()), Some("choose at least one distribution"));
+}
+
 /// Statistics > Multivariate Analysis > Principal Component Analysis...: eigenvalues and loadings in a result
 /// sheet; like Origin's pca it draws a scree plot, a loading plot and a biplot as graphs; one undo removes all.
 #[test]
@@ -11458,6 +11550,7 @@ mod vertical_cursor;
 mod view_windows;
 mod wks_image;
 
+mod concatenate_fit;
 mod multi_y_legend_position;
 mod xyz_gridding;
 

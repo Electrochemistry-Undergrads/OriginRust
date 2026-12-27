@@ -1444,6 +1444,37 @@ fn distribution_fit_and_probability_plots_run_from_the_command_line() {
     assert!(!ok && err.contains("bogus"), "{err}");
 }
 
+/// T838: `analyze distfit --family binomial,poisson --sample-size N` fits the discrete families of counts; mixing the
+/// continuous and the discrete families is refused; the sample size is at least 1. The numbers are those of the calc
+/// crate's tests (`crates/calc/tests/it/distfit_discrete.rs`, scipy references).
+#[test]
+fn distribution_fit_discrete_families_from_the_command_line() {
+    let dir = scratch("distfit-discrete");
+    let path = dir.join("counts.csv");
+    // data A of the reference: ten counts out of N = 10 (Binomial p = 0.4; Poisson lambda = 4 would be the mean)
+    std::fs::write(&path, "t,k\n1,3\n2,5\n3,2\n4,4\n5,6\n6,3\n7,4\n8,5\n9,2\n10,6\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) =
+        argos(&["analyze", "distfit", file, "--y", "k", "--family", "binomial,poisson", "--sample-size", "10"]);
+    assert!(ok, "{err}");
+    for text in
+        ["Binomial", "Poisson", "Probability p", "Mean lambda", "Goodness-of-fit tests are not made", "Estimate"]
+    {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    assert!(!out.contains("K-S test") && !out.contains("A-D test"), "{out}");
+    assert!(out.contains("descriptive statistics") && out.contains("interquartile range"), "{out}");
+    let (ok, out, err) = argos(&["analyze", "distfit", file, "--y", "k", "--family", "poisson"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Poisson") && !out.contains("Binomial"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "distfit", file, "--y", "k", "--family", "normal,poisson"]);
+    assert!(!ok && err.contains("mixes continuous and discrete"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "distfit", file, "--y", "k", "--family", "binomial", "--sample-size", "0"]);
+    assert!(!ok && err.contains("--sample-size"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "distfit", file, "--y", "k", "--family", "binomial", "--sample-size", "3"]);
+    assert!(!ok && err.contains("above the sample size 3"), "{err}");
+}
+
 fn dunnett_groups_file(dir: &Path) -> PathBuf {
     let g = [
         [24.0, 26.5, 23.1, 25.9, 27.2, 25.0],

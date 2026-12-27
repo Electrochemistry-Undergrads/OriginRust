@@ -97,6 +97,7 @@ impl UserTemplate {
                 p.treemap.categories.clear();
                 p.treemap.order_column = None;
                 p.sunburst.categories.clear();
+                p.decor.violin.split_by = None;
                 slot += 1;
             }
             // Offsets belong to the first plot of their column; the rest are dropped.

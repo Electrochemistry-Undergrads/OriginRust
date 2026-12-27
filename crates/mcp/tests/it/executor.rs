@@ -221,6 +221,20 @@ fn a_formula_column_follows_set_column_values_in_the_headless_server() {
     assert_eq!(after["rows"], json!([[20.0], [40.0], [60.0]]), "B follows its input");
 }
 
+/// T810: a formula can write numbers in Origin's custom formats.
+#[test]
+fn set_column_values_writes_text_in_a_custom_format() {
+    let d = Dirs::new("custom-format");
+    argos_io::save::save_project(&project_with_formula_column(), &d.root.join("f.argos")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "open_project", json!({"path": "f.argos"})));
+    // A text in a formula cannot hold a quote; char(34) is one.
+    let formula = r##"text(col(A)/8, "# #/8 " + char(34) + "m" + char(34))"##;
+    ok(&headless(&mut s, "set_column_values", json!({"column": "C", "formula": formula, "create": {}})));
+    let read = ok(&headless(&mut s, "read_columns", json!({"columns": ["C"]})));
+    assert_eq!(read["rows"], json!([["1/8 m"], ["2/8 m"], ["3/8 m"]]), "{read}");
+}
+
 #[test]
 fn opening_a_project_with_a_formula_column_leaves_its_data_unchanged() {
     let d = Dirs::new("open");
@@ -751,4 +765,68 @@ fn an_extension_less_xlsx_export_reports_the_file_that_was_written() {
         }
     }
     assert!(!d.root.join("head").exists() && !d.root.join("att").exists());
+}
+
+/// Concatenate Fit (T836) through the MCP fit tool: one outcome for several columns, and the refusals.
+#[test]
+fn the_fit_tool_fits_the_columns_as_one_when_concatenate_is_true() {
+    let d = Dirs::new("concat");
+    let rows: String = (0..10)
+        .map(|i| {
+            let x = f64::from(i);
+            format!("{x},{},{}\n", 2.0 * x + 1.0 + 0.1 * f64::from(i % 3), 2.0 * x + 3.0 - 0.1 * f64::from(i % 4))
+        })
+        .collect();
+    std::fs::write(d.root.join("two.csv"), format!("x,y,z\n{rows}")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["two.csv"]})));
+    let r = ok(&headless(&mut s, "fit", json!({"model": "linear", "y": ["B", "C"], "concatenate": true})));
+    let outcomes = r["outcomes"].as_array().unwrap();
+    assert_eq!(outcomes.len(), 1, "one fit of both columns: {r}");
+    let names: Vec<&str> =
+        outcomes[0]["parameters"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Intercept", "Slope"]);
+    assert_eq!(outcomes[0]["statistics"]["n"], json!(20), "both columns' points: {r}");
+    // Refused: global, with a message (the MCP side can bypass the command line's own checks).
+    let e = refused(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "global": {}}),
+    ));
+    assert!(e.contains("does not work with global"), "{e}");
+}
+
+/// Concatenate Fit (T836) through MCP: `plot` shows every joined column; `concatenate` with `options` is still one
+/// fit; `compare_with` with `concatenate` is refused.
+#[test]
+fn the_fit_tool_plots_every_joined_column_and_takes_options_with_concatenate() {
+    let d = Dirs::new("concat-plot");
+    let rows: String = (0..10)
+        .map(|i| {
+            let x = f64::from(i);
+            format!("{x},{},{}\n", 2.0 * x + 1.0 + 0.1 * f64::from(i % 3), 2.0 * x + 3.0 - 0.1 * f64::from(i % 4))
+        })
+        .collect();
+    std::fs::write(d.root.join("joined.csv"), format!("x,y1,y2\n{rows}")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["joined.csv"]})));
+    ok(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "plot": "joined.svg"}),
+    ));
+    let svg = std::fs::read_to_string(d.root.join("joined.svg")).unwrap();
+    assert!(svg.contains("y2"), "the joined graph shows the second column too");
+    let r = ok(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "options": {"confidence": 0.9}}),
+    ));
+    assert_eq!(r["outcomes"].as_array().unwrap().len(), 1, "options and concatenate together: one fit: {r}");
+    let e = refused(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "compare_with": "poly:2"}),
+    ));
+    assert!(e.contains("does not work with compare"), "{e}");
 }

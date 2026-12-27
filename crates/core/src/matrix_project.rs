@@ -9,6 +9,7 @@ use crate::matrix::{FlipDirection, MatrixError, MatrixSheet, MatrixStats, Rotati
 use crate::matrix_convert::{self, M2wMethod, W2mOptions};
 use crate::matrix_filter::{FilterPadding, SpecialFilter, special_filter};
 use crate::matrix_grid::{self, GridMethod, GridOptions};
+use crate::matrix_tools::{self, InterpolateOptions, ReplaceOptions};
 use crate::project::{Project, ProjectError, Window};
 use crate::template::FieldTemplate;
 use crate::worksheet::Workbook;
@@ -43,6 +44,8 @@ pub enum MatrixOp {
         filter: SpecialFilter,
         padding: FilterPadding,
     },
+    /// Edit > Replace over the sheet itself (T835).
+    Replace(ReplaceOptions),
 }
 
 impl MatrixOp {
@@ -57,6 +60,7 @@ impl MatrixOp {
             MatrixOp::Expand { .. } => "Expand Matrix",
             MatrixOp::Shrink { .. } => "Shrink Matrix",
             MatrixOp::SpecialFilter { .. } => "Special Filter",
+            MatrixOp::Replace(_) => "Replace Values",
         }
     }
 
@@ -80,6 +84,7 @@ impl MatrixOp {
             MatrixOp::Expand { cols, rows } => sheet.expand(*cols, *rows)?,
             MatrixOp::Shrink { cols, rows } => sheet.shrink(*cols, *rows)?,
             MatrixOp::SpecialFilter { filter, padding } => special_filter(sheet, *filter, *padding),
+            MatrixOp::Replace(o) => matrix_tools::replace(sheet, o).0,
         };
         out.name = sheet.name.clone();
         out.data_id = sheet.data_id;
@@ -304,6 +309,27 @@ impl Project {
     pub fn matrix_inverse(&mut self, book: WindowId, sheet: usize) -> Result<(WindowId, bool), ProjectError> {
         let (inv, pseudo) = self.matrix_sheet(book, sheet)?.inverse()?;
         Ok((self.adopt_matrix_book("", vec![inv]), pseudo))
+    }
+
+    /// Edit > Replace (T835) over a matrix sheet, in place as one undo step. Returns the number of
+    /// cells found (see [`matrix_tools::replace`]).
+    pub fn matrix_replace(&mut self, book: WindowId, sheet: usize, o: &ReplaceOptions) -> Result<usize, ProjectError> {
+        let found = matrix_tools::replace(self.matrix_sheet(book, sheet)?, o).1;
+        self.apply_matrix_op(book, sheet, &MatrixOp::Replace(*o))?;
+        Ok(found)
+    }
+
+    /// Analysis > Mathematics > 2D Interpolate/Extrapolate (T835): a new matrix book with the
+    /// interpolated sheet, named `Interpolation of <book>`, as [`matrix_tools::interpolate`] gives it.
+    pub fn matrix_interpolate(
+        &mut self,
+        book: WindowId,
+        sheet: usize,
+        opts: &InterpolateOptions,
+    ) -> Result<WindowId, ProjectError> {
+        let out = matrix_tools::interpolate(self.matrix_sheet(book, sheet)?, opts)?;
+        let name = self.matrix_book(book).map(|b| b.name.clone()).unwrap_or_default();
+        Ok(self.adopt_matrix_book(&format!("Interpolation of {name}"), vec![out]))
     }
 
     /// Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196): a new matrix book with the

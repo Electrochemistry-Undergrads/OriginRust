@@ -260,7 +260,7 @@ fn wblfit_with_a_huge_offset() {
     let shifted: Vec<f64> = A.iter().map(|v| v + 1e9).collect();
     let w = "wblfit(col(A), a, b);";
     same(&script(w, "a", &[("A", &shifted)], 1), &[1000000007.9937514], TOL);
-    same(&script(w, "b", &[("A", &shifted)], 1), &[274817968.18498096], TOL);
+    same(&script(w, "b", &[("A", &shifted)], 1), &[274817968.184981], TOL);
 }
 
 // Added by the tester (T834) after the check: the scale of the data must not change the width. Here the SD is the

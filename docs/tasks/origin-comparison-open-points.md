@@ -41,8 +41,8 @@ section of its area and delete the line here when it is done.
 
 ## Reference numbers that wait for a build
 
-- **T810** worksheet functions (T785 and T809 are done and compared, 2026-12-25): known cases in `expr_math`, `expr_stats`, `expr_logic`, `expr_strings`
-  and `expr_text`.
+- Worksheet functions (T785 and T809 are done and compared, 2026-12-25): known cases in `expr_math`, `expr_stats`,
+  `expr_logic` and `expr_strings`. The format codes of `expr_text` are built (T810).
 
 ## Not caused by a comparison, seen on the way
 

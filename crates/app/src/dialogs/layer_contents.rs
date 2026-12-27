@@ -184,7 +184,7 @@ impl LayerContentsDialog {
                                 if layer.plots.iter().any(|p| p.y == a.y) {
                                     continue;
                                 }
-                                let mut plot = new_plot(layer, a.x, a.y, a.y_error);
+                                let mut plot = new_plot(doc.project(), layer, a.x, a.y, a.y_error);
                                 plot.kind = self.kind;
                                 layer.plots.push(plot);
                             }
@@ -345,7 +345,7 @@ fn toggle(chosen: &mut Vec<usize>, i: usize, ctrl: bool) {
 }
 
 /// A plot of `y` with the layer's defaults.
-fn new_plot(layer: &Layer, x: Option<ColumnId>, y: ColumnId, y_error: Option<ColumnId>) -> Plot {
+fn new_plot(project: &Project, layer: &Layer, x: Option<ColumnId>, y: ColumnId, y_error: Option<ColumnId>) -> Plot {
     Plot {
         x,
         y,
@@ -372,6 +372,6 @@ fn new_plot(layer: &Layer, x: Option<ColumnId>, y: ColumnId, y_error: Option<Col
         sankey: Default::default(),
         size_from: None,
         color_from: None,
-        decor: Default::default(),
+        decor: argos_core::graph::PlotDecor { violin: layer.inherited_violin(project, y), ..Default::default() },
     }
 }

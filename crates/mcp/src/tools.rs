@@ -1153,6 +1153,9 @@ fn session_options(raw: &Value, command: &str) -> Result<Map<String, Value>, Too
                 bridge_insert(&mut map, key, Value::Array(values))?;
             }
         }
+        if obj.get("concatenate").and_then(Value::as_bool) == Some(true) {
+            bridge_insert(&mut map, "concatenate", json!(true))?;
+        }
         if let Some(Value::Object(global)) = obj.get("global") {
             bridge_insert(&mut map, "global", json!(true))?;
             if let Some(v) = global.get("share") {
@@ -1799,6 +1802,7 @@ struct FitArgs {
     compare_with: Option<String>,
     rank: Vec<String>,
     global: Option<GlobalArgs>,
+    concatenate: Option<bool>,
     regress: Vec<String>,
     plot: Option<String>,
     options: Option<Map<String, Value>>,
@@ -1864,6 +1868,7 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
         spec.global = true;
         spec.share = g.share.clone();
     }
+    spec.concatenate = a.concatenate == Some(true);
     if let Some(c) = a.confidence {
         spec.confidence = c;
     }
@@ -1984,8 +1989,12 @@ fn fit(s: &mut Ctx, a_raw: &Value) -> Res {
         FitRun::Fits { summary, outcomes, columns } => {
             let list: Vec<Value> = outcomes.iter().map(|o| fit_json(project, o)).collect();
             let image = match (&plot_path, outcomes.first(), columns.first()) {
-                (Some(path), Some(o), Some(c)) => {
-                    let graph = argos_ops::fit::fit_graph(project, o, *c)?;
+                (Some(path), Some(o), Some(_)) => {
+                    let graph = argos_ops::fit::fit_graph_columns(
+                        project,
+                        o,
+                        argos_ops::fit::plot_sources(&columns, outcomes.len()),
+                    )?;
                     policy.write_with(path, |to| {
                         argos_ops::render::write_graph(project, graph, to, &ExportSettings::default())
                     })?;

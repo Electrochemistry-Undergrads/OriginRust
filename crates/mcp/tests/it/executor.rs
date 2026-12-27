@@ -221,6 +221,20 @@ fn a_formula_column_follows_set_column_values_in_the_headless_server() {
     assert_eq!(after["rows"], json!([[20.0], [40.0], [60.0]]), "B follows its input");
 }
 
+/// T810: a formula can write numbers in Origin's custom formats.
+#[test]
+fn set_column_values_writes_text_in_a_custom_format() {
+    let d = Dirs::new("custom-format");
+    argos_io::save::save_project(&project_with_formula_column(), &d.root.join("f.argos")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "open_project", json!({"path": "f.argos"})));
+    // A text in a formula cannot hold a quote; char(34) is one.
+    let formula = r##"text(col(A)/8, "# #/8 " + char(34) + "m" + char(34))"##;
+    ok(&headless(&mut s, "set_column_values", json!({"column": "C", "formula": formula, "create": {}})));
+    let read = ok(&headless(&mut s, "read_columns", json!({"columns": ["C"]})));
+    assert_eq!(read["rows"], json!([["1/8 m"], ["2/8 m"], ["3/8 m"]]), "{read}");
+}
+
 #[test]
 fn opening_a_project_with_a_formula_column_leaves_its_data_unchanged() {
     let d = Dirs::new("open");

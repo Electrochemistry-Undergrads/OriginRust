@@ -7,6 +7,8 @@ use argos_core::format::NumberFormat;
 use eframe::egui;
 
 const DISPLAYS: [&str; 4] = ["Decimal:1000", "Scientific:1E3", "Engineering:1K", "Decimal:1,000"];
+/// The place of a custom format after the displays of the list.
+const CUSTOM: usize = DISPLAYS.len();
 const DIGITS: [&str; 3] = ["Default Decimal Digits", "Set Decimal Places=", "Significant Digits="];
 const ELLIPSES: [(Ellipsis, &str); 3] = [(Ellipsis::None, "None"), (Ellipsis::Dots, "..."), (Ellipsis::Hashes, "###")];
 
@@ -22,6 +24,8 @@ fn parts(format: Option<NumberFormat>) -> (usize, usize, u8) {
         Some(NumberFormat::Engineering(d) | NumberFormat::EngineeringSi(d)) => (2, 1, d),
         Some(NumberFormat::EngineeringSig(d)) => (2, 2, d),
         Some(NumberFormat::DecimalGrouped(d)) => (3, 1, d),
+        // A custom format of an imported cell is none of the four displays.
+        Some(NumberFormat::Custom(_)) => (CUSTOM, 0, 3),
         _ => (0, 0, 3),
     }
 }
@@ -107,16 +111,22 @@ pub(super) fn number_controls(ui: &mut egui::Ui, format: &mut Option<NumberForma
     let (mut display, mut digits, mut n) = picked.filter(stands).unwrap_or_else(|| parts(*format));
     let before = (display, digits, n);
     ui.label("Display");
-    let combo =
-        egui::ComboBox::from_id_salt("cell_format_display").selected_text(DISPLAYS[display]).show_ui(ui, |ui| {
-            for (i, name) in DISPLAYS.iter().enumerate() {
-                ui.selectable_value(&mut display, i, *name);
-            }
-        });
+    let shown = match *format {
+        Some(NumberFormat::Custom(code)) => format!("Custom: {}", code.as_str()),
+        _ => DISPLAYS.get(display).copied().unwrap_or_default().to_string(),
+    };
+    let combo = egui::ComboBox::from_id_salt("cell_format_display").selected_text(shown).show_ui(ui, |ui| {
+        for (i, name) in DISPLAYS.iter().enumerate() {
+            ui.selectable_value(&mut display, i, *name);
+        }
+    });
     combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, "Display"));
     ui.end_row();
     if display == 3 {
         digits = 1;
+    }
+    if display == CUSTOM {
+        return;
     }
     ui.label("Digits");
     let combo = egui::ComboBox::from_id_salt("cell_format_digits").selected_text(DIGITS[digits]).show_ui(ui, |ui| {

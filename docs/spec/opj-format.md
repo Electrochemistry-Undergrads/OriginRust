@@ -1624,6 +1624,8 @@ Shown label rows: bits 0 to 2 of layer header byte `0x131` (long name, units, co
 text colour, font, bold, size, custom number format. Such ranges in an `.opj` file have not been seen decoded; the import says that they are there.
 
 The column format byte `0x1E` with high nibble 5 is a custom format, whose text is the setting `0x298` of the column's storage: `.2`, `*3`, `S.2`, `E*3`.
+Argos reads a plain digit code as its own display and any other string it knows as a custom format (T810); a string
+it cannot read gives General and one warning naming the column.
 
 A cell that was never filled is an empty text and shows nothing, a missing number shows `--`. A text that starts with `=` is a cell formula. Numbers
 below 0.001 are shown in scientific notation.

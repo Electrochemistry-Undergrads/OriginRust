@@ -11347,6 +11347,31 @@ impl ArgosApp {
                         self.focus(book);
                     }
                 }
+                // The Fit window with every Y column of the first sheet joined (Concatenate Fit, T836).
+                "fit-concat" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    let (kind_name, page) = arg.split_once(':').unwrap_or((arg, ""));
+                    if let (Some(book), Some(kind)) = (book, FitKind::from_name(kind_name)) {
+                        let ys: Vec<ColumnId> = project
+                            .workbooks()
+                            .next()
+                            .and_then(|b| b.sheets.first())
+                            .map(|s| {
+                                s.columns.iter().filter(|c| c.designation == Designation::Y).map(|c| c.id).collect()
+                            })
+                            .unwrap_or_default();
+                        self.fit = FitDialog::new(self.doc.project(), book, None, kind);
+                        if let Some(d) = &mut self.fit {
+                            d.join_columns(&ys);
+                            match page {
+                                "data" => d.open_data_page(),
+                                "residuals" => d.open_residual_plots(),
+                                _ => {}
+                            }
+                        }
+                        self.focus(book);
+                    }
+                }
                 // The same window on the page Residual Plots.
                 "fit-residuals" => {
                     let book = project.workbooks().next().map(|b| b.id);

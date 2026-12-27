@@ -889,6 +889,12 @@ fn build_defs() -> Vec<Def> {
                     ("compare_with", s("Compare model with this model (F-test, AIC, BIC).")),
                     ("rank", strs("Rank these built-in functions on the data.")),
                     ("global", obj(vec![("share", strs("Parameters shared by all columns."))], &[])),
+                    (
+                        "concatenate",
+                        b(
+                            "Join all the columns into one data set and fit it once (default false). Not with global, regress, compare_with, rank or surface fits.",
+                        ),
+                    ),
                     ("regress", strs("Multiple linear regression of the first y on these X columns.")),
                     ("plot", s("Also render the first fit as an image at this path.")),
                     (

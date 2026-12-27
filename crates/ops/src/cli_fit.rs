@@ -33,6 +33,7 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
         correlation_matrix: a.correlation,
         global: a.global,
         share: a.share.clone(),
+        concatenate: a.concatenate,
         confidence: a.confidence,
         bands: match a.bands {
             BandKind::None => argos_ops::fit::BandKind::None,

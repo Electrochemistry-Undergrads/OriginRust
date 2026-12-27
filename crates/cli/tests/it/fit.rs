@@ -715,3 +715,48 @@ fn the_residual_analysis_is_printed_drawn_and_saved() {
         assert!(!ok && err.contains(why), "{all:?}: {err}");
     }
 }
+
+/// Concatenate Fit (T836): two Y columns joined into one data set and fitted once. Example 1 of the brief:
+/// the joined line is intercept 0.27, slope 1.94 (statsmodels on the ten stacked points; not Origin output).
+#[test]
+fn concatenate_fits_the_joined_columns_once_and_refuses_the_modes_it_cannot_use() {
+    let dir = scratch("concat");
+    let data = dir.join("two.csv");
+    std::fs::write(&data, "x,y1,y2\nV,V,V\n1,2.1,2.4\n2,3.9,4.3\n3,6.2,5.9\n4,7.8,8.4\n5,10.1,9.8\n").unwrap();
+    let d = data.to_str().unwrap();
+    let (ok, out, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("0.27") && out.contains("1.94"), "{out}");
+    assert!(out.contains("Concatenate fit Linear to 2 columns"), "{out}");
+    // Refused: the modes that need one column at a time. Clap refuses --global; the others come from ops.
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--global"]);
+    assert!(!ok && err.contains("--global"), "{err}");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--regress", "x"]);
+    assert!(!ok && err.contains("does not work with --regress"), "{err}");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--rank", "Gauss"]);
+    assert!(!ok && err.contains("does not work with --rank"), "{err}");
+}
+
+/// Concatenate Fit (T836): `--plot` shows every joined column, not the first one, and `--compare` and `--z` are
+/// refused with a message.
+#[test]
+fn concatenate_plot_shows_every_column_and_compare_and_z_are_refused() {
+    let dir = scratch("concat-plot");
+    let data = dir.join("two.csv");
+    std::fs::write(&data, "x,y1,y2\nV,V,V\n1,2.1,2.4\n2,3.9,4.3\n3,6.2,5.9\n4,7.8,8.4\n5,10.1,9.8\n").unwrap();
+    let d = data.to_str().unwrap();
+    let both = dir.join("both.svg");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--plot", both.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    let svg = std::fs::read_to_string(&both).unwrap();
+    assert!(svg.contains("y2"), "the joined graph shows the second column too");
+    // A single fit of the first column draws that column only (the control of the test above).
+    let one = dir.join("one.svg");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1", "--plot", one.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert!(!std::fs::read_to_string(&one).unwrap().contains("y2"), "a single fit shows its own column only");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--compare", "poly:2"]);
+    assert!(!ok && err.contains("does not work with --compare"), "{err}");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--z", "x"]);
+    assert!(!ok && (err.contains("--z") || err.contains("--concatenate")), "{err}");
+}

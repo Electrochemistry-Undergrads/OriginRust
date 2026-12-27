@@ -11635,6 +11635,7 @@ mod vertical_cursor;
 mod view_windows;
 mod wks_image;
 
+mod concatenate_fit;
 mod multi_y_legend_position;
 mod xyz_gridding;
 

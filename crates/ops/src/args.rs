@@ -299,6 +299,10 @@ pub struct FitArgs {
     /// Parameters shared between the columns of a --global fit.
     #[arg(long, value_delimiter = ',', value_name = "PARAMS", requires = "global")]
     pub share: Vec<String>,
+    /// Join all the --y columns into one data set and fit it once (Origin's "Concatenate Fit"): one set of
+    /// parameters and one curve. Not with --global, --regress, --compare, --rank or --z.
+    #[arg(long, conflicts_with = "global")]
+    pub concatenate: bool,
     /// Confidence level of the parameter limits.
     #[arg(long, default_value_t = 0.95)]
     pub confidence: f64,

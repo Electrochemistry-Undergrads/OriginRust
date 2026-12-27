@@ -441,6 +441,7 @@ impl Project {
             residuals: None,
             fitted_column: fitted_id,
             residual_column: residual_id,
+            residual_columns: vec![residual_id],
             curve_x,
             curve_y,
             band_columns: Vec::new(),

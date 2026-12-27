@@ -94,6 +94,8 @@ pub struct FitSpec {
     pub correlation_matrix: bool,
     pub global: bool,
     pub share: Vec<String>,
+    /// One fit of all the columns joined together (T836). Refused with --global, --regress, --compare, --rank and --z.
+    pub concatenate: bool,
     pub confidence: f64,
     pub bands: BandKind,
     /// Confidence level of the bands in percent.
@@ -152,6 +154,7 @@ impl Default for FitSpec {
             correlation_matrix: false,
             global: false,
             share: Vec::new(),
+            concatenate: false,
             confidence: 0.95,
             bands: BandKind::None,
             level: 95.0,
@@ -438,6 +441,19 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         bail!("--params names the parameters of --formula; add --formula, or drop --params");
     }
     let weighting = prepared.weighting;
+    if a.concatenate {
+        // MCP and the CLI both come here, so the refusals are checked here, not only by clap.
+        let others = [
+            (a.global, "--global"),
+            (!a.regress.is_empty(), "--regress"),
+            (a.compare.is_some(), "--compare"),
+            (!a.rank.is_empty(), "--rank"),
+            (a.z.is_some(), "--z"),
+        ];
+        if let Some((_, name)) = others.iter().find(|(on, _)| *on) {
+            bail!("--concatenate does not work with {name}; a concatenated fit is one fit of all the --y columns");
+        }
+    }
     if a.z.is_some() {
         return run_surface(project, a, prepared);
     }
@@ -526,6 +542,10 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
     if !a.rank.is_empty() {
         let out = project.rank_models(&requests[0], &a.rank, a.max_iterations)?;
         return Ok(FitResult { book, run: FitRun::Ranking(out) });
+    }
+    if a.concatenate {
+        let out = project.fit_concatenated(&requests)?;
+        return Ok(FitResult { book, run: FitRun::Fits { summary: None, outcomes: vec![out], columns } });
     }
     let (summary, outcomes) = if a.global {
         let multi = project.fit_multi(&requests, Some(&a.share))?;
@@ -646,8 +666,19 @@ pub struct FoundTable {
     pub rows: Vec<Vec<f64>>,
 }
 
+/// The columns that a graph of a fit shows: all of them for a concatenated fit (one outcome for several
+/// columns, T836), else the first one.
+pub fn plot_sources(columns: &[ColumnId], outcomes: usize) -> &[ColumnId] {
+    if outcomes == 1 { columns } else { &columns[..columns.len().min(1)] }
+}
+
 /// The graph of a fit: the one it made, or a new one showing the data and the fitted curve.
 pub fn fit_graph(project: &mut Project, outcome: &FitOutcome, source: ColumnId) -> Result<WindowId> {
+    fit_graph_columns(project, outcome, &[source])
+}
+
+/// [`fit_graph`] for one or more data columns: a new graph shows all of them and one curve (T836).
+pub fn fit_graph_columns(project: &mut Project, outcome: &FitOutcome, sources: &[ColumnId]) -> Result<WindowId> {
     if outcome.surface {
         bail!(
             "a surface fit has no 2D graph (--plot is for curve fits); the fitted surface is in the FitSurfaceCurve sheet"
@@ -655,7 +686,7 @@ pub fn fit_graph(project: &mut Project, outcome: &FitOutcome, source: ColumnId) 
     }
     Ok(match outcome.graphs.first() {
         Some(g) => *g,
-        None => project.plot_fit(outcome, source)?,
+        None => project.plot_fit_columns(outcome, sources)?,
     })
 }
 

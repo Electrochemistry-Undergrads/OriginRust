@@ -9,8 +9,8 @@ use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
 use super::survival::group_cell;
 use super::*;
-use crate::datetime::DatePattern;
-use crate::format::NumberFormat;
+use crate::datetime::{DatePattern, TimePattern};
+use crate::format::{Meaning, NumberFormat};
 use crate::graph::{PlotKind, ScaleKind};
 use calc::stability::{HORIZON, StabilityError, StabilityOptions, stability};
 use std::collections::HashMap;
@@ -49,27 +49,14 @@ fn shelf(v: f64, unit: &str) -> String {
 
 /// The format of the start and expiry dates: the time column's own when it shows the whole date.
 fn whole_date(format: NumberFormat) -> NumberFormat {
-    let whole = |d| {
-        if matches!(
-            d,
-            DatePattern::Mdy
-                | DatePattern::MdyDash
-                | DatePattern::Dmy
-                | DatePattern::DmyDash
-                | DatePattern::DmyDot
-                | DatePattern::Iso
-                | DatePattern::DMonY
-                | DatePattern::LongDate
-                | DatePattern::Yymmdd
-        ) {
-            d
-        } else {
-            DatePattern::Iso
-        }
-    };
+    let whole = |d: DatePattern| if d.is_whole() { d } else { DatePattern::Iso };
     match format {
         NumberFormat::Date(d) => NumberFormat::Date(whole(d)),
         NumberFormat::DateTime(d, t) => NumberFormat::DateTime(whole(d), t),
+        NumberFormat::Custom(code) if !code.is_whole_date() => match code.meaning() {
+            Meaning::Date => NumberFormat::Date(DatePattern::Iso),
+            _ => NumberFormat::DateTime(DatePattern::Iso, TimePattern::Hms),
+        },
         other => other,
     }
 }
@@ -101,7 +88,7 @@ pub(super) fn run(
     let mut labels: Vec<String> = Vec::new();
     let mut points: Vec<(usize, f64, f64)> = Vec::new();
     // Dates: every batch ages from its own first date, also when the response of that row is missing or masked.
-    let dates = matches!(tc.format, NumberFormat::Date(_) | NumberFormat::DateTime(..));
+    let dates = tc.format.is_calendar_date();
     let mut first_dates: HashMap<String, f64> = HashMap::new();
     for r in first..=last {
         let Some(&t) = ts.get(r).filter(|t| t.is_finite()) else { continue };
@@ -481,6 +468,50 @@ mod tests {
                 assert!(x.numeric().unwrap().iter().all(|v| *v >= start && *v < start + 800.0), "{x:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_custom_date_format_is_a_date_column() {
+        let start = crate::datetime::date_value(2025, 1, 15).unwrap();
+        let custom = NumberFormat::Custom(crate::format::FormatCode::new("Dyyyy-MM-dd").unwrap());
+        assert!(custom.is_calendar_date());
+        for code in ["THH:mm", "T0", ".2", "DMS", "TDDD:HH", "TDDD:HH:mm:ss:##"] {
+            assert!(!NumberFormat::Custom(crate::format::FormatCode::new(code).unwrap()).is_calendar_date(), "{code}");
+        }
+        let (mut p, [d, _, y, b]) = dated(&[start], custom);
+        let t = p.analyze(&request(vec![d, y, b], BOTH)).unwrap().table.unwrap();
+        assert_eq!(t.rows[0].1[4], start);
+    }
+
+    #[test]
+    fn a_custom_format_without_the_whole_date_gives_way_to_one_that_has_it() {
+        use crate::format::FormatCode;
+        let custom = |code| NumberFormat::Custom(FormatCode::new(code).unwrap());
+        for code in ["Dyyyy-MM-dd", "Dd MMM yy", "D0", "D9", "DM/d/yyyy HH:mm"] {
+            assert_eq!(whole_date(custom(code)), custom(code), "{code}");
+        }
+        for code in ["DMMM", "D6", "D3", "Dyyyy", "Dddd M yyyy"] {
+            assert_eq!(whole_date(custom(code)), NumberFormat::Date(DatePattern::Iso), "{code}");
+        }
+        assert_eq!(whole_date(custom("DMMM HH")), NumberFormat::DateTime(DatePattern::Iso, TimePattern::Hms));
+    }
+
+    #[test]
+    fn an_elapsed_time_with_days_is_a_duration_as_t12_is() {
+        // Batch B starts at 6 days, not at 0: a duration is not aged from each batch's own first value, so
+        // `TDDD:HH` (which has a D in it) must give the same study as the time format `T12` and as General.
+        let study = |format: &str| {
+            let format = if format.is_empty() {
+                NumberFormat::General
+            } else {
+                NumberFormat::Custom(crate::format::FormatCode::new(format).unwrap())
+            };
+            let (mut p, [d, _, y, b]) = dated(&[0.0, 6.0], format);
+            p.analyze(&request(vec![d, y, b], BOTH)).unwrap().table.unwrap().rows
+        };
+        let want = format!("{:?}", study("T12"));
+        assert_eq!(format!("{:?}", study("")), want);
+        assert_eq!(format!("{:?}", study("TDDD:HH")), want);
     }
 
     #[test]

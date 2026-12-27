@@ -295,7 +295,7 @@ Observed themes: "Ticks All In" sets major=minor=1; "Ticks All Out" 2; "Ticks YL
 |---|---|---|
 | show | per axis | bottom/left on |
 | type | numeric; text from dataset; time; date; month; day of week; column name or label; tick-indexed dataset; categorical; tick-indexed string | numeric |
-| numeric display | decimal (1000 or 1,000); scientific (10^3 or 1E3); engineering (k, M, G, T, m, u, n, p, f); custom format | decimal |
+| numeric display | decimal (1000 or 1,000); scientific (10^3 or 1E3); engineering (k, M, G, T, m, u, n, p, f); custom format (Argos: Display > Custom, T810, expression-language.md "Custom numeric formats"; also on log axes; a raised exponent is drawn as superscript text; a date format makes round time ticks) | decimal |
 | decimal places | integer, or auto | auto |
 | display units | one shared power-of-ten (10^2..10^6, 10^-2..10^-6, custom) | off |
 | divide by factor | all labels divided; expressions allowed | 1 |
@@ -7654,7 +7654,9 @@ values shared a position. An unsorted series fell back to linear spacing. The sa
 used OPJ scale byte 11 on both axes.
 
 Argos offers Discrete on independent Cartesian dimensions in Add and on the Axis Scale tab.
-The first plot supplies the positions. Each coordinate between its values is interpolated
+The first plot supplies the positions. Over a date or time column, built-in or custom, the ticks are the values themselves,
+so their labels show the time that the values have, to the second: points a minute apart from 07:12:30 read `07:12:30`,
+`07:13:30`, daily points at noon `2026-11-01 12:00` (T810; Argos's choice, not measured). Each coordinate between its values is interpolated
 linearly and either end uses the adjacent interval to extend the mapping. Limits and
 coordinate reading remain in data units. Argos labels the visible source values, thinning
 them above 200, and applies the major and minor tick settings to the range outside the first

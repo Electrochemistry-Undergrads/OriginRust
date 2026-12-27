@@ -372,7 +372,7 @@ pub(crate) fn resolve_dim(
                         && base_axis.min.is_none()
                         && base_axis.max.is_none()
                         && base_axis.major_step.is_none()
-                        && !matches!(base_axis.tick_format, argos_core::graph::TickFormat::DateTime(_))
+                        && !crate::ticks::on_dates(base_axis)
                     {
                         let (from, to, step) =
                             argos_core::autorange::column_range(lo, hi, bhi, base_axis.rescale_margin_pct);

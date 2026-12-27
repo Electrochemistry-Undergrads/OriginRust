@@ -20,45 +20,127 @@ struct Wave {
 /// its middle is taken. With much noise, or with pulses that no row shows, no wave passes all of them; then the best of
 /// several numberings is moved in small steps, with the sum of squares over all rows.
 pub(super) fn guess(x: &[f64], y: &[f64], half: bool) -> [f64; 5] {
+    guess_within(x, y, half, FREE)
+}
+
+/// The smallest and the largest value that a parameter may have; twice the same one when it is held.
+pub(crate) type Limits = (f64, f64);
+
+pub(crate) const ANY: Limits = (f64::NEG_INFINITY, f64::INFINITY);
+
+/// The limits of `[a, b, x0, duty, T]` that every square wave keeps.
+pub(crate) const FREE: [Limits; 5] = [ANY, ANY, ANY, (0.0, 1.0), (0.0, f64::INFINITY)];
+
+fn held(limits: Limits) -> Option<f64> {
+    (limits.0 == limits.1).then_some(limits.0)
+}
+
+fn within(v: f64, limits: Limits) -> f64 {
+    v.max(limits.0).min(limits.1)
+}
+
+/// [`guess`] within `limits`. The wave is solved with the held values. A value beyond a limit is put on it, and the
+/// others are solved again, as `start.rs` does with the linear parameters.
+pub(crate) fn guess_within(x: &[f64], y: &[f64], half: bool, limits: [Limits; 5]) -> [f64; 5] {
     let (x, y) = sorted(x, y);
-    let (from, to) = min_max(&x);
+    let (gain, up) = inside(&x, &y, half, limits);
+    if limits[..4] == FREE[..4] {
+        return up;
+    }
+    // A limit can make `a` the lower level: then it is the higher one of the data upside down.
+    let turn = |l: Limits| (-l.1, -l.0);
+    let y: Vec<f64> = y.iter().map(|v| -v).collect();
+    let (other, down) = inside(&x, &y, half, [turn(limits[0]), turn(limits[1]), limits[2], limits[3], limits[4]]);
+    if other > gain + 1e-9 * gain.abs() { [-down[0], -down[1], down[2], down[3], down[4]] } else { up }
+}
+
+/// The best wave within the limits with `a` the higher level, and what it takes off the sum of squares.
+fn inside(x: &[f64], y: &[f64], half: bool, limits: [Limits; 5]) -> (f64, [f64; 5]) {
+    let mut now = limits;
+    loop {
+        let (gain, mut p) = search(x, y, half, now);
+        // The place by whole periods into its limits, or as near to them as it gets.
+        let (lo, hi) = now[2];
+        if p[2] < lo || p[2] > hi {
+            let up = p[2] + ((lo - p[2]) / p[4]).ceil() * p[4];
+            let down = p[2] + ((hi - p[2]) / p[4]).floor() * p[4];
+            p[2] = if lo.is_finite() && (up <= hi || up - hi < lo - down) { up } else { down };
+        }
+        match (2..5).find(|&j| p[j] != within(p[j], now[j])) {
+            // Each parameter is put on a limit once only.
+            Some(j) => now[j] = [within(p[j], now[j]); 2].into(),
+            None => return (gain, p),
+        }
+    }
+}
+
+/// The best wave with the held values of `x0`, the duty and the period, and with levels within their limits.
+fn search(x: &[f64], y: &[f64], half: bool, limits: [Limits; 5]) -> (f64, [f64; 5]) {
+    let (from, to) = min_max(x);
     let span = to - from;
-    let rows = Rows::new(x.iter().map(|v| v - from).collect(), &y);
+    let rows = Rows::new(x.iter().map(|v| v - from).collect(), y, [limits[0], limits[1]]);
+    let fixed = Fixed {
+        x0: held(limits[2]).map(|v| v - from),
+        duty: if half { Some(0.5) } else { held(limits[3]) },
+        period: held(limits[4]),
+    };
     // Without two levels, or a wave with them: a level.
     let level = [rows.mean, rows.mean, from, 0.5, if span > 0.0 { span } else { 1.0 }];
+    let level = [0, 1, 2, 3, 4].map(|j| within(level[j], limits[j]));
     if !(span > 0.0 && span.is_finite()) {
-        return level;
+        return (0.0, level);
     }
     // First the data as they are: every row can be a pulse. Then for single bad rows: Y ends at its lowest and highest
     // 1 %, and one row at the other level is no pulse.
-    let mut ordered = y.clone();
+    let mut ordered = y.to_vec();
     ordered.sort_by(f64::total_cmp);
     let few = (y.len() / 100).max(1).min((y.len() - 1) / 2);
     let mut best: Option<(f64, Wave)> = None;
     for (cut, part) in [(0, 0.25), (few, 0.8)] {
         let (low, high) = (ordered[cut], ordered[y.len() - 1 - cut]);
-        let held: Vec<f64> = y.iter().map(|v| v.clamp(low, high)).collect();
-        let edges = edges(&rows.x, &held, part);
+        let clipped: Vec<f64> = y.iter().map(|v| v.clamp(low, high)).collect();
+        let edges = edges(&rows.x, &clipped, part);
         for step in steps(&edges, half) {
-            let (mut wave, room) = through(&edges, step, half, span);
+            let (mut wave, room) = through(&edges, step, span, &fixed);
             let exact = room > 0.0 && step.is_infinite();
+            if !exact && !fixed.nothing() {
+                wave = rows.with_fixed(wave, &edges, &fixed);
+            }
             if !exact || cut > 0 {
-                wave = rows.improved(wave, half);
+                wave = rows.improved(wave, &fixed);
             }
             let gain = rows.gain(wave);
             // More than rounding: the small steps can move an edge exactly onto a row, with the same gain.
-            if best.is_none_or(|b| gain > b.0 * (1.0 + 1e-9)) {
+            if best.is_none_or(|b| gain > b.0 + 1e-9 * b.0.abs()) {
                 best = Some((gain, wave));
             }
-            if exact {
-                // The wave passes all edges: no other numbering is better for this split into two levels.
+            if exact || fixed.period.is_some() {
+                // The wave passes all edges: no other numbering is better for this split into two levels. And with a
+                // held period there is nothing to number.
                 break;
             }
         }
     }
-    match best.and_then(|(_, w)| rows.levels(w).map(|l| (w, l))) {
-        Some((w, (a, b))) => [a, b, (from + w.x0).rem_euclid(w.period), w.duty, w.period],
-        None => level,
+    match best.and_then(|(gain, w)| rows.levels(w).map(|l| (gain, w, l))) {
+        Some((gain, w, (a, b))) => {
+            // The held numbers themselves, not after a sum and a difference.
+            let x0 = held(limits[2]).unwrap_or_else(|| (from + w.x0).rem_euclid(w.period));
+            (gain, [a, b, x0, w.duty, w.period])
+        }
+        None => (rows.flat(), level),
+    }
+}
+
+/// The values of a wave that are held, `x0` from the first row.
+struct Fixed {
+    x0: Option<f64>,
+    duty: Option<f64>,
+    period: Option<f64>,
+}
+
+impl Fixed {
+    fn nothing(&self) -> bool {
+        self.x0.is_none() && self.duty.is_none_or(|d| d == 0.5) && self.period.is_none()
     }
 }
 
@@ -180,8 +262,27 @@ fn slope(kinds: &[&Bounds]) -> Option<f64> {
     (kk > 0.0).then_some(kx / kk)
 }
 
-/// The wave that passes the edges, numbered with `step`, with the most room, and that room.
-fn through(edges: &[Edge], step: f64, half: bool, span: f64) -> (Wave, f64) {
+/// The room that the bounds leave to edges at `x0 + (k + before) T`.
+fn room_at(bounds: &Bounds, x0: f64, before: f64, period: f64) -> f64 {
+    let one = |(k, l, h): &(f64, f64, f64)| {
+        let at = x0 + (k + before) * period;
+        (at - l).min(h - at)
+    };
+    2.0 * bounds.iter().map(one).fold(f64::INFINITY, f64::min)
+}
+
+/// The place of the largest value of a concave function: a search that leaves out a third each time.
+fn top(from: f64, to: f64, f: impl Fn(f64) -> f64) -> f64 {
+    let (mut lo, mut hi) = (from, to);
+    for _ in 0..90 {
+        let (a, b) = (lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0);
+        if f(a) <= f(b) { lo = a } else { hi = b }
+    }
+    0.5 * (lo + hi)
+}
+
+/// The wave with the held values that passes the edges, numbered with `step`, with the most room, and that room.
+fn through(edges: &[Edge], step: f64, span: f64, fixed: &Fixed) -> (Wave, f64) {
     // The number of each edge of a kind, from 0. The step is known to about one row, too little for a gap in X with many
     // periods: the edges numbered so far give it better. An edge in such a gap has no place.
     let kind = |rising: bool| -> Bounds {
@@ -200,57 +301,68 @@ fn through(edges: &[Edge], step: f64, half: bool, span: f64) -> (Wave, f64) {
         out
     };
     let (mut rises, mut falls) = (kind(true), kind(false));
-    // The next edges on both sides are outside the data.
-    let close = |b: &mut Bounds, by: f64| {
-        if let (Some(first), Some(last)) = (b.first().map(|v| v.0), b.last().map(|v| v.0)) {
-            b.push((first - by, f64::NEG_INFINITY, 0.0));
-            b.push((last + by, span, f64::INFINITY));
-        }
-    };
-    if half {
-        // One kind of edge, half a period apart.
+    if let Some(duty) = fixed.duty {
+        // One kind of edge, the falling ones `duty` after the rising ones.
         if let (Some(r), Some(f)) = (rises.first(), falls.first()) {
             let apart = 0.5 * (f.1 + f.2 - r.1 - r.2);
             let by =
-                if step.is_finite() { (apart / step - 0.5).round() } else { f64::from(u8::from(apart > 0.0)) - 1.0 };
+                if step.is_finite() { (apart / step - duty).round() } else { f64::from(u8::from(apart > 0.0)) - 1.0 };
             falls.iter_mut().for_each(|v| v.0 += by);
         }
-        falls.iter_mut().for_each(|v| v.0 += 0.5);
+        falls.iter_mut().for_each(|v| v.0 += duty);
+        // A pulse may be lost beside the first and the last edge too, so only without a step the next edges on both
+        // sides are outside the data.
+        if step.is_infinite() {
+            let first = |b: &Bounds| b.first().map_or(f64::INFINITY, |v| v.0);
+            let last = |b: &Bounds| b.last().map_or(f64::NEG_INFINITY, |v| v.0);
+            let (r, f) = (first(&rises), first(&falls));
+            let before = if r < f { r + duty - 1.0 } else { f - duty };
+            let (r, f) = (last(&rises), last(&falls));
+            let after = if r > f { r + duty } else { f - duty + 1.0 };
+            if !edges.is_empty() {
+                falls.push((before, f64::NEG_INFINITY, 0.0));
+                falls.push((after, span, f64::INFINITY));
+            }
+        }
         rises.append(&mut falls);
         rises.sort_by(|a, b| a.0.total_cmp(&b.0));
+    } else if step.is_infinite() {
+        for b in [&mut rises, &mut falls] {
+            if let (Some(first), Some(last)) = (b.first().map(|v| v.0), b.last().map(|v| v.0)) {
+                b.push((first - 1.0, f64::NEG_INFINITY, 0.0));
+                b.push((last + 1.0, span, f64::INFINITY));
+            }
+        }
     }
-    if step.is_finite() {
-        // A pulse may be lost beside the first and the last one too.
-    } else if half {
-        close(&mut rises, 0.5);
-    } else {
-        close(&mut rises, 1.0);
-        close(&mut falls, 1.0);
-    }
-    let room = |t: f64| {
-        let of = |b: &Bounds| if b.is_empty() { f64::INFINITY } else { phase(b, t).1 };
-        of(&rises).min(of(&falls))
-    };
-    // The room is a concave function of the period: a search that leaves out a third each time.
-    let (mut lo, mut hi) = (0.0, 2.2 * span);
-    for _ in 0..90 {
-        let (a, b) = (lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0);
-        if room(a) <= room(b) { lo = a } else { hi = b }
-    }
-    let mut period = 0.5 * (lo + hi);
-    if room(period) <= 0.0 {
+    let room_of = |b: &Bounds, t: f64| if b.is_empty() { f64::INFINITY } else { phase(b, t).1 };
+    let free = |t: f64| room_of(&rises, t).min(room_of(&falls, t));
+    let search = |room: &dyn Fn(f64) -> f64| fixed.period.unwrap_or_else(|| top(0.0, 2.2 * span, room));
+    let mut period = search(&free);
+    let mut room = free(period);
+    if room <= 0.0 {
         // No wave passes all: least squares, in which one bad edge counts for less.
-        period = slope(&[&rises, &falls]).filter(|t| *t > 0.0).unwrap_or(period);
+        period = fixed.period.or_else(|| slope(&[&rises, &falls]).filter(|t| *t > 0.0)).unwrap_or(period);
     }
-    let place = |b: &Bounds| if room(period) > 0.0 { phase(b, period).0 } else { middle(b, period).1 };
-    let (r, f) = (place(&rises), place(&falls));
-    let wave = match (half, rises.is_empty(), falls.is_empty()) {
-        (true, ..) => Wave { x0: r, duty: 0.5, period },
+    let place = |b: &Bounds| if free(period) > 0.0 { phase(b, period).0 } else { middle(b, period).1 };
+    let (mut r, f) = (place(&rises), place(&falls));
+    if let Some(x0) = fixed.x0.filter(|_| !rises.is_empty()) {
+        // The held place is a whole number of periods before the first edge.
+        let before = ((r - x0) / period).round();
+        let held = |t: f64| room_at(&rises, x0, before, t).min(room_of(&falls, t));
+        let t = search(&held);
+        room = held(t);
+        if room > 0.0 {
+            period = t;
+            r = x0;
+        }
+    }
+    let wave = match (fixed.duty, rises.is_empty(), falls.is_empty()) {
+        (Some(duty), ..) => Wave { x0: r, duty, period },
         (_, true, _) => Wave { x0: f - 0.5 * period, duty: 0.5, period },
         (_, _, true) => Wave { x0: r, duty: 0.5, period },
         _ => Wave { x0: r, duty: ((f - r) / period).rem_euclid(1.0), period },
     };
-    (wave, room(period))
+    (wave, room)
 }
 
 /// The data in the order of X, with the sums of Y up to each row, so that the sum of squares of a wave over all rows needs
@@ -259,16 +371,18 @@ struct Rows {
     x: Vec<f64>,
     sums: Vec<f64>,
     mean: f64,
+    /// Limits of the higher and the lower level, from the mean.
+    limits: [Limits; 2],
 }
 
 impl Rows {
-    fn new(x: Vec<f64>, y: &[f64]) -> Rows {
+    fn new(x: Vec<f64>, y: &[f64], limits: [Limits; 2]) -> Rows {
         let mean = y.iter().sum::<f64>() / y.len().max(1) as f64;
         let mut sums = vec![0.0; y.len() + 1];
         for (i, v) in y.iter().enumerate() {
             sums[i + 1] = sums[i] + (v - mean);
         }
-        Rows { x, sums, mean }
+        Rows { x, sums, mean, limits: limits.map(|l| (l.0 - mean, l.1 - mean)) }
     }
 
     /// Rows on the high level, and the sum of their Y over the mean; `None` when all rows are on one level, and for a wave
@@ -295,28 +409,94 @@ impl Rows {
         }
     }
 
-    /// What the wave takes off the sum of squares about the mean, with its levels by least squares.
-    fn gain(&self, w: Wave) -> f64 {
+    /// The levels from the mean: by least squares, within their limits.
+    fn from_mean(&self, n: f64, sum: f64) -> (f64, f64) {
         let all = self.x.len() as f64;
-        self.high(w).map_or(0.0, |(n, sum)| sum * sum / n + sum * sum / (all - n))
+        (within(sum / n, self.limits[0]), within(-sum / (all - n), self.limits[1]))
+    }
+
+    /// What the wave takes off the sum of squares about the mean, with its best levels.
+    fn gain(&self, w: Wave) -> f64 {
+        let Some((n, sum)) = self.high(w) else { return self.flat() };
+        let (a, b) = self.from_mean(n, sum);
+        a * (2.0 * sum - a * n) - b * (2.0 * sum + b * (self.x.len() as f64 - n))
+    }
+
+    /// The same for all rows on one of the levels.
+    fn flat(&self) -> f64 {
+        let off = |l: Limits| within(0.0, l).powi(2);
+        -(self.x.len() as f64) * off(self.limits[0]).min(off(self.limits[1]))
     }
 
     fn levels(&self, w: Wave) -> Option<(f64, f64)> {
-        let all = self.x.len() as f64;
-        self.high(w).map(|(n, sum)| (self.mean + sum / n, self.mean - sum / (all - n)))
+        let (n, sum) = self.high(w)?;
+        let (a, b) = self.from_mean(n, sum);
+        Some((self.mean + a, self.mean + b))
+    }
+
+    /// The best start for a wave with held values: its edges are where the data have them, and the period leads from the
+    /// held `x0` to one of them. A held period that is not that of the data passes some edges only, and which ones the
+    /// small steps would not find.
+    fn with_fixed(&self, free: Wave, edges: &[Edge], fixed: &Fixed) -> Wave {
+        let period = fixed.period.unwrap_or(free.period);
+        let duty = fixed.duty.unwrap_or(free.duty);
+        let open = [fixed.x0.is_none(), fixed.duty.is_none(), fixed.x0.is_some() && fixed.period.is_none()];
+        let open = open.into_iter().filter(|o| *o).count().max(1);
+        let periods = (self.x[self.x.len() - 1] / period).max(1.0);
+        let most = (0.1 * EDGES / periods).powf(1.0 / open as f64).clamp(2.0, 100.0) as usize;
+        let few = |v: Vec<f64>| crate::start::evenly(v.len(), most).into_iter().map(|i| v[i]).collect::<Vec<f64>>();
+        let (rises, falls) = (few(places(edges, true)), few(places(edges, false)));
+        let mut all = vec![period];
+        if let (Some(x0), None) = (fixed.x0, fixed.period) {
+            for e in &rises {
+                let k = ((e - x0) / period).round();
+                all.extend(
+                    [k - 1.0, k, k + 1.0].map(|k| (e - x0) / k).into_iter().filter(|t| *t > 0.0 && t.is_finite()),
+                );
+            }
+        }
+        let mut best = Wave { x0: fixed.x0.unwrap_or(free.x0), duty, period };
+        let mut most = self.gain(best);
+        for period in all {
+            let first = match fixed.x0 {
+                Some(x0) => vec![x0],
+                None => rises.iter().copied().chain(falls.iter().map(|f| f - duty * period)).collect(),
+            };
+            for x0 in first {
+                let own = falls.iter().map(|f| ((f - x0) / period).rem_euclid(1.0)).filter(|d| *d > 0.0);
+                let duties = if fixed.duty.is_none() { own.chain([duty]).collect() } else { vec![duty] };
+                for duty in duties {
+                    let w = Wave { x0, duty, period };
+                    let gain = self.gain(w);
+                    if gain > most {
+                        (most, best) = (gain, w);
+                    }
+                }
+            }
+        }
+        best
     }
 
     /// Moves the edges by small steps as long as the sum of squares falls: the first and the last edge of the data, which
     /// give the phase and the period, and the width of the pulse.
-    fn improved(&self, start: Wave, half: bool) -> Wave {
+    fn improved(&self, start: Wave, fixed: &Fixed) -> Wave {
         let span = self.x[self.x.len() - 1];
         let row = span / self.x.len() as f64;
         let periods = (span / start.period).round().max(1.0);
-        let wave = |p: [f64; 3]| {
-            let period = (p[1] - p[0]) / periods;
-            Wave { x0: p[0], duty: if half { 0.5 } else { p[2] / period }, period }
-        };
         let first = start.x0.rem_euclid(start.period);
+        // Periods from the held place to the first edge.
+        let before = ((first - start.x0) / start.period).round();
+        let wave = |p: [f64; 3]| {
+            let period = match (fixed.period, fixed.x0) {
+                (Some(period), _) => period,
+                (None, Some(x0)) => (p[1] - x0) / (before + periods),
+                (None, None) => (p[1] - p[0]) / periods,
+            };
+            let duty = fixed.duty.unwrap_or(p[2] / period);
+            Wave { x0: fixed.x0.unwrap_or(p[0]), duty, period }
+        };
+        // Without a direction for what is held.
+        let still = [fixed.x0.is_some(), fixed.period.is_some(), fixed.duty.is_some()];
         let mut at = [first, first + periods * start.period, start.duty * start.period];
         let mut best = self.gain(start);
         // One round looks at each edge for every direction.
@@ -325,11 +505,15 @@ impl Rows {
         while step > 0.2 * row && rounds > 0 {
             rounds -= 1;
             let mut next = None;
-            for k in 0..if half { 9 } else { 27 } {
-                let by = [k % 3, k / 3 % 3, k / 9].map(|d| [0.0, step, -step][d as usize]);
+            for k in 0..27 {
+                let turn = [k % 3, k / 3 % 3, k / 9];
+                if turn.iter().zip(&still).any(|(t, still)| *still && *t > 0) {
+                    continue;
+                }
+                let by = turn.map(|d| [0.0, step, -step][d as usize]);
                 let p = [at[0] + by[0], at[1] + by[1], at[2] + by[2]];
                 let w = wave(p);
-                if !(w.period > 0.0 && w.duty > 0.0 && w.duty < 1.0) {
+                if !(w.period > 0.0 && (fixed.duty.is_some() || w.duty > 0.0 && w.duty < 1.0)) {
                     continue;
                 }
                 let gain = self.gain(w);
@@ -393,7 +577,7 @@ mod tests {
     /// A period far below the distance of the rows once was counted through the whole range of X.
     #[test]
     fn a_wave_with_more_periods_than_rows_is_not_counted() {
-        let rows = Rows::new(vec![0.0, 1.0, 2.0], &[1.0, 2.0, 1.0]);
+        let rows = Rows::new(vec![0.0, 1.0, 2.0], &[1.0, 2.0, 1.0], [ANY; 2]);
         for (x0, period) in [(0.0, 1e-300), (0.0, 0.0), (f64::NAN, 1.0), (0.0, f64::INFINITY)] {
             assert!(rows.high(Wave { x0, duty: 0.5, period }).is_none(), "x0 {x0}, period {period}");
         }

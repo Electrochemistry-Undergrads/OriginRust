@@ -9,7 +9,7 @@
 //! `docs/spec/fitting.md`, section 5.
 
 use crate::choose::Starts;
-use crate::library::{PeakGuess, min_max, peak_guess_way, sine_guess};
+use crate::library::{PeakGuess, min_max, peak_guess_way, sine_guess, square_wave};
 use crate::nlsf::{FitFunction, FitOptions, Fitter};
 
 /// Points used to compare fits; more are thinned out.
@@ -434,6 +434,8 @@ const FALLING: &[f64] = &[-0.25, -0.5, -1.0, -2.0, -4.0, -8.0, -16.0, -32.0];
 const BEFORE: &[f64] = &[-0.003, -0.01, -0.03, -0.1, -0.2, -0.4, -0.8, -1.6, -4.0, -12.0];
 const INSIDE: &[f64] = &[0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95];
 const INSIDE5: &[f64] = &[0.15, 0.32, 0.5, 0.68, 0.85];
+/// Places of a delay, the first at the start of the data.
+const DELAYS: &[f64] = &[0.0, 0.03, 0.08, 0.15, 0.25, 0.4, 0.6, 0.8];
 const PARTS: &[f64] = &[0.01, 0.03, 0.1, 0.25, 0.5, 1.0, 3.0];
 const EXPONENTS: &[f64] = &[-3.0, -2.0, -1.0, -0.5, -0.2, 0.2, 0.4, 0.7, 1.3, 2.0, 3.0, 5.0];
 const STEEP: &[f64] = &[5.0, 10.0, 20.0, 40.0];
@@ -903,6 +905,53 @@ fn plan(name: &str) -> Option<Plan> {
         "ReciprocalMod" => {
             Some(Plan::Own(|_, d| poles(d, false).into_iter().map(|(_, b, a)| vec![b / a, 1.0 / a]).collect()))
         }
+        // Functions whose own guess already searches the data, but does not know which values are held.
+        "ExpAssoc2" => Some(Plan::Own(two_phases)),
+        "ExpAssocDelay1" => grid(&[At(INSIDE), Linear, Linear, Width(LENGTHS)]),
+        "ExpAssocDelay2" => grid(&[
+            At(DELAYS),
+            At(DELAYS),
+            Linear,
+            Linear,
+            Linear,
+            Width(&[0.03, 0.06, 0.12, 0.25, 0.5, 1.0]),
+            Width(&[0.03, 0.06, 0.12, 0.25, 0.5, 1.0]),
+        ]),
+        "Isoenzyme" => grid(&[Linear, Linear, Size(PARTS), Size(PARTS)]),
+        "BiphasicConcentration" => grid(&[
+            Linear,
+            Linear,
+            Between(INSIDE5),
+            Between(INSIDE5),
+            Number(&[0.6, 1.5, 4.0]),
+            Number(&[0.6, 1.5, 4.0]),
+            Number(&[0.3, 0.5, 0.7]),
+        ]),
+        "LinearQuadSurv" => Some(Plan::Own(|_, d| {
+            let known = [d.known[0].map(f64::ln), d.known[1].map(|v| -v), d.known[2].map(|v| -v)];
+            let c = log_line(d, &[|_| 1.0, |u| u, |u| u * u], &known);
+            let [c, a, b] = shifted_square(d, c[0], c[1], c[2]);
+            vec![vec![c.exp(), -a, -b]]
+        })),
+        "LinearQuadDeath" => Some(Plan::Own(|_, d| {
+            // Without the points near the level, whose logarithm is mostly noise.
+            let top = d.y.iter().fold(0.0f64, |m, v| if v.abs() > m.abs() { *v } else { m });
+            let level = d.or_known(0, &[1.0 * top, 1.02 * top, 1.1 * top, 1.4 * top, 2.5 * top]);
+            let one = |y0: f64| {
+                let alive = d.y.iter().map(|y| 1.0 - y / y0).map(|v| if v > 0.05 { v } else { 0.0 }).collect();
+                let known = [Some(0.0), d.known[1].map(|v| -v), d.known[2].map(|v| -v)];
+                // The logarithm is 0 at X = 0, so the powers of x are those of the data as they are.
+                let d = Data { y: alive, zero: 0.0, unit: 1.0, ..d.clone() };
+                let c = log_line(&d, &[|_| 1.0, |u| u, |u| u * u], &known);
+                vec![y0, -c[1], -c[2]]
+            };
+            level.into_iter().map(one).collect()
+        })),
+        "Sinc" => Some(Plan::Own(|_, d| {
+            // An eighth of a wave more at the largest X each time: a coarser grid passes the narrow minimum.
+            (1..=100).map(|k| vec![NAN, d.big / (0.125 * f64::from(k))]).collect()
+        })),
+        "SquareWave" | "SquareWaveMod" => Some(Plan::Own(square_waves)),
         "Reciprocal0" => grid(&[PerBetween(&[-0.5, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.4, 2.0])]),
         "Reciprocal1" => Some(Plan::Own(|_, d| {
             let mut a = middle(d, |x, y| 1.0 / y - x);
@@ -1126,6 +1175,52 @@ fn saw_teeth(_: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
         }
     }
     out
+}
+
+/// `Yb + A1 (1 - exp(-(x - TD1) / Tau1))` with a second step at TD2. The time TD1 only divides the work with Yb and A1: with
+/// all three free it is the first X, and one of them that is held gives it from the level and the amplitude of the first
+/// exponential.
+fn two_phases(_: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
+    let k = &d.known;
+    let mut out = Vec::new();
+    for t2 in k[1].map_or_else(|| DELAYS.iter().map(|&t| d.at(t)).collect(), |v| vec![v]) {
+        for tau1 in k[5].map_or_else(|| LENGTHS.iter().map(|t| t * d.span).collect(), |v| vec![v]) {
+            for tau2 in k[6].map_or_else(|| LENGTHS.iter().map(|t| t * d.span).collect(), |v| vec![v]) {
+                let first = d.x.iter().map(|x| (-(x - d.lo) / tau1).exp()).collect();
+                let second = d.x.iter().map(|x| if *x < t2 { 0.0 } else { 1.0 - (-(x - t2) / tau2).exp() }).collect();
+                let level = k[2].zip(k[3]).map(|(yb, a1)| yb + a1);
+                let c = solve_known(&[vec![1.0; d.x.len()], first, second], &d.y, &[level, None, k[4]]);
+                // The level Yb + A1 and the part -A1 exp((TD1 - lo) / Tau1).
+                let a1 = k[3].or(k[2].map(|yb| c[0] - yb));
+                let t1 = k[0].or(a1.map(|a1| d.lo + tau1 * (-c[1] / a1).ln())).unwrap_or(d.lo);
+                let a1 = a1.unwrap_or(-c[1] * ((d.lo - t1) / tau1).exp());
+                if t1.is_finite() && a1.is_finite() {
+                    out.push(vec![t1, t2, c[0] - a1, a1, c[2], tau1, tau2]);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The square wave with the values that are held or typed, and within the bounds. Without any of them the guess of the
+/// function has already found the best one.
+fn square_waves(func: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
+    let half = func.params.len() == 4;
+    let place = |j: usize| if half && j == 3 { 4 } else { j };
+    let mut limits = square_wave::FREE;
+    for (j, p) in func.params.iter().enumerate() {
+        let l = &mut limits[place(j)];
+        *l = match d.known[j] {
+            Some(v) => (v, v),
+            None => (p.lower.map_or(l.0, |v| v.max(l.0)), p.upper.map_or(l.1, |v| v.min(l.1))),
+        };
+    }
+    if limits == square_wave::FREE {
+        return Vec::new();
+    }
+    let [a, b, x0, duty, period] = square_wave::guess_within(&d.x, &d.y, half, limits);
+    vec![if half { vec![a, b, x0, period] } else { vec![a, b, x0, duty, period] }]
 }
 
 /// Whether the function has trials.

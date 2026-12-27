@@ -61,6 +61,11 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
   searched on 200 thinned rows and missed nearly all waves of 500 rows and more. One bad row, or a gap of 30 % in X:
   `a_bad_row_or_a_gap_does_not_hide_a_square_wave`. ExpAssoc2 with a first step that is over
   within a few of 1000 rows: `a_fast_first_step_is_found_on_many_rows`.
+- Held values and bounds (`crates/fit/tests/it/start_choice.rs`): every parameter of the 54 functions held at its true value or
+  bounded, noise, a part of the curve and an outlier. Isoenzyme, BiphasicConcentration, ExpAssoc2, ExpAssocDelay1,
+  ExpAssocDelay2, LinearQuadSurv, LinearQuadDeath and Sinc have trials in `start.rs`, which know the held values; the guess
+  of the square waves takes them itself. `a_held_value_beside_the_true_one` holds values at 0.9 and 1.1 of the true ones, and
+  `random_square_waves_with_held_values` holds one or two true values of random waves.
 - The survey (`start_values::survey`, ignored): 3639 fits, 3527 reach the smallest sum of squares, 13
   are refused, 5 miss without a warning, 196 of 244 functions reach it with every change; its assertion passes. Changes that cannot be followed (a true pKa or level below its
   bound 0, a logarithm of a concentration above 308) are in `HARD_WHEN` with the limit itself; its other misses are in
@@ -101,8 +106,11 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
 - ExpAssoc2 with a first step of 0.1 to 0.7 % of the X range on 1000 rows: 52 of 150 random curves still end more than 1 %
   above the fit from the true values (114 before the last change). Such data need a search that looks closely at the
   first rows.
-- ExpAssocDelay2: 11 of 60 random curves of 500 rows end more than 1 % above the best fit. The second look at more rows, which
-  helps ExpAssoc2, did not change this.
+- ExpAssocDelay2: 6 of 60 random curves of 500 rows end more than 1 % above the best fit (17 before the trials). With A2 held
+  at 1.05 or 1.1 times the true value the fit of the test curve ends in a side minimum, 26 or 11 % above the smallest sum.
+- Square waves with a held value that is not the true one: a start can be above the best wave, for a period or a place that is
+  10 % off by up to twice its sum of squares. A duty held 10 % off can be worse (6 of 150 waves of 15 to 60 rows, one of them
+  45 times).
 - BellShaped, SinglepKaFalling, SinglepKaRising and SinglepKaOffset with the true pKa below its bound 0: the fit stops
   12 %, 10 %, 2 % and 21 % above the best value within the bounds. It warns. This is the fit with bounds, not the start.
 - ExpGrow3Dec2: six time constants on one curve. Its decay part could start from the two-decay guess; the growth part is

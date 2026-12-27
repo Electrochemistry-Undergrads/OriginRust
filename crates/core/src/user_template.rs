@@ -97,6 +97,8 @@ impl UserTemplate {
                 p.treemap.categories.clear();
                 p.treemap.order_column = None;
                 p.sunburst.categories.clear();
+                // The exploded slices are rows of the sheet the template was made from: they are not kept.
+                p.pie.explode.clear();
                 slot += 1;
             }
             // Offsets belong to the first plot of their column; the rest are dropped.

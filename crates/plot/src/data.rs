@@ -211,6 +211,10 @@ pub(crate) struct PieData {
     /// The font of the percentages and of the legend.
     pub label_font: argos_core::graph::Font,
     pub legend_font: argos_core::graph::Font,
+    /// The pie settings of the plot (T837: geometry and exploded slices).
+    pub style: argos_core::graph::PieStyle,
+    /// The worksheet row of each slice (`values` has one entry per row).
+    pub rows: Vec<usize>,
 }
 
 /// Width of a box, in X axis units (measured: 0.8 of the spacing of the boxes).
@@ -847,10 +851,11 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             }
             PlotKind::Pie | PlotKind::Pie3D | PlotKind::PieBw => {
                 let labels = plot.x.and_then(|id| project.column(id));
+                // The plotted values: with Hide Masked Points a masked row is a gap, so it is no slice.
                 let rows: Vec<usize> =
-                    pd.rows().filter(|&r| y.get(r).is_some_and(|v| v.is_finite() && *v > 0.0)).collect();
+                    pd.rows().filter(|&r| pd.y.get(r).is_some_and(|v| v.is_finite() && *v > 0.0)).collect();
                 pd.pie = Some(PieData {
-                    values: rows.iter().map(|&r| y[r]).collect(),
+                    values: rows.iter().map(|&r| pd.y[r]).collect(),
                     names: rows
                         .iter()
                         .map(|&r| labels.map_or_else(|| (r + 1).to_string(), |c| c.cell_text(r)))
@@ -858,6 +863,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                     colors: (0..rows.len()).map(|i| layer.palette.color(i, rows.len())).collect(),
                     label_font: layer.x_axis.tick_font.clone(),
                     legend_font: layer.legend.font.clone(),
+                    style: plot.pie.clone(),
+                    rows: rows.clone(),
                 });
                 // A pie has no points on any axis.
                 pd.end = pd.start;

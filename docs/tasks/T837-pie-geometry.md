@@ -1,6 +1,6 @@
 # T837: Pie geometry: rotation, direction, view angle, thickness, exploded slices
 
-**Status:** claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-27, not measured (cloud session, `claude/sleepy-brown-d0b0im`); not yet pushed.
 Size: M
 
 ## Goal

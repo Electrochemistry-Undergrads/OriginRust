@@ -10,6 +10,7 @@ mod hardening;
 mod kde2d;
 mod multipage_pdf;
 mod new_sheet;
+mod pie;
 mod protocol_regressions;
 mod session;
 mod simulate;

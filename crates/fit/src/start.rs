@@ -908,15 +908,12 @@ fn plan(name: &str) -> Option<Plan> {
         // Functions whose own guess already searches the data, but does not know which values are held.
         "ExpAssoc2" => Some(Plan::Own(two_phases)),
         "ExpAssocDelay1" => grid(&[At(INSIDE), Linear, Linear, Width(LENGTHS)]),
-        "ExpAssocDelay2" => grid(&[
-            At(DELAYS),
-            At(DELAYS),
-            Linear,
-            Linear,
-            Linear,
-            Width(&[0.03, 0.06, 0.12, 0.25, 0.5, 1.0]),
-            Width(&[0.03, 0.06, 0.12, 0.25, 0.5, 1.0]),
-        ]),
+        "ExpAssocDelay2" => Some(Plan::Own(|_, d| {
+            const WIDTHS: Try = Width(&[0.03, 0.06, 0.12, 0.25, 0.5, 1.0]);
+            let kinds = [At(DELAYS), At(DELAYS), Linear, Linear, Linear, WIDTHS, WIDTHS];
+            // The second step begins after the first one: the function is another one else.
+            combinations(&kinds, d, &d.known).into_iter().filter(|p| p[0] <= p[1]).collect()
+        })),
         "Isoenzyme" => grid(&[Linear, Linear, Size(PARTS), Size(PARTS)]),
         "BiphasicConcentration" => grid(&[
             Linear,
@@ -1179,17 +1176,22 @@ fn saw_teeth(_: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
 
 /// `Yb + A1 (1 - exp(-(x - TD1) / Tau1))` with a second step at TD2. The time TD1 only divides the work with Yb and A1: with
 /// all three free it is the first X, and one of them that is held gives it from the level and the amplitude of the first
-/// exponential.
-fn two_phases(_: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
+/// exponential. Without held values and bounds the guess of the function has already searched the same shapes, and because
+/// TD1 can be exchanged for the others each more fit would use up its iterations.
+fn two_phases(func: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
     let k = &d.known;
+    if k.iter().all(Option::is_none) && func.params.iter().all(|p| p.lower.is_none() && p.upper.is_none()) {
+        return Vec::new();
+    }
+    let (x, y, _) = d.points();
     let mut out = Vec::new();
     for t2 in k[1].map_or_else(|| DELAYS.iter().map(|&t| d.at(t)).collect(), |v| vec![v]) {
         for tau1 in k[5].map_or_else(|| LENGTHS.iter().map(|t| t * d.span).collect(), |v| vec![v]) {
             for tau2 in k[6].map_or_else(|| LENGTHS.iter().map(|t| t * d.span).collect(), |v| vec![v]) {
-                let first = d.x.iter().map(|x| (-(x - d.lo) / tau1).exp()).collect();
-                let second = d.x.iter().map(|x| if *x < t2 { 0.0 } else { 1.0 - (-(x - t2) / tau2).exp() }).collect();
+                let first = x.iter().map(|x| (-(x - d.lo) / tau1).exp()).collect();
+                let second = x.iter().map(|x| if *x < t2 { 0.0 } else { 1.0 - (-(x - t2) / tau2).exp() }).collect();
                 let level = k[2].zip(k[3]).map(|(yb, a1)| yb + a1);
-                let c = solve_known(&[vec![1.0; d.x.len()], first, second], &d.y, &[level, None, k[4]]);
+                let c = solve_known(&[vec![1.0; x.len()], first, second], &y, &[level, None, k[4]]);
                 // The level Yb + A1 and the part -A1 exp((TD1 - lo) / Tau1).
                 let a1 = k[3].or(k[2].map(|yb| c[0] - yb));
                 let t1 = k[0].or(a1.map(|a1| d.lo + tau1 * (-c[1] / a1).ln())).unwrap_or(d.lo);

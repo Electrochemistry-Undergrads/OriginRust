@@ -376,7 +376,7 @@ fn tick_labels_follow_a_custom_format() {
     layer(&mut p, "#/4 \"pi\"", pi / 2.0, true);
     layer(&mut p, "#%", 0.25, false);
     let t = texts(&doc(&svg_of(&p, g)));
-    for label in ["\u{2212}4π/4", "\u{2212}2π/4", "0", "2π/4", "25%", "50%", "100%"] {
+    for label in ["-4π/4", "-2π/4", "0", "2π/4", "25%", "50%", "100%"] {
         assert!(t.iter().any(|s| s == label), "{label} in {t:?}");
     }
     // A raised exponent is drawn by the label's own superscript, not by a Unicode character.

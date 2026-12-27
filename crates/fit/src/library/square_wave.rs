@@ -26,25 +26,33 @@ pub(super) fn guess(x: &[f64], y: &[f64], half: bool) -> [f64; 5] {
     let rows = Rows::new(x.iter().map(|v| v - from).collect(), &y);
     // Without two levels, or a wave with them: a level.
     let level = [rows.mean, rows.mean, from, 0.5, if span > 0.0 { span } else { 1.0 }];
-    let edges = edges(&rows.x, &y);
-    if !(span > 0.0 && span.is_finite()) || edges.is_empty() {
+    if !(span > 0.0 && span.is_finite()) {
         return level;
     }
+    // First the data as they are: every row can be a pulse. Then for single bad rows: Y ends at its lowest and highest
+    // 1 %, and one row at the other level is no pulse.
+    let mut ordered = y.clone();
+    ordered.sort_by(f64::total_cmp);
+    let few = (y.len() / 100).max(1).min((y.len() - 1) / 2);
     let mut best: Option<(f64, Wave)> = None;
-    for step in steps(&edges) {
-        let (mut wave, room) = through(&edges, step, half, span);
-        let exact = room > 0.0 && step.is_infinite();
-        if !exact {
-            wave = rows.improved(wave, half);
-        }
-        let gain = rows.gain(wave);
-        let exact = exact && gain > 0.0;
-        if exact || best.is_none_or(|b| gain > b.0) {
-            best = Some((gain, wave));
-        }
-        if exact {
-            // Every row is on its side: no wave does better.
-            break;
+    for (cut, part) in [(0, 0.25), (few, 0.8)] {
+        let (low, high) = (ordered[cut], ordered[y.len() - 1 - cut]);
+        let held: Vec<f64> = y.iter().map(|v| v.clamp(low, high)).collect();
+        let edges = edges(&rows.x, &held, part);
+        for step in steps(&edges, half) {
+            let (mut wave, room) = through(&edges, step, half, span);
+            let exact = room > 0.0 && step.is_infinite();
+            if !exact || cut > 0 {
+                wave = rows.improved(wave, half);
+            }
+            let gain = rows.gain(wave);
+            if best.is_none_or(|b| gain > b.0) {
+                best = Some((gain, wave));
+            }
+            if exact {
+                // The wave passes all edges: no other numbering is better for this split into two levels.
+                break;
+            }
         }
     }
     match best.and_then(|(_, w)| rows.levels(w).map(|l| (w, l))) {
@@ -61,9 +69,10 @@ struct Edge {
 }
 
 /// Where the data change between their two levels. Each row belongs to one level so that the sum of squares plus a price
-/// for each change is smallest: a noisy row does not make two edges, unless it is nearer to the other level by half of
-/// their distance. With many noisy rows some are, so the price also grows with the noise.
-fn edges(x: &[f64], y: &[f64]) -> Vec<Edge> {
+/// for each change is smallest. The price is a `part` of the squared distance of the levels. With 0.25 a noisy row does not
+/// make two edges, unless it is nearer to the other level by half of their distance; with more than 0.5 a row on the other
+/// level does not either. With many noisy rows some are far off, so the price also grows with the noise.
+fn edges(x: &[f64], y: &[f64], part: f64) -> Vec<Edge> {
     let (lo, hi) = min_max(y);
     let mid = lo + 0.5 * (hi - lo);
     let mut high: Vec<bool> = y.iter().map(|v| *v > mid).collect();
@@ -79,7 +88,7 @@ fn edges(x: &[f64], y: &[f64]) -> Vec<Edge> {
         }
         let n = y.len() as f64;
         let noise = y.iter().zip(&high).map(|(v, h)| (v - mid - if *h { a } else { b }).powi(2)).sum::<f64>() / n;
-        let price = (0.25 * (a - b).powi(2)).max(1.5 * noise * n.ln());
+        let price = (part * (a - b).powi(2)).max(1.5 * noise * n.ln());
         let split = split(y.iter().map(|v| v - mid), [b, a], price);
         if split == high {
             break;
@@ -117,11 +126,15 @@ fn places(edges: &[Edge], rising: bool) -> Vec<f64> {
 
 /// Periods to number the edges with: infinite (each edge is one after the last), and the usual and a small distance
 /// between edges of a kind, for data in which some pulses fell between two rows.
-fn steps(edges: &[Edge]) -> Vec<f64> {
+fn steps(edges: &[Edge], half: bool) -> Vec<f64> {
     let mut d: Vec<f64> = [true, false]
         .iter()
         .flat_map(|r| places(edges, *r).windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>())
         .collect();
+    if half {
+        // Twice from an edge to the next: with a gap in X there may be no two edges of a kind one period apart.
+        d.extend(edges.windows(2).map(|w| w[1].lo + w[1].hi - w[0].lo - w[0].hi));
+    }
     d.sort_by(f64::total_cmp);
     let mut out = vec![f64::INFINITY];
     if !d.is_empty() {
@@ -133,7 +146,7 @@ fn steps(edges: &[Edge]) -> Vec<f64> {
 }
 
 /// Edges that `improved` may look for: at 100 000 rows this many searches take a few hundredths of a second.
-const EDGES: f64 = 2.5e5;
+const EDGES: f64 = 1.25e5;
 
 /// Bounds of the places of the edges of one kind: edge `k` is at `phase + k T`, between `lo` and `hi`.
 type Bounds = Vec<(f64, f64, f64)>;
@@ -168,17 +181,19 @@ fn slope(kinds: &[&Bounds]) -> Option<f64> {
 
 /// The wave that passes the edges, numbered with `step`, with the most room, and that room.
 fn through(edges: &[Edge], step: f64, half: bool, span: f64) -> (Wave, f64) {
-    // The number of each edge of a kind, from 0.
+    // The number of each edge of a kind, from 0. The step is known to about one row, too little for a gap in X with many
+    // periods: the edges numbered so far give it better. An edge in such a gap has no place.
     let kind = |rising: bool| -> Bounds {
         let mut k = 0.0;
-        let mut last: Option<f64> = None;
+        let mut seen: Option<(f64, f64)> = None;
         let mut out = Vec::new();
-        for e in edges.iter().filter(|e| e.rising == rising) {
+        for e in edges.iter().filter(|e| e.rising == rising && e.hi - e.lo < step) {
             let at = 0.5 * (e.lo + e.hi);
-            if let Some(l) = last {
-                k += ((at - l) / step).round().max(1.0);
+            if let Some((first, last)) = seen {
+                let step = if k > 0.0 && step.is_finite() { (last - first) / k } else { step };
+                k += ((at - last) / step).round().max(1.0);
             }
-            last = Some(at);
+            seen = Some((seen.map_or(at, |s| s.0), at));
             out.push((k, e.lo, e.hi));
         }
         out

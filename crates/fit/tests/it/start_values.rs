@@ -521,6 +521,52 @@ fn random_square_waves_reach_their_true_wave() {
     assert!(bad.is_empty(), "{} misses:\n{}", bad.len(), bad.join("\n"));
 }
 
+/// Square waves of 500 rows with one bad row, and with a part of X missing: the starting values find the wave. One bad row
+/// far above or below once took the place of a level, and one row on the wrong level was taken for a pulse. Over a gap of
+/// many periods the number of the next edge was wrong.
+#[test]
+fn a_bad_row_or_a_gap_does_not_hide_a_square_wave() {
+    let mut seed = 88172645463325252u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 11) as f64 / (1u64 << 53) as f64
+    };
+    // The bad row over the low level 1, in heights of the wave; none: X from 4 to 7 is missing.
+    let sets = [Some(1.0), Some(1.9), Some(4.0), Some(1e1), Some(0.0), Some(-0.9), Some(-3.0), None];
+    let mut bad = Vec::new();
+    for at in sets {
+        for name in ["SquareWave", "SquareWaveMod"] {
+            let f = library::get(name).unwrap();
+            for _ in 0..if at.is_some() { 20 } else { 60 } {
+                let most = if at.is_some() { 20.0f64 } else { 50.0 };
+                let period = 10.0 / (3.0 * (most / 3.0).powf(next()));
+                let mut truth = vec![3.0, 1.0, period * next(), period];
+                if name == "SquareWaveMod" {
+                    truth.insert(3, 0.2 + 0.6 * next());
+                }
+                let mut x: Vec<f64> = (0..500).map(|i| 10.0 * i as f64 / 499.0).collect();
+                if at.is_none() {
+                    x.retain(|v| !(4.0..=7.0).contains(v));
+                }
+                let mut y: Vec<f64> = x.iter().map(|&x| f.eval(&truth, x) + 0.02 * (next() - 0.5)).collect();
+                if let Some(at) = at {
+                    y[(500.0 * next()) as usize] = 1.0 + 2.0 * at;
+                }
+                let rss = |p: &[f64]| -> f64 { x.iter().zip(&y).map(|(&x, &y)| (f.eval(p, x) - y).powi(2)).sum() };
+                let guess = (f.init.as_ref().unwrap())(&x, &y);
+                // A bad row beside an edge can move that edge by a row.
+                let limit = if at.is_some() { rss(&truth) + 1.5 * 4.0 } else { 1.01 * rss(&truth) };
+                if !(rss(&guess) <= limit) {
+                    bad.push(format!("{name} {at:?}: {} for {}, {truth:?}, guess {guess:?}", rss(&guess), rss(&truth)));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} misses:\n{}", bad.len(), bad.join("\n"));
+}
+
 /// ExpAssoc2 on 1000 rows with a first step that is over within a few rows (its time constant is 0.4 to 0.7 % of the X
 /// range). The search for the start looks at 200 of the rows, of which this step has one or two.
 #[test]

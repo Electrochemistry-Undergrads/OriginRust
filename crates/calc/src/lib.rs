@@ -38,6 +38,7 @@ pub mod differentiate;
 pub mod discfreq;
 pub mod discriminant;
 pub mod distfit;
+pub mod distfit_discrete;
 mod distfit_p;
 pub mod doe;
 pub mod dunnett;
@@ -155,6 +156,7 @@ pub use distfit::{
     fit as dist_fit, log_likelihood as dist_log_likelihood, plotting_positions, probplot, probplot_with,
     standard_quantile,
 };
+pub use distfit_discrete::{DiscreteError, DiscreteFamily, DiscreteFit, fit_discrete};
 pub use distfit_p::GofP;
 pub use dunnett::{dunnett_cdf, dunnett_critical, dunnett_loadings, dunnett_p};
 pub use effectsize::{EffectSize, effect_size};

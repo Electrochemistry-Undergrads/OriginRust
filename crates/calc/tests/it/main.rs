@@ -21,6 +21,7 @@ mod cox_reference;
 mod crosstab_association_reference;
 mod decompose_reference;
 mod discriminant_reference;
+mod distfit_discrete;
 mod doe_reference;
 mod expsmooth_init_reference;
 mod expsmooth_pi_reference;

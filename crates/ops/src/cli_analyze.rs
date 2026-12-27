@@ -1675,13 +1675,30 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Normality(tool::Normality { target, alpha }) => {
             (target, Job::Tool(Tool::Normality(analysis::NormalitySpec { alpha })))
         }
-        AnalyzeTool::Distfit(tool::Distfit { target, family }) => {
-            let families = if family.is_empty() {
-                analysis::DistFamily::ALL.to_vec()
-            } else {
-                family.into_iter().map(family_of).collect()
-            };
-            (target, Job::Tool(Tool::DistFit(analysis::DistFitSpec { families })))
+        AnalyzeTool::Distfit(tool::Distfit { target, family, sample_size }) => {
+            use analysis::{DistDiscreteFamily as D, DistFamily as F};
+            let mut continuous = Vec::new();
+            let mut discrete = Vec::new();
+            for f in family {
+                match f {
+                    DistfitFamilyArg::Normal => continuous.push(F::Normal),
+                    DistfitFamilyArg::Lognormal => continuous.push(F::Lognormal),
+                    DistfitFamilyArg::Exponential => continuous.push(F::Exponential),
+                    DistfitFamilyArg::Gamma => continuous.push(F::Gamma),
+                    DistfitFamilyArg::Weibull => continuous.push(F::Weibull),
+                    DistfitFamilyArg::Binomial => discrete.push(D::Binomial),
+                    DistfitFamilyArg::Poisson => discrete.push(D::Poisson),
+                }
+            }
+            if !continuous.is_empty() && !discrete.is_empty() {
+                bail!(
+                    "--family mixes continuous and discrete distributions: the Binomial and the Poisson are fitted in a run of their own (run binomial,poisson and the continuous families separately)"
+                );
+            }
+            // No family chosen: the five continuous ones, as before. Discrete families only: no continuous family.
+            let families = if continuous.is_empty() && discrete.is_empty() { F::ALL.to_vec() } else { continuous };
+            let spec = analysis::DistFitSpec { families, discrete, sample_size };
+            (target, Job::Tool(Tool::DistFit(spec)))
         }
         AnalyzeTool::Probplot(tool::Probplot { target, family, no_graph, scores, band }) => (
             target,

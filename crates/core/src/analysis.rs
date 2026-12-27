@@ -61,6 +61,7 @@ pub use argos_fit::multipeak::{FitBaseline, PeakBounds, PeakShape};
 pub use acf::AcfSpec;
 pub use anova_extras::{AnovaExtras, MAX_COMPARED_LEVELS};
 pub use argos_calc::CutRule;
+pub use argos_calc::DiscreteFamily as DistDiscreteFamily;
 pub use argos_calc::Family as DistFamily;
 pub use argos_calc::PlotScores;
 pub use argos_calc::cox::PhTransform;

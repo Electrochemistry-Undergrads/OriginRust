@@ -1797,6 +1797,18 @@ pub enum FamilyArg {
     Weibull,
 }
 
+/// The families of `analyze distfit`: the five continuous ones of [`FamilyArg`] and the discrete Binomial and Poisson.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum DistfitFamilyArg {
+    Normal,
+    Lognormal,
+    Exponential,
+    Gamma,
+    Weibull,
+    Binomial,
+    Poisson,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum PowerTestArg {
     OneSample,

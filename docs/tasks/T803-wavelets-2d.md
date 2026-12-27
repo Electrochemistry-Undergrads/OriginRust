@@ -1,7 +1,7 @@
 # T803: Wavelets: pseudo-frequency, Multi-Scale DWT, 2D Decompose and Reconstruction
 
-**Status:** built on `wip/T803-wavelets-2d` (2026-12-26), review round 1 fixed, not yet merged: Continuous Wavelet's Use Pseudo-Frequency and Coefficient
-Matrix (window, undo, heat map); Multi-Scale DWT (window, menu, CLI); 2D Decompose and 2D Reconstruction (matrix window menu, undo,
+**Status:** built on `wip/T803-wavelets-2d` (2026-12-26), review rounds 1 and 2 fixed, not yet merged: Continuous Wavelet's Use Pseudo-Frequency and Coefficient
+Matrix (window, undo, heat map with the pseudo-frequencies or scales as Y labels); Multi-Scale DWT (window, menu, CLI); 2D Decompose and 2D Reconstruction (matrix window menu, undo,
 `argos matrix wavelet2d`). Left: see the end of this brief.
 **Size:** M. **Spec:** `docs/spec/analysis-tools.md` 19.9 (new), 19.8 (updated).
 
@@ -32,8 +32,15 @@ image plot, Multi-Scale DWT (`mdwt`), and 2D Decompose and Reconstruction (`dwt2
 - `cwt.rs` `centre_frequencies_are_the_pywt_values_and_the_morlet_peaks`: pywt's centre frequencies (Morlet 0.8125 and 0.9375,
   Mexican hat 0.25, DGauss 1 to 8) and Morlet peaks within 1/32 of m/2pi; numpy reproduces the fine-grid DFT rule
   (1024 points over the support).
-- `cwt.rs` `pseudo_frequency_and_the_matrix_rows_are_placed_as_origin_places_them` (core, `analysis/wavelet.rs`): uneven scales
+- `crates/core/src/analysis/wavelet.rs` `pseudo_frequency_and_the_matrix_rows_are_placed_as_origin_places_them`: uneven scales
   1, 2, 4, 8, 16 give pseudo-frequencies Fc/(s dt); the matrix row of scale 4 holds that column of the results.
+- The same file, `the_rows_stand_at_the_scales_or_at_their_numbers_with_the_labels_of_a_column`: the Y range of the matrix and the
+  label column of the heat map for even, falling, uneven, equal and single scales, with and without pseudo-frequency.
+  `crates/plot/tests/it/cwt_heat_map.rs` reads the SVG: each label stands beside the row of its scale.
+- The same file, `a_missing_x_at_an_end_is_filled_in_by_the_step`: blank X at either end, falling X, no step, X near the largest
+  number. `crates/io/tests/it/cwt_outputs.rs` saves and opens the project for these and for coefficients that overflow or are all 0;
+  `matrix_wavelet.rs` `a_range_that_is_not_finite_becomes_the_column_and_row_numbers` checks the 2D quarters and back.
+- UI: `auto_apply_is_not_offered_while_continuous_wavelet_makes_an_output` (the box is grey and an option change runs nothing).
 - Other core tests in `analysis/wavelet.rs`: `the_matrix_follows_the_rows_of_the_run_trailing_blanks_and_masked_cells`,
   `each_signal_keeps_its_own_x_and_one_pseudo_column_needs_one_step`.
 - `matrix_wavelet.rs` `the_x_and_y_range_goes_to_the_quarters_and_back` (range X 10..24, Y 100..150).
@@ -52,6 +59,8 @@ image plot, Multi-Scale DWT (`mdwt`), and 2D Decompose and Reconstruction (`dwt2
 - `argos_calc::cwt::{centre_frequency, pseudo_frequency}`: `Fa = Fc / (floor(s) * dt)`; refuses scales below 1.
 - `argos_calc::wavelet2d::{dwt2, idwt2, Dwt2}`: one level of the periodic 2D transform; both sides even and at least 2; a
   missing value is refused.
+- Continuous Wavelet: the heat map's Y labels are the pseudo-frequencies when that box is ticked, otherwise the scales. The X range
+  of the matrix is always finite, so the project can always be opened again.
 - `argos analyze wavelet-mdwt FILE --y COL --wavelet W --ext periodic|pad0 --level N`; a level above the limit of the signal is refused
   with the limit (test `wavelet_mdwt_refuses_a_level_above_the_limit_of_the_signal`): the approximation `CA<N>` and the details
   `CD<N>`..`CD1` in a new sheet.
@@ -69,9 +78,9 @@ spread 0. Missing values are refused in the core tests (`matrix_wavelet2d.rs`, `
 - No contour plot for the coefficient matrix: the heat map is the image plot.
 - The 2D window's Wavelet Type is set in the window only; `argos matrix wavelet2d` takes `--wavelet`.
 - MCP has no route for the 2D items (no neighbouring matrix tool has one).
-- Tick labels: the matrix's Y axis shows row numbers (or the scale values only when the scales are evenly spaced); the scale or
-  pseudo-frequency column is not drawn as tick labels. Matrices hold no per-row labels yet.
+- With many scales the heat map labels every 2nd, 5th, ... row (OriginLab's picture with 10 scales labels each row). OriginLab's picture
+  has the first scale at the top; Argos has it at the bottom, as its other heat maps.
 - Auto Apply is barred while a CWT output is ticked (use Apply); after Apply, changing an option and pressing OK adds a new set of
-  outputs and does not replace the earlier ones.
+  outputs and does not replace the earlier ones. FFT with result graphs, Histogram and the probability plots do the same.
 - Not measured against Origin: the pseudo-frequency of DGauss and Mexican hat, and of Morlet wave numbers other than 5 (same rule);
   Origin's `mdwt` missing values and length limits; the 2D window has no extension choice (Argos uses periodic, as the page says).

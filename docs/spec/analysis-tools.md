@@ -2449,12 +2449,23 @@ Built from OriginLab's published pages (not measured in Origin; the checks are n
   column's sheet, `Fa` per scale, missing below the last scale. The signals of one run share that column, so they must share
   their X step; a run with two steps is refused. *Coefficient Matrix* adds a matrix book with one sheet per signal (named by its
   column): rows are the scales, columns are the rows the run used (a masked cell or trailing blank stops the row count), X
-  coordinates are that signal's own X values, and a heat map of the book. Y coordinates: the scales themselves when they are
-  evenly spaced, otherwise the row numbers 1 to the number of scales. The tick labels that Origin takes from the scale or
-  pseudo-frequency column are not drawn (Left). Auto Apply is not offered with these outputs (each run makes new sheets, a
-  matrix and a graph); OK after Apply with the same options adds nothing. Tests: `pseudo_frequency_and_the_matrix_rows_are_placed...`,
-  `even_scales_put_their_values...`, `the_matrix_follows_the_rows_of_the_run...`, `each_signal_keeps_its_own_x...`; UI
-  `continuous_wavelet_apply_then_ok_makes_one_pseudo_column_one_matrix_and_one_graph`.
+  coordinates are that signal's own X values, and a heat map of the book.
+  - **X range:** the X of the first and last row used. Where that X is missing, the range goes on from the first or last X there
+    is by the mean step; without a step (one X, or all the same) it is the worksheet's row numbers. It is always finite, as a
+    project file with another range cannot be opened. `Project::adopt_matrix_book` makes any range that is not finite the
+    column or row numbers, so the 2D transforms below cannot pass one on either.
+  - **Y range and tick labels:** the heat map takes its Y tick labels from the Pseudo-Frequency column when that box is ticked
+    (OriginLab's FAQ 698 shows such labels), otherwise from the scale column when the scales are not evenly spaced (one scale and
+    equal scales count as that). The rows then stand at Y = 1 to the number of scales and the tick at k shows row k (graphing spec 14.3).
+    Evenly spaced scales without pseudo-frequency are the Y coordinates themselves, with ordinary labels. The Pseudo-Frequency
+    column has the format `*5*` (5 significant digits: 0.050781); its cells keep every digit.
+  - **Runs:** Auto Apply is not offered with these outputs, as each run makes a sheet, a column, a matrix and a graph. OK after Apply
+    with the same options adds nothing; with other options it adds a second set, as FFT with result graphs, Histogram and
+    the probability plots do.
+  - Tests: core `pseudo_frequency_and_the_matrix_rows_are_placed...`, `the_rows_stand_at_the_scales_or_at_their_numbers...`,
+    `a_missing_x_at_an_end...`, `the_matrix_follows_the_rows_of_the_run...`, `each_signal_keeps_its_own_x...`; io `cwt_outputs.rs` (save and
+    open); plot `cwt_heat_map.rs` (a label in the SVG and its row); UI `continuous_wavelet_apply_then_ok...`,
+    `auto_apply_is_not_offered_while_continuous_wavelet...`.
 - **Multi-Scale DWT** (`mdwt`; Argos `Tool::WaveletMultiScale`, CLI `argos analyze wavelet-mdwt --level N`, MCP `wavelet_mdwt`
   through the analyze bridge). The page says it is a series of 1D decompositions (`nag_dwt`), so it is the 1D `dwt` applied to the
   approximation of each level (`argos_calc::wavelet::decompose`). Output in a new sheet, in the order of Origin's sample report

@@ -758,3 +758,32 @@ fn replace_and_interpolate_refuse_infinity_and_nan_typed_as_a_number() {
         assert!(!good && err.contains("must be a number or --"), "{text}: {err}");
     }
 }
+
+#[test]
+fn a_matrix_range_that_is_not_finite_is_refused_and_nothing_is_written() {
+    // The project file cannot hold such a range: it was written and could not be opened again.
+    let dir = scratch("refuse-range");
+    let path = new_matrix(&dir);
+    let before = std::fs::read(&path).unwrap();
+    let csv = dir.join("g.csv");
+    std::fs::write(&csv, "x,y,z\n0,0,1\n1,0,2\n0,1,3\n1,1,4\n").unwrap();
+    let out = dir.join("out.argos");
+    let runs: [&[&str]; 5] = [
+        &["new", "-o", s(&out)],
+        &["set", s(&path)],
+        &["interpolate", s(&path), "--method", "nearest", "-o", s(&out)],
+        &["convert", s(&csv), "-o", s(&out), "--xyz"],
+        &["convert", s(&csv), "-o", s(&out), "--xyz", "--method", "nearest"],
+    ];
+    for run in runs {
+        for option in ["--x-range", "--y-range"] {
+            for range in ["nan:1", "1:NaN", "-inf:1", "0:inf", "0:1e999"] {
+                let typed = format!("{option}={range}");
+                let (good, _, err) = argos(&[&["matrix"][..], run, &[typed.as_str()]].concat());
+                assert!(!good && err.contains("range"), "{run:?} {typed}: {err}");
+                assert!(!out.exists(), "{run:?} {typed}: a refusal writes nothing");
+            }
+        }
+    }
+    assert!(std::fs::read(&path).unwrap() == before, "the project is as it was");
+}

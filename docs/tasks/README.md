@@ -442,7 +442,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T836](T836-concatenate-fit.md) | Multi-Data Fit Mode "Concatenate Fit" in Fit Linear, Polynomial Fit and NLFit | M | done 2026-12-27, not measured (joined fit follows OriginLab's help; report layout not measured) |
 | [T837](T837-pie-geometry.md) | Pie charts: starting azimuth, direction, view angle, thickness and exploded slices | M | done 2026-12-27, not measured |
 | [T838](T838-distfit-discrete.md) | Distribution Fit: Binomial and Poisson, Descriptive Statistics and Quantiles tables | M | done 2026-12-27, not measured |
-| [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | done 2026-12-27, not measured |
 | [T840](T840-means-plot.md) | Means Plot of the ANOVAs; Grouping Letters for three-way and repeated measures ANOVA; numbers too large to square are refused | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T841](T841-peak-fit-control.md) | Multiple peak fit: shared widths and shapes, fixed parameters, start value and bounds of single parameters | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T842](T842-date-patterns.md) | Date and time patterns: typed patterns and a type per column in the ASCII import, Custom Display of date columns | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |

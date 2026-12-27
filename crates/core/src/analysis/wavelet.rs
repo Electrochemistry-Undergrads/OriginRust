@@ -873,8 +873,9 @@ mod tests {
         assert_eq!((m.rows, m.cols), (2, 16), "rows 5 to 20");
         assert_eq!((m.x_from, m.x_to), (2.0, 9.5));
         let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
-        for row in 0..2 {
-            let want = rs.columns[row].numeric().unwrap();
+        assert_eq!(rs.columns.len(), 2);
+        for (row, column) in rs.columns.iter().enumerate() {
+            let want = column.numeric().unwrap();
             assert_eq!(want.len(), 16);
             for (c, w) in want.iter().enumerate() {
                 assert!((m.value(row, c) - w).abs() < 1e-12);

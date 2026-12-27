@@ -3,6 +3,7 @@
 //! PyWavelets, the index rule of `docs/spec/analysis-tools.md` 19.2), which equals `pywt.dwt2` for
 //! Haar exactly (orientation and sign included); the zero-padded levels are PyWavelets' `wavedec`
 //! with `mode="zero"`. Tolerance 1e-12.
+#![allow(clippy::excessive_precision)] // the digits as the reference printed them
 
 use argos_calc::wavelet::{Extension, Wavelet, decompose};
 use argos_calc::wavelet2d::{dwt2, idwt2};

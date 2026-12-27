@@ -2341,8 +2341,9 @@ Documentation facts only, nothing measured: Origin 2026 is not available to the 
 
 ### 22.2 What Argos does (Argos's choices)
 
-- **Arrangement**: only Separate Graphs. The other three are in the enum (`GraphArrangement`) and the dialog (greyed,
-  with a hover note) and are refused by the tool and by `--arrangement` with "not available yet".
+- **Arrangement**: Separate Graphs (the default), Per Variable, Per Group or All in One. The three others are made
+  from the same subsets (variable x group) and the same numbers; see 22.5.
+
 - **Groups**: any number of group columns (numbers or text); a group is one combination of their values. Rows with an
   empty group cell are left out. The group key is exact, not the 4-digit text of other tools: a numeric cell is kept
   as its f64 value (so 2023.5 and 2024 are two groups, -0 equals 0) and labelled with its full round-trip number
@@ -2397,9 +2398,43 @@ a method; Argos's comes from the existing implementation, section 4).
 
 ### 22.4 Not done or not known
 
-Per Variable, Per Group and All in One arrangements; Origin's exact table layout, table row names and order, the
-panel layout and styling, and its median/SD interval formulas (none was measured: the documentation does not give
-them); the box chart of the other arrangements; Origin's default level.
+- Origin's median-interval and SD-interval formulas for the other arrangements: the documentation draws the intervals
+  without numbers, and none was measured. The mean interval is Student t, the median interval is the exact binomial one
+  of 22.2, the SD interval is chi-square.
+- Origin's default level (kept at 95).
+- Origin's box chart whisker rule and its outlier rule: Argos uses Tukey's 1.5 interquartile ranges (our choice; not measured).
+- Origin's panel layout, sizes, colours and fonts: Argos's own (22.5). The table is a text table under the panels, not
+  Origin's table object; its values are the same numbers as the report table.
+
+### 22.5 The other arrangements (T794)
+
+Follows OriginLab's published help (graphical-summary page: "Per Variable", "Per Group", "All in One"; the picture shows
+one graph per variable with a row per group, a band "Luxury=N" above each row, a histogram with curve, a box chart and
+the mean/median intervals in three columns, and one table below). Reproduces the printed rows of the picture (N 226 and
+N 114; mean, SD and A-squared to the printed digits, test `graph_summary_origin` in calc). Not measured in Origin.
+
+- **Subsets**: one per variable and group, in table order: variable by variable, group by group. Without a group column
+  each variable is one subset.
+- **Graphs**: Per Variable: one graph per variable, a row per group. Per Group: one graph per group, a row per variable.
+  All in One: one graph, a row per subset. A subset with fewer than two numbers, or a constant one, has no row (the note
+  says why).
+- **Rows per graph**: at most 8. More are left out of the graph with a note; the table on the result sheet keeps every
+  row. The graph's own table lists the rows that are drawn.
+- **Row contents**: a band label above the row ("Luxury=N", or "Height Luxury=N" in All in One). Three panels: the
+  histogram with the normal curve; a horizontal box chart (box = first to third quartile, median line, whiskers to the
+  most extreme numbers within 1.5 interquartile ranges, the numbers beyond drawn as outliers, a square at the mean; Tukey's
+  rule is Argos's choice); the interval plot with the mean interval (blue, height 2) and the median interval (red,
+  height 1), each estimate marked and named.
+- **X linked**: the panels of one variable in a column share its X scale (the layer link to the first panel of that
+  variable, units "Page" so each panel keeps its place). Panels of different variables keep their own scales.
+- **Table under the panels**: first column the group (Per Variable), the variable (Per Group) or the subset (All in One);
+  then N, Mean, 95% UCI, 95% LCI, SD, 95% UCI, 95% LCI, Min, Median, Max, AD, P, in Origin's order (upper limit before
+  lower). AD and P are empty for fewer than eight numbers.
+- **Result sheet**: the report table (`Report.table`) has one row per subset, named "variable group", with the columns
+  N, Mean, Mean upper, Mean lower, SD, SD upper, SD lower, Minimum, Median, Maximum, A-Squared, P-Value. The long-form
+  tables and the graph data are on the same sheet as for Separate Graphs.
+- **Window and command line**: the Graph Arrangement drop-down offers all four; `argos analyze graphsummary --arrangement`
+  takes separate, per-variable, per-group, all-in-one and refuses any other word.
 
 ## 23 Multiple comparisons plot (T64)
 

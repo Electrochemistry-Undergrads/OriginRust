@@ -8,11 +8,13 @@ use crate::analyze::row_range;
 use crate::pick::{named_columns, pick_book, pick_sheet};
 use anyhow::{Context, Result, anyhow, bail};
 use argos_core::analysis::RowRange;
+use argos_core::fitting::XErrSettings;
 use argos_core::fitting::{
     Algorithm, BandChoice, CompareOutcome, FindOptions, FitModel, FitOutcome, FitRequest, FitWeighting,
     MultiRegOutcome, MultiRegRequest, ParamSetting, RankOutcome, SurfaceColumns, builtin_functions, surface_functions,
 };
 use argos_core::{ColumnId, Project, WindowId};
+use argos_fit::xerr::XErrMethod;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -70,6 +72,13 @@ pub struct FitSpec {
     pub weight: WeightKind,
     pub yerr: Vec<String>,
     pub xerr: Option<String>,
+    /// For `linearx`: "york" (default), "fv" or "deming" (Origin's Computation Method).
+    pub xerr_method: Option<String>,
+    /// For York: the correlation between the x and y errors.
+    pub xy_correlation: Option<f64>,
+    /// For Deming: the standard deviations of x and of y.
+    pub sd_x: Option<f64>,
+    pub sd_y: Option<f64>,
     /// Multiple linear regression on these columns.
     pub regress: Vec<String>,
     /// With `regress`: best subset selection over those columns (T347).
@@ -130,6 +139,10 @@ impl Default for FitSpec {
             weight: WeightKind::None,
             yerr: Vec::new(),
             xerr: None,
+            xerr_method: None,
+            xy_correlation: None,
+            sd_x: None,
+            sd_y: None,
             regress: Vec::new(),
             best_subsets: false,
             compare: None,
@@ -270,6 +283,38 @@ pub struct Prepared {
     pub weighting: FitWeighting,
     pub bands: BandChoice,
     pub algorithm: Algorithm,
+    /// The Linear Fit with X Error options (T832); the defaults for other models.
+    pub xerr: XErrSettings,
+}
+
+/// The Linear Fit with X Error options of a spec: refused for other models, and for an option of another
+/// computation method (T832).
+fn xerr_settings(a: &FitSpec, model: &FitModel) -> Result<XErrSettings> {
+    let given = a.xerr_method.is_some() || a.xy_correlation.is_some() || a.sd_x.is_some() || a.sd_y.is_some();
+    if !given {
+        return Ok(XErrSettings::default());
+    }
+    if *model != FitModel::LinearXError {
+        bail!("--xerr-method, --xy-corr, --sd-x and --sd-y belong to --model linearx (a straight line with X error)");
+    }
+    let method = match a.xerr_method.as_deref().map(str::to_ascii_lowercase).as_deref() {
+        None | Some("york") => XErrMethod::York,
+        Some("fv") => XErrMethod::Fv,
+        Some("deming") => XErrMethod::Deming,
+        Some(other) => bail!("--xerr-method is york, fv or deming, not '{other}'"),
+    };
+    if a.xy_correlation.is_some() && method != XErrMethod::York {
+        bail!("--xy-corr belongs to --xerr-method york (the correlation of the X and Y errors)");
+    }
+    if (a.sd_x.is_some() || a.sd_y.is_some()) && method != XErrMethod::Deming {
+        bail!("--sd-x and --sd-y belong to --xerr-method deming");
+    }
+    Ok(XErrSettings {
+        method,
+        correlation: a.xy_correlation.unwrap_or(0.0),
+        sd_x: a.sd_x.unwrap_or(1.0),
+        sd_y: a.sd_y.unwrap_or(1.0),
+    })
 }
 
 /// Checks the numbers of the spec and reads the model, parameter settings and row range.
@@ -348,7 +393,8 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
     if a.xerr.is_some() && algorithm != Algorithm::OrthogonalDistance && model != FitModel::LinearXError {
         bail!("--xerr needs --algorithm odr (or --model linearx for a straight line)");
     }
-    Ok(Prepared { model, params, rows, weighting, bands, algorithm })
+    let xerr = xerr_settings(a, &model)?;
+    Ok(Prepared { model, params, rows, weighting, bands, algorithm, xerr })
 }
 
 /// What a fit produced.
@@ -447,6 +493,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         request.covariance_matrix = a.covariance_matrix;
         request.correlation_matrix = a.correlation_matrix;
         request.x_error = x_error;
+        request.xerr = prepared.xerr;
         let find = |values: &Option<Vec<f64>>, x_columns: usize| {
             values.clone().map(|values| FindOptions { values, x_columns, limits: a.find_limits })
         };
@@ -503,6 +550,10 @@ fn run_surface(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Resul
         (a.compare.is_some(), "--compare"),
         (!a.rank.is_empty(), "--rank"),
         (a.xerr.is_some(), "--xerr"),
+        (
+            a.xerr_method.is_some() || a.xy_correlation.is_some() || a.sd_x.is_some() || a.sd_y.is_some(),
+            "--xerr-method",
+        ),
         (prepared.bands != BandChoice::None, "--bands"),
     ];
     if let Some((_, name)) = unsupported.iter().find(|(on, _)| *on) {

@@ -250,6 +250,19 @@ pub struct FitArgs {
     /// by short or long name; without it the sheet's own X-error column is used.
     #[arg(long, value_name = "COLUMN")]
     pub xerr: Option<String>,
+    /// For --model linearx: the computation method, york (default), fv or deming (Origin's "Computation
+    /// Method"). FV and Deming are from Origin's help, not measured; Deming needs no X-error column.
+    #[arg(long, value_name = "york|fv|deming")]
+    pub xerr_method: Option<String>,
+    /// For --xerr-method york: the correlation between the X and Y errors, from -1 to 1 (0 by default).
+    #[arg(long, value_name = "R", allow_hyphen_values = true)]
+    pub xy_corr: Option<f64>,
+    /// For --xerr-method deming: the standard deviation of X (only its ratio with --sd-y matters; 1 by default).
+    #[arg(long, value_name = "SD")]
+    pub sd_x: Option<f64>,
+    /// For --xerr-method deming: the standard deviation of Y (1 by default).
+    #[arg(long, value_name = "SD")]
+    pub sd_y: Option<f64>,
     /// Multiple linear regression of the first Y column on these independent variables
     /// (comma-separated columns); --fix Intercept=VALUE holds the intercept.
     #[arg(long, value_delimiter = ',', value_name = "COLUMNS", conflicts_with_all = ["compare", "rank", "global"])]

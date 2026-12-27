@@ -365,6 +365,37 @@ fn the_fit_tool_fits_with_errors_in_x_and_y() {
 }
 
 #[test]
+fn the_fit_tool_takes_the_computation_method_of_the_straight_line_with_x_error() {
+    // The data of T832 (x = 1..8 with the errors of the brief): mpmath's York, FV and Deming slopes.
+    let d = Dirs::new("xerr-methods");
+    let text = "x,y,sx,sy\n1,2.3,0.1,0.2\n2,3.9,0.2,0.3\n3,6.4,0.15,0.25\n4,7.7,0.3,0.4\n5,10.6,0.25,0.3\n6,11.5,0.2,0.2\n7,14.4,0.1,0.45\n8,15.8,0.35,0.3\n";
+    std::fs::write(d.root.join("a.csv"), text).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
+    let fit = |s: &mut Server, more: Value| {
+        let mut args =
+            json!({"model": "linearx", "y": ["y"], "xerr": "sx", "weighting": "instrumental", "yerr": ["sy"]});
+        args.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        headless(s, "fit", args)
+    };
+    let york = ok(&fit(&mut s, json!({}))).to_string();
+    assert!(york.contains("1.96002") && york.contains("0.291932"), "{york}");
+    let corr = ok(&fit(&mut s, json!({"xy_correlation": 0.5}))).to_string();
+    assert!(corr.contains("1.96042") && corr.contains("0.293527"), "{corr}");
+    let fv = ok(&fit(&mut s, json!({"xerr_method": "fv"}))).to_string();
+    assert!(fv.contains("1.96002") && fv.contains("0.237969"), "{fv}");
+    // Deming takes no error columns and no weighting.
+    let deming =
+        ok(&headless(&mut s, "fit", json!({"model": "linearx", "y": ["y"], "xerr_method": "deming", "sd_y": 2.0})))
+            .to_string();
+    assert!(deming.contains("1.9730353") && deming.contains("0.1963409"), "{deming}");
+    let e = refused(&fit(&mut s, json!({"xerr_method": "fv", "xy_correlation": 0.5})));
+    assert!(e.contains("york"), "{e}");
+    let e = refused(&headless(&mut s, "fit", json!({"model": "linear", "y": ["y"], "xerr_method": "deming"})));
+    assert!(e.contains("linearx"), "{e}");
+}
+
+#[test]
 fn results_name_the_book_and_the_sheet() {
     let d = Dirs::new("names");
     write_csv(&d, "a.csv");

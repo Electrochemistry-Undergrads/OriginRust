@@ -312,7 +312,7 @@ fn random_square_waves_with_held_values() {
         for (p, (_, v)) in f.params.iter_mut().zip(own.iter().zip(&truth)).filter(|(_, (j, _))| held.contains(j)) {
             (p.initial, p.fixed) = (*v, true);
         }
-        let n = if noise.0 % 3 == 0 { 1000 } else { 40 };
+        let n = if noise.0.is_multiple_of(3) { 1000 } else { 40 };
         let x: Vec<f64> = (0..n).map(|i| -1.0 + 6.0 * f64::from(i) / f64::from(n - 1)).collect();
         let y = x.iter().map(|x| f.eval(&truth, *x) + 0.05 * noise.normal()).collect();
         let d = Points { x, y, range: 2.0 };

@@ -148,6 +148,27 @@ impl Project {
             .collect()
     }
 
+    /// The worksheet rows a pie of `plot` shows (T837, the same rules as the drawing): the rows of its range and
+    /// of the column's Set As Begin / End that pass the filters of its sheets, hold a positive number, and are not
+    /// masked while Hide Masked Points is on (the same mask rule as `plot_values`).
+    pub fn pie_rows(&self, plot: &Plot) -> Vec<usize> {
+        let Some(values) = self.numeric(plot.y) else { return Vec::new() };
+        let (start, end) = crate::stack::row_range(plot, values.len());
+        let column = self.column(plot.y);
+        let (start, end) = column.and_then(|c| c.data_range).map_or((start, end), |r| r.clip(start, end));
+        let (start, end) = (start.min(values.len()), end.min(values.len()));
+        let mask = column.and_then(|c| c.active_mask()).filter(|_| self.hide_masked);
+        let filters = self.plot_row_filters(plot);
+        (start..end)
+            .filter(|&r| {
+                values[r].is_finite()
+                    && values[r] > 0.0
+                    && !mask.is_some_and(|m| m.contains(&r))
+                    && filters.iter().all(|f| f.passes(r))
+            })
+            .collect()
+    }
+
     /// The numbers a statistics plot of this layer's `plot` is made from: the rows of its row range (and of the
     /// column's Set As Begin / End) that pass the filters of its sheets and are not masked while Hide Masked
     /// Points is on.

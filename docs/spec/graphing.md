@@ -3632,7 +3632,26 @@ X gives a one-entry legend named after it instead.
 - Pattern fills: the scene has no clip item, so `pie::hatch` cuts parallel lines against the slice polygon (the arc in steps of about 2 degrees; works for concave shapes) and the lines are drawn as one path per slice. Lines sit at multiples of the spacing from the page origin, so patterns continue across shapes. Works in every renderer since it is plain paths. It is not a general pattern fill of the model (`FillStyle` has none yet).
 - `.opj`: written as plain columns, the save warns (same note as the flat pie); the `.opj.argos` companion keeps the kind.
 - Goldens: `pie-3d.svg`, `pie-bw.svg` (values 3, 5, 2, 7, 4).
-- Not done: changing the 3D view (tilt, thickness, rotation), exploded slices, label positions inside, the toolbar button "Pie" (still greyed), hatch pattern choice per slice, Plot Details shows the kinds by name.
+- Not done: label positions inside, the toolbar button "Pie" (still greyed), hatch pattern choice per slice, Plot Details shows the kinds by name, Explode With Next, Combine Wedges, Order of Wedges, Doughnut hole, Labels tab, mouse explode, `.opj` storage of these settings (T837 left them out).
+
+T837 (pie geometry, Plot Details tabs "Pie Geometry" and "Wedges"; CLI `--pie-start`, `--pie-ccw`, `--pie-view`,
+`--pie-thickness`, `--pie-explode`, `--pie-displacement`; MCP `pie_*`). The values are OriginLab's help text and
+pictures (docs.originlab.com pages "Pie Geometry" and "Wedges" and the 2D and 3D pie tutorials), NOT measured in
+Origin. View Angle in degrees, 90 = flat; Thickness in % of the radius; Starting Azimuth in degrees with 0 at
+3 o'clock, clockwise on the page (read from the tutorial pictures: 270 = 12 o'clock); Counter Clockwise runs the
+slices the other way from the same start; an exploded slice moves its share of the radius (Exploded Displacement,
+default 25 %) along its middle, in the plane of the disk, so on the page `(d cos m, d sin m * sin view)`. The
+radius does not shrink. Argos's choices: view 10 to 90, thickness 0 to 100, azimuth -360 to 360, displacement 0 to
+100; defaults are the kind's own (the measured slant 0.5455 and band 0.278 of the 3D pie, 270 degrees and 33 %
+for the flat and B&W pies). Exploded slices are drawn back to front (side faces, then tops, then labels); a cut
+face is drawn where an exploded slice's visible edge meets a slice at another offset. Counter Clockwise only
+changes the order of the slices; the azimuth itself stays clockwise on the page. The order and the shading of the
+sides are Argos's choice. Test numbers come from mpmath (T837 brief). Pictures checked by eye: an exploded 3D pie, an
+exploded B&W pie at view 45, a counter-clockwise pie.
+Known limits (Argos's choice, not Origin's): (a) the sides are sorted by the middle of their lower edge, so at very
+low view angles with large displacements a side can be drawn over a slice in front of it; (b) the pie does not
+shrink when slices are pulled out, so a large displacement or a thick band can reach past the frame; (c) shares near 12 and
+6 o'clock, and all shares of the flat colour pie, can lie over a neighbouring slice that is pulled out.
 
 ### 14.22 Violin plot (T37)
 

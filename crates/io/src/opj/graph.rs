@@ -1734,6 +1734,7 @@ fn read_curve(
         indexed: None,
         stat: None,
         sunburst: Default::default(),
+        pie: Default::default(),
         sankey: Default::default(),
         size_from: None,
         color_from: None,

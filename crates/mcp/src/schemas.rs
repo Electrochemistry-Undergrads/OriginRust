@@ -312,6 +312,31 @@ fn style_schema() -> Value {
             ("sunburst_labels", t("string", "Sunburst plots: names (default), values, both or none.")),
             ("sunburst_order", t("string", "Sunburst plots: worksheet (default) or size (largest first).")),
             (
+                "pie_start",
+                n(
+                    "Pie plots: where the first slice starts, degrees clockwise from 3 o'clock on the page, -360 to 360 (default 270 = 12 o'clock; 32.4 for the 3D colour pie). The azimuth stays clockwise when pie_ccw runs the slices counter-clockwise.",
+                ),
+            ),
+            ("pie_ccw", t("boolean", "Pie plots: the slices run counter-clockwise (default false).")),
+            (
+                "pie_view",
+                n(
+                    "Pie plots: the view angle in degrees, 10 to 90; 90 draws the pie flat (default 90; the 3D colour pie keeps its own slant).",
+                ),
+            ),
+            (
+                "pie_thickness",
+                n("Pie plots: the side band in % of the radius, 0 to 100 (default 33 for the flat pies)."),
+            ),
+            (
+                "pie_explode",
+                json!({"type": "array", "items": {"type": "integer"}, "description": "Pie plots: the exploded slices, as 1-based worksheet rows of the first Y column."}),
+            ),
+            (
+                "pie_displacement",
+                n("Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25)."),
+            ),
+            (
                 "text_labels",
                 json!({"type": "array", "description": "Text placed in the layer; x and y are fractions of the layer frame, (0,0) the top left.",
                        "items": obj(vec![("text", t("string", "The text.")), ("x", n("X fraction.")), ("y", n("Y fraction."))], &["text", "x", "y"])}),

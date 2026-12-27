@@ -1038,9 +1038,80 @@ impl SunburstStyle {
     }
 }
 
+/// The settings of a pie plot (Origin's Plot Details tabs "Pie Geometry" and "Wedges", graphing spec 14.21). Every
+/// field is skipped when written while it has its default, so older files load unchanged. Angles are in degrees
+/// as on the page: 0 at 3 o'clock, growing clockwise (270 is 12 o'clock). The azimuth stays clockwise with
+/// counter-clockwise slices too: `counter_clockwise` only changes the order in which the slices follow it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PieStyle {
+    /// Where the first slice starts (Origin's Starting Azimuth); `None` = the kind's own (32.4 for the 3D colour
+    /// pie, 270 = 12 o'clock for the others).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_azimuth_deg: Option<f64>,
+    /// The slices run counter-clockwise from the starting azimuth (default off).
+    pub counter_clockwise: bool,
+    /// The view angle in degrees; 90 draws the pie flat. `None` = the kind's own (the measured slant for the 3D
+    /// colour pie, 90 for the others).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_angle_deg: Option<f64>,
+    /// The thickness of the side band in % of the radius. `None` = the kind's own (the measured band for the 3D
+    /// colour pie, 33 for the others).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thickness_pct: Option<f64>,
+    /// The worksheet rows (0-based) of the exploded slices.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub explode: Vec<usize>,
+    /// How far an exploded slice moves, in % of the radius (default 25).
+    #[serde(default = "displacement_25")]
+    pub displacement_pct: f64,
+}
+
+fn displacement_25() -> f64 {
+    25.0
+}
+
+impl Default for PieStyle {
+    fn default() -> PieStyle {
+        PieStyle {
+            start_azimuth_deg: None,
+            counter_clockwise: false,
+            view_angle_deg: None,
+            thickness_pct: None,
+            explode: Vec::new(),
+            displacement_pct: 25.0,
+        }
+    }
+}
+
+impl PieStyle {
+    pub fn is_default(&self) -> bool {
+        *self == PieStyle::default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pie_style_round_trips_and_an_empty_object_is_the_default() {
+        // Older files have no pie settings: the empty object is the default (T837).
+        let d: PieStyle = serde_json::from_str("{}").unwrap();
+        assert!(d.is_default());
+        assert_eq!(d.displacement_pct, 25.0);
+        let p = PieStyle {
+            start_azimuth_deg: Some(75.0),
+            counter_clockwise: true,
+            view_angle_deg: Some(60.0),
+            thickness_pct: Some(20.0),
+            explode: vec![1, 3],
+            displacement_pct: 20.0,
+        };
+        let json = serde_json::to_string(&p).unwrap();
+        assert_eq!(serde_json::from_str::<PieStyle>(&json).unwrap(), p);
+        assert!(PieStyle::default().is_default());
+    }
 
     #[test]
     fn defaults_write_nothing_new() {

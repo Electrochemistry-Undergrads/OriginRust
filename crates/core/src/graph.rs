@@ -2763,6 +2763,9 @@ pub struct Plot {
     /// The settings of a sunburst plot (graphing spec 14.27).
     #[serde(default, skip_serializing_if = "SunburstStyle::is_default")]
     pub sunburst: SunburstStyle,
+    /// The settings of a pie plot (T837: geometry, wedges).
+    #[serde(default, skip_serializing_if = "PieStyle::is_default")]
+    pub pie: PieStyle,
     /// The source and target columns of a Sankey diagram (T379).
     #[serde(default, skip_serializing_if = "SankeyStyle::is_default")]
     pub sankey: SankeyStyle,
@@ -3938,6 +3941,7 @@ mod tests {
             indexed: None,
             stat: None,
             sunburst: Default::default(),
+            pie: Default::default(),
             sankey: Default::default(),
             size_from: None,
             color_from: None,
@@ -3987,6 +3991,7 @@ mod tests {
             indexed: None,
             stat: None,
             sunburst: Default::default(),
+            pie: Default::default(),
             sankey: Default::default(),
             size_from: None,
             color_from: None,
@@ -4128,6 +4133,7 @@ mod tests {
             indexed: None,
             stat: None,
             sunburst: Default::default(),
+            pie: Default::default(),
             sankey: Default::default(),
             size_from: None,
             color_from: None,
@@ -4168,6 +4174,7 @@ mod tests {
             parallel: Default::default(),
             treemap: Default::default(),
             sunburst: Default::default(),
+            pie: Default::default(),
             sankey: Default::default(),
             size_from: None,
             color_from: None,
@@ -4383,6 +4390,7 @@ mod style_tests {
             indexed: None,
             stat: None,
             sunburst: Default::default(),
+            pie: Default::default(),
             sankey: Default::default(),
             size_from: None,
             color_from: None,

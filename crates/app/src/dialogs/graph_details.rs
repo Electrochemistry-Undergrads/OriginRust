@@ -72,6 +72,10 @@ pub enum DetailTab {
     TreemapLayout,
     /// A sunburst's Pie Geometry tab: start angle, hole, ring gap, labels (graphing spec 14.27).
     SunburstGeometry,
+    /// A pie's Pie Geometry tab: starting azimuth, direction, view angle, thickness (T837, graphing spec 14.21).
+    PieGeometry,
+    /// A pie's Wedges tab: the exploded slices and their displacement (T837). Drawn by `dialog_body`.
+    PieWedges,
     /// A chord diagram's Ring tab: ticks (T598) and names (T599), Argos's own (graphing spec 14.34).
     ChordTicks,
     Vector,
@@ -168,6 +172,10 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             }
             if plot.kind == PlotKind::Sunburst {
                 tabs.push((DetailTab::SunburstGeometry, "Pie Geometry", true));
+            }
+            if matches!(plot.kind, PlotKind::Pie | PlotKind::Pie3D | PlotKind::PieBw) {
+                tabs.push((DetailTab::PieGeometry, "Pie Geometry", true));
+                tabs.push((DetailTab::PieWedges, "Wedges", true));
             }
             if plot.kind == PlotKind::Chord {
                 tabs.push((DetailTab::ChordTicks, "Ring", true));
@@ -462,6 +470,7 @@ pub fn dialog_body(
                     Node::Plot(l, p) if *tab == DetailTab::Vector => {
                         vector_tab(ui, &mut graph.layers[l].plots[p], project);
                     }
+                    Node::Plot(l, p) if *tab == DetailTab::PieWedges => pie_wedges_tab(ui, graph, l, p, project),
                     Node::Plot(l, p) if *tab == DetailTab::KernelDensity => {
                         let layer = &mut graph.layers[l];
                         let plot = &layer.plots[p];
@@ -972,6 +981,12 @@ fn plot_tab_body(
         }
         DetailTab::TreemapLayout => treemap_tab(ui, &mut graph.layers[l].plots[p].treemap, columns),
         DetailTab::SunburstGeometry => sunburst_tab(ui, &mut graph.layers[l].plots[p].sunburst),
+        DetailTab::PieGeometry => {
+            let plot = &mut graph.layers[l].plots[p];
+            pie_geometry_tab(ui, plot.kind, &mut plot.pie);
+        }
+        // Drawn by `dialog_body`, which has the project.
+        DetailTab::PieWedges => {}
         DetailTab::ChordTicks => chord_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::Spacing => {
             let bars = &mut graph.layers[l].bars;
@@ -1718,6 +1733,7 @@ fn add_plot_ui(ui: &mut egui::Ui, project: &Project, layer: &mut Layer, sources:
                 indexed: None,
                 stat: None,
                 sunburst: layer.inherited_sunburst(),
+                pie: Default::default(),
                 sankey: Default::default(),
                 size_from: None,
                 color_from: None,
@@ -2464,6 +2480,88 @@ fn sunburst_tab(ui: &mut egui::Ui, s: &mut SunburstStyle) {
     ui.checkbox(&mut s.show_names, "Names");
     ui.checkbox(&mut s.show_values, "Values");
     ui.weak("A label is left out when it does not fit its wedge.");
+}
+
+/// The Pie Geometry tab (T837): starting azimuth, view angle and thickness as Origin's tab of that name. Each value
+/// shows the one in use; a typed value replaces the kind's own default (the measured slant and band of the 3D colour
+/// pie, 270 degrees and 33 % for the others).
+fn pie_geometry_tab(ui: &mut egui::Ui, kind: PlotKind, s: &mut PieStyle) {
+    let three_d = kind == PlotKind::Pie3D;
+    let (start_default, view_default) = if three_d { (32.4, 33.07) } else { (270.0, 90.0) };
+    // The 3D pie shows the thickness that draws its measured band (33.2 % at its own slant, 33 once a view angle is set).
+    let thickness_default =
+        if three_d && s.view_angle_deg.is_none() { argos_plot::PIE_THICKNESS_3D_SHOWN } else { 33.0 };
+    grid(ui, "pie_geometry_tab", |ui| {
+        ui.label("Starting Azimuth");
+        let mut v = s.start_azimuth_deg.unwrap_or(start_default);
+        if ui.add(DragValue::new(&mut v).range(-360.0..=360.0).speed(1.0).suffix(" \u{b0}")).changed() {
+            s.start_azimuth_deg = Some(v);
+        }
+        ui.end_row();
+        ui.label("View Angle");
+        let mut v = s.view_angle_deg.unwrap_or(view_default);
+        if ui.add(DragValue::new(&mut v).range(10.0..=90.0).speed(0.5).suffix(" \u{b0}")).changed() {
+            s.view_angle_deg = Some(v);
+        }
+        ui.end_row();
+        ui.label("Thickness");
+        let mut v = s.thickness_pct.unwrap_or(thickness_default);
+        if ui.add(DragValue::new(&mut v).range(0.0..=100.0).speed(0.5).suffix(" %")).changed() {
+            s.thickness_pct = Some(v);
+        }
+        ui.end_row();
+    });
+    ui.checkbox(&mut s.counter_clockwise, "Counter Clockwise");
+    ui.weak("A view angle of 90 degrees draws the pie flat; a thickness of 0 draws no side band.");
+}
+
+/// The Wedges tab (T837): one row per slice with its Explode check box, name, value and percentage, and the
+/// Exploded Displacement below. The slices are the rows a pie draws ([`Project::pie_rows`]).
+fn pie_wedges_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, project: &Project) {
+    let Some(plot) = graph.layers.get(l).and_then(|layer| layer.plots.get(p)) else { return };
+    let values = project.numeric(plot.y).unwrap_or(&[]);
+    let rows = project.pie_rows(plot);
+    let names = plot.x.and_then(|x| project.column(x));
+    let total: f64 = rows.iter().map(|&r| values[r]).sum();
+    let mut style = plot.pie.clone();
+    let before = style.clone();
+    if rows.is_empty() {
+        ui.weak("The pie has no slices: its Y column needs positive numbers.");
+    }
+    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+        grid(ui, "pie_wedges_tab", |ui| {
+            ui.label("Explode");
+            ui.label("Value");
+            ui.label("Percentage");
+            ui.end_row();
+            for &r in &rows {
+                let mut out = style.explode.contains(&r);
+                // The check box carries the slice's name, so it can be found by it.
+                let name = names.map_or_else(|| (r + 1).to_string(), |c| c.cell_text(r));
+                if ui.checkbox(&mut out, name).changed() {
+                    if out {
+                        style.explode.push(r);
+                        style.explode.sort_unstable();
+                    } else {
+                        style.explode.retain(|&x| x != r);
+                    }
+                }
+                ui.label(format!("{}", values[r]));
+                let share = if total > 0.0 { values[r] / total * 100.0 } else { 0.0 };
+                ui.label(format!("{share:.2} %"));
+                ui.end_row();
+            }
+        });
+    });
+    ui.separator();
+    grid(ui, "pie_displacement_tab", |ui| {
+        ui.label("Exploded Displacement (% of radius)");
+        ui.add(DragValue::new(&mut style.displacement_pct).range(0.0..=100.0).speed(0.5).suffix(" %"));
+        ui.end_row();
+    });
+    if style != before {
+        graph.layers[l].plots[p].pie = style;
+    }
 }
 
 /// The columns the Parallel tab offers: any column to group a Parallel Index by, only numeric ones to colour a

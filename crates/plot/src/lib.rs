@@ -48,6 +48,7 @@ pub mod markup;
 mod multipage;
 mod parallel;
 mod pie;
+pub use pie::PIE_THICKNESS_3D_SHOWN;
 mod plots;
 mod polar;
 mod psd;

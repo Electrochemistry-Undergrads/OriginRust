@@ -1234,6 +1234,25 @@ pub struct StyleArgs {
     /// Sunburst plots: the order of the wedges of a ring: worksheet (default, first appearance) or size (largest first).
     #[arg(long, value_name = "ORDER")]
     pub sunburst_order: Option<String>,
+    /// Pie plots (-t pie, pie-3d, pie-bw): where the first slice starts, in degrees clockwise from 3 o'clock on the page
+    /// (default 270 = 12 o'clock for the flat pies, 32.4 for the 3D colour pie).
+    #[arg(long, value_name = "DEGREES", allow_hyphen_values = true)]
+    pub pie_start: Option<f64>,
+    /// Pie plots: the slices run counter-clockwise from the start.
+    #[arg(long)]
+    pub pie_ccw: bool,
+    /// Pie plots: the view angle in degrees, 10 to 90 (90 = flat; default 90 for the flat pies, the 3D pie's own slant).
+    #[arg(long, value_name = "DEGREES")]
+    pub pie_view: Option<f64>,
+    /// Pie plots: the thickness of the side band in % of the radius, 0 to 100 (default 33 for the flat pies).
+    #[arg(long, value_name = "PCT")]
+    pub pie_thickness: Option<f64>,
+    /// Pie plots: the exploded slices, comma-separated worksheet rows, 1-based (e.g. 2,4).
+    #[arg(long, value_name = "ROWS", value_delimiter = ',')]
+    pub pie_explode: Vec<usize>,
+    /// Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub pie_displacement: Option<f64>,
     /// Add a free text label to the first layer: "TEXT@X,Y", where X and Y are fractions of the
     /// layer frame (0,0 is its top left corner, 1,1 its bottom right; the label's text starts
     /// there). The text may use Origin's escapes, for example --label "\b(Zn-LMO)@0.85,0.1".

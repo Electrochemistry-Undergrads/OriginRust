@@ -17,6 +17,7 @@ use super::{
     sigmoid_levels, sorted, x_at_fraction, x_at_half, x_at_level,
 };
 use crate::nlsf::{InitFn, ModelFn};
+use crate::start::POINTS;
 
 /// The code of a function, with its equation where the table has no formula.
 pub(super) fn closure_for(name: &str) -> Option<(ModelFn, &'static str)> {
@@ -372,6 +373,214 @@ fn rise(x: &[f64], y: &[f64]) -> (f64, f64) {
     (y0, -m)
 }
 
+/// Sum of squared residuals of `model` on the data.
+fn sum_squares(x: &[f64], y: &[f64], model: impl Fn(f64) -> f64) -> f64 {
+    x.iter().zip(y).map(|(x, y)| (model(*x) - y).powi(2)).sum()
+}
+
+/// The two Vmax of `x / (Km1 + x)` plus `x / (Km2 + x)` by least squares, for two given Km; `None` when they cannot be
+/// solved or one is negative.
+fn two_michaelis_vmax(x: &[f64], y: &[f64], ka: f64, kb: f64) -> Option<(f64, f64)> {
+    let (mut aa, mut ab, mut bb, mut ay, mut by) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for (x, y) in x.iter().zip(y) {
+        let (c1, c2) = (x / (ka + x), x / (kb + x));
+        aa += c1 * c1;
+        ab += c1 * c2;
+        bb += c2 * c2;
+        ay += c1 * y;
+        by += c2 * y;
+    }
+    let det = aa * bb - ab * ab;
+    if !(det.abs() > 1e-12 * aa * bb) {
+        return None;
+    }
+    let v1 = (ay * bb - by * ab) / det;
+    let v2 = (aa * by - ab * ay) / det;
+    (v1 >= 0.0 && v2 >= 0.0).then_some((v1, v2))
+}
+
+/// Least squares of `y` on the columns `cols` (each as long as `y`); `None` when a column is empty or a value is not finite.
+/// The columns are scaled first, so that a column of tiny numbers counts as much as one of large ones.
+fn columns_fit(cols: &[Vec<f64>], y: &[f64]) -> Option<Vec<f64>> {
+    use nalgebra::{DMatrix, DVector};
+    let norms: Vec<f64> = cols.iter().map(|c| c.iter().map(|v| v * v).sum::<f64>().sqrt()).collect();
+    if norms.iter().any(|v| !(v.is_finite() && *v > 0.0)) {
+        return None;
+    }
+    let a = DMatrix::from_fn(y.len(), cols.len(), |i, j| cols[j][i] / norms[j]);
+    let sol = a.svd(true, true).solve(&DVector::from_column_slice(y), 1e-12).ok()?;
+    let c: Vec<f64> = sol.iter().zip(&norms).map(|(s, n)| s / n).collect();
+    c.iter().all(|v| v.is_finite()).then_some(c)
+}
+
+/// The best nonlinear values `p` on a grid (every combination of the `axes`), with the linear coefficients by least
+/// squares for each. `columns(p, x)` gives, at one x, the values of the terms the coefficients multiply; `accept(c)`
+/// says whether the coefficients are a start (a coefficient of 0 would take the gradient of its own `p` away);
+/// `once(p)` skips a `p` that stands for a curve another grid point already gives, such as the same two terms in the
+/// other order: the two would tie, and rounding would pick one of them by the unit of Y. Returns `(p, c)`. A pattern
+/// search on `p` from here was tried and did not help the fits (T780B).
+fn grid_fit(
+    x: &[f64],
+    y: &[f64],
+    axes: &[Vec<f64>],
+    columns: impl Fn(&[f64], f64) -> Vec<f64>,
+    accept: impl Fn(&[f64]) -> bool,
+    once: impl Fn(&[f64]) -> bool,
+) -> Option<(Vec<f64>, Vec<f64>)> {
+    // The window computes starts after every change: a grid looks at no more than POINTS points of the data.
+    let (x, y) = thinned(x, y, POINTS);
+    grid_best(&x, &y, axes, columns, accept, once, 1).pop().map(|b| (b.1, b.2))
+}
+
+/// The linear coefficients for one `p`: the sum of squares, `p` and the coefficients.
+type GridPoint = (f64, Vec<f64>, Vec<f64>);
+
+fn grid_point(x: &[f64], y: &[f64], p: &[f64], columns: impl Fn(&[f64], f64) -> Vec<f64>) -> Option<GridPoint> {
+    let rows: Vec<Vec<f64>> = x.iter().map(|x| columns(p, *x)).collect();
+    let m = rows.first().map_or(0, |r| r.len());
+    let cols: Vec<Vec<f64>> = (0..m).map(|j| rows.iter().map(|r| r[j]).collect()).collect();
+    let c = columns_fit(&cols, y)?;
+    let q: f64 =
+        rows.iter().zip(y).map(|(r, yi)| (r.iter().zip(&c).map(|(a, b)| a * b).sum::<f64>() - yi).powi(2)).sum();
+    q.is_finite().then(|| (q, p.to_vec(), c))
+}
+
+/// The `keep` best points of a grid (see [`grid_fit`]), the best first, on all the data given.
+fn grid_best(
+    x: &[f64],
+    y: &[f64],
+    axes: &[Vec<f64>],
+    columns: impl Fn(&[f64], f64) -> Vec<f64>,
+    accept: impl Fn(&[f64]) -> bool,
+    once: impl Fn(&[f64]) -> bool,
+    keep: usize,
+) -> Vec<GridPoint> {
+    let mut best: Vec<GridPoint> = Vec::new();
+    if axes.iter().any(|a| a.is_empty()) {
+        return best;
+    }
+    let mut idx = vec![0usize; axes.len()];
+    loop {
+        let p: Vec<f64> = idx.iter().zip(axes).map(|(i, a)| a[*i]).collect();
+        let point = Some(p).filter(|p| once(p)).and_then(|p| grid_point(x, y, &p, &columns)).filter(|g| accept(&g.2));
+        if let Some(g) = point {
+            // After the ones that are as good, so that the first of two equal ones stays first.
+            let at = best.partition_point(|b| b.0 <= g.0);
+            if at < keep {
+                best.insert(at, g);
+                best.truncate(keep);
+            }
+        }
+        let mut k = 0;
+        loop {
+            if k == axes.len() {
+                return best;
+            }
+            idx[k] += 1;
+            if idx[k] < axes[k].len() {
+                break;
+            }
+            idx[k] = 0;
+            k += 1;
+        }
+    }
+}
+
+/// At most `most` of the data, evenly thinned in the order of X (`start.rs` thins the same way).
+fn thinned(x: &[f64], y: &[f64], most: usize) -> (Vec<f64>, Vec<f64>) {
+    if x.len() <= most {
+        return (x.to_vec(), y.to_vec());
+    }
+    let (x, y) = sorted(x, y);
+    let idx = crate::start::evenly(x.len(), most);
+    (idx.iter().map(|&i| x[i]).collect(), idx.iter().map(|&i| y[i]).collect())
+}
+
+/// `n` evenly spaced values from `lo` to `hi`.
+fn spaced(lo: f64, hi: f64, n: usize) -> Vec<f64> {
+    (0..n).map(|k| lo + (hi - lo) * k as f64 / (n - 1).max(1) as f64).collect()
+}
+
+/// Multiples of `base` by `10^(k/4)`, k from -8 to 8: a grid on a concentration or a time constant, a factor of 1.8 apart.
+fn decades(base: f64) -> Vec<f64> {
+    (-8..=8).map(|k| base * 10f64.powf(0.25 * k as f64)).collect()
+}
+
+/// `2^(k/2)` for k from `from` to `to`: a grid for a slope.
+fn powers_of_two(from: i32, to: i32) -> Vec<f64> {
+    (from..=to).map(|k| 2f64.powf(0.5 * k as f64)).collect()
+}
+
+/// A concentration scale for the half-way point: the half-way X, unless it is 0 or not finite, else the largest X.
+fn ec_base(x: &[f64], y: &[f64]) -> f64 {
+    // Any finite half-way X but 0 is a base: with X negative the grid is negative too, and the terms are the same.
+    let h = x_at_half(x, y);
+    if h.is_finite() && h != 0.0 { h } else { min_max(x).1.abs().max(1e-300) }
+}
+
+/// Points of the grid that are looked at again on more rows.
+const KEEP: usize = 4;
+
+/// Two exponential steps for the two-phase association (`delayed` false) and the delayed one (`delayed` true): the two
+/// times and the two time constants are on grids over the X range, and the level and the two amplitudes are by least
+/// squares for each. `[TD1, TD2, Yb, A1, A2, Tau1, Tau2]`.
+fn two_steps(x: &[f64], y: &[f64], delayed: bool) -> Vec<f64> {
+    let (lo, hi) = min_max(x);
+    let span = (hi - lo).max(1e-300);
+    let (ylo, yhi) = min_max(y);
+    let times = spaced(lo, hi, 10);
+    let taus: Vec<f64> = [0.02, 0.05, 0.1, 0.2, 0.4, 0.8].iter().map(|f| f * span).collect();
+    // The first step of ExpAssoc2 begins at the first row and can be over soon. On few rows a time constant below the
+    // distance of two of them would only follow the noise of one.
+    let mut first = taus.clone();
+    if !delayed && x.len() > POINTS {
+        first.insert(0, 0.005 * span);
+    }
+    let columns = |p: &[f64], x: f64| {
+        let (t1, t2) = (p[0], p[1]);
+        let s1 = 1.0 - (-(x - t1) / p[2]).exp();
+        let s2 = 1.0 - (-(x - t2) / p[3]).exp();
+        let c1 = if delayed && x < t1 { 0.0 } else { s1 };
+        let c2 = if x < t2 { 0.0 } else { s2 };
+        vec![1.0, c1, c2]
+    };
+    // A delayed step (`x < t1` gives the level alone) is only the function when t1 <= t2: the other order is not a
+    // curve of the function (the second step would start at t1), and when the two orders tie, rounding picks one.
+    let once = |p: &[f64]| !delayed || p[0] <= p[1];
+    let (few_x, few_y) = thinned(x, y, POINTS);
+    let best = grid_best(&few_x, &few_y, &[times.clone(), times, first, taus], columns, |_| true, once, KEEP);
+    // A fast step has few of the thinned points: the best of the grid are compared again on many more.
+    let (many_x, many_y) = thinned(x, y, 5000);
+    let again = best.iter().filter_map(|b| grid_point(&many_x, &many_y, &b.1, columns));
+    let fit = again.min_by(|a, b| a.0.total_cmp(&b.0)).map(|b| (b.1, b.2));
+    match fit {
+        Some((p, c)) => vec![p[0], p[1], c[0], c[1], c[2], p[2], p[3]],
+        None => vec![lo, 0.5 * (lo + hi), ylo, 0.5 * (yhi - ylo), 0.5 * (yhi - ylo), 0.1 * span, 0.1 * span],
+    }
+}
+
+/// Michaelis-type activation `Vmax x^2 / (alpha Ks^2 + alpha Ks x + x^2)` (ordered) or `... + (alpha + 1) Ks x ...`
+/// (random): Vmax is linear, Ks and alpha are on a grid.
+fn substrate_activation(x: &[f64], y: &[f64], random: bool) -> Vec<f64> {
+    let base = ec_base(x, y);
+    let fit = grid_fit(
+        x,
+        y,
+        &[decades(base), powers_of_two(-4, 4)],
+        |p, x| {
+            let (ks, alpha) = (p[0], p[1]);
+            let mid = if random { alpha + 1.0 } else { alpha };
+            vec![x * x / (alpha * ks * ks + mid * ks * x + x * x)]
+        },
+        |c| c[0] > 0.0,
+        |_| true,
+    );
+    match fit {
+        Some((p, c)) => vec![c[0], p[0], p[1]],
+        None => vec![min_max(y).1, base, 1.0],
+    }
+}
+
 /// Starting values from the data. Values for quantities the user knows and holds (concentrations, a ratio, the percent
 /// `F`) are only there so that the others start in the right place.
 pub(super) fn init_for(name: &str) -> Option<InitFn> {
@@ -411,9 +620,137 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
             vec![x_at_half(x, y), 50.0, a1, a2, hill_slope(x, y)]
         }),
         "LogisticRichard5" => Arc::new(|x, y| {
-            let (a1, a2) = sigmoid_levels(x, y);
-            vec![a1, a2, x_at_half(x, y), hill_slope(x, y), 1.0]
+            // The levels enter linearly: y = Bt (1 - g) + Tp g for each EC50, HS and s on a grid.
+            let base = ec_base(x, y);
+            let fit = grid_fit(
+                x,
+                y,
+                &[decades(base), powers_of_two(-4, 6), powers_of_two(-4, 10)],
+                |p, x| {
+                    let g = (1.0 + (2f64.powf(1.0 / p[2]) - 1.0) * (p[0] / x).powf(p[1])).powf(-p[2]);
+                    vec![1.0 - g, g]
+                },
+                |_| true,
+                |_| true,
+            );
+            match fit {
+                Some((p, c)) => vec![c[0], c[1], p[0], p[1], p[2]],
+                None => {
+                    let (a1, a2) = sigmoid_levels(x, y);
+                    vec![a1, a2, x_at_half(x, y), hill_slope(x, y), 1.0]
+                }
+            }
         }),
+        "BellPlateau" => Arc::new(|x, y| {
+            // Over the denominator the curve is Vmaxlim alpha / D + Vmaxlim 10^(pKb - x) / D: the three pKs are on a grid.
+            let (lo, hi) = min_max(x);
+            let axis = spaced(lo.max(0.0), hi, 13);
+            let fit = grid_fit(
+                x,
+                y,
+                &[axis.clone(), axis.clone(), axis],
+                |p, x| {
+                    let t = 10f64.powf(p[1] - x);
+                    let d = 1.0 + 10f64.powf(p[0] + p[1] - 2.0 * x) + t + 10f64.powf(x - p[2]);
+                    vec![1.0 / d, t / d]
+                },
+                |c| c[1] > 0.0 && c[0] >= 0.0,
+                |_| true,
+            );
+            match fit {
+                Some((p, c)) => vec![c[1], p[0], p[1], p[2], c[0] / c[1]],
+                _ => {
+                    let m = 0.5 * (lo + hi).max(0.0);
+                    vec![min_max(y).1, m, m, m, 1.0]
+                }
+            }
+        }),
+        "PlateauShaped" => Arc::new(|x, y| {
+            // (Vmaxpla + Vmaxlim 10^(x - pKb)) / D: linear in the two Vmax for each pKa and pKb on a grid.
+            let (lo, hi) = min_max(x);
+            let axis = spaced(lo, hi, 13);
+            let fit = grid_fit(
+                x,
+                y,
+                &[axis.clone(), axis],
+                |p, x| {
+                    let t = 10f64.powf(x - p[1]);
+                    let d = 1.0 + 10f64.powf(p[0] - x) + t;
+                    vec![1.0 / d, t / d]
+                },
+                |c| c[0] >= 0.0 && c[1] > 0.0,
+                |_| true,
+            );
+            match fit {
+                Some((p, c)) => vec![c[0], c[1], p[0], p[1]],
+                _ => {
+                    let (ylo, yhi) = min_max(y);
+                    let m = 0.5 * (lo + hi);
+                    vec![ylo, yhi, m, m]
+                }
+            }
+        }),
+        "BiphasicConcentration" => Arc::new(|x, y| {
+            // Bt + A f1 + B f2 with f = 1 / (1 + (EC / x)^s): linear in Bt, A = (Tp - Bt) p and B = (Tp - Bt)(1 - p).
+            let base = ec_base(x, y);
+            let s = vec![0.5, 1.0, 2.0, 4.0];
+            // Both phases must show: an amplitude near 0 leaves its EC50 without a gradient.
+            let (ylo, yhi) = min_max(y);
+            let level = 0.02 * (yhi - ylo);
+            let fit = grid_fit(
+                x,
+                y,
+                &[decades(base), decades(base), s.clone(), s],
+                |p, x| {
+                    let f1 = 1.0 / (1.0 + (p[0] / x).powf(p[2]));
+                    let f2 = 1.0 / (1.0 + (p[1] / x).powf(p[3]));
+                    vec![1.0, f1, f2]
+                },
+                |c| c[1] * c[2] > 0.0 && c[1].abs() > level && c[2].abs() > level,
+                // The two phases may come in either order: (EC, s) of one is the other's, with the amplitudes swapped.
+                |p| (p[0], p[2]) <= (p[1], p[3]),
+            );
+            match fit {
+                Some((p, c)) => {
+                    let (bt, tp) = (c[0], c[0] + c[1] + c[2]);
+                    let share = if c[1] + c[2] != 0.0 { c[1] / (c[1] + c[2]) } else { 0.5 };
+                    vec![bt, tp, p[0], p[1], p[2], p[3], share.clamp(0.0, 1.0)]
+                }
+                None => {
+                    let (a1, a2) = sigmoid_levels(x, y);
+                    vec![a1, a2, base, base, 1.0, 1.0, 0.5]
+                }
+            }
+        }),
+        "TwoSiteTotal" => Arc::new(|x, y| {
+            // Bg + NS x + B1 x / (K1 + x) + B2 x / (K2 + x): linear in the four, K1 and K2 on a grid.
+            let (bg, ns, bmax, k) = total_binding(x, y);
+            let base = k.max(1e-3 * (min_max(x).1 - min_max(x).0)).max(1e-300);
+            let (ylo, yhi) = min_max(y);
+            let level = 0.02 * (yhi - ylo);
+            let fit = grid_fit(
+                x,
+                y,
+                &[decades(base), decades(base)],
+                |p, x| vec![1.0, x, x / (p[0] + x), x / (p[1] + x)],
+                |c| c[2] > level && c[3] > level,
+                // K1 and K2 may come in either order, with Bmax1 and Bmax2 swapped: the same curve.
+                |p| p[0] <= p[1],
+            );
+            match fit {
+                Some((p, c)) => vec![c[0], c[1], c[2], c[3], p[0], p[1]],
+                None => vec![bg, ns, 0.5 * bmax, 0.5 * bmax, 0.5 * k, 2.0 * k],
+            }
+        }),
+        "ExpAssoc2" => Arc::new(|x, y| two_steps(x, y, false)),
+        "ExpAssocDelay2" => Arc::new(|x, y| two_steps(x, y, true)),
+        "SquareWave" => Arc::new(|x, y| {
+            let [a, b, x0, _, period] = super::square_wave::guess(x, y, true);
+            vec![a, b, x0, period]
+        }),
+        "SquareWaveMod" => Arc::new(|x, y| super::square_wave::guess(x, y, false).to_vec()),
+        "SubstrateActivationOrdered" => Arc::new(|x, y| substrate_activation(x, y, false)),
+        "SubstrateActivationRandom" => Arc::new(|x, y| substrate_activation(x, y, true)),
         "OneSiteTotal" => Arc::new(|x, y| {
             let (bg, ns, bmax, k) = total_binding(x, y);
             vec![bg, ns, bmax, k]
@@ -490,10 +827,11 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
         }),
         "ExpAssoc1" => Arc::new(|x, y| {
             // TD, Yb and A trade off against each other: TD is the first x, to be held.
-            let (p, a, m) = exponential_guess(x, y, true);
+            // The amplitude at TD: the fit on X - TD keeps the numbers in range, whatever TD is.
             let td = min_max(x).0;
-            let start = a * (m * td).exp();
-            vec![td, p + start, -start, -1.0 / m]
+            let shifted: Vec<f64> = x.iter().map(|v| v - td).collect();
+            let (p, a, m) = exponential_guess(&shifted, y, true);
+            vec![td, p + a, -a, -1.0 / m]
         }),
         "ExpAssocDelay1" => Arc::new(|x, y| {
             let (td, first, last, tau) = delayed(x, y);
@@ -553,8 +891,22 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
             vec![a1 + k1 * x0, k1, x0, k2, (x[n - 1] - x[0]) / 20.0]
         }),
         "Isoenzyme" => Arc::new(|x, y| {
+            // Two Michaelis terms: for each pair of Km on a grid the two Vmax are solved by least squares, the best pair wins.
             let (v, k) = hyperbola_guess(x, y);
-            vec![0.5 * v, 0.5 * v, 0.4 * k, 2.5 * k]
+            let mut best = (f64::INFINITY, vec![0.5 * v, 0.5 * v, 0.4 * k, 2.5 * k]);
+            for a in [0.1, 0.25, 0.5, 1.0, 2.5, 4.0, 10.0] {
+                for b in [0.1, 0.25, 0.5, 1.0, 2.5, 4.0, 10.0] {
+                    let (ka, kb) = (a * k, b * k);
+                    if let Some((v1, v2)) = two_michaelis_vmax(x, y, ka, kb) {
+                        let p = [v1, v2, ka, kb];
+                        let q = sum_squares(x, y, |x| p[0] * x / (p[2] + x) + p[1] * x / (p[3] + x));
+                        if q < best.0 {
+                            best = (q, p.to_vec());
+                        }
+                    }
+                }
+            }
+            best.1
         }),
         // One curve gives Vmax and Km only with Ki and the inhibitor concentration held; both start at 1.
         "CompetitiveFull" => Arc::new(|x, y| {
@@ -587,4 +939,33 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
         _ => return None,
     };
     Some(f)
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+
+    /// A grid of 6 points looks at the data through `columns` once per point and grid point: with 100 000 rows that
+    /// is at most POINTS times the grid, not all the rows times it.
+    #[test]
+    fn a_grid_looks_at_no_more_than_the_thinned_points() {
+        let n = 100_000;
+        let x: Vec<f64> = (0..n).map(|i| i as f64 * 1e-3).collect();
+        let y: Vec<f64> = x.iter().map(|v| v.sin() + 2.0).collect();
+        let calls = std::cell::Cell::new(0usize);
+        let axes = vec![vec![1.0, 2.0, 3.0], vec![0.5, 1.0]];
+        let fit = grid_fit(
+            &x,
+            &y,
+            &axes,
+            |p, x| {
+                calls.set(calls.get() + 1);
+                vec![1.0, x * p[0] + p[1]]
+            },
+            |_| true,
+            |_| true,
+        );
+        assert!(fit.is_some());
+        assert!(calls.get() <= POINTS * 6, "{} calls", calls.get());
+    }
 }

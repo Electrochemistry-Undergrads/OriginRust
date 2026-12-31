@@ -6,14 +6,16 @@ importer list (SAS, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`argos_io::sas` reads uncompressed `.sas7bdat` data sets (32 and 64-bit, either byte order, data and mix pages) as
+`argos_io::sas` reads `.sas7bdat` data sets, uncompressed and compressed (RLE, RDC; the second added later, not checked
+against a real SAS file), 32 and 64-bit, either byte order, data and mix pages, as
 Origin 2016's reader does: one sheet named after the file, a Text & Numeric column per SAS column with its name as
 long name and its label as comment, date, time and datetime formats as Origin's day numbers.
 
 ## Left
 
-- Compressed (RLE, RDC) data sets, deleted rows, encodings. (Measured in T686.)
+- Deleted rows, encodings. (Measured in T686.) Compressed (RLE, RDC) data sets are read but not checked against a real SAS file.
 
 ## Tests
 
-- `crates/io/src/sas/tests.rs` (3 tests), `crates/cli/tests/import_sas.rs`.
+- `crates/io/src/sas/tests.rs` (10 tests, including the RLE and RDC round trips, each command of both decoders and damaged
+  input), `crates/cli/tests/import_sas.rs`.

@@ -17,7 +17,11 @@
 //! column whose long name is the column's name and comment its label; the DATE, MMDDYY, DDMMYY, YYMMDD, IS8601DA and
 //! WEEKDATE formats give dates (days from 1960 plus 2436934), HHMM and TIME times (seconds as a fraction of a day),
 //! DATETIME both. Origin keeps text padding, truncates seconds and reads compressed files as empty columns; Argos trims
-//! trailing spaces, keeps fractions of a second and refuses compressed files with a message.
+//! trailing spaces, keeps fractions of a second and reads compressed files row by row (T669: RLE and RDC, in `unpack`).
+//! In a compressed file a row is a subheader of its own (pointer compression 4, or 0 with type 1), unpacked to the row
+//! length when it is shorter; a damaged row is an error.
+
+mod unpack;
 
 use crate::error::IoError;
 use argos_core::ColumnId;
@@ -31,6 +35,8 @@ use std::path::Path;
 
 const MAX_ROWS: usize = 50_000_000;
 const MAX_COLUMNS: usize = 32_000;
+/// The longest row a compressed data set may give (what it unpacks to).
+const MAX_PACKED_ROW: usize = 1 << 24;
 /// Days from the astronomical day count's origin to 1960-01-01, SAS's day 0.
 const SAS_EPOCH: f64 = 2_436_934.0;
 
@@ -100,15 +106,74 @@ fn resolve(m: &Meta, f: Fmt, r: TextRef) -> String {
     s.iter().map(|&c| char::from(c)).collect::<String>().trim_end().to_string()
 }
 
-/// The subheaders of a page: (offset, length) pairs.
-fn pointers(f: Fmt, page: &[u8], base: usize, count: usize) -> Vec<(usize, usize)> {
+/// The subheaders of a page: (offset, length, compression, type) of each pointer. The compression byte is 0 for a
+/// plain subheader, 1 for a truncated one (skipped) and 4 for a compressed row; the type is 1 for a row kept as it is.
+fn pointers(f: Fmt, page: &[u8], base: usize, count: usize) -> Vec<(usize, usize, u8, u8)> {
     let e = if f.wide { 24 } else { 12 };
     (0..count)
         .filter_map(|k| {
             let at = base + 8 + k * e;
-            Some((f.word(page, at)? as usize, f.word(page, at + f.w())? as usize))
+            let byte = |i: usize| page.get(i).copied().unwrap_or(0);
+            Some((
+                f.word(page, at)? as usize,
+                f.word(page, at + f.w())? as usize,
+                byte(at + 2 * f.w()),
+                byte(at + 2 * f.w() + 1),
+            ))
         })
         .collect()
+}
+
+/// Whether a subheader starts with one of the signatures `subheader` reads.
+fn known(s: &[u8]) -> bool {
+    matches!(
+        s.get(..4),
+        Some(
+            [0xF7, 0xF7, 0xF7, 0xF7]
+                | [0xF6, 0xF6, 0xF6, 0xF6]
+                | [0xFD, 0xFF, 0xFF, 0xFF]
+                | [0xFF, 0xFF, 0xFF, 0xFF]
+                | [0xFC, 0xFF, 0xFF, 0xFF]
+                | [0xFE, 0xFB, 0xFF, 0xFF]
+        )
+    )
+}
+
+/// The bytes at `off..off + len` of `b`, or `None` when they are not all there (the sum cannot overflow).
+fn span(b: &[u8], off: usize, len: usize) -> Option<&[u8]> {
+    b.get(off..off.checked_add(len)?)
+}
+
+/// Adds the cells of one row to the columns: a number or NaN for a text, and the text keyed by the row number.
+fn push_row(
+    m: &Meta,
+    f: Fmt,
+    row: &[u8],
+    rows: usize,
+    numbers: &mut [Vec<f64>],
+    texts: &mut [BTreeMap<usize, String>],
+) {
+    for (c, &(off, width, t)) in m.attrs.iter().take(m.columns).enumerate() {
+        let cell = span(row, off, width).unwrap_or(&[]);
+        if t == 2 {
+            numbers[c].push(f64::NAN);
+            let s: String = cell.iter().map(|&b| char::from(b)).collect();
+            let s = s.trim_end_matches([' ', '\0']).to_string();
+            if !s.is_empty() {
+                texts[c].insert(rows, s);
+            }
+        } else {
+            let mut d = [0u8; 8];
+            let n = cell.len().min(8);
+            if f.big {
+                d[..n].copy_from_slice(&cell[..n]);
+                numbers[c].push(f64::from_be_bytes(d));
+            } else {
+                d[8 - n..].copy_from_slice(&cell[cell.len() - n..]);
+                numbers[c].push(f64::from_le_bytes(d));
+            }
+        }
+    }
 }
 
 fn subheader(f: Fmt, m: &mut Meta, s: &[u8]) {
@@ -171,71 +236,96 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
     let base = if wide { 32 } else { 16 };
     let page = |i: usize| bytes.get(header_len + i * page_size..header_len + (i + 1) * page_size);
     let mut m = Meta::default();
-    let mut pages = Vec::new();
+    // Each page with its kind, row count and its compressed rows (the subheaders packed as rows, in pointer order).
+    let mut pages: Vec<(&[u8], u16, usize, Vec<&[u8]>)> = Vec::new();
     for i in 0..page_count {
         let Some(p) = page(i) else { break };
         let kind = f.uint(p, base, 2).unwrap_or(0) as u16;
         let count = f.uint(p, base + 4, 2).unwrap_or(0) as usize;
-        if matches!(kind, 0 | 512 | 640 | 16384) {
-            for (off, len) in pointers(f, p, base, count) {
-                if len > 0
-                    && let Some(s) = p.get(off..off + len)
-                {
+        let meta = matches!(kind, 0 | 512 | 640 | 16384);
+        let mut packed = Vec::new();
+        if meta || kind == 256 {
+            for (off, len, compression, typ) in pointers(f, p, base, count) {
+                if len == 0 {
+                    continue;
+                }
+                let Some(s) = span(p, off, len) else { continue };
+                if compression == 4 || (compression == 0 && typ == 1 && !known(s)) {
+                    packed.push(s);
+                } else if meta && compression != 1 {
                     subheader(f, &mut m, s);
                 }
             }
         }
-        pages.push((p, kind, count));
+        pages.push((p, kind, count, packed));
     }
-    if m.texts.iter().any(|t| t.windows(8).any(|w| w == b"SASYZCRL" || w == b"SASYZCR2")) {
-        return Err(fail("the data set is compressed (RLE or RDC), which is not read".into()));
-    }
+    // The compression is named in the column text (T669): RLE, or RDC.
+    let mark = |b: &[u8]| m.texts.iter().any(|t| t.windows(8).any(|w| w == b));
+    let unpack: Option<fn(&[u8], usize) -> Option<Vec<u8>>> = if mark(b"SASYZCRL") {
+        Some(unpack::rle)
+    } else if mark(b"SASYZCR2") {
+        Some(unpack::rdc)
+    } else {
+        None
+    };
     if m.columns == 0 || m.columns > MAX_COLUMNS || m.attrs.len() < m.columns || m.row_length == 0 {
         return Err(fail("the data set's column subheaders are missing or do not agree".into()));
     }
+    if unpack.is_some() && m.row_length > MAX_PACKED_ROW {
+        return Err(fail(format!("the rows of the compressed data set are {} bytes long, too many", m.row_length)));
+    }
     let total = m.total_rows.min(MAX_ROWS);
-    // Capacity from the rows the file can hold, not from a count a damaged header may give (T690).
-    let room = total.min(bytes.len() / m.row_length.max(1));
+    // Capacity from the rows the file can hold, not from a count a damaged header may give (T690). A compressed row
+    // takes less than a row length, so each packed row adds one.
+    let packed_rows: usize = if unpack.is_some() { pages.iter().map(|p| p.3.len()).sum() } else { 0 };
+    let room = total.min(bytes.len() / m.row_length.max(1) + packed_rows);
     let mut numbers: Vec<Vec<f64>> = vec![Vec::with_capacity(room); m.columns];
     let mut texts: Vec<BTreeMap<usize, String>> = vec![BTreeMap::new(); m.columns];
     let mut rows = 0usize;
-    for (p, kind, count) in pages {
+    for (p, kind, count, packed) in pages {
         let (start, n) = match kind {
             256 => (base + 8, f.i16(p, base + 2).unwrap_or(0).max(0) as usize),
             512 | 640 => {
                 let s = base + 8 + count * if wide { 24 } else { 12 };
                 (s.div_ceil(8) * 8, m.mix_rows)
             }
-            _ => continue,
+            _ => (0, 0),
         };
         for r in 0..n {
             if rows >= total {
                 break;
             }
-            let at = start + r * m.row_length;
-            let Some(row) = p.get(at..at + m.row_length) else { break };
-            for (c, &(off, width, t)) in m.attrs.iter().take(m.columns).enumerate() {
-                let cell = row.get(off..off + width).unwrap_or(&[]);
-                if t == 2 {
-                    numbers[c].push(f64::NAN);
-                    let s: String = cell.iter().map(|&b| char::from(b)).collect();
-                    let s = s.trim_end_matches([' ', '\0']).to_string();
-                    if !s.is_empty() {
-                        texts[c].insert(rows, s);
+            let Some(row) = r.checked_mul(m.row_length).and_then(|o| span(p, start.checked_add(o)?, m.row_length))
+            else {
+                break;
+            };
+            push_row(&m, f, row, rows, &mut numbers, &mut texts);
+            rows += 1;
+        }
+        if let Some(unpack) = unpack {
+            for s in packed {
+                if rows >= total {
+                    break;
+                }
+                let row = if s.len() == m.row_length {
+                    std::borrow::Cow::Borrowed(s)
+                } else if s.len() < m.row_length {
+                    match unpack(s, m.row_length) {
+                        Some(v) => std::borrow::Cow::Owned(v),
+                        None => {
+                            return Err(fail(format!(
+                                "row {} of the compressed data set does not unpack to {} bytes",
+                                rows + 1,
+                                m.row_length
+                            )));
+                        }
                     }
                 } else {
-                    let mut d = [0u8; 8];
-                    let n = cell.len().min(8);
-                    if f.big {
-                        d[..n].copy_from_slice(&cell[..n]);
-                        numbers[c].push(f64::from_be_bytes(d));
-                    } else {
-                        d[8 - n..].copy_from_slice(&cell[cell.len() - n..]);
-                        numbers[c].push(f64::from_le_bytes(d));
-                    }
-                }
+                    return Err(fail(format!("row {} of the compressed data set is longer than a row", rows + 1)));
+                };
+                push_row(&m, f, &row, rows, &mut numbers, &mut texts);
+                rows += 1;
             }
-            rows += 1;
         }
     }
     let mut warnings = Vec::new();

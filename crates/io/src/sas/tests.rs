@@ -1,5 +1,6 @@
 //! Hand-made sas7bdat files: a header, a meta page of subheaders and data pages, or one mix page.
 
+use super::unpack::{rdc, rle};
 use super::*;
 
 /// A column: name, label, format, text width (0 for a number) and the width in the row.
@@ -94,6 +95,12 @@ const PAGE: usize = 4096;
 
 /// A page of `kind` holding `subs` (placed from the end) and `rows` (raw) after the pointer table.
 fn page(wide: bool, kind: u16, subs: &[Vec<u8>], data_rows: u16, rows: &[u8]) -> Vec<u8> {
+    let plain: Vec<(Vec<u8>, u8, u8)> = subs.iter().map(|s| (s.clone(), 0, 0)).collect();
+    page_with(wide, kind, &plain, data_rows, rows)
+}
+
+/// `page`, each subheader with its pointer's compression and type bytes (4 and 1 for a compressed row).
+fn page_with(wide: bool, kind: u16, subs: &[(Vec<u8>, u8, u8)], data_rows: u16, rows: &[u8]) -> Vec<u8> {
     let base = if wide { 32 } else { 16 };
     let w = if wide { 8 } else { 4 };
     let e = if wide { 24 } else { 12 };
@@ -102,12 +109,14 @@ fn page(wide: bool, kind: u16, subs: &[Vec<u8>], data_rows: u16, rows: &[u8]) ->
     p[base + 2..base + 4].copy_from_slice(&data_rows.to_le_bytes());
     p[base + 4..base + 6].copy_from_slice(&(subs.len() as u16).to_le_bytes());
     let mut end = PAGE;
-    for (k, s) in subs.iter().enumerate() {
+    for (k, (s, compression, typ)) in subs.iter().enumerate() {
         end -= s.len().div_ceil(8) * 8;
         p[end..end + s.len()].copy_from_slice(s);
         let at = base + 8 + k * e;
         p[at..at + w].copy_from_slice(&le(end as u64, w));
         p[at + w..at + 2 * w].copy_from_slice(&le(s.len() as u64, w));
+        p[at + 2 * w] = *compression;
+        p[at + 2 * w + 1] = *typ;
     }
     let start = (base + 8 + subs.len() * e).div_ceil(8) * 8;
     p[start..start + rows.len()].copy_from_slice(rows);
@@ -211,11 +220,214 @@ fn a_32_bit_file_with_one_mix_page() {
 fn refusals() {
     assert!(!looks_like_sas(b"not a sas file"));
     assert!(read_sas(&[0u8; 300], "x.sas7bdat").is_err());
-    // A compressed data set (the RLE marker in the column text) is refused with the reason.
+}
+
+/// The rows of `cols()` packed by `encode` (one packed subheader per row, the third one left plain), with the marker
+/// of the compression in the column text.
+fn compressed_file(mark: &[u8], encode: fn(&[u8]) -> Vec<u8>) -> Vec<u8> {
     let cols = cols();
+    let rows = data_rows(&cols);
+    let len = 34; // the widths of cols(): 8 + 6 + 8 + 8 + 4
     let mut subs = subheaders(true, &cols, 3, 0);
+    subs[2].extend(mark);
+    let mut entries: Vec<(Vec<u8>, u8, u8)> = subs.into_iter().map(|s| (s, 0, 0)).collect();
+    entries.push((encode(&rows[..len]), 4, 1));
+    entries.push((encode(&rows[len..2 * len]), 4, 1));
+    entries.push((rows[2 * len..].to_vec(), 0, 1));
+    file(true, &[page_with(true, 0, &entries, 0, &[])])
+}
+
+/// The row as RLE: literal runs of up to 16 bytes, and runs of 2 to 17 spaces.
+fn rle_encode(row: &[u8]) -> Vec<u8> {
+    fn flush(out: &mut Vec<u8>, lit: &mut Vec<u8>) {
+        if !lit.is_empty() {
+            out.push(0x80 | (lit.len() - 1) as u8);
+            out.append(lit);
+        }
+    }
+    let (mut out, mut lit) = (Vec::new(), Vec::new());
+    let mut i = 0;
+    while i < row.len() {
+        // Runs of 2 to 17 spaces or zeros, so that the rows come out shorter than a row, as SAS writes them.
+        let b = row[i];
+        let run = row[i..].iter().take(17).take_while(|&&c| c == b).count();
+        if run >= 2 && (b == b' ' || b == 0) {
+            flush(&mut out, &mut lit);
+            out.push(if b == b' ' { 0xE0 } else { 0xF0 } | (run - 2) as u8);
+            i += run;
+        } else {
+            lit.push(row[i]);
+            if lit.len() == 16 {
+                flush(&mut out, &mut lit);
+            }
+            i += 1;
+        }
+    }
+    flush(&mut out, &mut lit);
+    out
+}
+
+/// The row as RDC: a run of 3 to 18 equal bytes (command 0), and literal bytes otherwise; a control word for each 16
+/// items, read from the top bit down.
+fn rdc_encode(row: &[u8]) -> Vec<u8> {
+    let mut items: Vec<(bool, Vec<u8>)> = Vec::new();
+    let mut i = 0;
+    while i < row.len() {
+        let b = row[i];
+        let run = row[i..].iter().take(18).take_while(|&&c| c == b).count();
+        if run >= 3 {
+            items.push((false, vec![(run - 3) as u8, b]));
+            i += run;
+        } else {
+            items.push((true, vec![b]));
+            i += 1;
+        }
+    }
+    let mut out = Vec::new();
+    for group in items.chunks(16) {
+        let ctrl =
+            group.iter().enumerate().fold(0u16, |c, (k, (bit, _))| if *bit { c | (1u16 << (15 - k)) } else { c });
+        out.extend(ctrl.to_be_bytes());
+        for (_, payload) in group {
+            out.extend(payload);
+        }
+    }
+    out
+}
+
+#[test]
+fn a_compressed_file_with_rle_rows_reads_its_rows() {
+    let r = read_sas(&compressed_file(b"SASYZCRL", rle_encode), "trial.sas7bdat").unwrap();
+    assert_eq!(r.rows, 3);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    check(&r);
+}
+
+#[test]
+fn a_compressed_file_with_rdc_rows_reads_its_rows() {
+    let r = read_sas(&compressed_file(b"SASYZCR2", rdc_encode), "trial.sas7bdat").unwrap();
+    assert_eq!(r.rows, 3);
+    check(&r);
+}
+
+#[test]
+fn a_damaged_packed_row_is_an_error_naming_it() {
+    let cols = cols();
+    let mut subs = subheaders(true, &cols, 1, 0);
     subs[2].extend(b"SASYZCRL");
-    let f = file(true, &[page(true, 0, &subs, 0, &[])]);
+    let mut entries: Vec<(Vec<u8>, u8, u8)> = subs.into_iter().map(|s| (s, 0, 0)).collect();
+    // A literal run of 16 bytes with 3 there: the row cannot unpack.
+    entries.push((vec![0x8F, 1, 2, 3], 4, 1));
+    let f = file(true, &[page_with(true, 0, &entries, 0, &[])]);
     let e = read_sas(&f, "z.sas7bdat").unwrap_err().to_string();
-    assert!(e.contains("compressed"), "{e}");
+    assert!(e.contains("row 1") && e.contains("unpack"), "{e}");
+}
+
+#[test]
+fn a_packed_row_longer_than_the_row_is_an_error() {
+    let cols = cols();
+    let mut subs = subheaders(true, &cols, 1, 0);
+    subs[2].extend(b"SASYZCR2");
+    let mut entries: Vec<(Vec<u8>, u8, u8)> = subs.into_iter().map(|s| (s, 0, 0)).collect();
+    entries.push((vec![0u8; 40], 4, 1));
+    let f = file(true, &[page_with(true, 0, &entries, 0, &[])]);
+    let e = read_sas(&f, "z.sas7bdat").unwrap_err().to_string();
+    assert!(e.contains("longer"), "{e}");
+}
+
+#[test]
+fn rle_commands() {
+    // Literal bytes: 0x80 | n - 1 copies n bytes.
+    assert_eq!(rle(&[0x81, b'a', b'b'], 2), Some(b"ab".to_vec()));
+    // 0x00: next + 64 + low * 256 literal bytes (64 here).
+    let mut input = vec![0x00, 0x00];
+    input.extend(0..64u8);
+    assert_eq!(rle(&input, 64), Some((0..64u8).collect()));
+    // 0x10: next + 64 + 4096 + low * 256 literal bytes (4160 here).
+    let big: Vec<u8> = (0..4160).map(|k| k as u8).collect();
+    let mut input = vec![0x10, 0x00];
+    input.extend(&big);
+    assert_eq!(rle(&input, 4160), Some(big));
+    // 0x20: low + 96 literal bytes.
+    let mut input = vec![0x21];
+    input.extend(0..97u8);
+    assert_eq!(rle(&input, 97), Some((0..97u8).collect()));
+    // 0x40: next + 18 + low * 256 copies of the byte after the count: low 1 and next 0 give 274.
+    assert_eq!(rle(&[0x41, 0x00, b'x'], 274), Some(vec![b'x'; 274]));
+    // 0x50, 0x60, 0x70: 17 '@', spaces or zeros.
+    assert_eq!(rle(&[0x50, 0x00], 17), Some(vec![b'@'; 17]));
+    assert_eq!(rle(&[0x60, 0x00], 17), Some(vec![b' '; 17]));
+    assert_eq!(rle(&[0x70, 0x00], 17), Some(vec![0u8; 17]));
+    // 0x91: low + 17 literal bytes (18 here); 0xB0: low + 49 (49 here).
+    let mut input = vec![0x91];
+    input.extend(0..18u8);
+    assert_eq!(rle(&input, 18), Some((0..18u8).collect()));
+    let mut input = vec![0xB0];
+    input.extend(0..49u8);
+    assert_eq!(rle(&input, 49), Some((0..49u8).collect()));
+    // 0xC1: the byte after it, low + 3 times (4 here); 0xD0, 0xE0, 0xF0: '@', spaces or zeros, low + 2 times.
+    assert_eq!(rle(&[0xC1, b'z'], 4), Some(vec![b'z'; 4]));
+    assert_eq!(rle(&[0xD0], 2), Some(vec![b'@'; 2]));
+    assert_eq!(rle(&[0xE0], 2), Some(vec![b' '; 2]));
+    assert_eq!(rle(&[0xF0], 2), Some(vec![0u8; 2]));
+    // Damage: command 3 is not one, a run past the row, a short row, a count or byte cut off.
+    assert_eq!(rle(&[0x30], 1), None);
+    assert_eq!(rle(&[0x81, b'a', b'b'], 1), None);
+    assert_eq!(rle(&[0x81, b'a', b'b'], 3), None);
+    assert_eq!(rle(&[0x81, b'a'], 2), None);
+    assert_eq!(rle(&[0x40], 1), None);
+    assert_eq!(rle(&[0x41, 0x00], 274), None);
+    assert_eq!(rle(&[0xC1, b'z'], 3), None);
+}
+
+#[test]
+fn rdc_commands() {
+    // A control word with its top bit set: a literal byte.
+    assert_eq!(rdc(&[0x80, 0x00, b'a'], 1), Some(b"a".to_vec()));
+    // Bit 0, command 0 with low 5: the byte after the command, 5 + 3 times.
+    assert_eq!(rdc(&[0x00, 0x00, 0x05, b'q'], 8), Some(vec![b'q'; 8]));
+    // Command 1 with low 2 and high 0: low + high * 16 + 19 copies (21), of the byte after the high byte.
+    assert_eq!(rdc(&[0x00, 0x00, 0x12, 0x00, b'k'], 21), Some(vec![b'k'; 21]));
+    // The same with high 1: 2 + 16 + 19 = 37.
+    assert_eq!(rdc(&[0x00, 0x00, 0x12, 0x01, b'k'], 37), Some(vec![b'k'; 37]));
+    // Command 2: three literals, then a copy 3 bytes back (low 0, high 0) of 0 + 16 bytes, which overlaps itself.
+    assert_eq!(rdc(&[0xE0, 0x00, b'a', b'b', b'c', 0x20, 0x00, 0x00], 19), Some(b"abc".repeat(7)[..19].to_vec()));
+    // Commands 3 to 15: the command is the length: 5 bytes copied 3 back.
+    assert_eq!(rdc(&[0xE0, 0x00, b'a', b'b', b'c', 0x50, 0x00], 8), Some(b"abcabcab".to_vec()));
+    // A new control word after 16 bits.
+    let mut input = vec![0xFF, 0xFF];
+    input.extend(0..16u8);
+    input.extend([0x80, 0x00, 99]);
+    let mut want: Vec<u8> = (0..16).collect();
+    want.push(99);
+    assert_eq!(rdc(&input, 17), Some(want));
+    // Damage: a copy before the start, a run past the row, a control word or byte cut off.
+    assert_eq!(rdc(&[0x00, 0x00, 0x20, 0x00, 0x00], 3), None);
+    assert_eq!(rdc(&[0x80, 0x00], 1), None);
+    assert_eq!(rdc(&[0xE0, 0x00, b'a', b'b', b'c', 0x50, 0x00], 5), None);
+    assert_eq!(rdc(&[0x80, 0x00, b'a'], 2), None);
+}
+
+#[test]
+fn damaged_packed_rows_never_panic() {
+    // A fixed pseudo-random stream of bytes: every input unpacks or gives None, and the loops end.
+    let mut seed = 0x2545_F491_4F6C_DD1Du64;
+    for round in 0..3000usize {
+        let input: Vec<u8> = (0..round % 80)
+            .map(|_| {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                seed as u8
+            })
+            .collect();
+        for n in [0usize, 1, 7, 34, 300] {
+            if let Some(v) = rle(&input, n) {
+                assert_eq!(v.len(), n);
+            }
+            if let Some(v) = rdc(&input, n) {
+                assert_eq!(v.len(), n);
+            }
+        }
+    }
 }

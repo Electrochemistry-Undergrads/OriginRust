@@ -15,7 +15,9 @@ where the table below says otherwise.
   The header length, page size and page count follow at 196, 200 and 204 (after the shift).
 - **Pages**: after the header, each the page size. The page type sits at 32 (64-bit) or 16: 0 meta, 256 data, 512 and
   640 mix; then the data row count (+2) and the subheader count (+4), then a pointer table (offset, length, compression
-  and type; 24 or 12 bytes each).
+  and type; 24 or 12 bytes each). A pointer with compression 4, or compression 0 and type 1 whose subheader starts with none of
+  the signatures below, is a row of a compressed data set (compression 1 is a truncated subheader, skipped); it is unpacked
+  to the row length by RLE (text "SASYZCRL") or RDC ("SASYZCR2"), and a row that does not unpack to exactly that length is an error.
 - **Subheaders**, told apart by their first 4 bytes: F7F7F7F7 row size (row length at 5, total rows at 6 and rows on a
   mix page at 15 words); F6F6F6F6 column size (column count at 1 word); FDFFFFFF column text; FFFFFFFF column names
   (from 16 or 12: subheader index, offset after the signature and length, 8 bytes each); FCFFFFFF column attributes
@@ -38,16 +40,18 @@ where the table below says otherwise.
 | Missing values | empty in plain numbers; in DATE, TIME and DATETIME columns the missing value turned into the 32-bit integer minimum (-2147483648 s: -24855.13 days, 1891-12-13) | empty cells |
 | Format names | only exact upper-case names ("DATE " or "time" leave plain numbers) | upper-cased and trimmed |
 | Big-endian files, fewer format/label entries than columns | the import fails (an empty book) | read |
-| Compressed (RLE, RDC) | the compression mark ignored: compressed rows are not read (named, empty columns), rows on plain data pages are | refused with that reason |
+| Compressed (RLE, RDC) | the compression mark ignored: compressed rows are not read (named, empty columns), rows on plain data pages are | read: RLE and RDC rows unpacked (T669); a damaged row is an error naming it |
 | Mix page rows | always the mix page's capacity, so a short last page repeats rows | never past the total row count |
 
 ## 3. Not done
 
-- Compressed data sets, deleted-row bitmaps, encodings other than Latin-1 (text is read byte for byte).
+- Deleted-row bitmaps, encodings other than Latin-1 (text is read byte for byte). Compressed data sets are read (T669) but
+  not checked against a real SAS file (the decoders are tested with hand-made rows and damaged input only).
 - Origin's import options (partial import).
 
 ## Tests
 
 - `crates/io/src/sas/tests.rs`: a 64-bit data set with a meta page and a data page, a 32-bit one on a mix page (numbers
-  of 8 and 4 bytes, text, DATE and TIME formats, a label), refusals including a compressed set.
+  of 8 and 4 bytes, text, DATE and TIME formats, a label), refusals of a non-SAS file; RLE and RDC files whose rows are packed (round trip, through the unpackers'
+  commands and damaged input).
 - `crates/cli/tests/it/import_sas.rs`: `argos import` of a data set.

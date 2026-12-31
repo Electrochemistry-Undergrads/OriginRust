@@ -19,6 +19,7 @@
 mod ast;
 mod bessel;
 mod convert;
+mod curve;
 mod date_fn;
 mod decimal;
 mod density;
@@ -42,6 +43,7 @@ mod stats_fn;
 mod text;
 
 pub use ast::{CellReads, ColumnLabel, ColumnRef, Expr, WorksheetRef};
+pub use curve::{Curve, Read};
 pub use decimal::round_decimals;
 pub use error::ExprError;
 pub use eval::{Compiled, CompiledValues, Host, SimpleHost};

@@ -269,12 +269,16 @@ fn solve_known(columns: &[Vec<f64>], b: &[f64], known: &[Option<f64>]) -> Vec<f6
     known.iter().map(|k| k.or_else(|| found.next()).unwrap_or(0.0)).collect()
 }
 
+/// The values of a function at fixed points for given parameters ([`FitFunction::sampled`]).
+type Model<'a> = &'a dyn Fn(&[f64]) -> Vec<f64>;
+
 /// Fills in the parameters of `p` that are NaN by linear least squares, within their bounds, and gives the sum of
-/// squares of the whole. `None` where the function is not defined at every point.
-fn complete(func: &FitFunction, p: &mut [f64], x: &[f64], y: &[f64], sw: &[f64]) -> Option<f64> {
+/// squares of the whole; `model` gives the values at the points for given parameters. `None` where the function is not
+/// defined at every point.
+fn complete(func: &FitFunction, model: Model, p: &mut [f64], y: &[f64], sw: &[f64]) -> Option<f64> {
     // Already times the square roots of the weights.
     let values = |p: &[f64]| -> Option<Vec<f64>> {
-        func.values(p, x, &[]).iter().zip(sw).map(|(f, w)| Some(w * f).filter(|v| v.is_finite())).collect()
+        model(p).iter().zip(sw).map(|(f, w)| Some(w * f).filter(|v| v.is_finite())).collect()
     };
     let y: Vec<f64> = y.iter().zip(sw).map(|(y, w)| y * w).collect();
     let mut open: Vec<usize> = (0..p.len()).filter(|&j| p[j].is_nan()).collect();
@@ -323,11 +327,12 @@ fn complete(func: &FitFunction, p: &mut [f64], x: &[f64], y: &[f64], sw: &[f64])
 /// The best trials that differ from each other, by their sums of squares. NaN in a trial stands for a linear parameter.
 fn kept(func: &FitFunction, d: &Data, trials: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
     let (x, y, sw) = d.at_most(FEW);
+    let model = func.sampled(&x);
     // The shapes: the parameters that a trial sets.
     let mut all: Vec<(f64, Vec<f64>, Vec<f64>)> = Vec::new();
     for shape in trials {
         let mut p = shape.clone();
-        if let Some(cost) = complete(func, &mut p, &x, &y, &sw) {
+        if let Some(cost) = complete(func, &model, &mut p, &y, &sw) {
             all.push((cost, shape, p));
         }
     }
@@ -355,10 +360,11 @@ fn kept(func: &FitFunction, d: &Data, trials: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
 /// exponentials lie in a long flat valley, along which the fit itself, changing all parameters at once, only crawls.
 fn refined(func: &FitFunction, d: &Data, start: Vec<f64>, which: &[usize]) -> Vec<f64> {
     let (x, y, sw) = d.points();
+    let model = func.sampled(&x);
     let cost_of = |p: &[f64]| {
         let keep = |j: usize| which.contains(&j) || d.known[j].is_some();
         let mut q: Vec<f64> = p.iter().enumerate().map(|(j, v)| if keep(j) { *v } else { NAN }).collect();
-        complete(func, &mut q, &x, &y, &sw).map(|c| (c, q))
+        complete(func, &model, &mut q, &y, &sw).map(|c| (c, q))
     };
     let Some(mut now) = cost_of(&start) else { return start };
     let mut factor = 1.4f64;
@@ -652,10 +658,11 @@ fn plan(name: &str) -> Option<Plan> {
             // The same curves as SRichards2, with the centre moved.
             let Some(f) = crate::library::get("SRichards2") else { return Vec::new() };
             let (x, y, sw) = d.points();
+            let model = f.sampled(&x);
             combinations(&[Linear, At(INSIDE), Number(&[0.4, 1.3, 2.0, 3.0]), Rate(STEEP)], d, &[])
                 .into_iter()
                 .filter_map(|mut p| {
-                    complete(&f, &mut p, &x, &y, &sw)?;
+                    complete(&f, &model, &mut p, &y, &sw)?;
                     let (a, xc, m, k) = (p[0], p[1], p[2], p[3]);
                     Some(vec![a, xc + ((m - 1.0).abs().ln() + (1.0 - m) * a.ln()) / k, m, k])
                 })
@@ -1493,7 +1500,7 @@ impl Frame {
             }
         }
         p.iter_mut().zip(&d.known).for_each(|(p, k)| *p = k.unwrap_or(*p));
-        complete(func, &mut p, &d.x, &d.y, &d.sw)?;
+        complete(func, &func.sampled(&d.x), &mut p, &d.y, &d.sw)?;
         Some(p)
     }
 }

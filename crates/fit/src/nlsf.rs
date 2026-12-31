@@ -13,10 +13,10 @@
 //!   degrees of freedom and gets a standard error); a warning names it.
 //! - Points with a missing x, y or weight are dropped.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
-use argos_expr::{Expr, Host};
+use argos_expr::{Curve, Expr, Host, Read};
 use nalgebra::{DMatrix, DVector};
 
 use crate::choose::Starts;
@@ -322,6 +322,30 @@ impl FitFunction {
         }
         xs.iter().zip(x2s).map(|(&x, &y)| self.eval2(params, x, y)).collect()
     }
+
+    /// The formula prepared for many sets of parameters at the same points, if the model is one that can be.
+    pub(crate) fn curve(&self, xs: &[f64]) -> Option<RefCell<Curve>> {
+        let Model::Formula(e) = &self.model else { return None };
+        if self.x2_name.is_some() {
+            return None;
+        }
+        // The names mean what they do in `PointHost`.
+        let read = |name: &str| {
+            if name == self.x_name {
+                return Some(Read::X);
+            }
+            let name = name.strip_suffix("__").unwrap_or(name);
+            self.params.iter().position(|p| p.name == name).map(Read::Param)
+        };
+        e.curve(xs, &read).map(RefCell::new)
+    }
+
+    /// [`values`](Self::values) of a one-variable function for many sets of parameters at the same points: much quicker
+    /// than one by one, with the same results.
+    pub(crate) fn sampled<'s>(&'s self, xs: &'s [f64]) -> impl Fn(&[f64]) -> Vec<f64> + 's {
+        let curve = self.curve(xs);
+        move |p| curve.as_ref().map_or_else(|| self.values(p, xs, &[]), |c| c.borrow_mut().values(p))
+    }
 }
 
 /// Removes a leading `name =` from a formula typed as an equation.
@@ -491,6 +515,8 @@ pub struct Fitter<'a> {
     pub(crate) xs: Vec<f64>,
     /// The second independent variable of a surface fit; empty for a one-variable fit.
     x2s: Vec<f64>,
+    /// The formula prepared for these points.
+    curve: Option<RefCell<Curve>>,
     pub(crate) ys: Vec<f64>,
     pub(crate) ws: Vec<f64>,
     pub(crate) sw: Vec<f64>,
@@ -673,6 +699,7 @@ impl<'a> Fitter<'a> {
         }
 
         Ok(Fitter {
+            curve: func.curve(&xs),
             func,
             opts: opts.clone(),
             n_all,
@@ -707,6 +734,7 @@ impl<'a> Fitter<'a> {
         let free: Vec<usize> = (0..p.len()).filter(|&j| !func.params[j].fixed).collect();
         let converged = free.is_empty();
         let mut fit = Fitter {
+            curve: func.curve(xs),
             func,
             opts: FitOptions { weighting: Weighting::None, ..opts.clone() },
             n_all: xs.len(),
@@ -729,8 +757,20 @@ impl<'a> Fitter<'a> {
         fit.cost.is_finite().then_some(fit)
     }
 
+    /// The values of the model at the points of the fit.
+    fn values(&self, p: &[f64]) -> Vec<f64> {
+        match &self.curve {
+            Some(c) => c.borrow_mut().values(p),
+            None => self.func.values(p, &self.xs, &self.x2s),
+        }
+    }
+
+    fn jacobian(&self) -> (DMatrix<f64>, DVector<f64>) {
+        jacobian(&|p| self.values(p), &self.p, &self.free, &self.ys, &self.sw)
+    }
+
     fn cost_of(&self, p: &[f64]) -> f64 {
-        let f = self.func.values(p, &self.xs, &self.x2s);
+        let f = self.values(p);
         (0..f.len()).map(|i| self.sw[i] * (self.ys[i] - f[i])).fold(0.0, |c, r| c + r * r)
     }
 
@@ -746,11 +786,20 @@ impl<'a> Fitter<'a> {
         }
     }
 
-    /// Whether some free parameters replace each other completely at the current values.
-    /// The part of a parameter's effect that the others leave over is then below `least`.
-    pub(crate) fn is_dependent(&self, least: f64) -> bool {
-        let (jac, _) = jacobian(self.func, &self.p, &self.free, &self.xs, &self.x2s, &self.ys, &self.sw);
-        !self.free.is_empty() && dependent_below(&(jac.transpose() * &jac), &jac, least)
+    /// Whether some free parameters replace each other completely at the current values, for each of the limits `least`:
+    /// the part of a parameter's effect that the others leave over is then below it.
+    pub(crate) fn is_dependent<const N: usize>(&self, least: [f64; N]) -> [bool; N] {
+        if self.free.is_empty() {
+            return [false; N];
+        }
+        let (jac, _) = self.jacobian();
+        let a = jac.transpose() * &jac;
+        least.map(|least| dependent_below(&a, &jac, least))
+    }
+
+    /// Iterations made so far, and whether the fit has converged.
+    pub(crate) fn progress(&self) -> (usize, bool) {
+        (self.iterations, self.converged)
     }
 
     /// The current sum of squares.
@@ -774,14 +823,16 @@ impl<'a> Fitter<'a> {
         let func = self.func;
         let nfree = self.free.len();
         self.iterations += 1;
-        let (jac, res) = jacobian(func, &self.p, &self.free, &self.xs, &self.x2s, &self.ys, &self.sw);
-        let g = jac.transpose() * &res;
-        let a = jac.transpose() * &jac;
-        let dependent = nearly_dependent(&a, &jac);
+        let (jac, res) = self.jacobian();
+        let turned = jac.transpose();
+        let g = &turned * &res;
+        let a = turned * &jac;
+        // Only where the step comes from `J` itself; the same for every damping.
+        let unit = nearly_dependent(&a, &jac).then(|| unit_columns(&jac));
         let mut accepted = false;
         while self.lambda < 1e14 {
-            let solved = if dependent {
-                damped_step(&jac, &res, self.lambda)
+            let solved = if let Some(unit) = &unit {
+                damped_step(unit, &res, self.lambda)
             } else {
                 let mut am = a.clone();
                 for k in 0..nfree {
@@ -975,7 +1026,7 @@ impl<'a> Fitter<'a> {
     /// The report at the current parameters. A fit that was not stepped to convergence is
     /// reported as stopped at the maximum number of iterations.
     pub fn finish(self) -> FitReport {
-        let (jac, res) = jacobian(self.func, &self.p, &self.free, &self.xs, &self.x2s, &self.ys, &self.sw);
+        let (jac, res) = self.jacobian();
         let inverse = inverse_normal(&jac);
         let (_, tss) = mean_and_spread(&self.ys, &self.ws);
         let noise = rounding_ss(&self.ws, |i| self.ys[i], tss);
@@ -1312,10 +1363,10 @@ fn unit_columns(jac: &DMatrix<f64>) -> (DMatrix<f64>, Vec<f64>) {
     (u, size)
 }
 
-/// The step `(J'J + lambda diag(J'J)) d = J'r` from a QR decomposition of `J` with `sqrt(lambda)` rows below it.
-fn damped_step(jac: &DMatrix<f64>, res: &DVector<f64>, lambda: f64) -> Option<DVector<f64>> {
-    let (n, k) = jac.shape();
-    let (u, size) = unit_columns(jac);
+/// The step `(J'J + lambda diag(J'J)) d = J'r` from a QR decomposition of `J`, given by its
+/// [`unit_columns`], with `sqrt(lambda)` rows below it.
+fn damped_step((u, size): &(DMatrix<f64>, Vec<f64>), res: &DVector<f64>, lambda: f64) -> Option<DVector<f64>> {
+    let (n, k) = u.shape();
     let m = DMatrix::from_fn(n + k, k, |i, j| {
         if i < n {
             u[(i, j)]
@@ -1329,7 +1380,7 @@ fn damped_step(jac: &DMatrix<f64>, res: &DVector<f64>, lambda: f64) -> Option<DV
     let qr = m.qr();
     qr.q_tr_mul(&mut b);
     let mut d = qr.r().solve_upper_triangular(&b.rows(0, k).into_owned())?;
-    d.iter_mut().zip(&size).for_each(|(d, s)| *d /= s);
+    d.iter_mut().zip(size).for_each(|(d, s)| *d /= s);
     Some(d)
 }
 
@@ -1415,18 +1466,16 @@ fn check_len(have: usize, want: usize) -> Result<(), FitError> {
 /// respect to the free parameters (central differences). The Jacobian is of `f`, so that
 /// `J' r` is the descent direction of the sum of squares.
 fn jacobian(
-    func: &FitFunction,
+    values: &dyn Fn(&[f64]) -> Vec<f64>,
     p: &[f64],
     free: &[usize],
-    xs: &[f64],
-    x2s: &[f64],
     ys: &[f64],
     sw: &[f64],
 ) -> (DMatrix<f64>, DVector<f64>) {
-    let n = xs.len();
+    let n = ys.len();
     let mut jac = DMatrix::<f64>::zeros(n, free.len());
     let mut res = DVector::<f64>::zeros(n);
-    let f0: Vec<f64> = func.values(p, xs, x2s);
+    let f0 = values(p);
     for i in 0..n {
         res[i] = sw[i] * (ys[i] - f0[i]);
     }
@@ -1436,7 +1485,7 @@ fn jacobian(
         let mut q = p.to_vec();
         let mut at = |v: f64| -> Vec<f64> {
             q[j] = v;
-            func.values(&q, xs, x2s)
+            values(&q)
         };
         let mut d = crate::derivative::central(p[j], 6e-6 * p[j].abs().max(1e-3), &f0, &mut at);
         // Where the model is smooth, remove the rounding noise of the short step: a bounded fit

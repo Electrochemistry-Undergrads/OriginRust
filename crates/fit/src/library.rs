@@ -961,6 +961,27 @@ mod tests {
         }
     }
 
+    /// The values kept while a fit changes one parameter after the other are those of the formula computed anew.
+    #[test]
+    fn sampled_values_have_the_bits_of_single_ones() {
+        let xs: Vec<f64> = (-6..9).map(|i| 0.5 * f64::from(i)).collect();
+        for info in list() {
+            let f = get(&info.name).unwrap();
+            assert!(!matches!(f.model, Model::Formula(_)) || f.curve(&xs).is_some(), "{} is not prepared", f.name);
+            let sampled = f.sampled(&xs);
+            let mut p: Vec<f64> = (0..f.params.len()).map(|j| 0.4 + 0.3 * j as f64).collect();
+            for k in 0..6 * p.len() {
+                let j = k % p.len();
+                p[j] = [1.7, -0.6, 0.0, 1.0, 1e-9, 25.0][(j + k / p.len()) % 6];
+                for (x, got) in xs.iter().zip(sampled(&p)) {
+                    let want = f.eval(&p, *x);
+                    let same = got.to_bits() == want.to_bits() || got.is_nan() && want.is_nan();
+                    assert!(same, "{} at {x} with {p:?}: {got}, not {want}", f.name);
+                }
+            }
+        }
+    }
+
     #[test]
     fn lookup_ignores_case_and_gives_derived_values() {
         let f = get("gauss").unwrap();

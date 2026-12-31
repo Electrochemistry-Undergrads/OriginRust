@@ -66,19 +66,27 @@ type Points<'a> = (&'a [f64], &'a [f64], &'a [f64]);
 /// A fit of at most `limit` iterations. It is given up when it is still above `hopeless` after [`PATIENCE`] of them.
 fn run(func: &FitFunction, at: Points, opts: &FitOptions, start: Vec<f64>, limit: usize, hopeless: f64) -> Option<Run> {
     let mut fit = Fitter::from_start(func, at, opts, start.clone())?;
-    let mut last = None;
-    for k in 1..=limit {
+    go_on(&mut fit, limit, hopeless);
+    Some(ended(&fit, start))
+}
+
+/// Makes the iterations of [`run`] that are left up to `limit`.
+fn go_on(fit: &mut Fitter, limit: usize, hopeless: f64) {
+    for k in fit.progress().0 + 1..=limit {
         let s = fit.step();
-        let done = s.converged || k == PATIENCE && s.chi2 > hopeless;
-        last = Some(s);
-        if done {
+        if s.converged || k == PATIENCE && s.chi2 > hopeless {
             break;
         }
     }
-    let (cost, steps, converged) = last.map_or_else(|| (fit.cost(), 0, false), |s| (s.chi2, s.iteration, s.converged));
+}
+
+/// The result of a fit that was begun at `start`.
+fn ended(fit: &Fitter, start: Vec<f64>) -> Run {
     let end = fit.params().to_vec();
-    let unsure = fit.is_dependent(LOOSE) || on_bound(func, &end).contains(&true);
-    Some(Run { start, end, cost, steps, converged, dependent: fit.is_dependent(SMALL_PIVOT), unsure })
+    let [dependent, loose] = fit.is_dependent([SMALL_PIVOT, LOOSE]);
+    let unsure = loose || on_bound(fit.func, &end).contains(&true);
+    let (steps, converged) = fit.progress();
+    Run { start, end, cost: fit.cost(), steps, converged, dependent, unsure }
 }
 
 /// The starting values for all points, after thinned ones were compared (`compared`) and `best` came out. They are the
@@ -153,9 +161,9 @@ fn only_noise(func: &FitFunction, (x, y, sw): Points, p: &[f64]) -> bool {
     steps > 1.5 * squares && turns as f64 > 0.4 * (r.len() - 1) as f64
 }
 
-/// The same minimum, to the digits at which a fit stops.
-fn agree(a: &Run, b: &Run) -> bool {
-    (a.cost - b.cost).abs() <= 1e-6 * a.cost.min(b.cost)
+/// Whether two sums of squares are the same minimum, to the digits at which a fit stops.
+fn agree(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-6 * a.min(b)
 }
 
 /// The run with the smaller sum of squares; of two that are equal to rounding the one with fewer steps, else `a`.
@@ -174,13 +182,24 @@ fn with_others(
     limit: usize,
 ) -> Option<Run> {
     let quick = FitOptions { algorithm: Algorithm::LevenbergMarquardt, ..opts.clone() };
-    let short = others.into_iter().filter_map(|p| run(func, at, &quick, p, SHORT, f64::INFINITY));
-    let mut short: Vec<Run> = short.collect();
-    short.sort_by(|a, b| a.cost.total_cmp(&b.cost));
-    short.dedup_by(|b, a| agree(a, b));
-    for s in short.into_iter().take(LONG) {
-        let Some(r) = run(func, at, opts, s.start, limit, f64::INFINITY) else { continue };
-        let done = best.as_ref().is_some_and(|b| agree(b, &r));
+    let short = others.into_iter().filter_map(|p| {
+        let mut fit = Fitter::from_start(func, at, &quick, p.clone())?;
+        go_on(&mut fit, SHORT, f64::INFINITY);
+        Some((fit, p))
+    });
+    let mut short: Vec<(Fitter, Vec<f64>)> = short.collect();
+    short.sort_by(|a, b| a.0.cost().total_cmp(&b.0.cost()));
+    short.dedup_by(|b, a| agree(a.0.cost(), b.0.cost()));
+    for (mut fit, start) in short.into_iter().take(LONG) {
+        let r = if opts.algorithm == quick.algorithm && limit >= SHORT {
+            // The long fit begins with the same iterations: they need not be made again.
+            go_on(&mut fit, limit, f64::INFINITY);
+            ended(&fit, start)
+        } else {
+            let Some(r) = run(func, at, opts, start, limit, f64::INFINITY) else { continue };
+            r
+        };
+        let done = best.as_ref().is_some_and(|b| agree(b.cost, r.cost));
         best = Some(match best {
             Some(b) => better(b, r),
             None => r,
@@ -204,7 +223,7 @@ pub(crate) fn best_of(
     let limit = search_limit(opts.max_iterations);
     let count = main.len();
     let runs: Vec<Run> = main.into_iter().filter_map(|p| run(func, at, opts, p, limit, f64::INFINITY)).collect();
-    let same = runs.len() == count && runs.iter().all(|r| !r.dependent && agree(&runs[0], r));
+    let same = runs.len() == count && runs.iter().all(|r| !r.dependent && agree(runs[0].cost, r.cost));
     let best = runs.into_iter().reduce(better);
     let best = if same { best } else { with_others(func, at, opts, best, more(), limit) };
     best.map(|b| past_bound(func, at, opts, b, limit))
@@ -277,7 +296,7 @@ impl Starts {
         let good = first.as_ref().is_some_and(|r| r.converged && !r.dependent && only_noise(func, all, &r.end));
         let hopeless = first.as_ref().filter(|r| good && !r.unsure).map_or(f64::INFINITY, |r| HOPELESS * r.cost);
         let from_usual = full(usual.clone(), hopeless);
-        let same = matches!((&first, &from_usual), (Some(a), Some(b)) if !a.dependent && agree(a, b));
+        let same = matches!((&first, &from_usual), (Some(a), Some(b)) if !a.dependent && agree(a.cost, b.cost));
         let mut best = match (from_usual, first) {
             (Some(a), Some(b)) => Some(better(a, b)),
             (a, b) => a.or(b),

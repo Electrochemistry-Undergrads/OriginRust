@@ -10,7 +10,8 @@
 //! ([`Project::can_link_run`]): repeated, it would run on its own result.
 //! After an edit a link runs behind every link that writes a column it reads ([`run_order`]).
 
-use std::collections::{HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use argos_calc::{DiffOptions, FirSpec, IirSpec, NormalizeMethod, PeakOptions, ReduceOptions, SmoothOptions};
 use serde::{Deserialize, Serialize};
@@ -218,24 +219,23 @@ fn same_numbered_label(old: &str, new: &str) -> bool {
 /// ascending. A link comes behind all links that write what it reads and otherwise in the stored order; a circle
 /// starts at a link that the edit or a link outside the circle reaches.
 fn run_order(first: &[usize], readers: &[Vec<usize>]) -> Vec<(usize, bool)> {
-    // Depth first, the last link first: read backwards, the finished links are in order.
+    // Depth first: read backwards, the finished links are in an order that only the circles go against.
     let mut seen = vec![false; readers.len()];
     let mut order = Vec::new();
-    for &root in first.iter().rev() {
+    for &root in first {
         if std::mem::replace(&mut seen[root], true) {
             continue;
         }
-        let mut open = vec![(root, readers[root].len())];
-        while let Some((i, left)) = open.last_mut() {
-            if *left == 0 {
+        let mut open = vec![(root, 0)];
+        while let Some((i, at)) = open.last_mut() {
+            let Some(&next) = readers[*i].get(*at) else {
                 order.push(*i);
                 open.pop();
                 continue;
-            }
-            *left -= 1;
-            let next = readers[*i][*left];
+            };
+            *at += 1;
             if !std::mem::replace(&mut seen[next], true) {
-                open.push((next, readers[next].len()));
+                open.push((next, 0));
             }
         }
     }
@@ -259,7 +259,45 @@ fn run_order(first: &[usize], readers: &[Vec<usize>]) -> Vec<(usize, bool)> {
         let round = members.len() > 1 || writers[i].contains(&i);
         members.into_iter().for_each(|m| circle[m] = round);
     }
-    order.into_iter().map(|i| (i, circle[i])).collect()
+    // Without the steps that go against that order there is no circle left: always the lowest link that waits for none.
+    let mut place = vec![0; readers.len()];
+    order.iter().enumerate().for_each(|(at, &i)| place[i] = at);
+    let mut waits = vec![0_usize; readers.len()];
+    for &i in &order {
+        waits[i] = writers[i].iter().filter(|&&w| place[w] < place[i]).count();
+    }
+    let mut ready: BinaryHeap<Reverse<usize>> = order.iter().filter(|&&i| waits[i] == 0).map(|&i| Reverse(i)).collect();
+    let mut sorted = Vec::with_capacity(order.len());
+    while let Some(Reverse(i)) = ready.pop() {
+        sorted.push((i, circle[i]));
+        for &r in readers[i].iter().filter(|&&r| place[r] > place[i]) {
+            waits[r] -= 1;
+            if waits[r] == 0 {
+                ready.push(Reverse(r));
+            }
+        }
+    }
+    sorted
+}
+
+/// Whether the values, masks or Ignore Hidden Rows setting of `column` in `sheet` differ from those in `before`.
+fn input_changed(before: &Project, sheet: &crate::Worksheet, column: &crate::Column) -> bool {
+    before.locate(column.id).is_some_and(|(_, old_sheet, old)| {
+        old.data != column.data
+            || old.masked_in_data().ne(column.masked_in_data())
+            || (old_sheet.view.ignore_hidden_rows != sheet.view.ignore_hidden_rows
+                && (old_sheet.ignores_any_rows() || sheet.ignores_any_rows()))
+    })
+}
+
+/// What one round of [`Project::update_links_again`] leaves for the next one after the same edit, so that links
+/// that read one another in a circle do not go round again for values that they have already taken.
+#[derive(Default)]
+pub(crate) struct LastRound {
+    /// The columns that links in circles wrote.
+    circular: HashSet<ColumnId>,
+    /// The project after the last round that reached a circle.
+    after: Option<Project>,
 }
 
 impl Project {
@@ -745,64 +783,45 @@ impl Project {
     /// Used by [`crate::Document`] inside the undo step of the edit.
     /// Returns what could not run.
     pub fn update_analysis_links(&mut self, before: &Project) -> Vec<String> {
-        self.update_links_again(before, &mut HashSet::new())
+        self.update_links_again(before, &mut LastRound::default())
     }
 
-    /// [`Project::update_analysis_links`] as one of several rounds after the same edit. `circular` are the columns
-    /// that links in circles wrote in the round before; they do not start these links again.
-    pub(crate) fn update_links_again(&mut self, before: &Project, circular: &mut HashSet<ColumnId>) -> Vec<String> {
+    /// [`Project::update_analysis_links`] as one of several rounds after the same edit. What the links of the round
+    /// before wrote does not start a link in a circle again, unless something changed it since.
+    pub(crate) fn update_links_again(&mut self, before: &Project, last: &mut LastRound) -> Vec<String> {
         if self.analysis_links.is_empty() {
             return Vec::new();
         }
         let mut changed: HashSet<ColumnId> = HashSet::new();
         for b in self.workbooks() {
             for s in &b.sheets {
-                for c in &s.columns {
-                    if before.locate(c.id).is_some_and(|(_, old_sheet, old)| {
-                        old.data != c.data
-                            || old.masked_in_data().ne(c.masked_in_data())
-                            || (old_sheet.view.ignore_hidden_rows != s.view.ignore_hidden_rows
-                                && (old_sheet.ignores_any_rows() || s.ignores_any_rows()))
-                    }) {
-                        changed.insert(c.id);
-                    }
-                }
+                changed.extend(s.columns.iter().filter(|c| input_changed(before, s, c)).map(|c| c.id));
             }
         }
-        let mut earlier = std::mem::take(circular);
+        let mut earlier = std::mem::take(&mut last.circular);
         if changed.is_empty() {
             return Vec::new();
         }
-        let sources: Vec<Vec<ColumnId>> = (0..self.analysis_links.len()).map(|i| self.link_sources(i)).collect();
-        let mut readers_of: HashMap<ColumnId, Vec<usize>> = HashMap::new();
-        for (i, columns) in sources.iter().enumerate() {
-            columns.iter().for_each(|c| readers_of.entry(*c).or_default().push(i));
-        }
-        let readers: Vec<Vec<usize>> = self
-            .analysis_links
-            .iter()
-            .map(|l| {
-                let mut all: Vec<usize> =
-                    l.outputs.iter().filter_map(|c| readers_of.get(c)).flatten().copied().collect();
-                all.sort_unstable();
-                all.dedup();
-                all
-            })
-            .collect();
-        let first: Vec<usize> =
-            (0..sources.len()).filter(|&i| sources[i].iter().any(|c| changed.contains(c))).collect();
+        // Whether a column still has the value that the circles found in the round before.
+        let same = |p: &Project, c: ColumnId, last: &LastRound| {
+            let after = last.after.as_ref().filter(|a| a.column(c).is_some());
+            after.is_some_and(|a| p.locate(c).is_some_and(|(_, s, c)| !input_changed(a, s, c)))
+        };
+        earlier.extend(changed.iter().copied().filter(|c| same(self, *c, last)));
         let edited: HashSet<ColumnId> = changed.difference(&earlier).copied().collect();
         // The results of the Manual links marked here.
         let mut waiting: HashSet<ColumnId> = HashSet::new();
-        // Whether a run made other columns or X columns, so that a link can read another X column than before.
-        let mut moved = false;
+        let mut done = vec![false; self.analysis_links.len()];
         let mut problems = Vec::new();
-        for (i, circle) in run_order(&first, &readers) {
-            let now = moved.then(|| self.link_sources(i));
-            let reads = now.as_ref().unwrap_or(&sources[i]);
-            let new = reads.iter().any(|c| changed.contains(c) && !(circle && earlier.contains(c)));
+        let (mut sources, mut order) = self.links_to_run(&changed, &waiting, &done);
+        let mut circles = order.iter().any(|(_, circle)| *circle);
+        let mut at = 0;
+        while let Some(&(i, circle)) = order.get(at) {
+            at += 1;
+            done[i] = true;
+            let new = sources[i].iter().any(|c| changed.contains(c) && !(circle && earlier.contains(c)));
             if self.analysis_links[i].mode != RecalcMode::Auto {
-                if new || reads.iter().any(|c| waiting.contains(c)) {
+                if new || sources[i].iter().any(|c| waiting.contains(c)) {
                     self.mark_link(i, FormulaState::Pending);
                     waiting.extend(&self.analysis_links[i].outputs);
                 }
@@ -812,20 +831,70 @@ impl Project {
                 continue;
             }
             let shape = self.output_shape(i);
-            match self.recalculate_analysis(i) {
-                Ok(()) => {
-                    moved |= self.output_shape(i) != shape;
-                    let outputs = &self.analysis_links[i].outputs;
-                    changed.extend(outputs);
-                    if circle {
-                        outputs.iter().for_each(|c| _ = earlier.remove(c));
-                        circular.extend(outputs);
-                    }
+            if let Err(e) = self.recalculate_analysis(i) {
+                problems.push(e.to_string());
+                continue;
+            }
+            for &c in &self.analysis_links[i].outputs {
+                changed.insert(c);
+                if circle {
+                    last.circular.insert(c);
                 }
-                Err(e) => problems.push(e.to_string()),
+                if !circle && same(self, c, last) {
+                    earlier.insert(c);
+                } else {
+                    earlier.remove(&c);
+                }
+            }
+            // With other result columns or X columns, links can read other columns than before.
+            if self.output_shape(i) != shape {
+                (sources, order) = self.links_to_run(&changed, &waiting, &done);
+                circles |= order.iter().any(|(_, circle)| *circle);
+                at = 0;
             }
         }
+        if circles {
+            last.after = Some(self.clone());
+        }
         problems
+    }
+
+    /// What each link reads, and the [`run_order`] of the links that are not `done` and that a `changed` column or
+    /// the result of a `waiting` link reaches.
+    fn links_to_run(
+        &self,
+        changed: &HashSet<ColumnId>,
+        waiting: &HashSet<ColumnId>,
+        done: &[bool],
+    ) -> (Vec<Vec<ColumnId>>, Vec<(usize, bool)>) {
+        let sources: Vec<Vec<ColumnId>> = (0..self.analysis_links.len()).map(|i| self.link_sources(i)).collect();
+        let mut readers_of: HashMap<ColumnId, Vec<usize>> = HashMap::new();
+        for (i, columns) in sources.iter().enumerate() {
+            columns.iter().for_each(|c| readers_of.entry(*c).or_default().push(i));
+        }
+        let results = self.analysis_links.iter().map(|l| &l.outputs);
+        let mut readers: Vec<Vec<usize>> = results
+            .map(|outputs| {
+                let mut all: Vec<usize> = outputs.iter().filter_map(|c| readers_of.get(c)).flatten().copied().collect();
+                all.sort_unstable();
+                all.dedup();
+                all
+            })
+            .collect();
+        let reached = |i: &usize| sources[*i].iter().any(|c| changed.contains(c) || waiting.contains(c));
+        let mut first: Vec<usize> = (0..sources.len()).filter(reached).collect();
+        let mut order = run_order(&first, &readers);
+        if done.contains(&true) {
+            // A circle is still one when some of its links have run; the order is that of the others alone.
+            let circular: HashSet<usize> = order.iter().filter(|(_, circle)| *circle).map(|(i, _)| *i).collect();
+            first.retain(|&i| !done[i]);
+            for (i, r) in readers.iter_mut().enumerate() {
+                r.retain(|&r| !done[i] && !done[r]);
+            }
+            order = run_order(&first, &readers);
+            order.iter_mut().for_each(|(i, circle)| *circle = circular.contains(i));
+        }
+        (sources, order)
     }
 
     /// The result columns of a link with their designations.
@@ -1766,6 +1835,70 @@ mod tests {
     }
 
     #[test]
+    fn a_circle_fed_by_another_link_runs_once_when_a_cell_link_reads_it() {
+        // The feeding link is one, or a chain of two of which only the second runs again in the next round.
+        for chain in [false, true] {
+            let mode = RecalcMode::Auto;
+            let (mut p, c) = circle([0, 1, 2, 3]);
+            let book = p.workbooks().next().unwrap().id;
+            let mut add = || p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0; 3])).unwrap();
+            let (s, between, reader) = (add(), add(), add());
+            if chain {
+                sum_into(&mut p, between, 0.0, c[0], mode);
+                sum_into(&mut p, s, 0.0, between, mode);
+            } else {
+                sum_into(&mut p, s, 0.0, c[0], mode);
+            }
+            c[1..].iter().for_each(|c| p.column_mut(*c).unwrap().data = ColumnData::numeric(vec![0.0; 3]));
+            p.workbook_mut(book).unwrap().sheet_mut().set_cell_link(reader, 0, Some((c[3], 0)));
+            edit(&mut p, s, vec![10.0; 3]);
+            let first: Vec<f64> = c.iter().map(|c| p.numeric(*c).unwrap()[0]).collect();
+            assert_eq!(first, [10.0, 10.0, 11.0, 12.0, 112.0], "chain: {chain}");
+            assert_eq!(p.numeric(reader).unwrap()[0], 12.0);
+        }
+    }
+
+    #[test]
+    fn of_two_links_into_one_column_the_later_one_stays_last() {
+        let (mut p, c) = columns(3);
+        sum_into(&mut p, c[0], 1.0, c[1], RecalcMode::Auto);
+        sum_into(&mut p, c[0], 100.0, c[2], RecalcMode::Auto);
+        sum_into(&mut p, c[1], 10.0, c[2], RecalcMode::Auto);
+        edit(&mut p, c[0], vec![5.0, 6.0, 7.0]);
+        assert_eq!(p.numeric(c[2]).unwrap(), [16.0, 17.0, 18.0], "x + 10");
+    }
+
+    #[test]
+    fn a_link_runs_when_a_run_gives_it_another_x_column() {
+        for mode in [RecalcMode::Auto, RecalcMode::Manual] {
+            let mut p = Project::new();
+            let book = p.add_workbook("Book1");
+            let mut add = |d, v: &[f64]| p.add_column(book, 0, d, ColumnData::numeric(v.to_vec())).unwrap();
+            add(Designation::X, &[0.0, 1.0, 2.0, 3.0]);
+            let b = add(Designation::Y, &[1.0, 3.0, 2.0, 5.0]);
+            let request = Request { columns: vec![b], rows: RowRange::All, tool: trace() };
+            let out = p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap().new_columns;
+            let n = p.column(out[0]).unwrap().len();
+            let squares = ColumnData::numeric((0..n).map(|i| (i * i) as f64).collect());
+            let e = p.add_column(book, 0, Designation::Y, squares).unwrap();
+            let tool = Tool::Differentiate(DiffOptions::default());
+            let slope = Request { columns: vec![e], rows: RowRange::All, tool };
+            p.column_mut(out[0]).unwrap().designation = Designation::Y;
+            let new = p.analyze_linked(&slope, &OutputTarget::NextToInput, mode).unwrap().new_columns;
+            assert!(!p.link_sources(1).contains(&out[0]), "the X column is A");
+            edit(&mut p, b, vec![4.0, 1.0, 6.0, 9.0]);
+            assert!(p.link_sources(1).contains(&out[0]), "the X column is C again");
+            if mode == RecalcMode::Manual {
+                assert_eq!(state(&p, new[0]), FormulaState::Pending);
+                continue;
+            }
+            assert_eq!(state(&p, new[0]), FormulaState::Current);
+            let made = values(&p, &new);
+            assert!(same_values(&made, &fresh_values(&p, &slope)), "{made:?}");
+        }
+    }
+
+    #[test]
     fn links_keep_their_stored_order_where_nothing_else_is_needed() {
         let order = |first: &[usize], readers: &[&[usize]]| {
             let readers: Vec<Vec<usize>> = readers.iter().map(|r| r.to_vec()).collect();
@@ -1774,6 +1907,12 @@ mod tests {
         let plain = |v: &[usize]| v.iter().map(|i| (*i, false)).collect::<Vec<_>>();
         assert_eq!(order(&[0, 1, 2], &[&[], &[], &[]]), plain(&[0, 1, 2]));
         assert_eq!(order(&[0, 1, 2], &[&[], &[], &[0]]), plain(&[1, 2, 0]));
+        assert_eq!(order(&[0, 1], &[&[2], &[], &[]]), plain(&[0, 1, 2]), "a follower does not overtake");
+        assert_eq!(
+            order(&[0, 2], &[&[3], &[], &[], &[0, 1]]),
+            [(0, true), (2, false), (3, true), (1, false)],
+            "beside a circle too"
+        );
         assert_eq!(order(&[1], &[&[], &[0, 2], &[], &[]]), plain(&[1, 0, 2]), "only what the edit reaches");
         assert_eq!(order(&[1], &[&[1], &[0, 2], &[]]), [(1, true), (0, true), (2, false)]);
         assert_eq!(order(&[0], &[&[0, 1], &[]]), [(0, true), (1, false)], "a link that reads its own result");

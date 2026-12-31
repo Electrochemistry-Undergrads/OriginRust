@@ -627,13 +627,13 @@ A tool that reads another linked result follows that result in the same undo ste
 
 Order after an edit: a linked run comes after every linked run that writes a column it reads (input,
 reference or X), whichever was made first, and runs at most once; runs that do not depend on each other keep
-the order in which they were made. A Manual run that waits also makes the Manual runs that read its results
+the order in which they were made. When a run gives a sheet another X column, the runs that read it follow as
+well. A Manual run that waits also makes the Manual runs that read its results
 wait. An Auto run that reads them does nothing yet, since those values are still the old ones; it follows when
 the Manual run is recalculated. Projects saved earlier can hold runs that read one another in a circle: each
 runs at most once for an edit, and none writes over a column that the edit itself changed.
 
-Tools whose number of
-result columns depends on the data (statistics, wavelets, STFT, convolution) still run once.
+Tools whose number of result columns depends on the data (statistics, wavelets, STFT, convolution) still run once.
 
 ## 10. Integrating several ranges at once (`integ1` per range)
 

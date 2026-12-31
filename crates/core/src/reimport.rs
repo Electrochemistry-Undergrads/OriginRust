@@ -131,18 +131,30 @@ fn refresh_formats(sheet: &mut Worksheet, fresh: &Worksheet, from: usize, width:
     }
 }
 
-/// Which sheet of `fresh` goes into each sheet of the import. Read again as a whole, they go in order. With
-/// sheets picked by the user they go by name, then the rest into the entries left over.
+/// Which sheet of `fresh` goes into each sheet of the import. Read again as a whole, they go in order, as long as
+/// the names say they are the same sheets in the same order: a sheet the file gained or lost would otherwise shift
+/// every later sheet onto the wrong entry (T665). Otherwise, and with sheets picked by the user, they go by name,
+/// then the rest into the entries left over.
 fn pair_sheets(imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) -> Vec<Option<usize>> {
-    if !picked {
+    let in_order = imported.iter().filter(|e| !e.skipped).zip(fresh).all(|(e, s)| e.name.eq_ignore_ascii_case(&s.name));
+    if !picked && in_order {
         let mut next = 0..fresh.len();
         return imported.iter().map(|e| if e.skipped { None } else { next.next() }).collect();
     }
     let mut pairs: Vec<Option<usize>> =
-        imported.iter().map(|e| fresh.iter().position(|s| s.name.eq_ignore_ascii_case(&e.name))).collect();
+        imported
+            .iter()
+            .map(|e| {
+                if !picked && e.skipped {
+                    None
+                } else {
+                    fresh.iter().position(|s| s.name.eq_ignore_ascii_case(&e.name))
+                }
+            })
+            .collect();
     let mut left: Vec<usize> = (0..fresh.len()).filter(|n| !pairs.contains(&Some(*n))).collect();
     left.reverse();
-    for pair in pairs.iter_mut().filter(|p| p.is_none()) {
+    for (pair, _) in pairs.iter_mut().zip(imported).filter(|(p, e)| p.is_none() && (picked || !e.skipped)) {
         *pair = left.pop();
     }
     pairs
@@ -944,5 +956,17 @@ mod tests {
         assert_eq!([shown(&d, ids[0]), shown(&d, ids[1]), shown(&d, own)], ["1 2 3 4", "11 21 31 41 -- 104", "104 31"]);
         d.apply("type", |p| p.column_mut(ids[1]).unwrap().set_cell_text(2, "1"));
         assert_eq!([shown(&d, ids[1]), shown(&d, own)], ["11 21 1 41 -- 74", "74 1"]);
+    }
+
+    #[test]
+    fn a_sheet_the_file_gains_does_not_shift_the_others() {
+        // T665: an enum dataset that the file now gives sorts in before the old sheets. Read again as a whole, each
+        // entry must go to the sheet of its own name, not to the one at its old place.
+        let entry = |name: &str| ImportedSheet { name: name.into(), columns: 1, skipped: false, registered: None };
+        let imported = [entry("a"), entry("b")];
+        let sheets = |names: &[&str]| -> Vec<Worksheet> { names.iter().map(|n| Worksheet::new(*n)).collect() };
+        assert_eq!(pair_sheets(&imported, &sheets(&["new", "a", "b"]), false), [Some(1), Some(2)]);
+        // The same sheets in the same order, as before.
+        assert_eq!(pair_sheets(&imported, &sheets(&["a", "b", "c"]), false), [Some(0), Some(1)]);
     }
 }

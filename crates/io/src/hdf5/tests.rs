@@ -316,3 +316,116 @@ fn object_references_are_left_out_with_a_warning() {
     assert_eq!(imp.datasets, ["/a"]);
     assert!(imp.warnings.iter().any(|x| x.contains("/r") && x.contains("references")), "{:?}", imp.warnings);
 }
+
+/// An enumeration datatype message over an 8-bit signed integer, with its members as (name, value).
+fn enum_type(version: u8, members: &[(&str, i8)]) -> Vec<u8> {
+    let mut b = vec![(version << 4) | 8, members.len() as u8, 0, 0];
+    b.extend(1u32.to_le_bytes());
+    // The base type: a signed 8-bit integer (its own datatype message).
+    b.extend([0x10, 0x08, 0, 0]);
+    b.extend(1u32.to_le_bytes());
+    b.extend([0, 0, 8, 0]);
+    for (name, _) in members {
+        let mut n = name.as_bytes().to_vec();
+        n.push(0);
+        if version < 3 {
+            n.resize(n.len().div_ceil(8) * 8, 0);
+        }
+        b.extend(n);
+    }
+    b.extend(members.iter().map(|(_, v)| *v as u8));
+    b
+}
+
+#[test]
+fn enum_datasets_give_value_and_name_text() {
+    // An h5py boolean array (version 1 names, padded to 8): [1, 0, 1, 5] of enum {FALSE 0, TRUE 1}. The value 5 has no
+    // member, so it is the bare number.
+    let mut w = W::new();
+    let flag_raw = vec![1u8, 0, 1, 5];
+    let at = w.alloc(&flag_raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, flag_raw.len() as u64]));
+    let flag = w.ohdr(vec![(1, space(&[4])), (3, enum_type(1, &[("FALSE", 0), ("TRUE", 1)])), (8, layout)]);
+    let root = w.group(vec![("flag", flag)]);
+    let r = read_hdf5(&w.finish_v0(root), "bools.h5").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(r.datasets, ["/flag"]);
+    assert_eq!(col(&r, "flag", 0).text().unwrap(), ["1:TRUE", "0:FALSE", "1:TRUE", "5"]);
+
+    // The same in version 3, where the names are not padded.
+    let mut w = W::new();
+    let at = w.alloc(&flag_raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, flag_raw.len() as u64]));
+    let flag = w.ohdr(vec![(1, space(&[4])), (3, enum_type(3, &[("FALSE", 0), ("TRUE", 1)])), (8, layout)]);
+    let root = w.group(vec![("flag", flag)]);
+    let r = read_hdf5(&w.finish_v0(root), "bools3.h5").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(col(&r, "flag", 0).text().unwrap(), ["1:TRUE", "0:FALSE", "1:TRUE", "5"]);
+}
+
+#[test]
+fn an_enum_member_between_numbers_keeps_the_members_after_it() {
+    // Version 3 record {a i16 @0, flag enum(i8) @2, b i16 @3} of 5 bytes, two records. The enum's bytes must be
+    // counted exactly, or b is read from the wrong place.
+    let mut w = W::new();
+    let i2 = T::I2.message();
+    let t =
+        compound(3, 5, &[("a", 0, i2.clone()), ("flag", 2, enum_type(3, &[("FALSE", 0), ("TRUE", 1)])), ("b", 3, i2)]);
+    let mut raw = Vec::new();
+    for (a, flag, b) in [(1i16, 1i8, 2i16), (-3, 0, 4)] {
+        raw.extend(a.to_le_bytes());
+        raw.push(flag as u8);
+        raw.extend(b.to_le_bytes());
+    }
+    let mut layout = vec![3, 0];
+    layout.extend((raw.len() as u16).to_le_bytes());
+    layout.extend(raw);
+    let rec = w.ohdr(vec![(1, space(&[2])), (3, t), (8, layout)]);
+    let root = w.group(vec![("rec", rec)]);
+    let r = read_hdf5(&w.finish_v0(root), "enum_members.h5").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    let names: Vec<String> = r.workbook.sheets[0].columns.iter().map(|c| c.long_name.clone()).collect();
+    assert_eq!(names, ["rec->a", "rec->flag", "rec->b"]);
+    assert_eq!(col(&r, "rec", 0).numeric().unwrap(), [1.0, -3.0]);
+    assert_eq!(col(&r, "rec", 1).text().unwrap(), ["1:TRUE", "0:FALSE"]);
+    assert_eq!(col(&r, "rec", 2).numeric().unwrap(), [2.0, 4.0]);
+}
+
+#[test]
+fn damaged_enum_types_give_warnings_not_panics() {
+    // Four damaged enum types, each 8-byte aligned so that the writer's padding does not mend the damage: a member
+    // count larger than the names there are; a name without its end mark; values cut short; a base type that is not
+    // an integer. Each must be a warning about its dataset, and the file still reads.
+    let mut w = W::new();
+    let raw = vec![0u8, 1];
+    let at = w.alloc(&raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, raw.len() as u64]));
+    let mut too_many = enum_type(3, &[("A", 0), ("B", 1)]);
+    too_many.truncate(too_many.len() - 2);
+    too_many[1] = 5;
+    let mut unended = enum_type(3, &[("A", 0)]);
+    unended.truncate(8 + 12);
+    unended.extend(b"AAAAAAAAAAAA");
+    let mut short = enum_type(3, &[("A", 0), ("B", 1)]);
+    short.truncate(short.len() - 2);
+    let mut float_base = enum_type(3, &[("A", 0), ("B", 1)]);
+    float_base[8] = 0x11; // the base type's class becomes floating point
+    let mut datasets = Vec::new();
+    for t in [too_many, unended, short, float_base] {
+        datasets.push(w.ohdr(vec![(1, space(&[2])), (3, t), (8, layout.clone())]));
+    }
+    let ok = w.contiguous(T::F8, &[2], &[1.0, 2.0], vec![]);
+    let root =
+        w.group(vec![("d1", datasets[0]), ("d2", datasets[1]), ("d3", datasets[2]), ("d4", datasets[3]), ("ok", ok)]);
+    let r = read_hdf5(&w.finish_v0(root), "damaged.h5").unwrap();
+    assert_eq!(r.datasets, ["/ok"]);
+    assert_eq!(r.warnings.len(), 4, "{:?}", r.warnings);
+    assert!(r.warnings.iter().all(|x| x.starts_with("/d")), "{:?}", r.warnings);
+    // Each damage is named as such (a refusal of the class alone would not say which).
+    for what in ["enum member name", "enum member value", "base type is not an integer"] {
+        assert!(r.warnings.iter().any(|x| x.contains(what)), "{what}: {:?}", r.warnings);
+    }
+}

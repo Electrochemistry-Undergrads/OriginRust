@@ -524,8 +524,9 @@ when something is left out, such as those labels.
 
 ## 7b. The Matrix menu and Plot > Contour/Heat Map in the app (T192 slice 3, 2026-11-19, not measured)
 
-- A matrix window has its own menu bar: File, View, Plot, Matrix, Tools, Window, Help. Each item
-  works on the active sheet and is one undo step named after the operation (section 4).
+- A matrix window has its own menu bar: File, Edit, View, Plot, Matrix, Image, Analysis, Tools, Window, Help. Each item of
+  the Matrix menu works on the active sheet; an operation that changes it is one undo step named after it (section 4).
+  - **Statistics:** written to the Results Log, no undo step (section 4).
   - **Set Matrix Values...:** a formula in i, j, x and y.
   - **Set Dimensions/Labels...:** columns, rows and the X and Y ranges, filled from the sheet.
   - **Transpose.**

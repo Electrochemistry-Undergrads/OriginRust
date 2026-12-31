@@ -400,9 +400,10 @@ pub enum ProjectError {
     ReimportSheetDeleted(String),
     #[error("sheet '{0}' has a column of its own where the file's data goes, so the file cannot be read into it")]
     ReimportColumnsChanged(String),
-    /// An EDF book and a file whose Time columns (of a recording with gaps) are not in the same places.
+    /// An EDF book and a file whose Time columns (of a recording with gaps), signals and annotations are not in
+    /// the same places.
     #[error(
-        "the gaps or the sampling rates of the recording are not those sheet '{0}' was made for, so the file cannot be read into its columns; import the file again"
+        "the gaps, the sampling rates or the signals of the recording are not those sheet '{0}' was made for, so the file cannot be read into its columns; import the file again"
     )]
     ReimportGapsChanged(String),
     #[error("there is no window named '{0}'")]

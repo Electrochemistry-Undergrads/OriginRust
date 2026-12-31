@@ -256,6 +256,8 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         let name: String = stem.chars().take(31).collect();
         if name.trim().is_empty() { "Sheet1".to_string() } else { name }
     });
+    // The kind of each column, for Re-Import (`ImportSource::layout`).
+    let mut kinds = String::new();
     let mut last_samples = None;
     for (i, s) in signals.iter().enumerate() {
         if is_annotation(s) || s.samples == 0 {
@@ -280,6 +282,7 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
             time.long_name = "Time".to_string();
             time.format = NumberFormat::DateTime(DatePattern::default(), TimePattern::HmsMs);
             sheet.columns.push(time);
+            kinds.push('T');
             last_samples = Some(s.samples);
         }
         let mut values = Vec::with_capacity(n);
@@ -308,18 +311,20 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
             col.sampling = Some(SamplingInterval { x0, inc, long_name: s.label.clone(), units: s.dim.clone() });
         }
         sheet.columns.push(col);
+        kinds.push('S');
     }
     let signal_sheet = !sheet.columns.is_empty();
     if !signal_sheet && annotations.is_empty() {
         return Err(fail("the file has no signals with samples".into()));
     }
     let annotation_count = annotations.len();
-    let mut sheets = Vec::new();
+    let (mut sheets, mut layout) = (Vec::new(), Vec::new());
     // The annotations sheet is named after the signals' sheet only when that does not already take the name.
     let annotation_name =
         if signal_sheet && sheet.name.eq_ignore_ascii_case("Annotations") { "Annotations2" } else { "Annotations" };
     if signal_sheet {
         sheets.push(sheet);
+        layout.push(kinds);
     }
     if !annotations.is_empty() {
         annotations.sort_by(|a, b| a.onset.total_cmp(&b.onset));
@@ -348,6 +353,7 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         );
         text.long_name = "Text".to_string();
         ann.columns = vec![onset, duration_col, text];
+        layout.push("A".repeat(ann.columns.len()));
         sheets.push(ann);
     }
     let mut header = vec![
@@ -373,7 +379,7 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.clone();
     workbook.sheets = sheets;
-    workbook.source = Some(ImportSource::new(source, "edf"));
+    workbook.source = Some(ImportSource { layout, ..ImportSource::new(source, "edf") });
     Ok(EdfImport { workbook, header, warnings })
 }
 
@@ -751,8 +757,10 @@ mod tests {
         assert_eq!(s.columns[0].long_name, "Time");
         assert!(matches!(s.columns[0].format, NumberFormat::DateTime(..)));
         let x = values(&gapped, 0);
+        assert!((x[0] - 2461378.4309027777).abs() < 1e-8, "{}", x[0]);
         let secs: Vec<f64> = x.iter().map(|v| (v - x[0]) * 86_400.0).collect();
         assert_eq!(secs.len(), 4);
+        assert!((values(&gapped, 2)[0] - 2461378.4309027777).abs() < 1e-8);
         assert!(secs.iter().zip([0.0, 0.5, 10.0, 10.5]).all(|(a, b)| (a - b).abs() < 1e-3), "{secs:?}");
         let temp_secs: Vec<f64> = values(&gapped, 2).iter().map(|v| (v - x[0]) * 86_400.0).collect();
         assert!(
@@ -842,6 +850,132 @@ mod tests {
             assert!(project.replace_book_data(book, other).is_err());
             assert_eq!(project.workbook(book).unwrap(), &before);
             project.replace_book_data(book, mine).unwrap();
+        }
+    }
+
+    /// The files written to disk under one name, one after the other, and read again as Re-Import does.
+    struct Disk(std::path::PathBuf);
+
+    impl Disk {
+        fn new(name: &str) -> Self {
+            let folder = std::env::temp_dir().join(format!("argos-edf-{name}-{}", std::process::id()));
+            std::fs::create_dir_all(&folder).unwrap();
+            Self(folder.join("rec.edf"))
+        }
+
+        /// A book of the file `bytes` without the columns `unticked` of its first sheet.
+        fn book(&self, project: &mut argos_core::Project, bytes: &[u8], unticked: &[usize]) -> WindowId {
+            std::fs::write(&self.0, bytes).unwrap();
+            let (chi, ascii) = Default::default();
+            let mut read = crate::import_file(&self.0, crate::ImportKind::Auto, &chi, &ascii).unwrap();
+            if !unticked.is_empty() {
+                crate::apply_import_column_selection(&mut read, &[(0, unticked.to_vec())].into()).unwrap();
+            }
+            project.adopt_workbook(read.workbook)
+        }
+
+        fn again(&self, project: &mut argos_core::Project, book: WindowId, bytes: &[u8]) -> bool {
+            std::fs::write(&self.0, bytes).unwrap();
+            let before = project.workbook(book).unwrap().clone();
+            let source = before.source.as_ref().unwrap();
+            let fresh = crate::import_file_again(&self.0, crate::ImportKind::Auto, source).unwrap();
+            let read = project.replace_book_data(book, &fresh.workbook);
+            if let Err(e) = &read {
+                assert!(matches!(e, argos_core::project::ProjectError::ReimportGapsChanged(_)), "{e}");
+                assert_eq!(project.workbook(book).unwrap(), &before);
+            }
+            read.is_ok()
+        }
+    }
+
+    impl Drop for Disk {
+        fn drop(&mut self) {
+            _ = std::fs::remove_dir_all(self.0.parent().unwrap());
+        }
+    }
+
+    /// `n` signals of one sampling rate and annotations; the second record's entries are `second`.
+    fn one_rate(n: usize, second: &[u8]) -> Vec<u8> {
+        let signal = |label, records| S { label, dim: "mV", p: (-5.0, 5.0), d: (-32768, 32767), records };
+        let mut signals = vec![
+            signal("ECG", vec![vec![1, 2], vec![3, 4]]),
+            signal("Temp", vec![vec![5, 6], vec![7, 8]]),
+            signal("Flow", vec![vec![9, 10], vec![11, 12]]),
+        ];
+        signals.truncate(n);
+        let starts = vec![tal_samples(b"+0\x14\x14\0", 20, false), tal_samples(second, 20, false)];
+        signals.push(signal("EDF Annotations", starts));
+        file(&signals, "1", "EDF+D", false)
+    }
+
+    const NO_GAP: &[u8] = b"+1\x14\x14\0";
+    const GAP: &[u8] = b"+10\x14\x14\0";
+
+    #[test]
+    fn unticked_columns_do_not_hide_another_gap_layout() {
+        let disk = Disk::new("unticked");
+        let long_names = |p: &argos_core::Project, book| -> Vec<String> {
+            p.workbook(book).unwrap().sheets[0].columns.iter().map(|c| c.long_name.clone()).collect()
+        };
+        // ECG unticked: with a gap the first column is Time, so leaving out the first would keep ECG.
+        for (plain, gapped) in [
+            (one_rate(2, NO_GAP), one_rate(2, GAP)),
+            // ECG, Time, Temp are left: the Time column stands beyond the book's only one.
+            (d_file(NO_GAP), d_file(GAP)),
+        ] {
+            let mut project = argos_core::Project::new();
+            let book = disk.book(&mut project, &plain, &[0]);
+            assert_eq!(long_names(&project, book), ["Temp"]);
+            assert!(!disk.again(&mut project, book, &gapped));
+            assert!(disk.again(&mut project, book, &plain));
+            assert!(!disk.again(&mut project, book, &gapped));
+            // Also from a saved project, and from one saved before the layout was recorded.
+            let saved = serde_json::to_string(&project).unwrap();
+            let mut project: argos_core::Project = serde_json::from_str(&saved).unwrap();
+            assert!(!disk.again(&mut project, book, &gapped));
+            project.workbook_mut(book).unwrap().source.as_mut().unwrap().layout.clear();
+            assert!(!serde_json::to_string(&project).unwrap().contains("\"layout\":[\"S"));
+            assert!(!disk.again(&mut project, book, &gapped));
+            assert!(disk.again(&mut project, book, &plain));
+            assert_eq!(long_names(&project, book), ["Temp"]);
+        }
+        // Time unticked in a book with a gap: without one the first column is ECG, and Temp would go into it.
+        let (plain, gapped) = (one_rate(2, NO_GAP), one_rate(2, GAP));
+        let mut project = argos_core::Project::new();
+        let book = disk.book(&mut project, &gapped, &[0]);
+        assert_eq!(long_names(&project, book), ["ECG", "Temp"]);
+        assert!(!disk.again(&mut project, book, &plain));
+        assert!(disk.again(&mut project, book, &gapped));
+        assert!(!disk.again(&mut project, book, &plain));
+        assert_eq!(long_names(&project, book), ["ECG", "Temp"]);
+    }
+
+    #[test]
+    fn signals_are_not_filled_from_annotations() {
+        let disk = Disk::new("annotations");
+        let note = |start: &str| format!("{start}\x14\x14\0+0.5\x14Spike\x14\0").into_bytes();
+        let only = one_rate(0, &note("+1"));
+        let (plain, gapped) = (one_rate(2, NO_GAP), one_rate(2, GAP));
+        let mut project = argos_core::Project::new();
+        // Both the first Time column and Onset are X, and stand first.
+        for signals in [&plain, &gapped] {
+            let book = disk.book(&mut project, signals, &[]);
+            assert!(!disk.again(&mut project, book, &only));
+            assert!(disk.again(&mut project, book, signals));
+            let book = disk.book(&mut project, &only, &[]);
+            assert!(!disk.again(&mut project, book, signals));
+            assert!(disk.again(&mut project, book, &only));
+        }
+        // Annotations that appear or vanish beside the signals refuse nothing, and may come back.
+        for (without, with) in [(plain, one_rate(2, &note("+1"))), (gapped, one_rate(2, &note("+10")))] {
+            let book = disk.book(&mut project, &without, &[]);
+            assert!(disk.again(&mut project, book, &with));
+            assert!(disk.again(&mut project, book, &without));
+            let book = disk.book(&mut project, &with, &[]);
+            assert!(disk.again(&mut project, book, &without));
+            assert!(disk.again(&mut project, book, &with));
+            let notes = &project.workbook(book).unwrap().sheets[1];
+            assert_eq!(notes.columns[2].text().unwrap(), ["Spike".to_string()].as_slice());
         }
     }
 

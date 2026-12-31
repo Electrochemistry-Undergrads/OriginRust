@@ -57,7 +57,11 @@ a Time column. A record without its own start continues from the record before. 
 record has a readable start; otherwise the import warns as before, whatever the other records hold. A re-import of a
 book whose recording now has gaps, or no longer has them, or has its Time columns in other places because the sampling
 rates changed, is refused with a message, as its columns would not line up with the file's (Argos's choice, not
-measured in Origin). The places of the Time columns are noted at the import, so changing a designation refuses nothing. Without gaps nothing changes: the sampling intervals, no warning. Argos's own
+measured in Origin). So is a re-import where the first sheet would change from signals to annotations or back, because the file now
+holds only annotations or no longer does; annotations that appear or vanish beside the signals refuse nothing. The kinds of
+the columns (time, signal, annotation) are noted at the import (`layout` of the book's source in the project file), so
+changing a designation refuses nothing, and noted before the unticked columns of the import window are left out, so
+those hide no change. A book saved before this was noted counts as one without Time columns. Without gaps nothing changes: the sampling intervals, no warning. Argos's own
 layout, not measured in Origin.
 
 ## 3. Not done
@@ -68,5 +72,5 @@ layout, not measured in Origin.
 
 - `crates/io/src/edf.rs`: two signals as Origin read them, BDF and half-second records, EDF+ and BDF+ annotations as a
   sheet (and an annotation-only file), TAL entries and damaged files, EDF+D gaps (true times; no gap keeps the
-  intervals), short files.
+  intervals), re-imports refused for another layout (also with unticked columns, and signals against annotations), short files.
 - `crates/cli/tests/it/import_edf.rs`: `argos import` of a one-signal recording.

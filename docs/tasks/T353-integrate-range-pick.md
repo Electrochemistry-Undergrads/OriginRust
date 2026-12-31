@@ -9,8 +9,8 @@ runs Integrate Ranges over the picked rows as one undo step. From a workbook the
 
 ## Left
 
-- Drawing the picked ranges on the graph while picking; free (not snapped) limits; Analyze Peaks' own limits
-  moved on the graph.
+- Free (not snapped) limits; Analyze Peaks' own limits moved on the graph. (The picked limits, ranges and the
+  end-point lines are drawn on the graph while picking, T353.)
 
 ## Tests
 

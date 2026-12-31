@@ -429,10 +429,131 @@ pub fn draw(
     painter.galley(label.min + egui::vec2(4.0, 3.0), galley, Color32::BLACK);
 }
 
+/// The points a picking window has taken on a plot, drawn on the graph while the user picks (T353).
+/// The values are data coordinates; they are only on screen, never in an export, a copy or the saved
+/// project, and they have no undo step.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PickMarks {
+    pub layer: usize,
+    pub plot: usize,
+    /// Picked points (X, Y), each drawn as a square.
+    pub points: Vec<(f64, f64)>,
+    /// Straight lines between two points (X, Y), each drawn through its ends.
+    pub lines: Vec<[(f64, f64); 2]>,
+    /// Range limits (X, Y), each drawn as a vertical line over the frame.
+    pub limits: Vec<(f64, f64)>,
+    /// Ranges, from the limit at one end to the limit at the other, drawn as a light band.
+    pub bands: Vec<[(f64, f64); 2]>,
+}
+
+/// The value (X, Y) of a row of `plot` as it is drawn: the row's Y is moved up by the Cumulative
+/// stacking lift, so a mark sits on the curve. `None` when no row of the plot holds that value any
+/// more (the data changed or the row is out of its range).
+pub fn lifted(project: &Project, graph: WindowId, layer: usize, plot: usize, (x, y): (f64, f64)) -> Option<(f64, f64)> {
+    let (xs, ys) = plot_xy(project, graph, layer, plot)?;
+    let row = xs.iter().zip(&ys).position(|(&xv, &yv)| xv == x && yv == y)?;
+    let lift = cumulative_add(project, graph, layer, plot).and_then(|a| a.get(row).copied()).unwrap_or(0.0);
+    Some((x, y + lift))
+}
+
+/// Where a data value of a plot is on the screen, as [`place`] puts a data point.
+fn mark_pos(
+    geom: &LayerGeometry,
+    placement: &Place,
+    shift: (f64, f64),
+    to_screen: &dyn Fn((f64, f64)) -> Pos2,
+    (x, y): (f64, f64),
+) -> Pos2 {
+    to_screen(page_of(geom, placement, shift, x, y))
+}
+
+/// Draws the picks of a picking window on its graph (T353): squares at the points, the line through
+/// two points, a vertical line at each limit and a band for each range. Clipped to the layer's clip
+/// rectangle, so a waterfall's moved curves are marked where they are drawn.
+pub fn draw_marks(
+    painter: &egui::Painter,
+    project: &Project,
+    graph: WindowId,
+    geometry: &[LayerGeometry],
+    to_screen: &dyn Fn((f64, f64)) -> Pos2,
+    marks: &PickMarks,
+) {
+    let Some(geom) = geometry.get(marks.layer) else { return };
+    if geom.polar.is_some() || geom.ternary.is_some() {
+        return;
+    }
+    let placement = placement(project, graph, marks.layer, marks.plot);
+    let shift = argos_plot::waterfall_shift(project, graph, marks.layer, &placement, geom);
+    let c = geom.clip;
+    let clip = Rect::from_two_pos(to_screen((c.x, c.y)), to_screen((c.x + c.w, c.y + c.h)));
+    let painter = painter.with_clip_rect(painter.clip_rect().intersect(clip.expand(1.0)));
+    let f = geom.frame;
+    let frame = Rect::from_two_pos(to_screen((f.x, f.y)), to_screen((f.x + f.w, f.y + f.h)));
+    let blue = Color32::from_rgb(0, 90, 200);
+    let stroke = Stroke::new(1.0_f32, blue);
+    let at = |v: (f64, f64)| mark_pos(geom, &placement, shift, to_screen, v);
+    let finite = |p: Pos2| p.x.is_finite() && p.y.is_finite();
+    for [a, b] in &marks.lines {
+        // Sampled along X: a straight line in the data bends on a log or reciprocal axis.
+        let curve: Vec<Pos2> =
+            (0..=50).map(|k| f64::from(k) / 50.0).map(|t| at((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))).collect();
+        for pair in curve.windows(2).filter(|w| finite(w[0]) && finite(w[1])) {
+            painter.line_segment([pair[0], pair[1]], stroke);
+        }
+    }
+    for [a, b] in &marks.bands {
+        let (pa, pb) = (at(*a), at(*b));
+        if finite(pa) && finite(pb) {
+            let band =
+                Rect::from_min_max(egui::pos2(pa.x.min(pb.x), frame.top()), egui::pos2(pa.x.max(pb.x), frame.bottom()));
+            painter.rect_filled(band, 0.0, Color32::from_rgba_unmultiplied(0, 90, 200, 40));
+        }
+    }
+    for &l in &marks.limits {
+        let p = at(l);
+        if finite(p) {
+            painter.vline(p.x, frame.y_range(), stroke);
+        }
+    }
+    for &p in &marks.points {
+        let s = at(p);
+        if finite(s) {
+            let square = Rect::from_center_size(s, egui::vec2(7.0, 7.0));
+            painter.rect_stroke(square, 0.0, Stroke::new(1.5_f32, blue), egui::StrokeKind::Middle);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use argos_core::{ColumnData, Designation, template::Template};
+    use argos_core::{ColumnData, Designation, graph::ScaleKind, template::Template};
+
+    #[test]
+    fn a_pick_mark_sits_where_the_data_reader_draws_the_point_also_on_a_log_axis() {
+        let mut p = Project::new();
+        let b = p.add_workbook("Data");
+        let x = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![1.0, 10.0, 100.0])).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0, 8.0])).unwrap();
+        let g = p.add_graph(Template::Scatter);
+        p.add_plot_xy(g, 0, Some(x), y, None).unwrap();
+        let layer = &mut p.graph_mut(g).unwrap().layers[0];
+        layer.x_axis.scale = ScaleKind::Log10;
+        layer.x_axis.min = Some(1.0);
+        layer.x_axis.max = Some(100.0);
+        layer.y_axis.min = Some(0.0);
+        layer.y_axis.max = Some(10.0);
+        let geometry = argos_plot::layout_geometry(&p, g).unwrap();
+        let to_screen = |(x, y)| egui::pos2(x as f32, y as f32);
+        let placement = placement(&p, g, 0, 0);
+        for row in 0..3 {
+            let point = Point { layer: 0, plot: 0, row };
+            let shift = shift(&p, g, &geometry, point);
+            let (xv, yv) = (p.column(x).unwrap().numeric().unwrap()[row], p.column(y).unwrap().numeric().unwrap()[row]);
+            let mark = mark_pos(&geometry[0], &placement, shift, &to_screen, (xv, yv));
+            assert_eq!(Some(mark), screen_point(&p, g, &geometry, &to_screen, point), "row {row}");
+        }
+    }
 
     #[test]
     fn reader_follows_scaled_points_but_returns_original_values() {

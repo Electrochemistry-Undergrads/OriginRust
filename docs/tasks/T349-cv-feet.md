@@ -10,7 +10,8 @@ step; the results sheet is the one of T296. From a workbook the typed window sta
 
 ## Left
 
-- Drawing the baseline and the integrated area on the graph; free (not snapped) feet.
+- Drawing the baseline and the integrated area on the graph after Calculate; free (not snapped) feet. (The picked
+  feet and the line through them are drawn while picking, T353.)
 
 ## Tests
 

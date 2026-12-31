@@ -68,6 +68,22 @@ impl CvPickDialog {
         true
     }
 
+    /// What is drawn on the graph while picking (T353): the picked feet, and the line through them once
+    /// there are two. A foot whose value the plot no longer holds is not drawn.
+    pub fn marks(&self, project: &Project) -> reader::PickMarks {
+        let mut marks = reader::PickMarks { layer: self.layer, plot: self.plot, ..Default::default() };
+        let picked: Vec<Option<(f64, f64)>> = self
+            .feet
+            .iter()
+            .map(|&(_, e, i)| reader::lifted(project, self.graph, self.layer, self.plot, (e, i)))
+            .collect();
+        marks.points = picked.iter().flatten().copied().collect();
+        if let [Some(a), Some(b)] = picked[..] {
+            marks.lines.push([a, b]);
+        }
+        marks
+    }
+
     /// The request: CV Charge over the rows from one foot to the other (1-based, inclusive).
     pub fn request(&self) -> Request {
         let (a, b) = (self.feet[0].0.min(self.feet[1].0), self.feet[0].0.max(self.feet[1].0));

@@ -670,7 +670,10 @@ Ranges" window lists the ranges; a double-click on a data point of the active pl
 or Enter picks a limit, every two limits make one range (the rows between them, either order), Remove
 Last takes the last limit back, a tick subtracts the line through each range's ends, and Integrate runs
 Integrate Ranges over those rows (one undo step, "Integrate ranges"; the `Integrate<n>` sheet as from the
-window).
+window). While picking, the limits are drawn on the graph as vertical lines, each finished range as a light band
+between its limits, and with the end-point baseline tick the line through each range's ends (T353); the marks go
+with the window, and Remove Last takes one back; no export, copy, print or saved project holds them.
+Not measured: Origin's own marks.
 
 ## 11. Peak chain (Argos's Peak Analyzer)
 
@@ -1033,7 +1036,8 @@ input (the first input column); a double-click on one of its data points (outsid
 point as an anchor (a second point at the same X is left out); Remove Last, Clear and Stop Picking work on the
 list, and the reader goes off when the picking stops or the window closes. The anchors, sorted by X, are joined as
 the other anchors are (straight lines for the peak goals, the Create Baseline page's method for the baseline
-goals: `ChainBaseline::Anchors`). At least two anchors are needed.
+goals: `ChainBaseline::Anchors`). At least two anchors are needed. While picking, the anchors are marked on the
+graph, and with the Line method the marks are joined in order of X (T351); Stop Picking takes the marks away.
 
 ### 11.7 End Points Weighted, measured and built (T328)
 
@@ -1398,7 +1402,9 @@ link mechanism):
   lists the picked points; a double-click on a data point of the active plot (outside the window)
   or Enter picks it (as Multiple Peak Fit's Get Points), Remove Last takes one back, and with two
   points Subtract writes the curve minus the line through the two picked data points (their X and
-  Y) and draws it on the graph as a line, one undo step. Cancel changes nothing.
+  Y) and draws it on the graph as a line, one undo step. Cancel changes nothing. While picking, the picked
+  points are marked on the graph and the line through two of them is drawn (T348); the marks go with the
+  window. Not measured: Origin's own picking marks.
 - Reduce to Evenly Spaced X: Origin's `reduce_ex`, measured (12.2).
 - Curve Translate X: adds a constant to X, or moves the point at X = `at` to X = `to` (shift
   `to - at`); the result is a new sheet with the shifted X and the unchanged Y. Curve Translate Y
@@ -2702,7 +2708,10 @@ cv-charge FILE --y COL --scan-rate V [--baseline]`) does both in one step (`argo
   back, the scan rate is set there, and Calculate runs CV Charge over the rows from one foot to the other with
   the end-point baseline, so the straight line through the two feet is the peak's sloped baseline (feet on
   either side of a turn give each sweep its own line through its ends). The results sheet is the same; one
-  undo step ("CV charge"). From a workbook the typed window stays.
+  undo step ("CV charge"). From a workbook the typed window stays. While picking, the picked feet are
+  marked on the graph (squares, on the curve) and the line through two feet is drawn; Remove Last takes the
+  marks away with the feet, and they go when the window closes. Not measured: how Origin draws its own
+  picks; the baseline and the area are not drawn on the graph after Calculate.
 
 ## 22. Fourier Self-Deconvolution (T341, Argos's own)
 

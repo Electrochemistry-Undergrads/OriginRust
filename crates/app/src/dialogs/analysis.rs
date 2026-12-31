@@ -2389,6 +2389,12 @@ impl AnalysisDialog {
         true
     }
 
+    /// The anchors picked on the graph so far, and whether the curve through them is a straight line
+    /// (the Line interpolation): what the graph draws while the anchors are picked (T353).
+    pub fn anchor_marks(&self) -> (Vec<(f64, f64)>, bool) {
+        (self.chain_picked.clone(), self.chain_interp == InterpMethod::Linear)
+    }
+
     /// The anchors picked so far (for tests).
     #[cfg(test)]
     pub fn picked_anchors(&self) -> &[(f64, f64)] {

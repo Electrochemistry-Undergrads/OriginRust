@@ -1374,6 +1374,9 @@ impl ArgosApp {
         self.subtract_pick = None;
         self.cv_pick = None;
         self.range_pick = None;
+        for state in self.graphs.values_mut() {
+            state.pick_marks = None;
+        }
         self.sort = None;
         self.sheet_name = None;
         self.add_columns = None;
@@ -8024,6 +8027,15 @@ impl ArgosApp {
         }
     }
 
+    /// Sets the points a picking window draws on `graph` (T353). Nothing is drawn while another graph is
+    /// the active window: the marks go when that graph becomes active.
+    fn set_pick_marks(&mut self, graph: WindowId, marks: Option<crate::reader::PickMarks>) {
+        let other_graph_active =
+            self.workspace.active().is_some_and(|w| w != graph && self.doc.project().graph(w).is_some());
+        let state = self.graphs.entry(graph).or_default();
+        state.pick_marks = marks.filter(|_| !other_graph_active);
+    }
+
     /// Subtract Straight Line on a graph (T348): the Data Reader is on and its pinned point becomes an end of the
     /// line on a double-click (outside the window) or Enter.
     fn subtract_pick_frame(&mut self, ctx: &egui::Context) {
@@ -8042,6 +8054,8 @@ impl ArgosApp {
         }
         let graph = d.graph;
         let outcome = d.show(ctx, &mut self.doc);
+        let marks = matches!(outcome, SubtractPickOutcome::Open).then(|| d.marks(self.doc.project()));
+        self.set_pick_marks(graph, marks);
         if !matches!(outcome, SubtractPickOutcome::Open) {
             self.subtract_pick = None;
             if let Some(s) = self.graphs.get_mut(&graph) {
@@ -8075,6 +8089,8 @@ impl ArgosApp {
         }
         let graph = d.graph;
         let outcome = d.show(ctx, &mut self.doc);
+        let marks = matches!(outcome, CvPickOutcome::Open).then(|| d.marks(self.doc.project()));
+        self.set_pick_marks(graph, marks);
         if !matches!(outcome, CvPickOutcome::Open) {
             self.cv_pick = None;
             if let Some(s) = self.graphs.get_mut(&graph) {
@@ -8096,11 +8112,12 @@ impl ArgosApp {
     fn anchor_pick_frame(&mut self, ctx: &egui::Context) {
         let picking = self.analysis.as_ref().and_then(|d| d.anchor_column().filter(|_| d.anchor_picking));
         let Some(y) = picking else {
-            if let Some(g) = self.anchor_graph.take()
-                && let Some(s) = self.graphs.get_mut(&g)
-            {
-                s.reader = false;
-                s.reader_point = None;
+            if let Some(g) = self.anchor_graph.take() {
+                self.set_pick_marks(g, None);
+                if let Some(s) = self.graphs.get_mut(&g) {
+                    s.reader = false;
+                    s.reader_point = None;
+                }
             }
             return;
         };
@@ -8131,6 +8148,19 @@ impl ArgosApp {
         {
             d.pick_anchor(x, v);
         }
+        // The anchors picked so far, drawn on the graph (T353); the line joins them only for the Line method.
+        let marks = self.analysis.as_ref().filter(|d| d.anchor_picking).map(|d| {
+            let (points, linear) = d.anchor_marks();
+            let mut lifted: Vec<(f64, f64)> =
+                points.into_iter().filter_map(|p| crate::reader::lifted(project, graph, layer, plot, p)).collect();
+            let mut marks = crate::reader::PickMarks { layer, plot, points: lifted.clone(), ..Default::default() };
+            if linear {
+                lifted.sort_by(|a, b| a.0.total_cmp(&b.0));
+                marks.lines = lifted.windows(2).map(|w| [w[0], w[1]]).collect();
+            }
+            marks
+        });
+        self.set_pick_marks(graph, marks);
     }
 
     /// Integrate Ranges on a graph (T353): the Data Reader is on and its pinned point becomes a range limit on a
@@ -8151,6 +8181,8 @@ impl ArgosApp {
         }
         let graph = d.graph;
         let outcome = d.show(ctx, &mut self.doc);
+        let marks = matches!(outcome, RangePickOutcome::Open).then(|| d.marks(self.doc.project()));
+        self.set_pick_marks(graph, marks);
         if !matches!(outcome, RangePickOutcome::Open) {
             self.range_pick = None;
             if let Some(s) = self.graphs.get_mut(&graph) {

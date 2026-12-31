@@ -2895,9 +2895,13 @@ fn peak_analyzer_anchors_are_picked_on_the_graph() {
     let picked = h.state().analysis.as_ref().unwrap().picked_anchors().to_vec();
     assert_eq!(picked.len(), 2, "{picked:?}");
     assert!((picked[0].0 - 2.0).abs() < 1e-9 && (picked[1].0 - 18.0).abs() < 1e-9, "{picked:?}");
+    // The anchors are drawn on the graph, and the Line method joins them (T353).
+    let marks = h.state().graphs[&gid].pick_marks.clone().expect("the anchors are drawn");
+    assert_eq!((marks.points.len(), marks.lines.len()), (2, 1));
     assert!(has_label(&h, "Stop Picking"));
     h.state_mut().analysis.as_mut().unwrap().anchor_picking = false;
     settle(&mut h);
+    assert!(h.state().graphs[&gid].pick_marks.is_none(), "Stop Picking takes the marks away");
     assert!(!h.state().graphs[&gid].reader, "the reader goes off when the picking stops");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());
@@ -7394,16 +7398,32 @@ fn subtract_straight_line_on_a_graph_picks_the_two_points() {
     assert!(h.state().analysis.is_none(), "no typed window on a graph");
     assert!(h.state().subtract_pick.is_some(), "the picking window is open");
     assert!(h.state().graphs[&gid].reader, "the Data Reader is on while picking");
-    for row in [2, 18] {
-        h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
-            Some(crate::reader::Point { layer: 0, plot: 0, row });
-        h.key_press(egui::Key::Enter);
-        settle(&mut h);
-    }
+    // The picked points are drawn on the graph while picking, and the line through them with two (T353).
+    h.state_mut().graphs.get_mut(&gid).unwrap().reader_point = Some(crate::reader::Point { layer: 0, plot: 0, row: 2 });
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let marks = h.state().graphs[&gid].pick_marks.clone().expect("the first pick is drawn");
+    assert_eq!((marks.points.as_slice(), marks.lines.len()), ([(2.0, 2.0)].as_slice(), 0));
+    h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
+        Some(crate::reader::Point { layer: 0, plot: 0, row: 18 });
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let marks = h.state().graphs[&gid].pick_marks.clone().expect("both picks are drawn");
+    assert_eq!(marks.points, [(2.0, 2.0), (18.0, 10.0)]);
+    assert_eq!(marks.lines, [[(2.0, 2.0), (18.0, 10.0)]]);
+    click(&mut h, "Remove Last");
+    settle(&mut h);
+    let marks = h.state().graphs[&gid].pick_marks.clone().expect("one pick is left");
+    assert_eq!((marks.points.len(), marks.lines.len()), (1, 0), "Remove Last takes the mark and the line away");
+    h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
+        Some(crate::reader::Point { layer: 0, plot: 0, row: 18 });
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
     let points = h.state().subtract_pick.as_ref().unwrap().points.clone();
     assert_eq!(points, [(2.0, 2.0), (18.0, 10.0)]);
     click(&mut h, "Subtract");
     assert!(h.state().subtract_pick.is_none() && !h.state().graphs[&gid].reader);
+    assert!(h.state().graphs[&gid].pick_marks.is_none(), "the marks go with the window");
     assert_eq!(h.state().doc.undo_label(), Some("Subtract straight line"));
     let g = project(&h).graph(gid).unwrap();
     assert_eq!(g.layers[0].plots.len(), 2, "the result is drawn");
@@ -7417,6 +7437,7 @@ fn subtract_straight_line_on_a_graph_picks_the_two_points() {
     menu_path(&mut h, &["Analysis", "Data Manipulation", "Subtract Straight Line..."]);
     click(&mut h, "Cancel");
     assert!(h.state().subtract_pick.is_none() && !h.state().graphs[&gid].reader);
+    assert!(h.state().graphs[&gid].pick_marks.is_none());
     assert_eq!(project(&h).graph(gid).unwrap().layers[0].plots.len(), 1);
 }
 
@@ -7438,15 +7459,33 @@ fn cv_charge_on_a_graph_picks_the_feet_of_the_peak() {
     menu_path(&mut h, &["Analysis", "Mathematics", "CV Charge..."]);
     assert!(h.state().analysis.is_none() && h.state().cv_pick.is_some(), "the feet are picked on the graph");
     assert!(h.state().graphs[&gid].reader);
-    for row in [16, 4] {
-        h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
-            Some(crate::reader::Point { layer: 0, plot: 0, row });
-        h.key_press(egui::Key::Enter);
-        settle(&mut h);
-    }
+    h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
+        Some(crate::reader::Point { layer: 0, plot: 0, row: 16 });
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let marks = h.state().graphs[&gid].pick_marks.clone().expect("the first foot is drawn");
+    assert_eq!((marks.points.len(), marks.lines.len()), (1, 0));
+    h.state_mut().graphs.get_mut(&gid).unwrap().reader_point = Some(crate::reader::Point { layer: 0, plot: 0, row: 4 });
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let marks = h.state().graphs[&gid].pick_marks.clone().expect("both feet are drawn");
+    let (e_hi, e_lo) = (0.8, 0.2);
+    let on_curve = |e: f64| (e, current(e));
+    assert_eq!(marks.points.len(), 2);
+    assert!(
+        marks
+            .points
+            .iter()
+            .zip([on_curve(e_hi), on_curve(e_lo)])
+            .all(|(a, b)| (a.0 - b.0).abs() < 1e-12 && (a.1 - b.1).abs() < 1e-12),
+        "{:?}",
+        marks.points
+    );
+    assert_eq!(marks.lines.len(), 1, "the line through the feet");
     assert_eq!(h.state().cv_pick.as_ref().unwrap().feet.len(), 2);
     click(&mut h, "Calculate");
     assert!(h.state().cv_pick.is_none() && !h.state().graphs[&gid].reader);
+    assert!(h.state().graphs[&gid].pick_marks.is_none(), "the marks go with the window");
     assert_eq!(h.state().doc.undo_label(), Some("CV charge"));
     // The trapezoid sum of the peak above the line through the feet (0.2 V and 0.8 V), over 0.1 V/s.
     let line = |e: f64| current(0.2) + (current(0.8) - current(0.2)) * (e - 0.2) / 0.6;
@@ -7488,8 +7527,21 @@ fn integrate_ranges_on_a_graph_picks_the_limits() {
         settle(&mut h);
     }
     assert_eq!(h.state().range_pick.as_ref().unwrap().ranges(), [(2, 6), (10, 18)]);
+    // Each limit is a vertical line, each finished range a band between its two limits (T353).
+    let marks = h.state().graphs[&gid].pick_marks.clone().expect("the limits are drawn");
+    assert_eq!(marks.limits.iter().map(|l| l.0).collect::<Vec<_>>(), [3.0, 1.0, 5.0, 9.0]);
+    let bands: Vec<(f64, f64)> = marks.bands.iter().map(|b| (b[0].0.min(b[1].0), b[0].0.max(b[1].0))).collect();
+    assert_eq!(bands, [(1.0, 3.0), (5.0, 9.0)]);
+    assert!(marks.lines.is_empty(), "no line without the end-point baseline");
+    h.state_mut().range_pick.as_mut().unwrap().end_point_baseline = true;
+    settle(&mut h);
+    let marks = h.state().graphs[&gid].pick_marks.clone().expect("the limits are drawn");
+    assert_eq!(marks.lines.len(), 2, "a line through the ends of each finished range");
+    h.state_mut().range_pick.as_mut().unwrap().end_point_baseline = false;
+    settle(&mut h);
     click(&mut h, "Integrate");
     assert!(h.state().range_pick.is_none() && !h.state().graphs[&gid].reader);
+    assert!(h.state().graphs[&gid].pick_marks.is_none(), "the marks go with the window");
     assert_eq!(h.state().doc.undo_label(), Some("Integrate ranges"));
     let (sheet, areas) = result_column(&h, "Area");
     assert!(sheet.starts_with("Integrate"), "{sheet}");

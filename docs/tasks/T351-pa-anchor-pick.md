@@ -10,7 +10,7 @@ anchors are the baseline's anchor points (`ChainBaseline::Anchors`) for every go
 ## Left
 
 - Moving or deleting the anchors found by the 2nd derivative on the graph (Origin's Modify/Add), free (not snapped)
-  anchors, drawing the anchors and the baseline on the graph while picking.
+  anchors, drawing the baseline on the graph. (The picked anchors are drawn on the graph while picking, T353.)
 
 ## Tests
 

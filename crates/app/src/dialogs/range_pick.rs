@@ -70,6 +70,31 @@ impl RangePickDialog {
         true
     }
 
+    /// What is drawn on the graph while picking (T353): a vertical line at each limit, a band for each
+    /// finished range and, with the end-point baseline, the line through its ends. A limit whose row
+    /// the plot no longer holds is not drawn.
+    pub fn marks(&self, project: &Project) -> reader::PickMarks {
+        let mut marks = reader::PickMarks { layer: self.layer, plot: self.plot, ..Default::default() };
+        let Some((_, ys)) = crate::gadget::plot_xy(project, self.graph, self.layer, self.plot) else {
+            return marks;
+        };
+        let y_at = |row: usize| ys.get(row).copied().filter(|v| v.is_finite());
+        marks.limits = self.limits.iter().filter_map(|&(row, x)| y_at(row).map(|y| (x, y))).collect();
+        for [a, b] in self.limits.as_chunks::<2>().0 {
+            let (Some(ya), Some(yb)) = (y_at(a.0), y_at(b.0)) else { continue };
+            let ends = [(a.1, ya), (b.1, yb)];
+            marks.bands.push(ends);
+            if self.end_point_baseline {
+                let lifted: Vec<Option<(f64, f64)>> =
+                    ends.iter().map(|&p| reader::lifted(project, self.graph, self.layer, self.plot, p)).collect();
+                if let [Some(p), Some(q)] = lifted[..] {
+                    marks.lines.push([p, q]);
+                }
+            }
+        }
+        marks
+    }
+
     /// The finished ranges as rows (0-based, inclusive, lower first).
     pub fn ranges(&self) -> Vec<(usize, usize)> {
         self.limits.as_chunks::<2>().0.iter().map(|[a, b]| (a.0.min(b.0), a.0.max(b.0))).collect()

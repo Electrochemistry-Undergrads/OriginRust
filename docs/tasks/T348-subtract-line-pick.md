@@ -11,7 +11,8 @@ replaces the data were not measured (it needs Origin's GUI).
 
 ## Left
 
-- Free (not snapped) points, a preview of the line while picking, replacing the data in place as Origin may do.
+- Free (not snapped) points, replacing the data in place as Origin may do. (The picked points and the line through
+  them are drawn on the graph while picking.)
 
 ## Tests
 

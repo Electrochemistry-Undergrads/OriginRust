@@ -19,13 +19,18 @@ use std::collections::{HashMap, HashSet};
 const FEW: usize = 5;
 
 /// What the turns after one edit have taken (T03).
-#[derive(Default)]
 struct Turns {
     /// The project when the formulas were last worked out: what changed since is what they take.
     formulas: Option<Project>,
     /// The project when the linked runs last finished: what changed since is what they take.
     links: Option<Project>,
     last: LastRound,
+}
+
+impl Turns {
+    fn new() -> Self {
+        Turns { formulas: None, links: None, last: LastRound::with_turns() }
+    }
 }
 
 #[cfg(test)]
@@ -61,9 +66,10 @@ impl Project {
                 self.recalculate_since(before);
                 return;
             }
-            // Calculated columns and analyses go round until no run gives a result that a formula reads. A link runs
-            // at most once a round, so a chain of them needs one round each; the limit ends a circle.
-            let mut turns = Turns::default();
+            // Calculated columns and analyses go round until no run gives a result that a formula reads and none waits
+            // for one. A link runs at most once a round, so a chain of them needs one round each; the limit ends a
+            // circle.
+            let mut turns = Turns::new();
             for _ in 0..self.analysis_links.len() + FEW {
                 if !self.calculate(before, &mut turns) {
                     break;
@@ -112,7 +118,7 @@ impl Project {
             let calculated = self.sheets().flat_map(|s| &s.columns).filter(|c| c.is_locked()).map(|c| c.len());
             first + (10_000_000 / (cells + calculated.sum::<usize>() + 1)).clamp(FEW, 50)
         };
-        let mut turns = Turns::default();
+        let mut turns = Turns::new();
         let mut circles = CellSet::new();
         // Whether the last calculation gave a result that a formula reads: then another round is needed.
         let mut feeds = false;
@@ -204,8 +210,9 @@ impl Project {
     }
 
     /// One turn: the calculated columns take what changed since the formulas were last worked out (at first since
-    /// `before`), then the linked runs take what changed since the links last ran. Returns whether a result that a
-    /// run wrote is read by a formula, a cell formula or a cell link, which then has to be worked out again.
+    /// `before`), then the linked runs take what changed since the links last ran. Returns whether another
+    /// turn is needed: a formula, a cell formula or a cell link reads a result that a run wrote, or a run in a circle
+    /// waits for one.
     fn calculate(&mut self, before: &Project, turns: &mut Turns) -> bool {
         #[cfg(test)]
         CALCULATIONS.with(|c| c.set(c.get() + 1));
@@ -213,7 +220,7 @@ impl Project {
         turns.formulas = Some(self.clone());
         self.update_links_again(turns.links.as_ref().unwrap_or(before), &mut turns.last);
         turns.links = Some(self.clone());
-        self.feeds_on(&turns.last.wrote)
+        !turns.last.put_off.is_empty() || self.feeds_on(&turns.last.wrote)
     }
 
     /// Whether a calculated column, a cell formula or a cell link reads one of the `written` columns.
@@ -967,5 +974,127 @@ mod tests {
         assert!(comment.contains("= 8"), "the result takes the new comment: {comment}");
         let text = d.project().column(f).unwrap().cell_text(0);
         assert!(text.contains("= 8"), "the formula reads the new comment: {text}");
+    }
+
+    /// A calculated column with the values of `c`.
+    fn same_as(p: &mut Project, b: WindowId, c: ColumnId) -> ColumnId {
+        let formula = at(p, c);
+        calculated(p, b, &formula)
+    }
+
+    /// A run of simple column math: `from` + `other` beside `from`.
+    fn plus(p: &mut Project, from: ColumnId, other: crate::analysis::CurveOperand) -> ColumnId {
+        let spec = crate::analysis::ColumnMathSpec { op: argos_calc::CurveOp::Add, operand: other };
+        let request = Request { columns: vec![from], rows: RowRange::All, tool: Tool::ColumnMath(spec) };
+        p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap().new_columns[0]
+    }
+
+    /// A circle of a formula and a run, where the formula also reads the result of a run outside the circle: the run
+    /// of the circle runs once, and with the new result of the outer run, in either stored order.
+    #[test]
+    fn a_circle_waits_for_a_run_outside_it_that_its_formula_reads() {
+        for reversed in [false, true] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let y = input(&mut p, b, 1.0);
+            let q = smooth_of(&mut p, y, RecalcMode::Auto);
+            let f = same_as(&mut p, b, y);
+            let o = smooth_of(&mut p, f, RecalcMode::Auto);
+            let formula = format!("{}+{}+{}", at(&p, o), at(&p, y), at(&p, q));
+            p.set_column_values_with(f, &formula, None, RecalcMode::Auto).unwrap();
+            if reversed {
+                p.analysis_links.reverse();
+            }
+            let mut d = Document::new(p);
+            let start = numbers(&d, &[y, q, f, o]);
+            let l = link_index(&d, o);
+            clear_runs();
+            set(&mut d, y, 0, "100");
+            assert_eq!(runs_of(l), 1, "reversed: {reversed}");
+            // What the run read: the new input and the new outer result, and its own result from before the edit.
+            let now = numbers(&d, &[y, q]);
+            let read: Vec<f64> = (0..20).map(|r| start[3][r] + now[0][r] + now[1][r]).collect();
+            let mut fresh = Project::new();
+            let fb = fresh.add_workbook("");
+            let c = column(&mut fresh, fb, &read);
+            let want = smooth_of(&mut fresh, c, RecalcMode::Auto);
+            let want = fresh.numeric(want).unwrap().to_vec();
+            assert!(same_numbers(&numbers(&d, &[o]), &[want]), "reversed: {reversed}");
+            d.undo();
+            assert!(same_numbers(&numbers(&d, &[y, q, f, o]), &start), "undo");
+        }
+    }
+
+    /// A run in a circle that reads, beside the formula of the circle, a formula of an outer result: both are new
+    /// when it runs. The way from the outer result may be longer, and go through cells; a cell formula elsewhere
+    /// in the project changes nothing.
+    #[test]
+    fn a_circle_waits_for_a_formula_of_an_outer_result() {
+        use crate::analysis::CurveOperand;
+        for (way, cell) in [(0, false), (0, true), (1, false), (1, true), (2, true), (3, true)] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let y = column(&mut p, b, &[1.0]);
+            let mut o1 = plus(&mut p, y, CurveOperand::Constant(10.0));
+            match way {
+                // Another formula and another run.
+                1 => {
+                    let between = same_as(&mut p, b, o1);
+                    o1 = plus(&mut p, between, CurveOperand::Constant(0.0));
+                }
+                // A linked cell.
+                2 => {
+                    let between = column(&mut p, b, &[11.0]);
+                    link(&mut p, (between, 0), (o1, 0));
+                    o1 = between;
+                }
+                // A formula, a cell that takes its value, and the formula that the run reads.
+                3 => {
+                    let first = same_as(&mut p, b, o1);
+                    let between = column(&mut p, b, &[11.0]);
+                    link(&mut p, (between, 0), (first, 0));
+                    o1 = between;
+                }
+                _ => {}
+            }
+            let g = same_as(&mut p, b, o1);
+            let f = same_as(&mut p, b, y);
+            let o = plus(&mut p, f, CurveOperand::Reference(g));
+            p.set_column_values_with(f, &format!("{}+0*{}", at(&p, y), at(&p, o)), None, RecalcMode::Auto).unwrap();
+            if cell {
+                let other = column(&mut p, b, &[0.0]);
+                p.set_cell_formula(other, 0, "1+1").unwrap();
+            }
+            let mut d = Document::new(p);
+            assert_eq!(numbers(&d, &[o]), [[12.0]], "way {way}, cell formula {cell}");
+            let l = link_index(&d, o);
+            clear_runs();
+            set(&mut d, y, 0, "5");
+            assert_eq!(numbers(&d, &[g, f, o]), [[15.0], [5.0], [20.0]], "way {way}, cell formula {cell}");
+            assert_eq!(runs_of(l), 1, "way {way}, cell formula {cell}");
+            // An outer result that the edit leaves as it is gives nothing to wait for in vain.
+            touch(&mut d);
+            assert_eq!(runs_of(l), 1);
+            d.undo();
+            d.undo();
+            assert_eq!(numbers(&d, &[g, f, o]), [[11.0], [1.0], [12.0]], "undo");
+        }
+    }
+
+    /// The formula that the circle waits for keeps its value: the run of the circle still takes the edit.
+    #[test]
+    fn a_circle_runs_when_the_outer_result_changes_nothing() {
+        use crate::analysis::CurveOperand;
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let y = column(&mut p, b, &[1.0]);
+        let o1 = plus(&mut p, y, CurveOperand::Constant(10.0));
+        let f = same_as(&mut p, b, y);
+        let o = plus(&mut p, f, CurveOperand::Constant(1.0));
+        let formula = format!("{}+0*{}+0*{}", at(&p, y), at(&p, o), at(&p, o1));
+        p.set_column_values_with(f, &formula, None, RecalcMode::Auto).unwrap();
+        let mut d = Document::new(p);
+        set(&mut d, y, 0, "5");
+        assert_eq!(numbers(&d, &[f, o]), [[5.0], [6.0]]);
     }
 }

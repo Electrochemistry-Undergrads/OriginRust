@@ -75,6 +75,7 @@ mod layout_page;
 mod layout_paste;
 mod legend_position;
 mod legend_title;
+mod licences;
 mod live;
 mod lollipop;
 mod matrix_columns;

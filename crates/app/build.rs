@@ -1,4 +1,20 @@
 fn main() {
+    // Help > About > Licences shows the file that tools/third-party-licenses.py writes; a release names it in ARGOS_LICENSES.
+    println!("cargo:rerun-if-env-changed=ARGOS_LICENSES");
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("cargo sets OUT_DIR"));
+    let licences = out.join("third-party-licenses.txt");
+    match std::env::var("ARGOS_LICENSES") {
+        Ok(path) if !path.is_empty() => {
+            println!("cargo:rerun-if-changed={path}");
+            std::fs::copy(&path, &licences).unwrap_or_else(|e| panic!("could not copy ARGOS_LICENSES ({path}): {e}"));
+        }
+        _ => std::fs::write(
+            &licences,
+            "Built from source. The licences of the libraries: python3 tools/third-party-licenses.py\n",
+        )
+        .expect("could not write the licence placeholder"),
+    }
+
     println!("cargo:rerun-if-changed=assets/icon/windows.rc");
     println!("cargo:rerun-if-changed=assets/icon/argos.ico");
 

@@ -464,6 +464,8 @@ pub struct ArgosApp {
     /// The pixel size of the last page put on the clipboard by Copy Page.
     copied_page: Option<[usize; 2]>,
     about: bool,
+    /// Help > About > Licences: the window with the licence texts.
+    licences: bool,
     /// Help > Check for Updates...: the running check, which reports through this channel.
     update_check: Option<std::sync::mpsc::Receiver<crate::update_check::Outcome>>,
     /// Which toolbars are shown.
@@ -698,6 +700,7 @@ impl ArgosApp {
             worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard::default(),
             copied_page: None,
             about: false,
+            licences: false,
             update_check: None,
             toolbars: Toolbars::default(),
             worksheet_format: Default::default(),
@@ -9396,6 +9399,7 @@ impl ArgosApp {
             || self.add_columns.is_some()
             || self.param_row.is_some()
             || self.about
+            || self.licences
             || self.message.is_some()
             || self.pending.is_some()
             || self.autosave_dialog.is_some()
@@ -10843,7 +10847,13 @@ impl ArgosApp {
                     ui.label(RichText::new(format!("{APP_NAME} {}", env!("CARGO_PKG_VERSION"))).strong());
                     ui.label("Data analysis and graphing for lab data.");
                     ui.label("Reads CH Instruments text files and delimited text; exports PNG, SVG and PDF.");
+                    if ui.push_button("Licences").clicked() {
+                        self.licences = true;
+                    }
                 });
+        }
+        if self.licences {
+            crate::licences::show(ctx, &mut self.licences);
         }
         if let Some((title, text)) = &self.message {
             let mut close = false;

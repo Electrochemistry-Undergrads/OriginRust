@@ -16,6 +16,7 @@ when introducing an asset; do not assume the project license covers material fro
 | `crates/plot/tests/golden/*.svg` | Argos contributors; figures generated from synthetic test data | MIT OR Apache-2.0 |
 | `crates/io/tests/fixtures/argos-written.opj` | Argos contributors; project written by Argos, not an Origin-supplied sample | MIT OR Apache-2.0 |
 | `third-party/clap_derive/` | clap_derive 4.6.7 by the clap maintainers, patched by Argos (see `third-party/clap_derive/ARGOS-CHANGES.md`) | MIT OR Apache-2.0 ([LICENSE-MIT](third-party/clap_derive/LICENSE-MIT), [LICENSE-APACHE](third-party/clap_derive/LICENSE-APACHE)) |
+| `third-party/tiny-skia/` | tiny-skia 0.11.4 by its authors, patched by Argos (see `third-party/tiny-skia/ARGOS-CHANGES.md`) | BSD-3-Clause ([LICENSE](third-party/tiny-skia/LICENSE)) |
 
 Numerical reference fixtures are documented in `tools/origin-ref/` and the relevant specifications.
 Those scripts are project-authored callers of Origin's scripting/automation interfaces. This

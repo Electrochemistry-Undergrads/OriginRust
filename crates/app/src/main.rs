@@ -55,6 +55,7 @@ mod grid;
 mod layer_drag;
 mod layout_clip;
 mod layout_view;
+mod licences;
 #[cfg(target_os = "linux")]
 mod linuxclip;
 mod live;

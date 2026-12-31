@@ -18,8 +18,10 @@ use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::ticks::{ResolvedAxis, resolve_axis_edges};
 use crate::{LayerGeometry, Rect};
-use argos_core::Project;
-use argos_core::graph::{Axis, AxisSide, Layer, LineStyle, ScaleKind, TernaryCoords, TernaryScale, TickDirection};
+use argos_core::graph::{
+    Axis, AxisSide, FieldSource, Layer, LineStyle, ScaleKind, TernaryCoords, TernaryScale, TickDirection,
+};
+use argos_core::{ColumnId, Project};
 use std::borrow::Cow;
 
 /// Where the triangle of a ternary layer is.
@@ -102,25 +104,48 @@ pub(crate) fn columns(pd: &mut PlotData, z: Option<&[f64]>) {
     pd.xerr = None;
 }
 
+/// A row of raw parts that is a composition in percent: its parts can be normalised and sum to 99 to 101.
+fn sums_to_100(x: f64, y: f64, z: f64) -> bool {
+    normalise(x, y, z).is_some() && (99.0..=101.0).contains(&(x + y + z))
+}
+
+/// The columns A, B and C of a Ternary Contour layer (T226), whose field holds them.
+fn field_parts(layer: &Layer) -> Option<(ColumnId, ColumnId, ColumnId)> {
+    match &layer.field.as_ref()?.source {
+        FieldSource::Ternary { a, b, c, .. } => Some((*a, *b, *c)),
+        _ => None,
+    }
+}
+
+/// Whether the rows of a Ternary Contour's A, B and C sum to 99 to 101 (no row filter, as the contour
+/// reads every row). A missing column gives false.
+fn field_sums_to_100(project: &Project, layer: &Layer) -> bool {
+    let Some((a, b, c)) = field_parts(layer) else { return false };
+    let (Some(a), Some(b), Some(c)) = (project.numeric(a), project.numeric(b), project.numeric(c)) else {
+        return false;
+    };
+    (0..a.len().min(b.len()).min(c.len())).any(|r| sums_to_100(a[r], b[r], c[r]))
+}
+
 /// Whether the ticks of a layer count in percent: by the layer's setting, or (automatic) when a
 /// row of the raw data sums to about 100 (99 to 101).
 pub(crate) fn is_percent(project: &Project, layer: &Layer, settings: &TernaryCoords) -> bool {
     match settings.scale {
         TernaryScale::Fraction => false,
         TernaryScale::Percent => true,
-        TernaryScale::Auto => layer.plots.iter().filter(|p| p.visible).any(|p| {
-            let (Some(x), Some(y)) = (p.x.and_then(|c| project.numeric(c)), project.numeric(p.y)) else {
-                return false;
-            };
-            let Some(z) = p.size_from.and_then(|c| project.numeric(c)) else { return false };
-            let (a, b) = row_range(p, y.len());
-            let filters = project.plot_row_filters(p);
-            (a..b).filter(|r| filters.iter().all(|f| f.passes(*r))).any(|r| {
-                let sum = x.get(r).copied().unwrap_or(f64::NAN) + y[r] + z.get(r).copied().unwrap_or(f64::NAN);
-                normalise(x.get(r).copied().unwrap_or(f64::NAN), y[r], z.get(r).copied().unwrap_or(f64::NAN)).is_some()
-                    && (99.0..=101.0).contains(&sum)
-            })
-        }),
+        TernaryScale::Auto => {
+            layer.plots.iter().filter(|p| p.visible).any(|p| {
+                let (Some(x), Some(y)) = (p.x.and_then(|c| project.numeric(c)), project.numeric(p.y)) else {
+                    return false;
+                };
+                let Some(z) = p.size_from.and_then(|c| project.numeric(c)) else { return false };
+                let (a, b) = row_range(p, y.len());
+                let filters = project.plot_row_filters(p);
+                (a..b).filter(|r| filters.iter().all(|f| f.passes(*r))).any(|r| {
+                    sums_to_100(x.get(r).copied().unwrap_or(f64::NAN), y[r], z.get(r).copied().unwrap_or(f64::NAN))
+                })
+            }) || field_sums_to_100(project, layer)
+        }
     }
 }
 
@@ -145,16 +170,19 @@ pub(crate) fn scale_axis(axis: &Axis, percent: bool) -> ResolvedAxis {
     resolve_axis_edges(&fixed, None, (false, false))
 }
 
-/// The three titles: bottom (X), right (Y), left (Z).
+/// The three titles: bottom (X), right (Y), left (Z). A layer without plots (a Ternary Contour) takes
+/// them from its columns A, B and C.
 fn titles(project: &Project, layer: &Layer, plots: &[PlotData]) -> [String; 3] {
-    let name = |id: Option<argos_core::ColumnId>| {
-        id.and_then(|c| project.column(c)).map(|c| c.axis_title()).unwrap_or_default()
+    let name = |id: Option<ColumnId>| id.and_then(|c| project.column(c)).map(|c| c.axis_title()).unwrap_or_default();
+    let (x, y, z) = match (plots.first().map(|pd| pd.plot), field_parts(layer)) {
+        (Some(p), _) => (p.x, Some(p.y), p.size_from),
+        (None, Some((a, b, c))) => (Some(a), Some(b), Some(c)),
+        (None, None) => (None, None, None),
     };
-    let first = plots.first().map(|pd| pd.plot);
     [
-        layer.x_axis.title.clone().unwrap_or_else(|| name(first.and_then(|p| p.x))),
-        layer.y_axis.title.clone().unwrap_or_else(|| name(first.map(|p| p.y))),
-        name(first.and_then(|p| p.size_from)),
+        layer.x_axis.title.clone().unwrap_or_else(|| name(x)),
+        layer.y_axis.title.clone().unwrap_or_else(|| name(y)),
+        name(z),
     ]
 }
 

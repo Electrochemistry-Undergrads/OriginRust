@@ -402,7 +402,7 @@ mod tests {
         );
         assert!(!failed.contains("a.bmp") && !failed.contains("c.png"));
         let missing = dir.join("missing.png");
-        let (none, failed) = read_files(&[missing.clone()], page_picture);
+        let (none, failed) = read_files(std::slice::from_ref(&missing), page_picture);
         assert!(none.is_empty() && failed.unwrap().starts_with(&missing.display().to_string()));
         let (none, failed) = read_files(&[], png_picture);
         assert!(none.is_empty() && failed.is_none());

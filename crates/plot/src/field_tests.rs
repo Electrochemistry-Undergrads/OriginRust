@@ -458,6 +458,19 @@ fn a_ternary_contour_with_a_fraction_scale_reads_0_to_1_on_percent_data() {
     assert!(!texts.iter().any(|t| t == "25"), "{texts:?}");
 }
 
+#[test]
+fn the_sides_of_a_ternary_contour_are_named_by_its_columns_a_and_b() {
+    // Find in Project, the axis title window and %(?X) / %(?Y) read the titles that are drawn: A and B.
+    let (mut p, g) = ternary_grid(1.0);
+    assert_eq!(crate::axis_title(&p, g, 0, false).unwrap(), "Sand");
+    assert_eq!(crate::axis_title(&p, g, 0, true).unwrap(), "Silt");
+    let font = p.graph(g).unwrap().layers[0].x_axis.title_font.clone();
+    p.graph_mut(g).unwrap().layers[0].labels.push(argos_core::graph::TextLabel::new("%(?X) and %(?Y)", 0.5, 0.5, font));
+    let svg = crate::tests::svg_of(&p, g);
+    let texts = crate::tests::texts(&crate::tests::doc(&svg));
+    assert!(texts.iter().any(|t| t == "Sand and Silt"), "{texts:?}");
+}
+
 /// The area of the filled paths of one colour, in square points.
 fn filled_area(p: &Project, g: WindowId, color: argos_core::Color) -> f64 {
     let scene = layout::build_scene(p, g, &FixedMetrics).unwrap();

@@ -117,6 +117,17 @@ fn field_parts(layer: &Layer) -> Option<(ColumnId, ColumnId, ColumnId)> {
     }
 }
 
+/// The column that names a side of a Ternary Contour, which has no plots (T226): A for the X side
+/// (bottom), B for the Y side (right). None for other layers.
+pub(crate) fn contour_side_column<'a>(
+    project: &'a Project,
+    layer: &Layer,
+    y_axis: bool,
+) -> Option<&'a argos_core::Column> {
+    let (a, b, _) = field_parts(layer)?;
+    project.column(if y_axis { b } else { a })
+}
+
 /// Whether the rows of a Ternary Contour's A, B and C sum to 99 to 101 (no row filter, as the contour
 /// reads every row). A missing column gives false.
 fn field_sums_to_100(project: &Project, layer: &Layer) -> bool {

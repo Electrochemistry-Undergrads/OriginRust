@@ -10,7 +10,8 @@ list (NI TDM, `docs/spec/ui-command-map.md` B3).
 interleaved raw data, segments that repeat or keep the object list) with Origin 2016's `impNITDM` layout: a sheet per
 group, a column per channel (name as long name, `unit_string` as units, `description` as comment, the first column
 X), the file's `name` property as the book's long name. Time stamp channels (0x44) are date-time columns (UTC);
-complex channels are left out with a warning, their bytes stepped over.
+complex channels are left out with a warning, their bytes stepped over. A channel of unknown size with values is an
+error when another channel of its segment has values too; alone with values it is left out with a warning.
 
 ## Left
 
@@ -18,4 +19,4 @@ complex channels are left out with a warning, their bytes stepped over.
 
 ## Tests
 
-- `crates/io/src/tdms.rs` (12 tests, the time stamp and complex ones included), `crates/cli/tests/import_tdms.rs`.
+- `crates/io/src/tdms.rs` (15 tests, the time stamp and complex ones included), `crates/cli/tests/import_tdms.rs`.

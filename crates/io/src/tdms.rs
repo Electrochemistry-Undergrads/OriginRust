@@ -296,10 +296,13 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
             // Checked: a damaged count wrapped the chunk size and the loops below then ran for ever (T693).
             let indexed: Vec<(usize, Index)> =
                 active.iter().filter_map(|&i| objects[i].index.map(|x| (i, x))).collect();
-            // A channel of unknown size cannot be stepped over: the channels after it (or all, interleaved) would read
-            // wrong bytes. Only a last channel of a contiguous segment keeps the warning.
-            let unknown = indexed.iter().position(|(_, x)| x.kind != 0x20 && stored_width(x.kind).is_none());
-            if let Some(p) = unknown.filter(|&p| toc & TOC_INTERLEAVED != 0 || p + 1 < indexed.len()) {
+            // A channel of unknown size with values cannot be stepped over: the channels after it (or all, interleaved,
+            // and the chunks after the first) would read wrong bytes. So it is an error when another channel of the
+            // segment holds values too. Alone with values (or with none, which occupies no bytes), it only warns.
+            if indexed.iter().filter(|(_, x)| x.count > 0).count() > 1
+                && let Some(p) =
+                    indexed.iter().position(|(_, x)| x.kind != 0x20 && x.count > 0 && stored_width(x.kind).is_none())
+            {
                 let (i, x) = indexed[p];
                 return Err(fail(format!(
                     "channel {} has data type {:#x}, whose size is not known",
@@ -745,5 +748,35 @@ mod tests {
         let objects = [obj("/'G'/'x'", Some((0x0B, 1)), &[]), obj("/'G'/'v'", Some((10, 1)), &[])];
         let err = read_tdms(&segment(ALL, &objects, &[0u8; 24]), "q.tdms").unwrap_err();
         assert!(err.to_string().contains("size is not known"), "{err}");
+    }
+
+    #[test]
+    fn a_channel_of_unknown_size_after_values_is_an_error_in_one_chunk_or_two() {
+        // v holds values before x: x's bytes would be read as v's values, in each chunk (one or two of them).
+        let objects = [obj("/'G'/'v'", Some((10, 1)), &[]), obj("/'G'/'x'", Some((0x0B, 1)), &[])];
+        for raw in [&[0u8; 24][..], &[0u8; 48][..]] {
+            let err = read_tdms(&segment(ALL, &objects, raw), "r.tdms").unwrap_err();
+            assert!(err.to_string().contains("size is not known"), "{err}");
+        }
+    }
+
+    #[test]
+    fn a_channel_of_unknown_size_with_no_values_occupies_no_bytes() {
+        // x holds no values, so v reads right (as before the size check) and x only warns.
+        let objects = [obj("/'G'/'x'", Some((0x0B, 0)), &[]), obj("/'G'/'v'", Some((10, 2)), &[])];
+        let r = read_tdms(&segment(ALL, &objects, &doubles(&[1.5, 2.5])), "s.tdms").unwrap();
+        assert_eq!(numbers(&r.workbook.sheets[0].columns[0]), [1.5, 2.5]);
+        assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+        assert!(r.warnings[0].contains("not read"));
+        let r = read_tdms(&segment(ALL | TOC_INTERLEAVED, &objects, &doubles(&[1.5, 2.5])), "t.tdms").unwrap();
+        assert_eq!(numbers(&r.workbook.sheets[0].columns[0]), [1.5, 2.5]);
+    }
+
+    #[test]
+    fn a_channel_of_unknown_size_alone_with_values_only_warns() {
+        // x is the only channel with values: nothing after it is read, so its bytes cannot be misread.
+        let objects = [obj("/'G'/'x'", Some((0x0B, 1)), &[]), obj("/'G'/'v'", Some((10, 0)), &[])];
+        let r = read_tdms(&segment(ALL, &objects, &[0u8; 16]), "u.tdms").unwrap();
+        assert!(r.warnings.iter().any(|w| w.contains("not read")), "{:?}", r.warnings);
     }
 }

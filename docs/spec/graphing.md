@@ -9130,7 +9130,9 @@ Probed with X = 1..50 and Y = 10 sin(X/5), B selected.
   - **Drawing order (T112 follow-up):** the region is `Shape::behind_data`, so the curves are drawn over it, as in
     Origin (measured: the curve on top). Like the plots it is clipped to the layer's frame, so a region that
     starts near the edge of the data can stick out of the frame. A click on the curve picks the curve; elsewhere
-    in the rectangle it picks the region (a shape behind the data is still selectable and draggable). Saved
+    in the rectangle it picks the region (a shape behind the data is still selectable and draggable). Of several
+    shapes behind the data the one painted last is picked, a straight line before them all, and the part of a shape
+    that the frame clips away is not picked (Argos's choice, not measured). Saved
     projects keep their own flag, and graphs that are loaded are not changed; Behind Data can be ticked in the
     shape's properties. Argos's choice, not measured: the Time Series Explorer band (it calls this function) is
     behind the curve too.

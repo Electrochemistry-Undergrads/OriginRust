@@ -244,6 +244,10 @@ fn data_rank(layer: &LayerScene) -> usize {
     if layer.data_on_top { 2 } else { 4 }
 }
 
+/// The last rank of [`hit_test`]: shapes behind the data (a Zoom region) and a legend pushed to the back.
+/// Everything else is painted over them and is tried first.
+const BEHIND_DATA: usize = 6;
+
 /// The object of `scene` under page point `p` (points, y down). `tol` is how far from a line, in
 /// points, a click still counts as on it (about 3 screen pixels is a good choice).
 pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
@@ -263,6 +267,10 @@ pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
                         .filter(|o| matches!(o.kind, ObjectKind::TrendlineCurve { .. }))
                         .chain(l.objects.iter().filter(|o| !matches!(o.kind, ObjectKind::TrendlineCurve { .. }))),
                 )
+            } else if wanted == BEHIND_DATA {
+                // The shapes behind the data are painted in recorded order, over a legend pushed to the back.
+                let is_shape = |o: &&SceneObject| matches!(o.kind, ObjectKind::Shape(_));
+                Box::new(l.objects.iter().rev().filter(is_shape).chain(l.objects.iter().filter(move |o| !is_shape(o))))
             } else {
                 Box::new(l.objects.iter())
             };
@@ -290,20 +298,23 @@ pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
             }
         }
     };
-    for wanted in 0..=5 {
+    for wanted in 0..=BEHIND_DATA {
         for (layer, o) in all(wanted) {
             let under_data =
                 o.kind == ObjectKind::Legend && o.list == ItemList::Overlay && o.items.start < layer.underlay_len;
-            // A shape behind the data (a Zoom region) is painted before the curves: the curves are tried first.
             let behind = matches!(o.kind, ObjectKind::Shape(_)) && o.list == ItemList::Plots;
-            let rank = if under_data || behind { 5 } else { rank(layer, o.kind) };
+            let rank = if under_data || behind { BEHIND_DATA } else { rank(layer, o.kind) };
             if rank != wanted || !contains(o.bounds, p, tol) {
                 continue;
             }
             let hit = match o.kind {
                 // Lines can be far apart inside their box (ticks on both edges, a curve across the
                 // frame): only a click near a line, a symbol or a tick label counts.
-                ObjectKind::Shape(_) => near_shape(&list(layer, o.list)[o.items.clone()], p, tol),
+                ObjectKind::Shape(_) => {
+                    // Behind the data a shape is clipped like the curves: what sticks out of the frame is not drawn.
+                    (!behind || contains(layer.clip, p, tol))
+                        && near_shape(&list(layer, o.list)[o.items.clone()], p, tol)
+                }
                 ObjectKind::TrendlineCurve { .. } => {
                     contains(layer.clip, p, 0.0) && near_items(&list(layer, o.list)[o.items.clone()], p, tol)
                 }

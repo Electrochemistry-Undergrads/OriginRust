@@ -121,13 +121,13 @@ pub fn copy_plot(graph: &Graph, layer: usize, plot: usize) -> Option<FormatClip>
         kind: p.kind,
         line: p.line.clone(),
         symbol: p.symbol.clone(),
-        symbol_line: d.symbol_line.clone(),
+        symbol_line: d.symbol_line,
         drop: d.drop.clone(),
         fill_under: d.fill_under,
         fill_under_mode: d.fill_under_mode,
-        fill: d.fill.clone(),
+        fill: d.fill,
         labels,
-        error: ErrorStyle { minus_column: None, ..p.error.clone() },
+        error: ErrorStyle { minus_column: None, ..p.error },
     })))
 }
 
@@ -189,7 +189,7 @@ fn paste(to: &mut Plot, f: &PlotFormat, part: PlotPart) {
         let transparency_pct = to.decor.fill.transparency_pct;
         to.decor.fill_under = f.fill_under;
         to.decor.fill_under_mode = f.fill_under_mode;
-        to.decor.fill = FillStyle { transparency_pct, ..f.fill.clone() };
+        to.decor.fill = FillStyle { transparency_pct, ..f.fill };
     }
     if takes(DropLine) {
         to.decor.drop = f.drop.clone();
@@ -207,8 +207,8 @@ fn paste(to: &mut Plot, f: &PlotFormat, part: PlotPart) {
     if part == All {
         to.symbol.edge_width_pt = f.symbol.edge_width_pt;
         to.symbol.every = f.symbol.every;
-        to.decor.symbol_line = f.symbol_line.clone();
-        to.error = ErrorStyle { minus_column: to.error.minus_column, ..f.error.clone() };
+        to.decor.symbol_line = f.symbol_line;
+        to.error = ErrorStyle { minus_column: to.error.minus_column, ..f.error };
     }
 }
 

@@ -66,6 +66,28 @@ fn normalize_cell_and_ref_divide_and_match_a_reference_statistic() {
         .any(|c| rows.len() == want.len() && rows.iter().zip(want).all(|(row, w)| (number(&row[c]) - w).abs() < 1e-9));
     assert!(found, "no column holds A divided by the reference cell: {read}");
 
+    // Method ref: A scaled so that its maximum (6) becomes the maximum of R (8): y * 8 / 6.
+    let r = payload(&call(
+        &mut s,
+        "analyze",
+        json!({"tool": "normalize", "columns": ["B"], "options": {"method": "ref", "reference": "R", "stat": "max"}}),
+    ));
+    let sheet = r["sheet"].as_str().unwrap().to_string();
+    let read = payload(&call(&mut s, "read_columns", json!({"sheet": sheet, "limit": 100})));
+    let rows = read["rows"].as_array().unwrap();
+    let want: Vec<f64> = [1.0, 2.0, 3.0, 4.0, 6.0].iter().map(|y| y * 8.0 / 6.0).collect();
+    let found = (0..rows[0].as_array().unwrap().len())
+        .any(|c| rows.len() == want.len() && rows.iter().zip(&want).all(|(row, w)| (number(&row[c]) - w).abs() < 1e-9));
+    assert!(found, "no column holds A scaled to the reference maximum: {read}");
+
+    // An option that the method does not use is refused by name.
+    let e = text(&call(
+        &mut s,
+        "analyze",
+        json!({"tool": "normalize", "columns": ["B"], "options": {"method": "ref", "reference": "R", "row": 3}}),
+    ));
+    assert!(e.contains("\"row\"") && e.contains("method cell"), "{e}");
+
     // A reference cell row that does not exist, and a missing reference, are refused by name.
     let e = text(&call(
         &mut s,

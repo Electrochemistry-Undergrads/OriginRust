@@ -572,6 +572,28 @@ struct Opts<'a> {
     map: &'a Map<String, Value>,
 }
 
+/// T260: an option that the normalize method does not use is refused by its name, never ignored.
+fn normalize_refuses_unused_options(o: &Opts<'_>, method: &str) -> Result<()> {
+    let uses = [
+        ("reference", matches!(method, "ref" | "cell")),
+        ("stat", method == "ref"),
+        ("row", method == "cell"),
+        ("value", method == "divide"),
+    ];
+    for (name, used) in uses {
+        if !used && o.get(name).is_some() {
+            let owner = match name {
+                "reference" => "methods ref and cell",
+                "stat" => "method ref",
+                "row" => "method cell",
+                _ => "method divide",
+            };
+            bail!("option \"{name}\" of normalize is for {owner}, not for method {method}");
+        }
+    }
+    Ok(())
+}
+
 impl Opts<'_> {
     fn get(&self, name: &str) -> Option<&Value> {
         self.map.get(name).filter(|v| !v.is_null())
@@ -801,17 +823,16 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
         })),
         "normalize" => {
             use analysis::NormalizeMethod as M;
-            let method = match o
-                .pick(
-                    "method",
-                    "max",
-                    &[
-                        "max", "range", "range100", "z_score", "min", "mean", "median", "sd", "norm", "mode", "sum",
-                        "divide", "ref", "cell",
-                    ],
-                )?
-                .as_str()
-            {
+            let picked = o.pick(
+                "method",
+                "max",
+                &[
+                    "max", "range", "range100", "z_score", "min", "mean", "median", "sd", "norm", "mode", "sum",
+                    "divide", "ref", "cell",
+                ],
+            )?;
+            normalize_refuses_unused_options(&o, &picked)?;
+            let method = match picked.as_str() {
                 // T260: Origin's ref (a statistic of the reference column) and cell (one reference cell).
                 kind @ ("ref" | "cell") => {
                     let reference = o
@@ -1205,6 +1226,31 @@ mod tests {
         let listed = registry().into_iter().find(|t| t.name == "normalize").unwrap();
         let method = listed.options.iter().find(|o| o.name == "method").unwrap();
         assert!(method.choices.contains(&"ref") && method.choices.contains(&"cell"));
+    }
+
+    #[test]
+    fn normalize_refuses_the_options_its_method_does_not_use() {
+        // T260: an option of another method is refused by name, never ignored.
+        let err = |v: Value| build("normalize", &opts(v)).err().unwrap().to_string();
+        let e = err(json!({"method": "max", "reference": "R"}));
+        assert!(e.contains("\"reference\"") && e.contains("not for method max"), "{e}");
+        let e = err(json!({"method": "ref", "reference": "R", "value": 5}));
+        assert!(e.contains("\"value\"") && e.contains("method divide"), "{e}");
+        let e = err(json!({"method": "ref", "reference": "R", "row": 7}));
+        assert!(e.contains("\"row\"") && e.contains("method cell"), "{e}");
+        let e = err(json!({"method": "cell", "reference": "R", "stat": "mean", "row": 2}));
+        assert!(e.contains("\"stat\"") && e.contains("method ref"), "{e}");
+        let e = err(json!({"method": "cell", "reference": "R", "stat": "bogus", "row": 2}));
+        assert!(e.contains("\"stat\""), "{e}");
+        let e = err(json!({"method": "divide", "value": 2, "reference": "R"}));
+        assert!(e.contains("\"reference\""), "{e}");
+        let e = err(json!({"reference": "R", "stat": "mean"}));
+        assert!(e.contains("\"reference\"") && e.contains("not for method max"), "{e}");
+        let e = err(json!({"value": 5}));
+        assert!(e.contains("\"value\""), "{e}");
+        // The options each method uses still build.
+        assert!(build("normalize", &opts(json!({"method": "divide", "value": 5}))).is_ok());
+        assert!(build("normalize", &opts(json!({"method": "ref", "reference": "R", "stat": "max"}))).is_ok());
     }
 
     #[test]

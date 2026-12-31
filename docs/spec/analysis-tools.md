@@ -195,7 +195,8 @@ in the Normalize window (Method: "Match a statistic of a reference column", "Div
 cell", with the reference column, Statistic or Row) and `argos analyze normalize --method ref|cell
 --ref COLUMN [--stat min|max|mean|median|sum] [--row N]` (same sheet); the statistic starts on min, as
 Origin's `type`. The MCP `normalize` tool takes the same methods (`method` ref or cell, `reference`, `stat`, `row`, from
-1; a missing `reference` or a `row` of 0 is refused by name; T260). They take part in
+1; a missing `reference` or a `row` of 0 is refused by name; an option that the chosen method does not use, such as
+`stat` with method max or `value` with method ref, is refused by name too, never ignored; T260). They take part in
 Recalculate Auto/Manual (T03, section 9).
 
 **Where the results go (T300, measured in Origin 2016 on 2026-11-21, `re-workspace/scratch/t299`).**

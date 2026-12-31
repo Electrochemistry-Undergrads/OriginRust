@@ -35,3 +35,11 @@ three smoothing methods match Origin fixtures; pkFind options match measured cas
 ## Don't
 
 The Peak Analyzer wizard is T04, not here.
+
+## Left of the Recalculate leftover (2026-12-31)
+
+- A run that gives a sheet another X column, or takes one away, in the same update in which a run reading it was already done or
+  was due: that run keeps its result until its input changes again. It needs a result column whose designation was changed by hand.
+- Refresh and Recalculate of several waiting Manual runs, and filling a workbook template, go in the order in which the runs were
+  made: a chain may need a second press.
+- A calculated column that reads the result of a linked analysis can stay old after one edit of the analysis input.

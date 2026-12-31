@@ -481,3 +481,24 @@ fn the_curve_over_a_histogram_counts_like_its_bars() {
     layer(&mut p, g).plots[0].decor.distribution_curve.as_mut().unwrap().automatic_bin_size = true;
     near(area(&p), 200.0 * 5.0);
 }
+
+/// A curve far below the bars (a typed mean of 50 over values 1 to 10) must not pull the bottom of a logarithmic
+/// Y axis down: its sampled points inside the bars are tiny, and the range only reaches higher (T806, 14.37).
+#[test]
+fn a_curve_far_below_the_bars_leaves_the_logarithmic_y_range_as_without_it() {
+    use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
+    let values: Vec<f64> = (1..=10).map(|i| i as f64).collect();
+    let (mut p, g, _) = graph(Template::Histogram, &[&values]);
+    layer(&mut p, g).y_axis.scale = ScaleKind::Log10;
+    let range = |p: &Project| {
+        let l = &p.graph(g).unwrap().layers[0];
+        crate::data::axis_range(crate::data::collect(p, l).plots.iter(), crate::data::Dim::Y, l.y_axis.scale)
+    };
+    let without = range(&p);
+    assert!(without.is_some());
+    let normal = HistogramCurve { p1: Some(50.0), p2: Some(2.0), ..DistributionCurve::Normal.into() };
+    layer(&mut p, g).plots[0].decor.distribution_curve = Some(normal);
+    let curve_points = crate::data::collect(&p, &p.graph(g).unwrap().layers[0]).plots[0].distribution.clone();
+    assert!(curve_points.is_some_and(|c| c.iter().any(|&(x, y)| (1.0..=10.0).contains(&x) && y > 0.0 && y < 1e-20)));
+    assert_eq!(range(&p), without);
+}

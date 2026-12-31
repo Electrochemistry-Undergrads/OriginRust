@@ -106,7 +106,9 @@ pub(crate) struct CurveData {
 const RANGE_CAP: f64 = 3.0;
 
 /// The height the Y range must reach for a curve: the highest sampled point of the curve inside the span of the bars,
-/// but no more than `RANGE_CAP` times the tallest bar (T806). `None` without a usable curve.
+/// but no more than `RANGE_CAP` times the tallest bar (T806). A curve that does not rise above the tallest bar
+/// adds nothing, so `None`: the range only reaches higher, never lower (a low curve on a logarithmic axis would
+/// otherwise pull the bottom of the axis down). `None` also without a usable curve.
 pub(crate) fn range_top(curve: &CurveData, bar_heights: &[f64]) -> Option<f64> {
     let tallest = bar_heights.iter().copied().filter(|v| v.is_finite()).fold(0.0f64, f64::max);
     let (lo, hi) = curve.span;
@@ -116,7 +118,7 @@ pub(crate) fn range_top(curve: &CurveData, bar_heights: &[f64]) -> Option<f64> {
         .filter(|&&(x, y)| y.is_finite() && x >= lo && x <= hi)
         .map(|&(_, y)| y)
         .fold(None, |best: Option<f64>, y| Some(best.map_or(y, |b| b.max(y))))?;
-    (tallest > 0.0).then(|| top.min(RANGE_CAP * tallest))
+    (tallest > 0.0 && top > tallest).then(|| top.min(RANGE_CAP * tallest))
 }
 
 /// A histogram shows its curve only when the curve was computed with at least two finite points

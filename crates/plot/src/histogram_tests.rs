@@ -109,7 +109,7 @@ fn a_bin_size_that_would_need_too_many_bins_draws_nothing() {
 }
 
 /// A Weibull density with shape below 1 is infinite at zero: the Y range takes the highest sampled point inside
-/// the bars, capped at three times the tallest bar (15 here), and a curve that stays low takes its own top.
+/// the bars, capped at three times the tallest bar (15 here); a curve that stays below the tallest bar adds nothing.
 #[test]
 fn the_range_of_a_curve_is_its_sampled_top_capped_at_three_bars() {
     let heights = bars(&DATA, &style(HistHeight::Count)).unwrap().y;
@@ -120,6 +120,8 @@ fn the_range_of_a_curve_is_its_sampled_top_capped_at_three_bars() {
     let normal: HistogramCurve = DistributionCurve::Normal.into();
     let flat = curve(&normal, &DATA, &style(HistHeight::Count)).unwrap();
     let top = flat.points.iter().map(|p| p.1).fold(f64::MIN, f64::max);
-    assert!(top < 45.0 && (range_top(&flat, &heights).unwrap() - top).abs() < 1e-12);
+    // A curve below the tallest bar (15 here) does not reach higher than the bars: it adds nothing to the range (T806).
+    assert!(top < 15.0, "{top}");
+    assert_eq!(range_top(&flat, &heights), None, "a curve below the bars does not change the range");
     assert_eq!(range_top(&flat, &[0.0, 0.0]), None, "no bar is tall enough to scale a range");
 }

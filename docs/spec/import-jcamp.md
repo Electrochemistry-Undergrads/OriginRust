@@ -39,19 +39,23 @@ that ends inside a block is read with a warning.
   `##LAST=` (the X range of an `(X++...)` table; without them the lines' X values are used) and `##VAR_DIM=` (the
   point count, checked against the data). A list after a `##PAGE=` and before its table holds for that page only.
   A page whose X values equal those of the page before adds only its Y column (the real and imaginary parts of an
-  FID). A page with an unknown form or symbol is skipped with a warning; a block with no table warns. At most 10 000
-  pages per block. The NTUPLES columns are added after the columns of the file's other blocks, so a book read before
-  the block was understood keeps its columns in place on Re-Import (a text book takes the file's extra columns as
-  ignored, see `reimport.rs`). Not measured: Origin 2016 refuses these files; the column layout is Argos's own.
+  FID). A page with an unknown form or symbol, or a value that is not a number, is skipped with a warning naming the
+  block and the page; a block with no table warns. At most 10 000 pages per block, and at most 50 million points for
+  all the pages of the file (the page that would pass it, and the pages after it, are not read, with a warning). The
+  NTUPLES columns are added after the columns of the file's other blocks, so a book read before the block was
+  understood keeps its columns in place on Re-Import. A book records whether each column is an X or a Y; a file whose
+  pages now give the columns in other places (a page's X values changed, or a page was skipped) is refused on
+  Re-Import with a message, as an EDF book with other gaps is (`reimport.rs`, `same_columns`). A book saved before this
+  was recorded is read as before. Not measured in Origin; the column layout is Argos's own.
 
 ## 3. Workbook (as Origin 2016)
 
 | | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Sheets | one, named after the file without its extension | the same (31 characters at most) |
-| Columns | X and Y for each data block, side by side (a two-block file gave X Y X Y) | the same |
-| Units | `##XUNITS=` on X, `##YUNITS=` on Y | the same |
-| Long names, comments | none | none (a peak table's third column is named Width or Multiplicity); an NTUPLES page's Y column takes the variable's `##VAR_NAME=` as its long name and the `##PAGE=` value as its comment (Argos's choice, not measured) |
+| Columns | X and Y for each data block, side by side (a two-block file gave X Y X Y); the columns of an NTUPLES block come after those of the other blocks, one X and one Y per page, or only a Y when the page's X values equal the page before (Argos's choice, see section 2) | the same for the data blocks; the NTUPLES columns are Argos's own |
+| Units | `##XUNITS=` on X, `##YUNITS=` on Y; an NTUPLES page's X and Y columns take the `##UNITS=` entry of their symbol | the same for the data blocks; the NTUPLES units are Argos's own |
+| Long names, comments | none; a peak table's third column is named Width or Multiplicity. An NTUPLES page's X and Y columns both take the `##VAR_NAME=` entry of their symbol as long name; only the Y column takes the `##PAGE=` value as its comment | none for the data blocks; the NTUPLES names and comments are Argos's choice, not measured |
 | Values | the compressed test file (SQZ, DIF with Y checks, `##YFACTOR= 0.5`) gave X 1..6, Y 0, 0.5 ... 2.5 | the same |
 | Book | long name the file name | the same |
 

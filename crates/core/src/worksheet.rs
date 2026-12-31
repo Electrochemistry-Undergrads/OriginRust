@@ -492,8 +492,9 @@ pub struct ImportSource {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub imported: Vec<ImportedSheet>,
     /// What the EDF importer (T650) put into each sheet, before the `excluded_columns` were taken out: a letter
-    /// for each column, `T` a Time column, `S` a signal, `A` a column of the annotations. Empty for the other
-    /// importers, and for an EDF book saved before this was recorded, which holds signals only.
+    /// for each column, `T` a Time column, `S` a signal, `A` a column of the annotations. A JCAMP-DX book (T646)
+    /// keeps the same for its one sheet, with `X` or `Y` for each column. Empty for the other importers, and for an
+    /// EDF book saved before this was recorded, which holds signals only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layout: Vec<String>,
 }

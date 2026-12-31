@@ -406,6 +406,12 @@ pub enum ProjectError {
         "the gaps, the sampling rates or the signals of the recording are not those sheet '{0}' was made for, so the file cannot be read into its columns; import the file again"
     )]
     ReimportGapsChanged(String),
+    /// A JCAMP-DX book and a file whose columns (the X and Y of its NTUPLES pages, or the pages a block holds) are
+    /// not in the same places, as the file has changed since the import.
+    #[error(
+        "the pages or blocks of the file are not those sheet '{0}' was made from (its columns are in other places), so the file cannot be read into them; import the file again"
+    )]
+    ReimportLayoutChanged(String),
     #[error("there is no window named '{0}'")]
     NoSuchWindowName(String),
     #[error("window '{0}' is not a workbook")]

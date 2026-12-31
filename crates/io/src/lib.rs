@@ -884,7 +884,8 @@ pub fn import_file_with_excel(
         let file_name = path.file_name().map_or_else(|| stem.clone(), |s| s.to_string_lossy().into_owned());
         let r = jcamp::read_jcamp(&text, &file_name).map_err(|e| name_file(e, &shown))?;
         let mut workbook = r.workbook;
-        workbook.source = Some(ImportSource::new(shown, "jcamp"));
+        let layout = workbook.source.take().map(|s| s.layout).unwrap_or_default();
+        workbook.source = Some(ImportSource { layout, ..ImportSource::new(shown, "jcamp") });
         return Ok(Imported {
             path: path.to_path_buf(),
             workbook,

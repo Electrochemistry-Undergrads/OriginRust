@@ -38,6 +38,9 @@ const MAX_POINTS: usize = 50_000_000;
 /// The most pages read per `##NTUPLES=` block.
 const MAX_PAGES: usize = 10_000;
 
+/// The error of a table with more points than the room left for it (the file's limit, less the points read).
+const TOO_MANY: &str = "the data has more points than Argos reads";
+
 /// What a JCAMP-DX file gave.
 #[derive(Debug, Clone)]
 pub struct JcampImport {
@@ -186,8 +189,9 @@ fn token_start(c: char) -> Option<(Kind, String)> {
 }
 
 /// One data line of `##XYDATA=`: its numbers (the X first) and whether it ends in DIF form. `carry` is the last Y of
-/// the line before, for a difference that starts a line.
-fn decode_line(line: &str, carry: Option<f64>) -> Result<(Vec<f64>, bool), String> {
+/// the line before, for a difference that starts a line. A repeat that would give more than `room` numbers is
+/// [`TOO_MANY`], so a short line cannot take up the memory of the whole file.
+fn decode_line(line: &str, carry: Option<f64>, room: usize) -> Result<(Vec<f64>, bool), String> {
     let chars: Vec<char> = line.chars().collect();
     let mut out: Vec<f64> = Vec::new();
     let mut last_dif: Option<f64> = None;
@@ -250,8 +254,8 @@ fn decode_line(line: &str, carry: Option<f64>) -> Result<(Vec<f64>, bool), Strin
                 let Some(&last) = out.last() else {
                     return Err("a repeat count has no value before it".to_string());
                 };
-                if n > MAX_POINTS {
-                    return Err(format!("a repeat count of {n} is too large"));
+                if out.len().saturating_add(n) > room {
+                    return Err(TOO_MANY.to_string());
                 }
                 let mut v = last;
                 for _ in 1..n {
@@ -291,15 +295,24 @@ impl Axis {
     }
 }
 
-/// The X and Y values of an `(X++(Y..Y))` table: the data `lines` under `axis`.
-fn xydata(axis: &Axis, lines: &[String], warnings: &mut Vec<String>) -> Result<(Vec<f64>, Vec<f64>), String> {
+/// The X and Y values of an `(X++(Y..Y))` table: the data `lines` under `axis`, at most `room` Y values.
+fn xydata(
+    axis: &Axis,
+    lines: &[String],
+    room: usize,
+    warnings: &mut Vec<String>,
+) -> Result<(Vec<f64>, Vec<f64>), String> {
     let mut ys: Vec<f64> = Vec::new();
     let mut starts: Vec<(f64, usize)> = Vec::new();
     let mut prev_dif = false;
     let mut carry: Option<f64> = None;
     let mut check_warned = false;
     for (n, line) in lines.iter().enumerate() {
-        let (values, ends_dif) = decode_line(line, carry).map_err(|e| format!("data line {}: {e}", n + 1))?;
+        let (values, ends_dif) = match decode_line(line, carry, room.saturating_sub(ys.len())) {
+            Ok(read) => read,
+            Err(e) if e == TOO_MANY => return Err(e),
+            Err(e) => return Err(format!("data line {}: {e}", n + 1)),
+        };
         let Some((&x, mut y)) = values.split_first() else { continue };
         let mut first = ys.len();
         if prev_dif && !y.is_empty() {
@@ -322,8 +335,8 @@ fn xydata(axis: &Axis, lines: &[String], warnings: &mut Vec<String>) -> Result<(
             carry = Some(last);
         }
         ys.extend_from_slice(y);
-        if ys.len() > MAX_POINTS {
-            return Err(format!("more than {MAX_POINTS} points"));
+        if ys.len() > room {
+            return Err(TOO_MANY.to_string());
         }
         prev_dif = ends_dif;
     }
@@ -365,8 +378,8 @@ fn xydata(axis: &Axis, lines: &[String], warnings: &mut Vec<String>) -> Result<(
     Ok((xs, ys.into_iter().map(|y| y * yfactor).collect()))
 }
 
-/// The groups of a `##XYPOINTS=` or `##PEAK TABLE=` block, `width` numbers each.
-fn groups(lines: &[String], width: usize, warnings: &mut Vec<String>) -> Result<Vec<Vec<f64>>, String> {
+/// The groups of a `##XYPOINTS=` or `##PEAK TABLE=` block, `width` numbers each, at most `room` groups.
+fn groups(lines: &[String], width: usize, room: usize, warnings: &mut Vec<String>) -> Result<Vec<Vec<f64>>, String> {
     let mut numbers = Vec::new();
     for (n, line) in lines.iter().enumerate() {
         for token in line.split(|c: char| c.is_whitespace() || c == ',' || c == ';').filter(|t| !t.is_empty()) {
@@ -377,8 +390,8 @@ fn groups(lines: &[String], width: usize, warnings: &mut Vec<String>) -> Result<
             };
             numbers.push(v);
         }
-        if numbers.len() > MAX_POINTS * width {
-            return Err(format!("more than {MAX_POINTS} points"));
+        if numbers.len() > room.saturating_mul(width) {
+            return Err(TOO_MANY.to_string());
         }
     }
     if numbers.len() % width != 0 {
@@ -445,7 +458,7 @@ pub fn read_jcamp(text: &str, file_name: &str) -> Result<JcampImport, IoError> {
             if !(form.starts_with("(X++(") && form.ends_with("))")) {
                 return Err(what(format!("##XYDATA={} is not of the form (X++(Y..Y))", data.value)));
             }
-            let (xs, ys) = xydata(&Axis::of(block), &data.lines, &mut warnings).map_err(what)?;
+            let (xs, ys) = xydata(&Axis::of(block), &data.lines, MAX_POINTS, &mut warnings).map_err(what)?;
             sheet.columns.push(column(at, Designation::X, xs, &xunits));
             sheet.columns.push(column(at + 1, Designation::Y, ys, &yunits));
         } else {
@@ -460,7 +473,7 @@ pub fn read_jcamp(text: &str, file_name: &str) -> Result<JcampImport, IoError> {
             if !(letters.starts_with("XY") && (2..=3).contains(&letters.len())) {
                 return Err(what(format!("##{}={} is not of the form (XY..XY)", data.raw, data.value)));
             }
-            let mut cols = groups(&data.lines, letters.len(), &mut warnings).map_err(what)?.into_iter();
+            let mut cols = groups(&data.lines, letters.len(), MAX_POINTS, &mut warnings).map_err(what)?.into_iter();
             let xfactor = block.number("XFACTOR").unwrap_or(1.0);
             let yfactor = block.number("YFACTOR").unwrap_or(1.0);
             let xs = cols.next().unwrap_or_default().into_iter().map(|x| x * xfactor).collect();
@@ -474,19 +487,23 @@ pub fn read_jcamp(text: &str, file_name: &str) -> Result<JcampImport, IoError> {
             }
         }
     }
+    // The points of all the file's ##NTUPLES= pages share one limit, so that many small pages cannot use up memory.
+    let mut room = MAX_POINTS;
     for block in tables {
-        let title = block.text("TITLE").unwrap_or_default();
-        ntuples(block, &mut sheet, &mut warnings).map_err(|e| fail(format!("block {title:?}: {e}")))?;
+        ntuples(block, &mut sheet, &mut warnings, &mut room);
     }
     if sheet.columns.is_empty() {
         return Err(fail(
             "no block holds ##XYDATA=, ##XYPOINTS=, ##PEAK TABLE= or ##NTUPLES= data that can be read".into(),
         ));
     }
+    // The kind of each column the import made, for Re-Import (`ImportSource::layout`).
+    let layout: String =
+        sheet.columns.iter().map(|c| if c.designation == Designation::X { 'X' } else { 'Y' }).collect();
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.to_string();
     workbook.sheets = vec![sheet];
-    workbook.source = Some(ImportSource::new(file_name, "jcamp"));
+    workbook.source = Some(ImportSource { layout: vec![layout], ..ImportSource::new(file_name, "jcamp") });
     Ok(JcampImport { workbook, header, warnings })
 }
 
@@ -540,7 +557,9 @@ fn same_values(a: &[f64], b: &[f64]) -> bool {
 /// (`##SYMBOL=`, `##VAR_NAME=`, `##UNITS=`, `##FACTOR=`, `##FIRST=`, `##LAST=`, `##VAR_DIM=`) give each variable's
 /// name, units, factor and X range; a list between a `##PAGE=` and its table overrides the block's for that page.
 /// A page whose X values equal those of the column before it (the real and imaginary parts) shares that X column.
-fn ntuples(block: &Block, sheet: &mut Worksheet, warnings: &mut Vec<String>) -> Result<(), String> {
+/// A page that cannot be read is skipped with a warning. `room` is the points the file has left for its pages; when
+/// a page needs more, it and the pages after it are not read.
+fn ntuples(block: &Block, sheet: &mut Worksheet, warnings: &mut Vec<String>, room: &mut usize) {
     let title = block.text("TITLE").unwrap_or_default();
     let mut base: HashMap<&str, String> = HashMap::new();
     let mut page: HashMap<&str, String> = HashMap::new();
@@ -586,11 +605,13 @@ fn ntuples(block: &Block, sheet: &mut Worksheet, warnings: &mut Vec<String>) -> 
                 let xf = factor_at(&factors, a, &x_name, warnings);
                 let yf = factor_at(&factors, b, &y_name, warnings);
                 let text_at = |l: &[String], i: usize| l.get(i).cloned().unwrap_or_default();
-                let (xs, ys) = if pairs {
-                    let mut cols = groups(&r.lines, 2, warnings)?.into_iter();
-                    let xs: Vec<f64> = cols.next().unwrap_or_default().into_iter().map(|x| x * xf).collect();
-                    let ys: Vec<f64> = cols.next().unwrap_or_default().into_iter().map(|y| y * yf).collect();
-                    (xs, ys)
+                let read = if pairs {
+                    groups(&r.lines, 2, *room, warnings).map(|cols| {
+                        let mut cols = cols.into_iter();
+                        let xs: Vec<f64> = cols.next().unwrap_or_default().into_iter().map(|x| x * xf).collect();
+                        let ys: Vec<f64> = cols.next().unwrap_or_default().into_iter().map(|y| y * yf).collect();
+                        (xs, ys)
+                    })
                 } else {
                     let axis = Axis {
                         npoints: number_at(&vardim, a),
@@ -601,8 +622,23 @@ fn ntuples(block: &Block, sheet: &mut Worksheet, warnings: &mut Vec<String>) -> 
                         xfactor: xf,
                         yfactor: yf,
                     };
-                    xydata(&axis, &r.lines, warnings)?
+                    xydata(&axis, &r.lines, *room, warnings)
                 };
+                let (xs, ys) = match read {
+                    Ok(values) => values,
+                    Err(e) if e == TOO_MANY => {
+                        warnings.push(format!(
+                            "block {title:?}, page {comment:?}: the pages need more than the {MAX_POINTS} points the file \
+                             may hold; the pages after it are not read"
+                        ));
+                        break;
+                    }
+                    Err(e) => {
+                        warnings.push(format!("block {title:?}, page {comment:?}: {e}; the page is not read"));
+                        continue;
+                    }
+                };
+                *room -= ys.len();
                 let same_x = last_x
                     .and_then(|k| sheet.columns.get(k))
                     .and_then(Column::numeric)
@@ -627,7 +663,6 @@ fn ntuples(block: &Block, sheet: &mut Worksheet, warnings: &mut Vec<String>) -> 
     if !ended {
         warnings.push(format!("block {title:?} has no ##END NTUPLES= record"));
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -663,13 +698,13 @@ mod tests {
     #[test]
     fn asdf_forms_decode_with_the_y_check() {
         // 10 20 30 30 30 -5 written as SQZ and DIF with DUP; the next line repeats -5 as the Y check.
-        assert_eq!(decode_line("1A0J0T%S", None).unwrap(), (vec![1.0, 10.0, 20.0, 30.0, 30.0], true));
-        assert_eq!(decode_line("1A0J0T%T", None).unwrap(), (vec![1.0, 10.0, 20.0, 30.0, 30.0, 30.0], true));
-        assert_eq!(decode_line("5a2@C", None).unwrap(), (vec![5.0, -12.0, 0.0, 3.0], false));
-        assert_eq!(decode_line("5A1U", None).unwrap(), (vec![5.0, 11.0, 11.0, 11.0], false));
-        assert_eq!(decode_line("7 1.5E+03,-2;?", None).unwrap().0[1..3], [1500.0, -2.0]);
-        assert!(decode_line("7 ?", None).unwrap().0[1].is_nan());
-        assert_eq!(decode_line("9j", Some(4.0)).unwrap(), (vec![9.0, 3.0], true));
+        assert_eq!(decode_line("1A0J0T%S", None, MAX_POINTS).unwrap(), (vec![1.0, 10.0, 20.0, 30.0, 30.0], true));
+        assert_eq!(decode_line("1A0J0T%T", None, MAX_POINTS).unwrap(), (vec![1.0, 10.0, 20.0, 30.0, 30.0, 30.0], true));
+        assert_eq!(decode_line("5a2@C", None, MAX_POINTS).unwrap(), (vec![5.0, -12.0, 0.0, 3.0], false));
+        assert_eq!(decode_line("5A1U", None, MAX_POINTS).unwrap(), (vec![5.0, 11.0, 11.0, 11.0], false));
+        assert_eq!(decode_line("7 1.5E+03,-2;?", None, MAX_POINTS).unwrap().0[1..3], [1500.0, -2.0]);
+        assert!(decode_line("7 ?", None, MAX_POINTS).unwrap().0[1].is_nan());
+        assert_eq!(decode_line("9j", Some(4.0), MAX_POINTS).unwrap(), (vec![9.0, 3.0], true));
         // The second line's check value 60 is not the 40 the first ended at: a warning, and it is dropped.
         let text = "##TITLE=dif\n##JCAMP-DX=5.01\n##FIRSTX=0\n##LASTX=3\n##NPOINTS=6\n##XYDATA=(X++(Y..Y))\n\
                     0A0J0K0\n3F0j5\n6E5\n##END=";
@@ -848,5 +883,98 @@ mod tests {
         assert_eq!(r.workbook.sheets[0].columns.len(), 4);
         assert_eq!(col(&r, 1), [7.0, 8.0]);
         assert_eq!(col(&r, 3), [5.0, 6.0]);
+    }
+
+    fn col_of(p: &argos_core::Project, book: argos_core::WindowId, c: usize) -> Vec<f64> {
+        p.workbook(book).unwrap().sheets[0].columns[c].numeric().unwrap().to_vec()
+    }
+
+    #[test]
+    fn a_damaged_ntuples_page_warns_and_the_other_blocks_and_pages_stay() {
+        // A token the decoder cannot read: the page is skipped, the XYDATA block and the page after it stay.
+        let text = "##TITLE=mix\n##JCAMP-DX=5.01\n##FIRSTX=0\n##LASTX=1\n##XYDATA=(X++(Y..Y))\n0 7 8\n##END=\n\
+                    ##TITLE=fid\n##JCAMP-DX=5.01\n##NTUPLES=NMR\n##SYMBOL=X,R\n##FIRST=0,0\n##LAST=1,0\n\
+                    ##PAGE=N=1\n##DATA TABLE=(X++(R..R)), XYDATA\n0 1 #\n\
+                    ##PAGE=N=2\n##DATA TABLE=(X++(R..R)), XYDATA\n0 5 6\n##END NTUPLES=NMR\n##END=";
+        let r = read(text);
+        assert_eq!(col(&r, 0), [0.0, 1.0]);
+        assert_eq!(col(&r, 1), [7.0, 8.0]);
+        assert_eq!(r.workbook.sheets[0].columns.len(), 4);
+        assert_eq!(col(&r, 3), [5.0, 6.0]);
+        assert!(
+            r.warnings.iter().any(|w| w.contains("\"fid\"") && w.contains("N=1") && w.contains("is not part of")),
+            "{:?}",
+            r.warnings
+        );
+    }
+
+    #[test]
+    fn a_page_with_an_unreadable_peak_value_is_skipped_and_the_xydata_block_stays() {
+        let text = "##TITLE=mix\n##JCAMP-DX=5.01\n##FIRSTX=0\n##LASTX=1\n##XYDATA=(X++(Y..Y))\n0 7 8\n##END=\n\
+                    ##TITLE=scans\n##JCAMP-DX=5.01\n##NTUPLES=MASS SPECTRUM\n##SYMBOL=X,Y\n\
+                    ##PAGE=T=1\n##DATA TABLE=(XY..XY), PEAKS\n100,5 101,n/a\n\
+                    ##PAGE=T=2\n##DATA TABLE=(XY..XY), PEAKS\n200 7\n201 8\n##END NTUPLES=MASS SPECTRUM\n##END=";
+        let r = read(text);
+        assert_eq!(col(&r, 0), [0.0, 1.0]);
+        assert_eq!(col(&r, 1), [7.0, 8.0]);
+        assert_eq!(r.workbook.sheets[0].columns.len(), 4);
+        assert_eq!(col(&r, 2), [200.0, 201.0]);
+        assert_eq!(col(&r, 3), [7.0, 8.0]);
+        assert!(
+            r.warnings.iter().any(|w| w.contains("\"n/a\" is not a number") && w.contains("T=1")),
+            "{:?}",
+            r.warnings
+        );
+    }
+
+    #[test]
+    fn the_points_of_all_pages_share_one_limit_so_short_repeats_cannot_use_up_memory() {
+        // Each page is a repeat of 9 values from 4 characters. With room for 20 points the first two pages fit; the
+        // third needs more than the 2 left, so it and the pages after it are not read.
+        let page = "##PAGE=N=1\n##DATA TABLE=(X++(R..R)), XYDATA\n0 1s\n";
+        let text = format!(
+            "##TITLE=t\n##JCAMP-DX=5.01\n##NTUPLES=NMR\n##SYMBOL=X,R\n##FIRST=0,0\n##LAST=1,0\n{page}{page}{page}{page}##END NTUPLES=NMR\n##END="
+        );
+        let mut warnings = Vec::new();
+        let all = blocks(records(&text), &mut warnings);
+        let mut sheet = Worksheet::new("t");
+        let mut room = 20;
+        ntuples(&all[0], &mut sheet, &mut warnings, &mut room);
+        let designations: Vec<Designation> = sheet.columns.iter().map(|c| c.designation).collect();
+        assert_eq!(designations, [Designation::X, Designation::Y, Designation::Y]);
+        assert_eq!(room, 2);
+        assert!(warnings.iter().any(|w| w.contains("are not read")), "{warnings:?}");
+    }
+
+    #[test]
+    fn a_book_is_not_filled_from_a_file_whose_pages_have_other_columns() {
+        // Scans T=1 and T=2 with the same masses read as X Y Y. Filled by position, a file whose T=2 has other masses
+        // (X Y X Y) would put them into the intensity column, so the re-import is refused; the same masses are read.
+        let scans = |t2: &str| {
+            format!(
+                "##TITLE=scans\n##JCAMP-DX=5.01\n##NTUPLES=MASS SPECTRUM\n##VAR_NAME=MASS,INTENSITY\n\
+                 ##SYMBOL=X,Y\n##UNITS=AMU,COUNTS\n##PAGE=T=1\n##DATA TABLE=(XY..XY), PEAKS\n100,5 101,6\n\
+                 ##PAGE=T=2\n##DATA TABLE=(XY..XY), PEAKS\n{t2}\n##END NTUPLES=MASS SPECTRUM\n##END="
+            )
+        };
+        let read = |t: &str| read_jcamp(t, "scans.jdx").unwrap().workbook;
+        let shape = |p: &argos_core::Project, book| -> Vec<(Designation, Option<Vec<f64>>)> {
+            let sheet = &p.workbook(book).unwrap().sheets[0];
+            sheet.columns.iter().map(|c| (c.designation, c.numeric().map(<[f64]>::to_vec))).collect()
+        };
+        let mut project = argos_core::Project::new();
+        let book = project.adopt_workbook(read(&scans("100,7 101,8")));
+        let before = shape(&project, book);
+        assert_eq!(before.iter().map(|c| c.0).collect::<Vec<_>>(), [Designation::X, Designation::Y, Designation::Y]);
+        let moved = read(&scans("200 7\n201 8"));
+        let e = project.replace_book_data(book, &moved).unwrap_err();
+        assert!(matches!(e, argos_core::project::ProjectError::ReimportLayoutChanged(_)), "{e}");
+        assert_eq!(shape(&project, book), before);
+        let same = read(&scans("100,9 101,10"));
+        assert!(project.replace_book_data(book, &same).is_ok());
+        assert_eq!(col_of(&project, book, 2), [9.0, 10.0]);
+        // A book saved before the layout was recorded is read as before.
+        project.workbook_mut(book).unwrap().source.as_mut().unwrap().layout.clear();
+        assert!(project.replace_book_data(book, &moved).is_ok());
     }
 }

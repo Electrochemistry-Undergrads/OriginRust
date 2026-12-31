@@ -218,6 +218,7 @@ impl Project {
         let source = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?.source.clone();
         let excel = source.as_ref().is_some_and(|s| s.importer == "excel");
         let edf = source.as_ref().is_some_and(|s| s.importer == "edf");
+        let jcamp = source.as_ref().is_some_and(|s| s.importer == "jcamp");
         let (mut imported, old_layout) = source.map(|s| (s.imported, s.layout)).unwrap_or_default();
         let legacy = imported.is_empty();
         // An id for each column that may be added.
@@ -250,12 +251,18 @@ impl Project {
         // laid out otherwise would fill the book's columns by position with the wrong data, so it is refused first.
         // Compared is what the importer made: the user may have changed the designations since, and the unticked
         // columns are saved as places in the importer's sheets.
-        if edf && !legacy {
+        // A JCAMP-DX book records a letter (X or Y) for each column the import made: its NTUPLES pages decide the
+        // columns, and their X values can change with the data. A book saved before that was recorded is read as before.
+        if (edf || jcamp) && !legacy {
             let new_layout = fresh.source.as_ref().map_or(&[][..], |s| &s.layout);
             for k in (0..imported.len()).filter(|k| !imported[*k].skipped) {
                 let (Some(n), Some(at)) = (pairs[k], places[k]) else { continue };
-                if !same_layout(old_layout.get(k), new_layout.get(n)) {
+                let (old, new) = (old_layout.get(k), new_layout.get(n));
+                if edf && !same_layout(old, new) {
                     return Err(ProjectError::ReimportGapsChanged(b.sheets[at].name.clone()));
+                }
+                if jcamp && !same_columns(old, new) {
+                    return Err(ProjectError::ReimportLayoutChanged(b.sheets[at].name.clone()));
                 }
             }
         }
@@ -392,7 +399,7 @@ impl Project {
                 source.clone_from(fresh);
                 renumber_exclusions(source, &keys);
                 // By the sheets of the import too; a lost sheet keeps its own, for when the file has it again.
-                if edf {
+                if edf || jcamp {
                     source.layout = (0..imported.len())
                         .map(|k| pairs[k].map_or(old_layout.get(k), |n| fresh.layout.get(n)))
                         .map(|sheet| sheet.cloned().unwrap_or_default())
@@ -413,6 +420,16 @@ fn same_layout(old: Option<&String>, new: Option<&String>) -> bool {
     match old.filter(|old| !old.is_empty()) {
         Some(old) => old.chars().zip(new.chars()).all(|(old, new)| old == new),
         None => new.chars().all(|c| c == 'S'),
+    }
+}
+
+/// Whether a sheet of a JCAMP-DX book and the file's (see [`ImportSource::layout`]) have an X or a Y column in each
+/// place both have. A book's sheet without a layout was saved before it was recorded, and is read as before.
+fn same_columns(old: Option<&String>, new: Option<&String>) -> bool {
+    let Some(new) = new else { return false };
+    match old.filter(|old| !old.is_empty()) {
+        Some(old) => old.chars().zip(new.chars()).all(|(old, new)| old == new),
+        None => true,
     }
 }
 

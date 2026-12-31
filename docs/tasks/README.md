@@ -287,7 +287,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T285](T285-image-edge.md) | Image Edge Detection as Origin 2016 imgEdge: binary map, Sobel/Prewitt, threshold | S | done 2026-11-21, measured |
 | [T286](T286-explorer-multiselect.md) | Project Explorer: Ctrl+click, Shift+click and Ctrl+A highlight several windows; Delete, Show, Hide and drag act on them | S | done 2026-11-21 |
 | [T287](T287-fft2-measure.md) | Matrix 2D FFT measured against Origin 2016 fft2 (numpy conventions match); Power sheet added | S | done 2026-11-21, measured |
-| [T292](T292-deconv-stft-measure.md) | Deconvolution (Linear 2N-1 padding, Normalize default) and STFT defaults as Origin 2016 | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: STFT as a matrix with a heat map). done 2026-11-21, measured |
+| [T292](T292-deconv-stft-measure.md) | Deconvolution (Linear 2N-1 padding, Normalize default) and STFT defaults as Origin 2016 | S | done 2026-11-21, measured; STFT also as a matrix with a heat map 2026-12-31 |
 | [T296](T296-cv-charge.md) | CV Charge: anodic/cathodic sweeps, charge = integral I dE / scan rate (parity P0 gaps) | S | done 2026-11-21 |
 | [T288](T288-explorer-search.md) | Project Explorer search box (name, long name, comments; Subfolders) | S | done 2026-11-21 |
 | [T289](T289-kde2d-measure.md) | Measure 2D Kernel Density against Origin (32 x 32 grid, Rule of Thumb, Bivariate) | S | done 2026-11-21 (graphing 38) |
@@ -337,7 +337,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T391](T391-life-data-regression.md) | Life data regression: Weibull, lognormal and exponential AFT models with censoring (Origin 2026b) | S | done 2026-11-23 (statistics 48) |
 | [T596](T596-capability-sbar.md) | S bar within sigma for Process Capability | S | done 2026-11-30 (statistics 36) |
 | [T587](T587-capability-groups.md) | Process Capability with subgroups from an ID column | S | done 2026-11-30 (statistics 36) |
-| [T535](T535-fit-rout.md) | Robust fit and outlier removal (ROUT) for nonlinear fits | S | done 2026-11-30 (fitting, ROUT) |
+| [T535](T535-fit-rout.md) | Robust fit and outlier removal (ROUT) for nonlinear fits | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: ROUT masks the outliers). done 2026-11-30 (fitting, ROUT) |
 | [T532](T532-lifereg-residuals.md) | Residuals of Life Data Regression | S | done 2026-11-30 (statistics 48) |
 | [T586](T586-mirror-sheets.md) | Mirror Sheet on the sheet tab; a column's mirror source and mirrors in Column Properties, Stop Mirroring | S | done 2026-11-30 (partly) |
 | [T615](T615-mirror-sheet-sync.md) | Mirror sheets take new source columns; mirrors follow renames; Go To in Column Properties' Mirror box | S | done 2026-12-01 |

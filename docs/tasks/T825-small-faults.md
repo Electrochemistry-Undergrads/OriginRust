@@ -17,10 +17,10 @@
 Fixed after review, with the above: a cell formula without a result is a missing number (copied as `--`) also in a
 cell that was empty (a pasted formula starts so), and Set Column Values keeps the empty cells outside its rows.
 
-Also done from the "Left" list of T824 and this task: the Results Log is saved with the project (`results_log` in
+Also done from the "Left" list of T824 and this task: the Results Log is saved in `.argos` files (`results_log` in
 `project.json`, `docs/spec/project-file-format.md`); New and Open of another project empty it, so the reports of the
-project before no longer stay in it. Argos's choice, not measured in Origin: a report alone does not mark the project
-as changed.
+project before no longer stay in it. An `.opj` holds the log only when a companion file is written beside it. Argos's
+choice, not measured in Origin: a report alone does not mark the project as changed.
 
 Also from the "Left" list of T824: far down a matrix of millions of rows the column numbers stay in place; typing in a
 matrix column wider than the window shows the right end of the cell; the matrix window scrolls its last row and column
@@ -33,3 +33,5 @@ clear of the scroll bars.
   where its text is (taken into T828).
 - A matrix window whose content is less than a scroll bar lower than the window lays the bar over the last column (taken
   into T828).
+- An `.opj` saved without a companion file does not keep the Results Log, and Argos does not say so: a companion is
+  written only when the `.opj` writer has warnings. Not decided: write a companion whenever the log has reports, or warn.

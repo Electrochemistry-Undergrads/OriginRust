@@ -1031,7 +1031,9 @@ mod tests {
     #[test]
     fn a_circle_waits_for_a_formula_of_an_outer_result() {
         use crate::analysis::CurveOperand;
-        for (way, cell) in [(0, false), (0, true), (1, false), (1, true), (2, true), (3, true)] {
+        for (way, cell) in
+            [(0, false), (0, true), (1, false), (1, true), (2, true), (3, true), (4, true), (5, true), (6, true)]
+        {
             let mut p = Project::new();
             let b = p.add_workbook("");
             let y = column(&mut p, b, &[1.0]);
@@ -1054,6 +1056,26 @@ mod tests {
                     let between = column(&mut p, b, &[11.0]);
                     link(&mut p, (between, 0), (first, 0));
                     o1 = between;
+                }
+                // A cell formula of the input and a cell that takes its value; then the same two again.
+                4 | 5 => {
+                    let mut from = "A1+10".to_string();
+                    for _ in 3..way {
+                        let first = column(&mut p, b, &[11.0]);
+                        p.set_cell_formula(first, 0, &from).unwrap();
+                        o1 = column(&mut p, b, &[11.0]);
+                        link(&mut p, (o1, 0), (first, 0));
+                        from = format!("{}1", p.column(o1).unwrap().short_name);
+                    }
+                }
+                // Many cell formulas, each of which reads one that was made later.
+                6 => {
+                    let chain: Vec<ColumnId> = (0..25).map(|_| column(&mut p, b, &[11.0])).collect();
+                    for k in 0..25 {
+                        let next = chain.get(k + 1).map(|c| format!("{}1", p.column(*c).unwrap().short_name));
+                        p.set_cell_formula(chain[k], 0, &next.unwrap_or("A1+10".into())).unwrap();
+                    }
+                    o1 = chain[0];
                 }
                 _ => {}
             }
@@ -1079,6 +1101,30 @@ mod tests {
             d.undo();
             assert_eq!(numbers(&d, &[g, f, o]), [[11.0], [1.0], [12.0]], "undo");
         }
+    }
+
+    /// The new value of the input goes through a cell formula that is itself in the circle, and a linked cell takes it
+    /// from there: the run waits for that too.
+    #[test]
+    fn a_circle_waits_for_an_input_that_comes_through_a_cell_of_the_circle() {
+        use crate::analysis::CurveOperand;
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let y = column(&mut p, b, &[1.0]);
+        let q = column(&mut p, b, &[11.0]);
+        let m = column(&mut p, b, &[11.0]);
+        link(&mut p, (m, 0), (q, 0));
+        let f = same_as(&mut p, b, y);
+        let o = plus(&mut p, f, CurveOperand::Reference(m));
+        p.set_column_values_with(f, &format!("{}+0*{}", at(&p, y), at(&p, o)), None, RecalcMode::Auto).unwrap();
+        let formula = format!("A1+10+0*{}1", p.column(o).unwrap().short_name);
+        p.set_cell_formula(q, 0, &formula).unwrap();
+        let mut d = Document::new(p);
+        let l = link_index(&d, o);
+        clear_runs();
+        set(&mut d, y, 0, "5");
+        assert_eq!(numbers(&d, &[q, m, f, o]), [[15.0], [15.0], [5.0], [20.0]]);
+        assert_eq!(runs_of(l), 1);
     }
 
     /// The formula that the circle waits for keeps its value: the run of the circle still takes the edit.

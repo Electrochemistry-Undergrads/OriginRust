@@ -309,8 +309,8 @@ pub(crate) struct LastRound {
     ran: HashSet<usize>,
     /// Whether another turn can follow, so that a link in a circle can wait for it.
     more: bool,
-    /// The links in a circle that wait for the next turn, because a value from outside the circle is still on its
-    /// way to them through a formula or a cell.
+    /// The links in a circle that wait for the next turn, because a new value is still on its way to them through a
+    /// formula or a cell.
     pub(crate) put_off: HashSet<usize>,
 }
 
@@ -812,7 +812,7 @@ impl Project {
     /// [`Project::update_analysis_links`] as one of several turns after the same edit. `before` is the project
     /// after the links of the turn before ran (or the project before the edit): a run takes what changed since.
     /// A link in a circle runs at most once after the edit and does not write over what the edit changed. It waits
-    /// for a later turn until everything that it reads from outside the circle is there ([`LastRound::put_off`]).
+    /// for a later turn until the values on their way to it from outside the circle are there ([`LastRound::put_off`]).
     pub(crate) fn update_links_again(&mut self, before: &Project, last: &mut LastRound) -> Vec<String> {
         last.wrote.clear();
         let due = std::mem::take(&mut last.put_off);
@@ -858,7 +858,7 @@ impl Project {
                 let rest = order[at..].iter().map(|(j, _)| &self.analysis_links[*j]);
                 written.extend(rest.filter(|l| l.mode == RecalcMode::Auto).flat_map(|l| &l.outputs));
                 let cells = cells.get_or_insert_with(|| self.cells_read());
-                if self.outer_value_on_its_way(i, &sources, cells, &written, &changed) {
+                if self.value_on_its_way(i, &sources, cells, &written, &changed) {
                     last.put_off.insert(i);
                     continue;
                 }
@@ -972,12 +972,19 @@ impl Project {
         reads
     }
 
-    /// Whether the link `index`, which is in a circle, would run with an old value from outside the circle: a
-    /// column that does not depend on its results got or gets a new value in this turn, and a formula or a cell on
-    /// the way to the link takes that value only in the next one. `written` are the results of the links of this
-    /// turn, `cells` is [`Project::cells_read`]. A cell also takes the value of a calculated column a turn later.
-    /// Nothing outside the circle depends on the link, so it does not wait for ever.
-    fn outer_value_on_its_way(
+    /// Whether the link `index`, which is in a circle, would run with a value that is about to change: a formula or
+    /// a cell on the way to it takes one only in the next turn. `written` are the results of the links of this turn,
+    /// `cells` is [`Project::cells_read`]. There are two such cases:
+    ///
+    /// - a formula or a cell reads one of `written` that does not depend on the link. For one that does, the link
+    ///   would wait for itself; of the circle it takes what is there.
+    /// - a cell reads a column that changed in this turn and is worked out after the linked cells: one with cell
+    ///   formulas, or a calculated one. A cell formula mostly has such a value already, but not always (a long chain
+    ///   is worked out in several turns), and one turn more does no harm.
+    ///
+    /// The second ends when the cells come to rest. A link of a circle runs once, so no run keeps them moving; for
+    /// cells that never rest the number of turns is limited.
+    fn value_on_its_way(
         &self,
         index: usize,
         sources: &[Vec<ColumnId>],
@@ -991,7 +998,8 @@ impl Project {
         }
         let own = &self.analysis_links[index].outputs;
         let locked = |c: ColumnId| self.column(c).is_some_and(|c| c.is_locked());
-        // Back from the link: who reads each column on the way, and the values that are late.
+        let with_formulas: HashSet<ColumnId> = self.sheets().flat_map(|s| &s.cell_formulas).map(|f| f.column).collect();
+        // Back from the link: who reads each column on the way, and the results that it takes late.
         let mut readers: HashMap<ColumnId, Vec<ColumnId>> = HashMap::new();
         let mut late = Vec::new();
         let mut seen: HashSet<ColumnId> = HashSet::new();
@@ -1007,8 +1015,11 @@ impl Project {
                 late.extend(reads.iter().copied().filter(|s| written.contains(s)));
             }
             for &s in cells.get(&c).into_iter().flatten() {
+                if changed.contains(&s) && (locked(s) || with_formulas.contains(&s)) {
+                    return true;
+                }
                 reads.push(s);
-                if written.contains(&s) || (changed.contains(&s) && locked(s)) {
+                if written.contains(&s) {
                     late.push(s);
                 }
             }

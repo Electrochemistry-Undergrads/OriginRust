@@ -626,31 +626,34 @@ An even-grid Interpolate takes over the new interval of its grid when the X rang
 A tool that reads another linked result follows that result in the same undo step.
 
 Order after an edit: a linked run comes after every linked run that writes a column it reads (input, reference or X),
-whichever was made first, and runs at most once; runs that do not depend on each other keep the order in which they
-were made. When a run gives a sheet another X column, the runs that read it and have not run yet in this update
-follow as well. A Manual run that waits also makes the Manual runs that read its results wait. An Auto run that reads
-them does nothing yet, since those values are still the old ones; it follows when the Manual run is recalculated.
-Projects saved earlier can hold runs that read one another in a circle, and runs that read a column formula which
-reads their own result: each runs at most once for an edit, after the values from outside the circle are there
-(below), and none writes over a column that the edit itself changed (the circle is found through the column formulas
-as well).
+whichever was made first, and runs at most once in a turn (below); runs that do not depend on each other keep the
+order in which they were made. When a run gives a sheet another X column, the runs that read it and have not run yet
+in this update follow as well. A Manual run that waits also makes the Manual runs that read its results wait. An Auto
+run that reads them does nothing yet, since those values are still the old ones; it follows when the Manual run is
+recalculated. Projects saved earlier can hold runs that read one another in a circle, and runs that read a column
+formula which reads their own result: each runs at most once for an edit, after the values from outside the circle are
+there (below), and none writes over a column that the edit itself changed (the circle is found through the column
+formulas as well).
 
 **Calculated columns and analyses after one edit (T03, Argos's own rule, not measured).** The calculated columns and
-the linked runs take turns. A turn works out the calculated columns that read what changed since they were last
-worked out (at first since the edit), then the linked runs in the order above, which take what changed since the runs
-last finished. A further turn follows only when a run of the last turn wrote a result that a calculated column, a
-cell formula or a cell link reads, or a calculated column reads a header (comment, units, name) of a column that a
-run wrote; a Manual run that only becomes pending writes nothing and starts no turn, and a formula that reads a
-pending result keeps the value it has. So one edit of an input reaches every chain of input, run, formula, run,
-formula, and each run of the chain takes one turn, all in one undo step, and a run behind another run is not repeated
-(its input did not change after its run). A run in a circle, through other runs or through column formulas, runs at
-most once for an edit and does not write over a column that the edit changed. While a value from outside the circle
-(one that does not depend on the run's own results) is still on its way to it through a column formula, a cell
-formula or a linked cell, the run waits for a later turn; so its one run takes the new values of everything outside
-the circle, and of the circle what it held then. The values of such a circle are not Origin's (not measured). A
-waiting run also starts a further turn. The number of turns is limited (the runs of the project plus five where the
-project has no cell links or cell formulas) as a last guard. A project without links, or whose runs write nothing
-that a formula reads, makes no further turn.
+the linked runs take turns. A turn works out the calculated columns that read what changed since they were last worked
+out (at first since the edit), then the linked runs in the order above, which take what changed since the runs last
+finished. A further turn follows only when a run of the last turn wrote a result that a calculated column, a cell
+formula or a cell link reads, or a calculated column reads a header (comment, units, name) of a column that a run
+wrote; a Manual run that only becomes pending writes nothing and starts no turn, and a formula that reads a pending
+result keeps the value it has. So one edit of an input reaches every chain of input, run, formula, run, formula, and
+each run of the chain takes one turn, all in one undo step, and a run behind another run is not repeated (its input
+did not change after its run). A run outside a circle does run again in a later turn when a calculated column, a cell
+formula or a linked cell that it reads changed after its run: with a run of y into o1, g = col(o1) and a run of y + g,
+the last one runs first with the new y and then with the new g. A run in a circle, through other runs or through
+column formulas, runs at most once for an edit and does not write over a column that the edit changed. While a value
+from outside the circle (one that does not depend on the run's own results) is still on its way to it through a column
+formula, a cell formula or a linked cell, the run waits for a later turn (also when that column formula or cell is
+itself in the circle, as long as cells that it depends on still change); so its one run takes the new values of
+everything outside the circle, and of the circle what it held then. The values of such a circle are not Origin's (not
+measured). A waiting run also starts a further turn. The number of turns is limited (the runs of the project plus five
+where the project has no cell links or cell formulas) as a last guard. A project without links, or whose runs write
+nothing that a formula reads, makes no further turn.
 
 Tools whose number of result columns depends on the data (statistics, wavelets, STFT, convolution) still run once.
 

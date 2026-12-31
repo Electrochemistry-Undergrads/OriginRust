@@ -217,7 +217,8 @@ impl Project {
         let picked = reason == Reason::Picked;
         let source = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?.source.clone();
         let excel = source.as_ref().is_some_and(|s| s.importer == "excel");
-        let mut imported = source.map(|s| s.imported).unwrap_or_default();
+        let edf = source.as_ref().is_some_and(|s| s.importer == "edf");
+        let (mut imported, old_layout) = source.map(|s| (s.imported, s.layout)).unwrap_or_default();
         let legacy = imported.is_empty();
         // An id for each column that may be added.
         let spare: usize = if excel {
@@ -244,6 +245,20 @@ impl Project {
             .enumerate()
             .map(|(k, e)| if legacy { Some(k) } else { sheet_of_import(&b.sheets, k, e) })
             .collect();
+        // An EDF book has Time columns before its data when its recording has gaps, one for each change of the
+        // sampling rate, and none when it has not; a recording of only annotations gives only their sheet. A file
+        // laid out otherwise would fill the book's columns by position with the wrong data, so it is refused first.
+        // Compared is what the importer made: the user may have changed the designations since, and the unticked
+        // columns are saved as places in the importer's sheets.
+        if edf && !legacy {
+            let new_layout = fresh.source.as_ref().map_or(&[][..], |s| &s.layout);
+            for k in (0..imported.len()).filter(|k| !imported[*k].skipped) {
+                let (Some(n), Some(at)) = (pairs[k], places[k]) else { continue };
+                if !same_layout(old_layout.get(k), new_layout.get(n)) {
+                    return Err(ProjectError::ReimportGapsChanged(b.sheets[at].name.clone()));
+                }
+            }
+        }
         let mut report = ReimportReport::default();
         let mut now = imported.clone();
         // The fresh sheets read into the book, in the order of the import.
@@ -376,10 +391,28 @@ impl Project {
             if let Some(fresh) = &fresh.source {
                 source.clone_from(fresh);
                 renumber_exclusions(source, &keys);
+                // By the sheets of the import too; a lost sheet keeps its own, for when the file has it again.
+                if edf {
+                    source.layout = (0..imported.len())
+                        .map(|k| pairs[k].map_or(old_layout.get(k), |n| fresh.layout.get(n)))
+                        .map(|sheet| sheet.cloned().unwrap_or_default())
+                        .collect();
+                }
             }
             source.imported = now;
         }
         Ok(report)
+    }
+}
+
+/// Whether a sheet of an EDF book and the file's (see [`ImportSource::layout`]) have the same kind of column in
+/// each place both have. A book's sheet without a layout was saved before it was recorded and holds signals; a
+/// file's without one is not an EDF file.
+fn same_layout(old: Option<&String>, new: Option<&String>) -> bool {
+    let Some(new) = new else { return false };
+    match old.filter(|old| !old.is_empty()) {
+        Some(old) => old.chars().zip(new.chars()).all(|(old, new)| old == new),
+        None => new.chars().all(|c| c == 'S'),
     }
 }
 

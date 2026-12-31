@@ -491,6 +491,11 @@ pub struct ImportSource {
     /// beyond these is not the file's. Empty for a source saved before this was recorded.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub imported: Vec<ImportedSheet>,
+    /// What the EDF importer (T650) put into each sheet, before the `excluded_columns` were taken out: a letter
+    /// for each column, `T` a Time column, `S` a signal, `A` a column of the annotations. Empty for the other
+    /// importers, and for an EDF book saved before this was recorded, which holds signals only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layout: Vec<String>,
 }
 
 /// One sheet as the last import filled it.
@@ -546,6 +551,7 @@ impl ImportSource {
             options: None,
             excluded_columns: Default::default(),
             imported: Vec::new(),
+            layout: Vec::new(),
         }
     }
 }

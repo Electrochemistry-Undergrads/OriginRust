@@ -511,7 +511,7 @@ pub enum Action {
         book: WindowId,
         columns: Vec<argos_core::ColumnId>,
     },
-    /// Analysis > Mathematics > Interpolate Z from XY: opens its window for `columns` (T789).
+    /// Analysis > Mathematics > XYZ > Interpolate Z from XY: opens its window for `columns` (T789).
     InterpolateZ {
         book: WindowId,
         columns: Vec<argos_core::ColumnId>,

@@ -1,5 +1,5 @@
-//! Interpolate Z from XY (Analysis > Mathematics, Origin's `interp2`, T789): the Z of the surface through scattered
-//! X, Y, Z points, read at the places of two more columns, X and Y. The numbers come from
+//! Interpolate Z from XY (Analysis > Mathematics > XYZ, Origin's `interp2`, T789): the Z of the surface through
+//! scattered X, Y, Z points, read at the places of two more columns, X and Y. The numbers come from
 //! `argos_core::matrix_grid::interpolate_z`; `docs/spec/matrices.md`, section 5b.
 
 use super::xyzarea::read;

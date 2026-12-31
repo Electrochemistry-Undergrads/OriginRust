@@ -1,5 +1,5 @@
-//! Analysis > Mathematics > Interpolate Z from XY (T789), clicked through its window: the menu entry opens it with
-//! the five columns, OK adds the Z column at the end of the sheet, and one undo step takes it away again.
+//! Analysis > Mathematics > XYZ > Interpolate Z from XY (T789), clicked through its window: the menu entry opens it
+//! with the five columns, OK adds the Z column at the end of the sheet, and one undo step takes it away again.
 
 use super::*;
 
@@ -33,4 +33,14 @@ fn interpolate_z_from_xy_runs_from_the_mathematics_menu_and_undoes_once() {
     h.state_mut().doc.undo();
     settle(&mut h);
     assert_eq!(columns(&h), 5);
+}
+
+#[test]
+fn interpolate_z_from_xy_says_that_it_needs_numeric_columns() {
+    let data = csv_file("interpz-text", "text", "x,y,z,px,name\n0,0,1,0.5,a\n0,1,4,2,b\n1,0,3,1,c\n1,1,6,3,d\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - text.csv");
+    menu_path(&mut h, &["Analysis", "Mathematics", "XYZ", "Interpolate Z from XY..."]);
+    assert!(h.state().interp_z.is_none());
+    assert!(h.state().status.contains("needs five numeric columns"), "{}", h.state().status);
 }

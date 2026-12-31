@@ -1,6 +1,6 @@
-//! Analysis > Mathematics > Interpolate Z from XY (T789, Origin's `interp2`): the X, Y and Z columns of the points,
-//! the X and Y columns of the places, the method and its settings. OK writes the Z of the surface at each place as a
-//! column at the end of the sheet, as one undo step; the window stays open with the problem shown when it is refused.
+//! Analysis > Mathematics > XYZ > Interpolate Z from XY (T789, Origin's `interp2`): the X, Y and Z columns of the
+//! points, the X and Y columns of the places, the method and its settings. OK writes the Z of the surface at each place as
+//! a column at the end of the sheet, as one undo step; the window stays open with the problem shown when it is refused.
 //! The settings are those of the XYZ Gridding window (`xyz_gridding.rs`, `docs/spec/matrices.md`, section 5b).
 
 use super::xyz_gridding::{parsed, text_row};
@@ -46,21 +46,27 @@ const METHODS: [GridMethod; 6] = [
     GridMethod::Nearest,
 ];
 
-/// A column that an earlier run of this tool added (its long name is "InterpolatedZ<n>"): not a point or a place.
+/// A column that looks like the result of an earlier run (its long name is "InterpolatedZ<n>"), so rather not a point
+/// or a place. XYZ Trace Interpolation gives its Z the same name.
 fn is_result(c: &Column) -> bool {
     c.long_name.starts_with("InterpolatedZ")
 }
 
 /// The five columns the window starts with. Five selected columns are taken as they are; three selected columns are
 /// the points (their X, Y and Z by designation, as in XYZ Gridding). Otherwise the points are the sheet's XYZ columns
-/// (or its first three numeric columns), never a result of an earlier run. The places are the numeric columns after
-/// the points' Z, then the other numeric columns not used by the points. `None` when there are not five such columns.
+/// (or its first three numeric columns), rather not a result of an earlier run. The places are the numeric columns
+/// after the points' Z, then the other numeric columns not used by the points. When fewer than five columns remain without the results, they count too. `None` when the sheet has fewer than five numeric columns.
 fn starting_columns(sheet: &Worksheet, selected: &[ColumnId]) -> Option<[ColumnId; 5]> {
     if let Ok(five) = <[ColumnId; 5]>::try_from(selected) {
         return Some(five);
     }
+    columns_among(sheet, selected, |c| c.data.is_numeric() && !is_result(c))
+        .or_else(|| columns_among(sheet, selected, |c| c.data.is_numeric()))
+}
+
+/// The points and places of `starting_columns`, taken from the columns that are `usable`.
+fn columns_among(sheet: &Worksheet, selected: &[ColumnId], usable: impl Fn(&Column) -> bool) -> Option<[ColumnId; 5]> {
     let cols = &sheet.columns;
-    let usable = |c: &&Column| c.data.is_numeric() && !is_result(c);
     let kind = |id: ColumnId| cols.iter().find(|c| c.id == id).map(|c| c.designation);
     let points: [ColumnId; 3] = if let [a, b, c] = *selected {
         let of = |d: Designation| [a, b, c].into_iter().find(|&id| kind(id) == Some(d));
@@ -69,16 +75,16 @@ fn starting_columns(sheet: &Worksheet, selected: &[ColumnId]) -> Option<[ColumnI
             _ => [a, b, c],
         }
     } else {
-        let z = cols.iter().position(|c| c.designation == Designation::Z && usable(&c));
+        let z = cols.iter().position(|c| c.designation == Designation::Z && usable(c));
         let xyz = z.and_then(|z| {
-            let y = cols[..z].iter().rposition(|c| c.designation == Designation::Y && usable(&c))?;
-            let x = cols[..y].iter().rposition(|c| c.designation == Designation::X && usable(&c))?;
+            let y = cols[..z].iter().rposition(|c| c.designation == Designation::Y && usable(c))?;
+            let x = cols[..y].iter().rposition(|c| c.designation == Designation::X && usable(c))?;
             Some([x, y, z])
         });
         match xyz {
             Some(at) => at.map(|k| cols[k].id),
             None => {
-                let mut first = cols.iter().filter(usable);
+                let mut first = cols.iter().filter(|c| usable(c));
                 [first.next()?.id, first.next()?.id, first.next()?.id]
             }
         }
@@ -93,7 +99,7 @@ fn starting_columns(sheet: &Worksheet, selected: &[ColumnId]) -> Option<[ColumnI
 }
 
 impl InterpZDialog {
-    /// The window for the active sheet of `book`; `None` when the sheet has fewer than five columns.
+    /// The window for the active sheet of `book`; `None` when the sheet has fewer than five numeric columns.
     pub fn new(doc: &Document, book: WindowId, selected: &[ColumnId]) -> Option<Self> {
         let b = doc.project().workbook(book)?;
         let columns = starting_columns(b.sheets.get(b.active_sheet)?, selected)?;
@@ -357,6 +363,24 @@ mod tests {
         let ws = &p.workbook(book).unwrap().sheets[0];
         let selected = [ids[4], ids[2], ids[3]];
         assert_eq!(starting_columns(ws, &selected), Some([ids[2], ids[3], ids[4], ids[0], ids[1]]));
+    }
+
+    #[test]
+    fn the_columns_of_xyz_trace_interpolation_are_points_when_no_others_are_enough() {
+        // A sheet made by XYZ Trace Interpolation, whose Z is named as a result of this tool, and two columns more.
+        let made = [
+            ("InterpolatedX1", Designation::X),
+            ("InterpolatedY1", Designation::Y),
+            ("InterpolatedZ1", Designation::Z),
+            ("px", Designation::Y),
+            ("py", Designation::Y),
+        ];
+        let (p, book, ids) = sheet(&made);
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        let expected = Some([ids[0], ids[1], ids[2], ids[3], ids[4]]);
+        assert_eq!(starting_columns(ws, &[]), expected);
+        assert_eq!(starting_columns(ws, &ids[..3]), expected);
+        assert_eq!(starting_columns(ws, &ids[..1]), expected);
     }
 
     #[test]

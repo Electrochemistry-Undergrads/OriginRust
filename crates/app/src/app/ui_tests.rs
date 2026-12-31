@@ -7834,7 +7834,7 @@ fn the_polygon_area_window_measures_a_closed_loop() {
     assert_eq!(result_column(&h, "Perimeter").1, vec![10.0]);
 }
 
-/// Analysis > Mathematics > XYZ Surface Area...: three columns X, Y, Z, taken from the sheet when nothing is
+/// Analysis > Mathematics > XYZ > XYZ Surface Area...: three columns X, Y, Z, taken from the sheet when nothing is
 /// selected. A tilted plane z = 2x + 3y over a unit square has the area sqrt(14).
 #[test]
 fn the_xyz_surface_area_window_measures_a_tilted_plane() {

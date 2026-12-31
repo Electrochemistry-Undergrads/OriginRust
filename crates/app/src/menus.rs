@@ -644,7 +644,7 @@ pub enum Cmd {
     InterpolateWith(argos_core::analysis::InterpMethod),
     /// Mathematics > Interpolate/Extrapolate Y from X: Interpolate at the X values of a column.
     InterpolateFromColumn,
-    /// Analysis > Mathematics > Interpolate Z from XY (T789): its window for the selected columns.
+    /// Analysis > Mathematics > XYZ > Interpolate Z from XY (T789): its window for the selected columns.
     InterpolateZ,
     Fit(FitKind),
     FitMore(FitMoreKind),

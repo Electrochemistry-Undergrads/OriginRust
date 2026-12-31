@@ -243,8 +243,8 @@ without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
 - Limits: 20 000 points (thin plate spline and Kriging 3 000), and very large jobs are refused (for Kriging counted
   from the points each node really uses).
 
-**Interpolate Z from XY** (Analysis > Mathematics, T789, Origin's `interp2`) reads the same surfaces at the places of
-two more columns, X and Y: one value per row of the places, empty where the place has no X or Y. Rows of the points
+**Interpolate Z from XY** (Analysis > Mathematics > XYZ, T789, Origin's `interp2`) reads the same surfaces at the places
+of two more columns, X and Y: one value per row of the places, empty where the place has no X or Y. Rows of the points
 with a missing X, Y or Z are left out; for the thin plate spline too, unlike the gridding above, which takes a missing
 Z as 0. Duplicates are merged as in the gridding, and the smoothing thin plate spline takes the points as they are.
 Automatic, Regular and Sparse are refused (no value between their nodes); the window starts with Renka-Cline, the

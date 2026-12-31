@@ -317,7 +317,7 @@ fn merged_points(points: &[(f64, f64, f64)], opts: &GridOptions) -> Vec<(f64, f6
     merge_duplicates(points, cap(0, opts.tolerance_x), cap(1, opts.tolerance_y), opts.duplicates)
 }
 
-/// Interpolate Z from XY (Analysis > Mathematics, Origin's `interp2`, T789): the Z of the surface through the
+/// Interpolate Z from XY (Analysis > Mathematics > XYZ, Origin's `interp2`, T789): the Z of the surface through the
 /// scattered points `known` = (X, Y, Z) at each place `at` = (X, Y). Rows with a missing X, Y or Z are left out of
 /// the points. The result has one value per place, NaN where the place has no value (a missing or non-finite X or
 /// Y, or outside the boundary with `no_extrapolation`), so that the rows stay aligned. Automatic, Regular and Sparse

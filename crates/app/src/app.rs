@@ -295,7 +295,7 @@ pub struct ArgosApp {
     /// Worksheet > Convert to Matrix > Expand's window (T818).
     expand_to_matrix: Option<crate::dialogs::expand_to_matrix::ExpandToMatrixDialog>,
     xyz_gridding: Option<crate::dialogs::xyz_gridding::XyzGriddingDialog>,
-    /// Analysis > Mathematics > Interpolate Z from XY (T789).
+    /// Analysis > Mathematics > XYZ > Interpolate Z from XY (T789).
     interp_z: Option<crate::dialogs::interp_z::InterpZDialog>,
     axis3d: Option<crate::dialogs::axis3d::Axis3dDialog>,
     plot_setup: Option<crate::dialogs::plot_setup::PlotSetupDialog>,
@@ -2875,7 +2875,8 @@ impl ArgosApp {
                 self.interp_z = InterpZDialog::new(&self.doc, book, &columns);
                 if self.interp_z.is_none() {
                     self.warn(
-                        "Interpolate Z from XY: the sheet needs five columns: X, Y and Z, then X and Y".to_string(),
+                        "Interpolate Z from XY: the sheet needs five numeric columns: X, Y and Z, then X and Y"
+                            .to_string(),
                     );
                 }
             }

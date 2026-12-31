@@ -1464,13 +1464,13 @@ pub enum Tool {
     /// Analysis > Fitting > Simulate Curve (T47, `docs/spec/fitting.md` section 13): a built-in fit function at typed
     /// parameters, as an X and a Y column on a new sheet. Reads no data except an optional X column.
     SimulateCurve(SimulateCurveSpec),
-    /// Analysis > Mathematics > XYZ Surface Area (T91, `docs/spec/analysis-tools.md` section 18): the columns are X, Y
-    /// and Z, in this order; one row of results (area, points, triangles).
+    /// Analysis > Mathematics > XYZ > XYZ Surface Area (T91, `docs/spec/analysis-tools.md` section 18): the columns are
+    /// X, Y and Z, in this order; one row of results (area, points, triangles).
     XyzArea,
     /// XYZ Trace Interpolation of three columns (X, Y, Z), Origin's `interpxyz`.
     XyzTraceInterp(TraceInterpSpec),
-    /// Analysis > Mathematics > Interpolate Z from XY (T789, Origin's `interp2`): the Z of the surface through XYZ
-    /// points, read at the places of two more columns (X, Y); the method and its settings are the gridding's
+    /// Analysis > Mathematics > XYZ > Interpolate Z from XY (T789, Origin's `interp2`): the Z of the surface through
+    /// XYZ points, read at the places of two more columns (X, Y); the method and its settings are the gridding's
     /// (`docs/spec/matrices.md`, section 5b). The result is one column at the end of the sheet, as XYZ Trace Interpolation,
     /// or a new sheet.
     InterpolateZ(crate::matrix_grid::GridOptions),

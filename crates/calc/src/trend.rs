@@ -3,8 +3,9 @@
 //! Pure functions of `(x, y)` points. Points with a non-finite coordinate are skipped, and the
 //! transformed fits skip the points that cannot be transformed (see [`TrendKind`]).
 //!
-//! * Linear and polynomial: ordinary least squares (the same centred, scaled solver the smoothing
-//!   tools use; the coefficients are reported as powers of x).
+//! * Linear and polynomial: ordinary least squares, solved by Householder QR on the centred, scaled
+//!   powers of x (the normal equations would square the condition number); the coefficients are reported
+//!   as powers of x, and [`TrendFit::prints_right`] tells whether they are right to the digits printed.
 //! * Power `y = a x^b`, exponential `y = a e^(bx)`, logarithmic `y = a + b ln x`: least squares on
 //!   the transformed data (`ln y` against `ln x`, `ln y` against `x`, `y` against `ln x`), the
 //!   method of spreadsheet trendlines. It is not a nonlinear fit of `y`. Power and exponential curves
@@ -18,7 +19,7 @@
 //! * Moving average: the trailing mean of `window` consecutive points taken in increasing X order
 //!   (stable for equal X), reported at the X of the last point of each window.
 
-use crate::util::{flat, mean, polyfit_centered, spread};
+use crate::util::{flat, mean, spread};
 use serde::{Deserialize, Serialize};
 
 /// The kinds of trendline.
@@ -107,6 +108,10 @@ pub struct TrendFit {
     x0: f64,
     scale: f64,
     ucoeffs: Vec<f64>,
+    /// The ratio of the largest to the smallest diagonal entry of R in the QR solve (a lower bound of its
+    /// condition number; 1 for a constant). Large when the X are so far from their centre, relative to their
+    /// spread, that the digits of the coefficients are lost.
+    cond: f64,
 }
 
 impl TrendFit {
@@ -138,6 +143,58 @@ impl TrendFit {
     fn eval_u(&self, t: f64) -> f64 {
         let u = (t - self.x0) / self.scale;
         self.ucoeffs.iter().rev().fold(0.0, |acc, c| acc * u + c)
+    }
+
+    /// The error of the coefficients as they are printed (`sig` significant digits, as the Quick Fit label
+    /// shows them): the largest difference, over `xs`, between the polynomial of the rounded coefficients and the
+    /// fitted curve, relative to the range of the fitted curve (absolute when that range is 0). Infinite when the
+    /// solve was ill-conditioned (see `cond`, above 1e8): the digits of the coefficients are then not there.
+    /// NaN for the other kinds.
+    pub fn printed_error(&self, xs: &[f64], sig: usize) -> f64 {
+        let (worst, range) = self.printed_miss(xs, sig);
+        if range > 0.0 { worst / range } else { worst }
+    }
+
+    /// Whether the coefficients printed to `sig` significant digits still give the fitted curve over the data
+    /// `(xs, ys)` of the fit: they miss it by at most a thousandth of the spread of the data's Y, or by no more
+    /// than the rounding of a number of the size of Y to `sig` digits. The second limit is for a (nearly) flat
+    /// curve: 1234.5678 printed as 1234.57 is right, however small the spread is. False for the other kinds.
+    pub fn prints_right(&self, xs: &[f64], ys: &[f64], sig: usize) -> bool {
+        let (worst, range) = self.printed_miss(xs, sig);
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for &y in ys.iter().filter(|v| v.is_finite()) {
+            lo = lo.min(y);
+            hi = hi.max(y);
+        }
+        // Half a unit of the last digit printed, for the mantissa 1 where it is largest.
+        let rounding = 0.5 * 10f64.powi(1 - sig.max(1) as i32) * lo.abs().max(hi.abs());
+        worst <= (1e-3 * range.max(hi - lo)).max(rounding)
+    }
+
+    /// The largest difference, over `xs`, between the polynomial of the coefficients rounded to `sig` digits and
+    /// the fitted curve, and the range of the fitted curve (see [`TrendFit::printed_error`]).
+    fn printed_miss(&self, xs: &[f64], sig: usize) -> (f64, f64) {
+        if !matches!(self.kind, TrendKind::Linear | TrendKind::Polynomial { .. }) {
+            return (f64::NAN, 0.0);
+        }
+        if !self.cond.is_finite() || self.cond > 1e8 {
+            return (f64::INFINITY, 0.0);
+        }
+        let digits = sig.saturating_sub(1);
+        let printed: Vec<f64> =
+            self.coeffs.iter().map(|c| format!("{c:.digits$e}").parse::<f64>().unwrap_or(*c)).collect();
+        let (mut lo, mut hi, mut worst) = (f64::INFINITY, f64::NEG_INFINITY, 0.0_f64);
+        for &x in xs.iter().filter(|v| v.is_finite()) {
+            let fitted = self.eval(x);
+            let p = printed.iter().rev().fold(0.0, |acc, c| acc * x + c);
+            if !fitted.is_finite() || !p.is_finite() {
+                return (f64::INFINITY, 0.0);
+            }
+            lo = lo.min(fitted);
+            hi = hi.max(fitted);
+            worst = worst.max((p - fitted).abs());
+        }
+        (worst, hi - lo)
     }
 
     /// The equation in the label markup (`\+(..)` superscript), numbers to `sig` significant digits.
@@ -259,6 +316,76 @@ fn r_squared(y: &[f64], pred: impl Fn(usize) -> f64) -> Option<f64> {
     Some(1.0 - ssres / sstot)
 }
 
+/// Least squares of `ys` on `1, u, u^2, ..` with `u = (x - x0) / scale` (scale: the largest `|x - x0|`), by
+/// Householder QR: the normal equations would square the condition number. Returns the coefficients, the scale
+/// and the ratio of the largest to the smallest diagonal entry of R. `None` for too few points or a column
+/// that is zero.
+fn qr_centred(xs: &[f64], ys: &[f64], x0: f64, deg: usize) -> Option<(Vec<f64>, f64, f64)> {
+    let scale = xs.iter().map(|v| (v - x0).abs()).fold(0.0_f64, f64::max);
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    let m = deg + 1;
+    let n = xs.len();
+    if n < m {
+        return None;
+    }
+    // Row i: the m powers of u, then y; the reflections turn the powers into R and y into Q'y.
+    let mut a: Vec<Vec<f64>> = xs
+        .iter()
+        .zip(ys)
+        .map(|(x, y)| {
+            let u = (x - x0) / scale;
+            let mut row = Vec::with_capacity(m + 1);
+            let mut p = 1.0;
+            for _ in 0..m {
+                row.push(p);
+                p *= u;
+            }
+            row.push(*y);
+            row
+        })
+        .collect();
+    for k in 0..m {
+        let norm = (k..n).map(|i| a[i][k] * a[i][k]).sum::<f64>().sqrt();
+        if !norm.is_finite() || norm <= 0.0 {
+            return None;
+        }
+        // The reflection that sends column k below its diagonal to alpha e1, with the sign that avoids
+        // cancellation.
+        let alpha = if a[k][k] > 0.0 { -norm } else { norm };
+        let mut v: Vec<f64> = (k..n).map(|i| a[i][k]).collect();
+        v[0] -= alpha;
+        let vv: f64 = v.iter().map(|t| t * t).sum();
+        if vv > 0.0 {
+            for j in k..=m {
+                let dot: f64 = (k..n).map(|i| v[i - k] * a[i][j]).sum();
+                let f = 2.0 * dot / vv;
+                for i in k..n {
+                    a[i][j] -= f * v[i - k];
+                }
+            }
+        }
+        a[k][k] = alpha;
+    }
+    let diag: Vec<f64> = (0..m).map(|k| a[k][k].abs()).collect();
+    let dmax = diag.iter().copied().fold(0.0_f64, f64::max);
+    let dmin = diag.iter().copied().fold(f64::INFINITY, f64::min);
+    if !dmin.is_finite() || dmin <= 0.0 || !dmax.is_finite() {
+        return None;
+    }
+    let mut sol = vec![0.0; m];
+    for r in (0..m).rev() {
+        let mut s = a[r][m];
+        for c in r + 1..m {
+            s -= a[r][c] * sol[c];
+        }
+        sol[r] = s / a[r][r];
+    }
+    if sol.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    Some((sol, scale, dmax / dmin))
+}
+
 /// Converts `sum c_k u^k` with `u = (x - x0) / scale` to powers of x.
 fn to_powers(uc: &[f64], x0: f64, scale: f64) -> Vec<f64> {
     let n = uc.len();
@@ -314,7 +441,7 @@ pub fn fit(kind: TrendKind, x: &[f64], y: &[f64]) -> Option<TrendFit> {
     // About the mean of y, or a y far from 0 would lose the digits of its spread.
     let middle = mean(&ys);
     let above: Vec<f64> = ys.iter().map(|v| v - middle).collect();
-    let (mut uc, scale) = polyfit_centered(&xs, &above, x0, order)?;
+    let (mut uc, scale, mut cond) = qr_centred(&xs, &above, x0, order)?;
     uc[0] += middle;
     if uc.iter().any(|v| !v.is_finite()) {
         return None;
@@ -324,6 +451,7 @@ pub fn fit(kind: TrendKind, x: &[f64], y: &[f64]) -> Option<TrendFit> {
         // A constant (up to noise): the exact constant line, not noise coefficients.
         uc = vec![0.0; order + 1];
         uc[0] = middle;
+        cond = 1.0;
     }
     let eval_u = |x: f64| uc.iter().rev().fold(0.0, |acc, c| acc * ((x - x0) / scale) + c);
     let r2 = r_squared(&ys, |i| eval_u(xs[i]));
@@ -336,7 +464,7 @@ pub fn fit(kind: TrendKind, x: &[f64], y: &[f64]) -> Option<TrendFit> {
         TrendKind::Power | TrendKind::Exponential => vec![pw[0].exp(), pw[1]],
         _ => pw,
     };
-    Some(TrendFit { kind, coeffs, r2, n: t.len(), x0, scale, ucoeffs: uc })
+    Some(TrendFit { kind, coeffs, r2, n: t.len(), x0, scale, ucoeffs: uc, cond })
 }
 
 /// The trailing moving average: points sorted by X (stable), one output per full window, at the
@@ -549,5 +677,91 @@ mod tests {
         assert!(!p.equation(4).contains("NaN"));
         // an ordinary fit keeps the plain form
         assert_eq!(fit(TrendKind::Exponential, &X, &Y).unwrap().equation(4), "y = 2.12e\\+(0.3152x)");
+    }
+}
+
+#[cfg(test)]
+mod printed_accuracy_tests {
+    use super::*;
+
+    fn years() -> Vec<f64> {
+        (1990..=2020).map(f64::from).collect()
+    }
+
+    /// y = 1 + 0.5 t + 0.2 t^2 with t = (year - 2005) / 15: an exact quadratic on years far from 0.
+    fn quadratic_years() -> Vec<f64> {
+        years()
+            .iter()
+            .map(|x| {
+                let t = (x - 2005.0) / 15.0;
+                1.0 + 0.5 * t + 0.2 * t * t
+            })
+            .collect()
+    }
+
+    #[test]
+    fn years_at_second_order_print_right_and_at_seventh_order_are_refused() {
+        let (x, y) = (years(), quadratic_years());
+        let f2 = fit(TrendKind::Polynomial { order: 2 }, &x, &y).unwrap();
+        assert!(f2.printed_error(&x, 6) <= 1e-3, "{}", f2.printed_error(&x, 6));
+        // The intercept at the origin, -3.53111 and 0.000888889 (the exact values 3507.522, ...).
+        assert!((f2.coeffs[0] - 3507.522).abs() < 0.01, "{:?}", f2.coeffs);
+        assert!((f2.coeffs[1] + 3.531111).abs() < 1e-5, "{:?}", f2.coeffs);
+        // Seventh order: the powers of x cancel in the printed coefficients (the Python check: a curve 1.0 off).
+        let f7 = fit(TrendKind::Polynomial { order: 7 }, &x, &y).unwrap();
+        assert!(f7.printed_error(&x, 6) > 1e-3, "{}", f7.printed_error(&x, 6));
+    }
+
+    #[test]
+    fn sine_on_years_at_seventh_order_is_refused() {
+        let x = years();
+        let y: Vec<f64> = x.iter().map(|v| ((v - 2005.0) / 15.0 * 3.0).sin()).collect();
+        let f7 = fit(TrendKind::Polynomial { order: 7 }, &x, &y).unwrap();
+        assert!(f7.printed_error(&x, 6) > 1e-3);
+    }
+
+    #[test]
+    fn x_clustered_far_from_its_spread_is_refused_by_the_solve() {
+        // Seven points at 1..7 and one at 1e6: the scaled columns nearly coincide, so no digits survive.
+        let x: Vec<f64> = (1..=7).map(f64::from).chain([1e6]).collect();
+        let y = vec![1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 8.0];
+        let f = fit(TrendKind::Polynomial { order: 3 }, &x, &y).unwrap();
+        assert!(f.printed_error(&x, 6).is_infinite(), "cond {}", f.cond);
+    }
+
+    #[test]
+    fn flat_data_prints_right_and_cancelling_powers_do_not() {
+        let quadratic = TrendKind::Polynomial { order: 2 };
+        let x: Vec<f64> = (1..=10).map(f64::from).collect();
+        let noise = [0.12, 0.15, 0.11, 0.14, 0.13, 0.12, 0.16, 0.11, 0.14, 0.13];
+        let nearly: Vec<f64> = noise.iter().map(|v| 1000.0 + v).collect();
+        for y in [vec![1234.5678; 10], vec![1234567.0; 10], vec![0.0; 10], nearly] {
+            let f = fit(quadratic, &x, &y).unwrap();
+            assert!(f.prints_right(&x, &y, 6), "{:?}", f.coeffs);
+        }
+        // The same small spread on years: the printed powers cancel and miss by far more than the rounding of Y.
+        let far: Vec<f64> = (2011..=2020).map(f64::from).collect();
+        let y: Vec<f64> = noise.iter().map(|v| 1.0 + v).collect();
+        assert!(!fit(quadratic, &far, &y).unwrap().prints_right(&far, &y, 6));
+        // Years at seventh order stay refused, at second order accepted; ill-conditioned X and other kinds never.
+        let (x, y) = (years(), quadratic_years());
+        assert!(fit(quadratic, &x, &y).unwrap().prints_right(&x, &y, 6));
+        assert!(!fit(TrendKind::Polynomial { order: 7 }, &x, &y).unwrap().prints_right(&x, &y, 6));
+        assert!(!fit(TrendKind::Exponential, &x, &y).unwrap().prints_right(&x, &y, 6));
+        let x: Vec<f64> = (1..=7).map(f64::from).chain([1e6]).collect();
+        let y = [1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 8.0];
+        assert!(!fit(TrendKind::Polynomial { order: 3 }, &x, &y).unwrap().prints_right(&x, &y, 6));
+    }
+
+    #[test]
+    fn a_well_scaled_seventh_order_is_printed_right() {
+        let x: Vec<f64> = (0..=40).map(|i| f64::from(i) * 0.25).collect();
+        let y: Vec<f64> = x.iter().map(|v| 1.0 - 2.0 * v + 0.5 * v.powi(3) - 0.01 * v.powi(5)).collect();
+        let f = fit(TrendKind::Polynomial { order: 7 }, &x, &y).unwrap();
+        assert!(f.printed_error(&x, 6) <= 1e-6, "{}", f.printed_error(&x, 6));
+        for (c, want) in f.coeffs.iter().zip([1.0, -2.0, 0.0, 0.5, 0.0, -0.01, 0.0, 0.0]) {
+            assert!((c - want).abs() < 1e-6, "{:?}", f.coeffs);
+        }
+        assert!(fit(TrendKind::Linear, &x, &y).unwrap().printed_error(&x, 6).is_finite());
     }
 }

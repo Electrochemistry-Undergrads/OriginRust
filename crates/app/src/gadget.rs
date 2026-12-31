@@ -562,14 +562,6 @@ pub struct RangeStats {
     pub max: f64,
 }
 
-/// The Quick Fit gadget's line y = intercept + slope x with its R².
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LineFit {
-    pub intercept: f64,
-    pub slope: f64,
-    pub r2: f64,
-}
-
 /// Origin's list of sigmoidal functions for the Quick Sigmoidal Fit gadget (its Change Function menu, measured
 /// 2026-12-08). The first one is the default. Functions the fitting library lacks are greyed in the menu.
 pub const SIGMOID_FUNCTIONS: [&str; 24] = [
@@ -971,8 +963,10 @@ pub enum GadgetOp {
     GoToReport,
     /// Rise Time (T788): measure this plot (its index in the layer) instead.
     ChangeData(usize),
-    /// Rise Time (T788): Fix ROI Position.
+    /// Rise Time (T788), Statistics and Quick Fit: Fix ROI Position.
     ToggleFixed,
+    /// Quick Fit only: Change Function to the polynomial of this order (1 Linear to 7 7th Order).
+    FitOrder(u8),
     /// Integrate only (T357): open the Preferences window (range, baseline, area type).
     Preferences,
     /// Quick Sigmoidal Fit: Change Function, the 0-based index in [`SIGMOID_FUNCTIONS`].
@@ -1227,21 +1221,90 @@ impl Integrator {
 
     /// Statistics gadget: the Y values inside the range; `None` without any.
     pub fn stats(&self, x: &[f64], y: &[f64]) -> Option<RangeStats> {
+        let (_, s) = self.range_stats(x, y)?;
+        Some(RangeStats { n: s.n, mean: s.mean, sd: s.sd, min: s.min, max: s.max })
+    }
+
+    /// The rows strictly inside the range (1-based, inclusive) and the full statistics of their finite Y values.
+    fn range_stats(&self, x: &[f64], y: &[f64]) -> Option<((usize, usize), argos_calc::stats::Stats)> {
         let (a, b) = rows_strictly_in(x, self.x0, self.x1)?;
         let ys: Vec<f64> = y[a - 1..b].iter().copied().filter(|v| v.is_finite()).collect();
         if ys.is_empty() {
             return None;
         }
-        let argos_calc::stats::Stats { n, mean, sd, min, max, .. } = argos_calc::stats::stats(&ys);
-        Some(RangeStats { n, mean, sd, min, max })
+        Some(((a, b), argos_calc::stats::stats(&ys)))
     }
 
-    /// Quick Fit gadget: the least-squares line through the points inside the range; `None` with fewer
-    /// than two points or no spread in X.
-    pub fn line_fit(&self, x: &[f64], y: &[f64]) -> Option<LineFit> {
+    /// Statistics gadget, New Output: `label\tvalue` lines for the plot's name, the Input Range Index (the first
+    /// and last worksheet row of the range, 1-based), N, Sum, Mean, Median, SD, Minimum and Maximum. The items and
+    /// their order are Origin's (measured); the label and value layout is Argos's choice, not measured. The numbers are those on screen: the same rows the plot draws. `None`
+    /// without any point in the range.
+    pub fn stats_report(&self, project: &Project, graph: WindowId) -> Option<Vec<String>> {
+        let s = gadget_samples(project, graph, self.layer, self.plot, false)?;
+        let ((a, b), st) = self.range_stats(&s.x, &s.y)?;
+        let g = |v: f64| argos_core::format::format_general(v, 6);
+        Some(vec![
+            format!("Dataset Identifier\t{}", plot_name(project, graph, self.layer, self.plot)),
+            format!("Input Range Index\t[{}:{}]", s.rows[a - 1], s.rows[b - 1]),
+            format!("N\t{}", st.n),
+            format!("Sum\t{}", g(st.sum)),
+            format!("Mean\t{}", g(st.mean)),
+            format!("Median\t{}", g(st.median)),
+            format!("SD\t{}", g(st.sd)),
+            format!("Minimum\t{}", g(st.min)),
+            format!("Maximum\t{}", g(st.max)),
+        ])
+    }
+
+    /// The Quick Fit gadget's polynomial order (`y0` holds it, 1 to 7; Linear for 0 or anything else, which is
+    /// what a gadget started by Quick Fit has).
+    pub fn fit_order(&self) -> u8 {
+        let k = if self.y0.is_finite() { self.y0 as i64 } else { 0 };
+        u8::try_from(k).ok().filter(|k| (1..=7).contains(k)).unwrap_or(1)
+    }
+
+    /// The Quick Fit label: order 1 keeps Origin's three measured items; the higher orders name the function and
+    /// list Intercept, B1, B2, ... two to a line. `fit` is the fit (`None` when it was refused) and `used` the
+    /// number of points in the range.
+    pub fn quick_fit_label(fit: Option<&argos_calc::trend::TrendFit>, used: usize, order: u8) -> String {
+        let g = |v: f64| argos_core::format::format_general(v, 6);
+        match fit {
+            Some(f) if f.kind == argos_calc::trend::TrendKind::Linear => {
+                let (c0, c1) = (f.coeffs[0], f.coeffs[1]);
+                format!("Intercept = {}, Slope = {}\nX Intercept = {}", g(c0), g(c1), g(-c0 / c1))
+            }
+            Some(f) => {
+                let names =
+                    std::iter::once("Intercept".to_string()).chain((1..f.coeffs.len()).map(|k| format!("B{k}")));
+                let items: Vec<String> = names.zip(&f.coeffs).map(|(n, c)| format!("{n} = {}", g(*c))).collect();
+                let name = ["Linear", "Quadratic", "Cubic"]
+                    .get(f.coeffs.len() - 2)
+                    .map_or_else(|| format!("{}th Order", f.coeffs.len() - 1), |s| (*s).to_string());
+                std::iter::once(format!("Function = {name}"))
+                    .chain(items.chunks(2).map(|c| c.join(", ")))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }
+            None if used > usize::from(order) => "Quick Fit: cannot be fitted accurately in the range".to_string(),
+            None => "Quick Fit: too few points in the range".to_string(),
+        }
+    }
+
+    /// Quick Fit gadget: the least-squares polynomial of the chosen order (a straight line for order 1) through
+    /// the points inside the range. `None` with too few points or a repeated X, and for orders 2 to 7 when the X
+    /// is so far from zero that the coefficients printed would be wrong (see `TrendFit::prints_right`).
+    pub fn quick_fit(&self, x: &[f64], y: &[f64]) -> Option<argos_calc::trend::TrendFit> {
         let (xs, ys): (Vec<f64>, Vec<f64>) = points_in(x, y, self.x0, self.x1).into_iter().unzip();
-        let line = argos_calc::trend::fit(argos_calc::trend::TrendKind::Linear, &xs, &ys)?;
-        Some(LineFit { intercept: line.coeffs[0], slope: line.coeffs[1], r2: line.r2.unwrap_or(1.0) })
+        let order = self.fit_order();
+        let kind = match order {
+            1 => argos_calc::trend::TrendKind::Linear,
+            n => argos_calc::trend::TrendKind::Polynomial { order: n },
+        };
+        let fit = argos_calc::trend::fit(kind, &xs, &ys)?;
+        // The labels print six significant digits: a higher order is refused when the printed polynomial misses the
+        // fitted curve (Argos's choice; not measured in Origin). A straight line never is: its intercept and slope
+        // are each right to the digits shown, also for dates or a large Y, and the line is drawn from the fit.
+        (order == 1 || fit.prints_right(&xs, &ys, 6)).then_some(fit)
     }
 
     /// FFT gadget (measured): the frequencies and amplitudes of the rows strictly inside the range (at least two,
@@ -1328,6 +1391,17 @@ impl Integrator {
         )
     }
 
+    /// The visible plots of the gadget's layer as (index, name), for the Change Data menus.
+    fn visible_plots(&self, project: &Project, graph: WindowId) -> Vec<(usize, String)> {
+        let layer = project.graph(graph).and_then(|g| g.layers.get(self.layer));
+        layer
+            .map(|l| (0..l.plots.len()).filter(|&i| l.plots[i].visible).collect::<Vec<_>>())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|i| (i, plot_name(project, graph, self.layer, i)))
+            .collect()
+    }
+
     /// Draws the range, the shaded area and the value, and handles dragging and the menu. Returns
     /// the range's rectangle on the screen.
     /// `geom` is the layout of the gadget's layer, `to_screen` maps page points to the screen,
@@ -1384,14 +1458,21 @@ impl Integrator {
         let sigmoid = if self.kind == GadgetKind::Sigmoid { self.sigmoid(&x, &y) } else { None };
         let spectrum = if self.kind == GadgetKind::Fft { self.spectrum(&x, &y) } else { None };
         let stats = if self.kind == GadgetKind::Statistics { self.stats(&x, &y) } else { None };
-        let line = if self.kind == GadgetKind::QuickFit { self.line_fit(&x, &y) } else { None };
-        if let Some(l) = &line {
-            // Origin draws the fit curve over the rows used (its default range is the input data range).
+        let line = if self.kind == GadgetKind::QuickFit { self.quick_fit(&x, &y) } else { None };
+        if let Some(f) = &line {
+            // Origin draws the fit curve over the rows used (its default range is the input data range): a segment
+            // for the line, 201 points along the curve for the higher orders.
             let used = points_in(&x, &y, self.x0, self.x1);
             let lo = used.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
             let hi = used.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
-            let at = |xv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(l.intercept + l.slope * xv)));
-            painter.line_segment([at(lo), at(hi)], Stroke::new(1.0_f32, Color32::from_rgb(0, 0, 255)));
+            let steps = if f.kind == argos_calc::trend::TrendKind::Linear { 1 } else { 200 };
+            let pts: Vec<egui::Pos2> = (0..=steps)
+                .map(|k| lo + (hi - lo) * f64::from(k) / f64::from(steps))
+                .map(|xv| (xv, f.eval(xv)))
+                .filter(|(_, yv)| yv.is_finite())
+                .map(|(xv, yv)| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv))))
+                .collect();
+            painter.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::from_rgb(0, 0, 255))));
         }
         // Origin's Statistics gadget draws the mean across the range in blue, labelled "Mean" and its value
         // at the right end.
@@ -1647,19 +1728,9 @@ SD = {}",
                 }
                 None => "No points in the range".to_string(),
             },
-            (GadgetKind::QuickFit, _, _) => match &line {
-                Some(l) => {
-                    let g = |v: f64| argos_core::format::format_general(v, 6);
-                    format!(
-                        "Intercept = {}, Slope = {}
-X Intercept = {}",
-                        g(l.intercept),
-                        g(l.slope),
-                        g(-l.intercept / l.slope)
-                    )
-                }
-                None => "Quick Fit: too few points in the range".to_string(),
-            },
+            (GadgetKind::QuickFit, _, _) => {
+                Self::quick_fit_label(line.as_ref(), points_in(&x, &y, self.x0, self.x1).len(), self.fit_order())
+            }
             // Origin's tool name label is off by default, and it shows nothing else.
             (GadgetKind::Fft, _, _) => String::new(),
             (GadgetKind::Sigmoid, _, _) => match &sigmoid {
@@ -1704,7 +1775,8 @@ X Intercept = {}",
             placement.source_x(geom.page_to_data(page, f.y).0)
         };
         let clamp = |sx: f32| sx.clamp(to_screen((f.x, f.y)).x, to_screen((f.x + f.w, f.y)).x);
-        let fixed = self.kind == GadgetKind::RiseTime && self.rise.fixed;
+        // Fix ROI Position: Rise Time's menu sets it, and so do the other gadgets whose menu offers it.
+        let fixed = self.rise.fixed;
         let moved = |r: &egui::Response| (r.dragged() && !fixed).then(|| r.interact_pointer_pos()).flatten();
         if let Some(p) = moved(&left) {
             let v = to_x(clamp(p.x));
@@ -1774,21 +1846,19 @@ X Intercept = {}",
                 GadgetKind::Differentiate => menus::differentiate_gadget_menu(self.di.order),
                 GadgetKind::Interpolate => menus::interpolate_gadget_menu(),
                 GadgetKind::RiseTime => {
-                    let layer = project.graph(graph).and_then(|g| g.layers.get(self.layer));
-                    let plots: Vec<(usize, String)> = layer
-                        .map(|l| (0..l.plots.len()).filter(|&i| l.plots[i].visible).collect::<Vec<_>>())
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(|i| (i, plot_name(project, graph, self.layer, i)))
-                        .collect();
+                    let plots = self.visible_plots(project, graph);
                     let report = crate::gadget_rise::report_book(project, graph).is_some();
                     menus::rise_time_gadget_menu(&plots, self.plot, self.rise.fixed, report)
                 }
-                GadgetKind::Intersect
-                | GadgetKind::Statistics
-                | GadgetKind::QuickFit
-                | GadgetKind::VerticalCursor
-                | GadgetKind::Cluster => menus::plain_gadget_menu(),
+                GadgetKind::Statistics | GadgetKind::QuickFit => {
+                    let plots = self.visible_plots(project, graph);
+                    if self.kind == GadgetKind::Statistics {
+                        menus::statistics_gadget_menu(&plots, self.plot, self.rise.fixed)
+                    } else {
+                        menus::quick_fit_gadget_menu(&plots, self.plot, self.fit_order(), self.rise.fixed)
+                    }
+                }
+                GadgetKind::Intersect | GadgetKind::VerticalCursor | GadgetKind::Cluster => menus::plain_gadget_menu(),
                 GadgetKind::Integrate2d => menus::integrate_2d_gadget_menu(self.circle, self.end_point_baseline),
             };
             menus::show_context(ui, &menu, c, actions)

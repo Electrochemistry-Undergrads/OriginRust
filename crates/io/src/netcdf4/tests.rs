@@ -347,3 +347,57 @@ fn files_the_netcdf_library_wrote() {
     assert_eq!((v(8)[0], v(9)[0]), (600.0, 70000.0));
     assert!(r.skipped.iter().any(|s| s.starts_with("grid")), "{:?}", r.skipped);
 }
+
+#[test]
+fn enum_variables_are_left_out_with_a_warning() {
+    // T665: a boolean variable (an enumeration over int8) between two numeric ones on dimension x. It is left out, so
+    // the columns of the file stay as they were before enumerations were read (a Re-Import fills by position).
+    let mut w = W::new();
+    let x = variable(
+        &mut w,
+        &[0.0, 0.0],
+        vec![
+            text_attr("CLASS", "DIMENSION_SCALE"),
+            text_attr("NAME", "This is a netCDF dimension but not a netCDF variable.         2"),
+            int_attr("_Netcdf4Dimid", 0),
+        ],
+    );
+    let dl = dimension_list(&mut w, x);
+    let a = variable(&mut w, &[1.0, 2.0], vec![dl]);
+    let mut enum_t = vec![(3 << 4) | 8, 2, 0, 0];
+    enum_t.extend(1u32.to_le_bytes());
+    enum_t.extend([0x10, 0x08, 0, 0]);
+    enum_t.extend(1u32.to_le_bytes());
+    enum_t.extend([0, 0, 8, 0]);
+    enum_t.extend(b"FALSE\0TRUE\0");
+    enum_t.extend([0, 1]);
+    let raw = vec![1u8, 0];
+    let at = w.alloc(&raw);
+    let mut layout = vec![3, 1];
+    layout.extend(at.to_le_bytes());
+    layout.extend((raw.len() as u64).to_le_bytes());
+    // A record of one enumeration, `ok`, which was refused with a warning before enumerations were read.
+    let mut rec_t = vec![(3 << 4) | 6, 1, 0, 0];
+    rec_t.extend(1u32.to_le_bytes());
+    rec_t.extend(b"ok\0\0");
+    rec_t.extend(&enum_t);
+    let dl = dimension_list(&mut w, x);
+    let rec = w.ohdr(&[(1, simple(2)), (3, rec_t), (8, layout.clone()), dl]);
+    let dl = dimension_list(&mut w, x);
+    let flag = w.ohdr(&[(1, simple(2)), (3, enum_t), (8, layout), dl]);
+    let dl = dimension_list(&mut w, x);
+    let y = variable(&mut w, &[3.0, 4.0], vec![dl]);
+    let root = w.ohdr(&[
+        (6, link("x", x, 0)),
+        (6, link("a", a, 1)),
+        (6, link("flag", flag, 2)),
+        (6, link("rec", rec, 3)),
+        (6, link("y", y, 4)),
+    ]);
+    let r = read_netcdf(&w.finish(root), "enum.nc").unwrap();
+    let names: Vec<&str> = r.workbook.sheets[0].columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["a", "y"]);
+    assert_eq!(r.workbook.sheets[0].columns[1].numeric().unwrap(), [3.0, 4.0]);
+    assert!(r.warnings.iter().any(|w| w.starts_with("flag:") && w.contains("enumeration")), "{:?}", r.warnings);
+    assert!(r.warnings.iter().any(|w| w.starts_with("rec: compound variables")), "{:?}", r.warnings);
+}

@@ -5,12 +5,15 @@
 //! index), the deflate, shuffle and Fletcher-32 filters, and attributes.
 
 use flate2::read::ZlibDecoder;
-use std::collections::HashSet;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 
 const UNDEF: u64 = u64::MAX;
 /// The most values read from one dataset, and the most objects visited.
 pub const MAX_VALUES: usize = 100_000_000;
+/// The most bytes of `value:name` text the enumerations of one file may give (the values repeat the member names).
+const MAX_ENUM_TEXT: usize = 1 << 28;
 const MAX_OBJECTS: usize = 100_000;
 
 type Res<T> = Result<T, String>;
@@ -35,6 +38,11 @@ pub enum Dtype {
     Compound(Vec<(String, usize, Dtype)>),
     /// Object references (file addresses of this many bytes), as MATLAB 7.3 cell arrays hold (T707).
     Ref(usize),
+    /// An enumeration over an integer base type: each value with its member name (T665, read as "value:name").
+    Enum {
+        base: Box<Dtype>,
+        names: Vec<(f64, String)>,
+    },
     Other(u8),
 }
 
@@ -76,6 +84,8 @@ pub struct File<'a> {
     base: u64,
     os: usize,
     ls: usize,
+    /// The bytes of enum text given so far, at most [`MAX_ENUM_TEXT`].
+    enum_text: Cell<usize>,
 }
 
 struct Msg<'a> {
@@ -128,7 +138,7 @@ impl<'a> File<'a> {
             0 | 1 => {
                 let (os, ls) = (s[13] as usize, s[14] as usize);
                 let mut p = 24 + if version == 1 { 4 } else { 0 };
-                let mut f = File { b, base: 0, os, ls };
+                let mut f = File { b, base: 0, os, ls, enum_text: Cell::new(0) };
                 let base = f.addr(s, &mut p)?;
                 f.base = if base == 0 { at as u64 } else { base };
                 p += 3 * os; // free space, end of file, driver block
@@ -138,7 +148,7 @@ impl<'a> File<'a> {
             }
             2 | 3 => {
                 let (os, ls) = (s[9] as usize, s[10] as usize);
-                let mut f = File { b, base: 0, os, ls };
+                let mut f = File { b, base: 0, os, ls, enum_text: Cell::new(0) };
                 let mut p = 12;
                 let base = f.addr(s, &mut p)?;
                 f.base = if base == 0 { at as u64 } else { base };
@@ -531,6 +541,40 @@ impl<'a> File<'a> {
                 }
                 return Ok((Dtype::Compound(members), size, p));
             }
+            8 => {
+                // Properties: the base type's message, the member names (each ended by a NUL; padded to 8 before
+                // version 3), then one base-size value per member, packed.
+                let count = (bits & 0xFFFF) as usize;
+                let (base, _, used) = Self::dtype_at(d.get(8..).ok_or("an enum datatype ends early")?, depth + 1)?;
+                let Dtype::Int { size: isize, .. } = base else {
+                    return Err("an enum type whose base type is not an integer is not read".into());
+                };
+                if !matches!(isize, 1 | 2 | 4 | 8) {
+                    return Err("an enum type with this base type is not read".into());
+                }
+                if size != isize {
+                    return Err("an enum type whose size differs from its base type's is not read".into());
+                }
+                let mut p = 8 + used;
+                let mut labels = Vec::with_capacity(count.min(d.len()));
+                for _ in 0..count {
+                    let rest = d.get(p..).ok_or("an enum member name ends early")?;
+                    let end = rest.iter().position(|&c| c == 0).ok_or("an enum member name is not ended")?;
+                    labels.push(String::from_utf8_lossy(&rest[..end]).into_owned());
+                    p += if version >= 3 { end + 1 } else { (end + 1).div_ceil(8) * 8 };
+                }
+                let mut names = Vec::with_capacity(labels.len());
+                for label in labels {
+                    let v = d.get(p..p + isize).ok_or("an enum member value ends early")?;
+                    let value = match base {
+                        Dtype::Int { signed, big, .. } => ints(v, isize, signed, big, 1)[0],
+                        _ => unreachable!("checked above"),
+                    };
+                    names.push((value, label));
+                    p += isize;
+                }
+                return Ok((Dtype::Enum { base: Box::new(base), names }, size, p));
+            }
             c => (Dtype::Other(c), 0),
         };
         Ok((t, size, 8 + props))
@@ -552,38 +596,48 @@ impl<'a> File<'a> {
             let size = members.iter().map(|(_, o, t)| o + self.element_size(t)).max().unwrap_or(0);
             let stride = raw.len().checked_div(n).unwrap_or(size).max(size);
             let mut out = Vec::with_capacity(members.len());
+            let enum_text = self.enum_text.get();
             for (name, offset, mt) in members {
                 let w = self.element_size(mt);
                 let bytes: Vec<u8> = (0..n)
                     .flat_map(|k| raw.get(k * stride + offset..k * stride + offset + w).unwrap_or(&[]).to_vec())
                     .collect();
-                out.push((name.clone(), self.decode(&bytes, mt, n)?));
+                // When a member is refused, so is the whole record: the texts of the others are given back.
+                let values = self.decode(&bytes, mt, n).inspect_err(|_| self.enum_text.set(enum_text))?;
+                out.push((name.clone(), values));
             }
             return Ok(Values::Records(out));
         }
         Ok(match *t {
             // An object reference is a file address: decoded as a number (addresses fit in 53 bits).
             Dtype::Ref(size) => Values::Numbers(raw.chunks_exact(size).take(n).map(|c| le(c) as f64).collect()),
-            Dtype::Int { size, signed, big } if matches!(size, 1 | 2 | 4 | 8) => Values::Numbers(
-                raw.chunks_exact(size)
-                    .take(n)
-                    .map(|c| {
-                        let mut u: u64 = 0;
-                        for k in 0..size {
-                            let byte = if big { c[k] } else { c[size - 1 - k] };
-                            u = (u << 8) | u64::from(byte);
-                        }
-                        let bits = 8 * size as u32;
-                        if signed && bits < 64 && u >> (bits - 1) & 1 == 1 {
-                            (u as i64 - (1i64 << bits)) as f64
-                        } else if signed {
-                            u as i64 as f64
-                        } else {
-                            u as f64
-                        }
-                    })
-                    .collect(),
-            ),
+            Dtype::Int { size, signed, big } if matches!(size, 1 | 2 | 4 | 8) => {
+                Values::Numbers(ints(raw, size, signed, big, n))
+            }
+            // An enumeration: each value with its member's name as "value:name", the bare value when no member has it.
+            Dtype::Enum { ref base, ref names } => {
+                let Values::Numbers(values) = self.decode(raw, base, n)? else {
+                    return Err("an enum type with this base type is not read".into());
+                };
+                // Each value's text repeats its member's name, so a long name over many values is capped (a small file
+                // can hold a name of tens of KB and a hundred thousand values), and so is the sum over the file.
+                let longest = names.iter().map(|(_, s)| s.len()).max().unwrap_or(0);
+                let total = n.saturating_mul(longest + 24).saturating_add(self.enum_text.get());
+                if total > MAX_ENUM_TEXT {
+                    return Err("the value:name texts of the file's enumerations would be too large".into());
+                }
+                self.enum_text.set(total);
+                let by_value: HashMap<u64, &str> = names.iter().map(|(v, s)| (v.to_bits(), s.as_str())).collect();
+                Values::Texts(
+                    values
+                        .into_iter()
+                        .map(|v| match by_value.get(&v.to_bits()) {
+                            Some(name) => format!("{v}:{name}"),
+                            None => format!("{v}"),
+                        })
+                        .collect(),
+                )
+            }
             Dtype::Float { size: 4, big } => Values::Numbers(
                 raw.as_chunks::<4>()
                     .0
@@ -761,6 +815,7 @@ impl<'a> File<'a> {
             Dtype::Int { size, .. } | Dtype::Float { size, .. } | Dtype::Text(size) | Dtype::Ref(size) => *size,
             Dtype::VarText => 8 + self.os,
             Dtype::Compound(m) => m.iter().map(|(_, o, t)| o + self.element_size(t)).max().unwrap_or(0),
+            Dtype::Enum { base, .. } => self.element_size(base),
             Dtype::Other(_) => 0,
         }
     }
@@ -771,7 +826,7 @@ impl<'a> File<'a> {
         let dims = self.dims(get(0x01).ok_or("no dataspace")?)?;
         let (dtype, size) = Self::dtype(get(0x03).ok_or("no datatype")?)?;
         if let Dtype::Other(c) = dtype {
-            return Err(format!("datatype class {c} (enum, array, reference ...) is not read"));
+            return Err(format!("datatype class {c} (array, reference ...) is not read"));
         }
         let n = dims.iter().try_fold(1usize, |n, &d| n.checked_mul(d)).filter(|&n| n <= MAX_VALUES);
         let Some(n) = n else {
@@ -1064,6 +1119,28 @@ impl<'a> File<'a> {
         }
         Ok(())
     }
+}
+
+/// The first `n` integers of `size` bytes (1, 2, 4 or 8) in `raw`, as numbers.
+fn ints(raw: &[u8], size: usize, signed: bool, big: bool, n: usize) -> Vec<f64> {
+    raw.chunks_exact(size)
+        .take(n)
+        .map(|c| {
+            let mut u: u64 = 0;
+            for k in 0..size {
+                let byte = if big { c[k] } else { c[size - 1 - k] };
+                u = (u << 8) | u64::from(byte);
+            }
+            let bits = 8 * size as u32;
+            if signed && bits < 64 && u >> (bits - 1) & 1 == 1 {
+                (u as i64 - (1i64 << bits)) as f64
+            } else if signed {
+                u as i64 as f64
+            } else {
+                u as f64
+            }
+        })
+        .collect()
 }
 
 /// `n` little-endian u32 values from `at`.

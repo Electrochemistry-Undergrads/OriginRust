@@ -12,7 +12,7 @@ the dataset's `Member of "/path"` comment. Compound datatype messages of version
 
 ## Left
 
-- Members that are arrays; enum, reference and array datatypes.
+- Members that are arrays; reference and array datatypes. (Enum members are read as `value:name` since T665.)
 
 ## Tests
 

@@ -780,7 +780,7 @@ mod tests {
         assert!(decode_line("7 ?", None, MAX_POINTS).unwrap().0[1].is_nan());
         // A repeat is refused before its values are made, also when each alone would fit.
         assert_eq!(decode_line("0 1s", None, 5), Err(TOO_MANY.to_string()));
-        assert_eq!(decode_line("0 1s2s", None, 12), Err(TOO_MANY.to_string()));
+        assert_eq!(decode_line("0 1U U", None, 5), Err(TOO_MANY.to_string()));
         assert_eq!(decode_line("9j", Some(4.0), MAX_POINTS).unwrap(), (vec![9.0, 3.0], true));
         // The second line's check value 60 is not the 40 the first ended at: a warning, and it is dropped.
         let text = "##TITLE=dif\n##JCAMP-DX=5.01\n##FIRSTX=0\n##LASTX=3\n##NPOINTS=6\n##XYDATA=(X++(Y..Y))\n\
@@ -1088,13 +1088,14 @@ mod tests {
             read_jcamp(&(text + "##END NTUPLES=\n##END="), "t.jdx").unwrap().workbook
         };
         let (pairs, xpp) = ("(XY..XY)", "(X++(Y..Y))");
+        let last_damaged = "0 9\n1 #";
         for (form, good, damaged) in [
             // Scans with masses of their own, and with the same masses.
             (pairs, ["1,5 2,6", "3,7 4,8", "5,9 6,10"], ["1,5 2,6", "3,n/a", "5,9 6,10"]),
             (pairs, ["1,5 2,6", "1,7 2,8", "1,9 2,10"], ["1,5 2,6", "1,n/a", "1,9 2,10"]),
             // The parts of an FID, the first and the last unreadable.
             (xpp, ["0 5\n1 6", "0 7\n1 8", "0 9\n1 10"], ["0 5\n1 #", "0 7\n1 8", "0 9\n1 10"]),
-            (xpp, ["0 5\n1 6", "0 7\n1 8", "0 9\n1 10"], ["0 5\n1 6", "0 7\n1 8", "0 9\n1 #"]),
+            (xpp, ["0 5\n1 6", "0 7\n1 8", "0 9\n1 10"], ["0 5\n1 6", "0 7\n1 8", last_damaged]),
         ] {
             let mut project = argos_core::Project::new();
             let book = project.adopt_workbook(file(form, &good));
@@ -1104,7 +1105,15 @@ mod tests {
             assert!(project.replace_book_data(book, &file(form, &good)).is_ok());
             // Nor does a page that can be read again go into the columns of the one after it.
             let book = project.adopt_workbook(file(form, &damaged));
-            assert!(refused(project.replace_book_data(book, &file(form, &good))), "{damaged:?}");
+            let before = project.workbook(book).unwrap().sheets.clone();
+            let repaired = project.replace_book_data(book, &file(form, &good));
+            if damaged[2] == last_damaged {
+                // The last page has no columns after it to move: the book's are filled as before, and it is not added.
+                assert!(repaired.is_ok(), "{repaired:?}");
+            } else {
+                assert!(refused(repaired), "{damaged:?}");
+            }
+            assert_eq!(project.workbook(book).unwrap().sheets, before);
             assert!(project.replace_book_data(book, &file(form, &damaged)).is_ok());
         }
     }
@@ -1137,11 +1146,51 @@ mod tests {
     }
 
     #[test]
+    fn a_book_from_before_the_layout_with_unticked_columns_records_the_place_of_its_last_column() {
+        let block =
+            |name: &str, y: f64| format!("##TITLE={name}\n##JCAMP-DX=5.01\n##XYPOINTS=(XY..XY)\n1,{y}\n##END=\n");
+        let (a, b, c, d) = (block("a", 5.0), block("b", 6.0), block("c", 7.0), block("d", 8.0));
+        // The file as it is read with these columns unticked.
+        let read_without = |text: &str, unticked: &[usize]| {
+            let mut imported = crate::Imported {
+                path: "t.jdx".into(),
+                workbook: read(text).workbook,
+                format: "jcamp",
+                suggested_template: argos_core::template::Template::Line,
+                meta: Vec::new(),
+                warnings: Vec::new(),
+            };
+            let excluded = std::collections::BTreeMap::from([(0, unticked.to_vec())]);
+            crate::apply_import_column_selection(&mut imported, &excluded).unwrap();
+            imported.workbook
+        };
+        for (unticked, recorded) in [(&[0, 1][..], "XYXYXY"), (&[1, 2], "XYXYXY"), (&[5], "XYXYX"), (&[4, 5], "XYXY")] {
+            let mut project = argos_core::Project::new();
+            let book = project.adopt_workbook(read_without(&format!("{a}{b}{c}"), unticked));
+            project.workbook_mut(book).unwrap().source.as_mut().unwrap().layout.clear();
+            let before = project.workbook(book).unwrap().sheets.clone();
+            // A block the file has gained is not one of the book's.
+            let longer = read_without(&format!("{a}{b}{c}{d}"), unticked);
+            assert!(project.replace_book_data(book, &longer).is_ok());
+            assert_eq!(project.workbook(book).unwrap().source.as_ref().unwrap().layout, [recorded], "{unticked:?}");
+            assert_eq!(project.workbook(book).unwrap().sheets, before);
+            if recorded.len() > 4 {
+                // Without the block b, the data of c would go into the columns of b.
+                let e = project.replace_book_data(book, &read_without(&format!("{a}{c}"), unticked)).unwrap_err();
+                assert!(matches!(e, argos_core::project::ProjectError::ReimportLayoutChanged(_)), "{e}");
+                assert_eq!(project.workbook(book).unwrap().sheets, before);
+            }
+        }
+    }
+
+    #[test]
     fn long_texts_and_lists_are_cut_so_that_many_pages_cannot_use_up_memory() {
         let long = "\u{e9}".repeat(MAX_TEXT + 1);
+        // The warnings name the block by its title; this one is longer than a warning may be.
+        let title = "\u{e9}".repeat(3 * MAX_TEXT);
         let many = ",Q".repeat(MAX_ITEMS);
         let text = format!(
-            "##TITLE={long}\n##JCAMP-DX=5.01\n##NTUPLES=MS\n##SYMBOL=X,Y{many}\n##VAR_NAME=MASS,{long}\n\
+            "##TITLE={title}\n##JCAMP-DX=5.01\n##NTUPLES=MS\n##SYMBOL=X,Y{many}\n##VAR_NAME=MASS,{long}\n\
              ##UNITS={long},COUNTS\n##PAGE={long}\n##DATA TABLE=(XY..XY)\n1 1\n\
              ##PAGE=T=2\n##DATA TABLE=(XY..XY)\n1 n/a\n##END NTUPLES=\n##END="
         );

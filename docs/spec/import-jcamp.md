@@ -48,9 +48,10 @@ that ends inside a block is read with a warning.
   understood keeps its columns in place on Re-Import. A book records whether each column is an X or a Y, where an
   NTUPLES block starts and which pages were skipped. Re-Import refuses, with a message, a file that no longer has the
   same up to the book's last column (a page's X values changed, a page or a block is gone, or a page is skipped that
-  was not, or the reverse), as it refuses an EDF book with other gaps (`reimport.rs`, `same_columns`); what a file has
-  beyond the book's last column is not read. A book saved before this was recorded is read as before. Not measured in
-  Origin; the columns, the limits and the refusal are Argos's own.
+  was not, or the reverse; a page skipped after the last column moves none and does not count), as it refuses an EDF
+  book with other gaps (`reimport.rs`, `same_columns`); what a file has beyond the book's last column is not read. A
+  book saved before this was recorded is read as before. Not measured in Origin; the columns, the limits and the refusal
+  are Argos's own.
 
 ## 3. Workbook (as Origin 2016)
 

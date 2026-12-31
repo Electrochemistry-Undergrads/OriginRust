@@ -465,7 +465,11 @@ impl Project {
                     for (k, layout) in source.layout.iter_mut().enumerate() {
                         match old_layout.get(k).filter(|old| !old.is_empty()) {
                             Some(old) => layout.clone_from(old),
-                            None => layout.truncate(end_of_columns(layout, imported[k].columns)),
+                            None => {
+                                let unticked = pairs[k].and_then(|n| fresh.excluded_columns.get(&n));
+                                let unticked = unticked.map_or(&[][..], Vec::as_slice);
+                                layout.truncate(end_of_columns(layout, imported[k].columns, unticked));
+                            }
                         }
                     }
                 }
@@ -489,15 +493,20 @@ fn same_layout(old: Option<&String>, new: Option<&String>) -> bool {
 
 /// Whether the file of a JCAMP-DX book has all the columns of the book's sheet in the same places (see
 /// [`ImportSource::layout`]); it may have more after them. One with fewer is another file too: a page taken out of the
-/// middle moves those after it. A book's sheet without a layout was saved before it was recorded, and is read as before.
+/// middle moves those after it. The marks after the book's last column move none of its columns and are not compared.
+/// A book's sheet without a layout was saved before it was recorded, and is read as before.
 fn same_columns(old: Option<&String>, new: Option<&String>) -> bool {
-    new.is_some_and(|new| new.starts_with(old.map_or("", String::as_str)))
+    let old = old.map_or("", |old| old.trim_end_matches(['|', '-']));
+    new.is_some_and(|new| new.starts_with(old))
 }
 
-/// Where the first `columns` columns of a JCAMP-DX `layout` end.
-fn end_of_columns(layout: &str, columns: usize) -> usize {
+/// Where the first `columns` columns that a book kept of a JCAMP-DX `layout` end. The layout has a letter for every
+/// column the import made, also for the `unticked` ones, which the book does not have.
+fn end_of_columns(layout: &str, columns: usize, unticked: &[usize]) -> usize {
     let Some(last) = columns.checked_sub(1) else { return 0 };
-    layout.match_indices(['X', 'Y']).nth(last).map_or(layout.len(), |(at, _)| at + 1)
+    let made = layout.match_indices(['X', 'Y']).enumerate();
+    let mut kept = made.filter(|(place, _)| !unticked.contains(place));
+    kept.nth(last).map_or(layout.len(), |(_, (at, _))| at + 1)
 }
 
 /// The excluded columns are kept by the place of their sheet among those of the import. The source just read has them
@@ -521,6 +530,20 @@ mod tests {
     use super::*;
     use crate::column::RecalcMode;
     use crate::template::Template;
+
+    #[test]
+    fn the_columns_of_a_jcamp_book_are_compared_up_to_its_last_one() {
+        let same = |old: &str, new: &str| same_columns(Some(&old.to_string()), Some(&new.to_string()));
+        for (old, new) in [("XY|-", "XY|XY"), ("XY|-", "XY"), ("|XY-", "|XYXY"), ("|XY-", "|XY"), ("XY", "XY|-")] {
+            assert!(same(old, new), "{old} then {new}");
+        }
+        for (old, new) in [("|-XY", "|XYXY"), ("|XY-XY", "|XYXY"), ("XY|XY", "XY|-"), ("XY|XY", "XYXY"), ("XY|-", "XX")]
+        {
+            assert!(!same(old, new), "{old} then {new}");
+        }
+        assert!(same_columns(None, Some(&"XY".to_string())), "saved before it was recorded");
+        assert!(!same_columns(Some(&"XY".to_string()), None));
+    }
 
     fn file(cols: &[(&str, Vec<f64>)]) -> Workbook {
         let mut b = Workbook::new(WindowId(0), "a");

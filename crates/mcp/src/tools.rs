@@ -1054,6 +1054,8 @@ fn session_options(raw: &Value, command: &str) -> Result<Map<String, Value>, Too
             "bands",
             "max_iterations",
             "tolerance",
+            "rout",
+            "mask_outliers",
             "rank",
             "regress",
         ]

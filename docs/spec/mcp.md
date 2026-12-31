@@ -358,7 +358,7 @@ special:["linear","linearx","poly:N","formula","fdf"]}` (the catalog of
  "weighting": "none|instrumental|statistical|direct", "yerr": ["string"], "xerr": "string?",
  "xerr_method": "york|fv|deming", "xy_correlation": 0.0, "sd_x": 1.0, "sd_y": 1.0,
  "confidence": 0.95, "bands": "none|confidence|prediction|both", "band_level": 95,
- "max_iterations": 400, "tolerance": 1e-9, "scale_errors": true,
+ "max_iterations": 400, "tolerance": 1e-9, "rout": 1.0, "mask_outliers": false, "scale_errors": true,
  "find_x": [0.5], "find_y": [2.5], "find_x_columns": 1, "find_limits": false,
  "residual_analysis": {"columns": ["studentized"], "outliers": true, "lack_of_fit": true, "statistics": true,
    "plots": ["all"], "plot_type": "regular", "separate_graphs": false},
@@ -371,6 +371,8 @@ Checks as in the CLI: confidence in (0,1), band level in (0,100), iterations at 
 above 0, `yerr` only with instrumental or direct weighting, one `yerr` column for all Y columns or one
 each. `plot` renders the first fit as an image at that path. `find_x` (Y values) and `find_y` (X values) make the
 sheets of Find X from Y and Find Y from X ([fitting-find-xy.md](fitting-find-xy.md)); `found` in the reply holds them.
+`rout` (Q in percent; left out: an ordinary fit) leaves outliers out of a nonlinear fit, and `mask_outliers` masks them in the
+Y column; it needs `rout` ([fitting.md](fitting.md), "Robust fit and outlier removal"). Both also work together with `options`.
 `residual_analysis` ([fitting-residuals.md](fitting-residuals.md)) goes with a plain, global or `regress` fit; the reply has an
 object of the same name with the outliers, the test, and the names of the columns, sheets and graphs. Result for a fit:
 

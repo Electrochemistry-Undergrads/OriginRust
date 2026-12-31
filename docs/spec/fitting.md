@@ -899,7 +899,8 @@ is refused with a message to use the Line function; weighted fits are refused).
    (X cells stay); a rerun on a masked column fits its unmasked rows (every fit does that with masks), finds outliers among
    those, adds its masks, and the earlier masks stay; the report's message ends "; N outlier(s) masked". Nothing is masked
    without the option or without ROUT, and when ROUT finds no outlier. The trial runs of the Fit window ("1 Iteration",
-   "Fit until converged") work on a copy and mask nothing; the presses that write the result (Fit, Done) do mask. The command line and MCP refuse `--mask-outliers` without ROUT, and
+   "Fit until converged") work on a copy and mask nothing; the presses that write the result (Fit, Done) do mask. In the
+   window "Mask the outliers" is grey without ROUT and for a global, concatenated or surface fit. The command line and MCP refuse `--mask-outliers` without ROUT, and
    with `--global`, `--regress`, `--best-subsets`, `--compare`, `--rank` or `--z` (their fits run no ROUT, so would mask
    nothing: a message says so; Argos's choice, not measured in Origin). A global fit still ignores ROUT and reports no
    outliers; a concatenated fit refuses ROUT. A mask written by the command line or MCP is followed as an edit in the window
@@ -908,7 +909,8 @@ is refused with a message to use the Line function; weighted fits are refused).
    Tests: `rout_masks_the_outliers_it_leaves_out` (core: the sheet rows 20 and 80 with a plain fit's numbers, with a row range,
    a range that starts after the first outlier (row 80 only), a rerun, without the option, without ROUT and on clean data),
    `mask_outliers_is_refused_where_no_outlier_is_left_out` (ops), `the_fit_window_masks_the_rout_outliers_and_one_undo_takes_them_back`
-   (window: a trial masks nothing; one Undo takes the fit and the mask back), `rout_leaves_an_outlier_out_of_the_fit` (CLI:
+   (window: a trial masks nothing; one Undo takes the fit and the mask back),
+   `mask_the_outliers_is_grey_where_no_rout_runs` (window), `the_fit_tool_masks_the_rout_outliers_also_with_options` (MCP), `rout_leaves_an_outlier_out_of_the_fit` (CLI:
    `--mask-outliers --save`, the saved mask, and the refusal without `--rout`), `a_mask_from_the_command_line_is_followed_by_formulas`
    (CLI: a formula on the Y column is missing in the outlier row of the saved project).
 

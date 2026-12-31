@@ -1326,6 +1326,43 @@ fn the_fit_window_masks_the_rout_outliers_and_one_undo_takes_them_back() {
     assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), sheets_before);
 }
 
+/// T535: a global, concatenated or surface fit runs no ROUT, so "Mask the outliers" is grey there and asks for no mask,
+/// also when it was ticked before.
+#[test]
+fn mask_the_outliers_is_grey_where_no_rout_runs() {
+    let mut h = start(vec![decays_file("fitmaskgrey")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let b = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("b").unwrap().id;
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
+    settle(&mut h);
+    h.state_mut().fit.as_mut().unwrap().choose_for_test("ExpDec1");
+    settle(&mut h);
+    click(&mut h, "Parameters");
+    let label = "Mask the outliers";
+    let asks = |h: &Harness<'static, ArgosApp>| {
+        h.state().fit.as_ref().unwrap().request_for_test().expect("a request").mask_outliers
+    };
+    assert!(is_disabled(&h, label), "without ROUT");
+    click(&mut h, "Robust fit, leave out outliers (ROUT)");
+    click(&mut h, label);
+    assert!(!is_disabled(&h, label) && asks(&h), "one fit");
+    h.state_mut().fit.as_mut().unwrap().also_fit_for_test(&[b], Some(&["t1"]));
+    settle(&mut h);
+    assert!(is_disabled(&h, label) && !asks(&h), "global");
+    h.state_mut().fit.as_mut().unwrap().also_concatenate_for_test(&[b]);
+    settle(&mut h);
+    assert!(is_disabled(&h, label) && !asks(&h), "concatenated");
+    // Independent fits run ROUT for each column.
+    h.state_mut().fit.as_mut().unwrap().also_fit_for_test(&[b], None);
+    settle(&mut h);
+    assert!(!is_disabled(&h, label) && asks(&h), "independent");
+    h.state_mut().fit.as_mut().unwrap().choose_for_test("Plane");
+    settle(&mut h);
+    let request = h.state().fit.as_ref().unwrap().request_for_test();
+    assert!(is_disabled(&h, label) && !request.is_some_and(|r| r.mask_outliers), "surface");
+}
+
 #[test]
 fn multiple_regression_compare_models_and_rank_models_are_in_the_fitting_menu() {
     let mut h = start(vec![decays_file("fitmore")]);

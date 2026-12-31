@@ -112,7 +112,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T120](T120-conditional-heatmap.md) | Worksheet > Conditional Formatting > Conditional Heatmap... (B7 slice) | M | done 2026-11-17 (gui-look "Conditional Heatmap"), not measured; increment lists + JASC-PAL added 2026-12-01; left: Other Colors mixing, other palette-file formats |
 | [T121](T121-conditional-outliers-pareto.md) | Conditional Formatting > Conditional Outliers and Conditional Pareto (B7 slice) | S | done 2026-11-17 (gui-look "Conditional Pareto and Conditional Outliers"), not measured |
 | [T122](T122-conditional-format-manager.md) | Conditional Formatting > Conditional Format Manager (B7 slice) | M | Manager shipped 2026-11-17; typed range editing 2026-11-30; row dragging with one Undo step 2026-12-08 (gui-look "Conditional Format Manager"). Done 2026-12-22: the range can be selected on the worksheet. |
-| [T123](T123-conditional-highlight.md) | Conditional Formatting > Conditional Highlight (B7 slice) | M | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: whole rows and dates in Conditional Highlight). done 2026-11-17 (gui-look "Conditional Highlight"), not measured; left: dates, statistics values, whole-row extend, text custom |
+| [T123](T123-conditional-highlight.md) | Conditional Formatting > Conditional Highlight (B7 slice) | M | done 2026-11-17 (gui-look "Conditional Highlight"), not measured; left: statistics values, text custom; whole rows and dates 2026-12-31 |
 | [T124](T124-pivot-table.md) | Worksheet > Pivot Table (B7 slice) | M | done 2026-11-17 (workbook-model 13n), not measured; left: Others, extra values, user-parameter position |
 | [T129](T129-slide-show-dependent-graphs.md) | Column header > Slide Show of Dependent Graphs (B5 slice) | S | done 2026-11-18 (gui-look "Slide Show of Dependent Graphs"), not measured; left: measure and match |
 | [T130](T130-favorites.md) | Graph page > Add Shortcut to Favorites, Project Explorer Favorites folder (B12 slice) | S | done 2026-11-18 (gui-look "Favorites"), not measured; left: measure and match |
@@ -128,7 +128,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T140](T140-quick-peaks-gadget.md) | Gadgets > Quick Peaks (B9 slice) | S | done 2026-12-07 (graphing "Quick Peaks gadget"), measured against Origin; left: Preferences window, the other menu items |
 | [T141](T141-sigmoid-gadget.md) | Gadgets > Quick Sigmoidal Fit (B9 slice) | S | done 2026-11-18; measured 2026-12-08 (graphing "Quick Sigmoidal Fit gadget"): 20 to 70 % range, function list, labels, New Output curve and report; left: Preferences window, graph text box and legend entry |
 | [T142](T142-fft-gadget.md) | Gadgets > FFT (B9 slice) | S | done 2026-11-18, measured and matched 2026-12-08 (graphing "FFT gadget"); left: QkFFT sheet, Fix ROI Position, Change Data, themes |
-| [T143](T143-statistics-quick-fit-gadgets.md) | Gadgets > Statistics, Quick Fit (B9 slice) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: Statistics and Quick Fit gadgets). done 2026-11-18, measured 2026-12-08 (graphing "Statistics and Quick Fit gadgets"); left: other fit functions, settings dialogs, New Output |
+| [T143](T143-statistics-quick-fit-gadgets.md) | Gadgets > Statistics, Quick Fit (B9 slice) | S | done 2026-11-18, measured 2026-12-08 (graphing "Statistics and Quick Fit gadgets"); left: other fit functions, settings dialogs, New Output of Quick Fit; Statistics New Output, Change Data, Quick Fit polynomials 2026-12-31 |
 | [T144](T144-vertical-cursor.md) | Gadgets > Vertical Cursor (B9 slice) | S | done 2026-11-18, measured 2026-12-11 (graphing "Vertical Cursor gadget"); left: Output Report, Preferences, Add Tag and Label, Link/Unlink |
 | [T145](T145-differentiate-interpolate-gadgets.md) | Gadgets > Differentiate, Interpolate (B9 slice) | S | done 2026-11-18, measured 2026-12-11 (graphing "Differentiate and Interpolate gadgets"); left: Fit Limits To, Y at Specified X, the plot New Output adds, Keep Derivative Graph, themes |
 | [T146](T146-cluster-gadget.md) | Gadgets > Cluster (B9 slice) | S | done 2026-11-19, measured 2026-12-11 (graphing "Cluster gadget"); left: Preferences, Create Categories, circular ROI |
@@ -325,7 +325,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T350](T350-explorer-comments.md) | Project Explorer: Comments column (first line, sortable) | S | done 2026-11-25 |
 | [T311](T311-qqplot-measure.md) | Measure Q-Q Plot against Origin (expected values, y = x line ends, band) | S | done 2026-11-21 (statistics 16.2a) |
 | [T312](T312-import-nonnum.md) | Text import: text in a numeric column read as text, stop, new sheet or new columns (NonNum), as Origin 2016 | S | done 2026-11-21, measured |
-| [T313](T313-scatter-matrix-measure.md) | Measure Scatter Matrix against Origin (page, grid, tick labels, titles, symbols, tick step) | S | done 2026-11-21 (graphing 35) |
+| [T313](T313-scatter-matrix-measure.md) | Measure Scatter Matrix against Origin (page, grid, tick labels, titles, symbols, tick step) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: fit lines and r in the Scatter Matrix). done 2026-11-21 (graphing 35) |
 | [T315](T315-import-two-digit-years.md) | Text import: two-digit years (M/d/yy, dd.MM.yy, dd-MMM-yy) with Origin 2016's 00-44 window | S | done 2026-11-21, measured |
 | [T316](T316-interval-pareto-measure.md) | Copy Origin 2016's measured Pareto chart and interval plot title | S | done 2026-11-21 (graphing 14.29) |
 | [T318](T318-baseline-als-dataset.md) | Peak Analyzer baselines Use Existing Dataset and Asymmetric Least Squares Smoothing (window, CLI) | M | done 2026-11-21; ALS not measured (Pro) |
@@ -705,7 +705,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T653](T653-matlab-import.md) | Import MATLAB MAT-files (level 5, plain or compressed; Origin's layout) | S | done 2026-12-04 (import-matlab.md) |
 | [T652](T652-igor-import.md) | Import Igor Pro binary waves and packed experiments (Origin's layout) | S | done 2026-12-04 (import-igor.md) |
 | [T651](T651-isf-import.md) | Import Tektronix ISF waveforms (Origin's layout, the preamble's values) | S | done 2026-12-04 (import-isf.md) |
-| [T650](T650-edf-import.md) | Import EDF and BDF recordings (Origin's layout and scaling) | S | done 2026-12-04 (import-edf.md) |
+| [T650](T650-edf-import.md) | Import EDF and BDF recordings (Origin's layout and scaling) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: EDF+ annotations and gaps). done 2026-12-04 (import-edf.md) |
 | [T649](T649-netcdf-import.md) | Import classic NetCDF files (Origin's layout of the 1-D variables) | S | done 2026-12-04 (import-netcdf.md) |
 | [T648](T648-spc-import.md) | Import Thermo Galactic SPC spectra (Origin's layout and type names) | S | done 2026-12-04 (import-spc.md) |
 | [T647](T647-wav-import.md) | Import WAV sound files (Origin's layout: a column per channel, sampling interval 1/rate) | S | done 2026-12-04 (import-wav.md) |

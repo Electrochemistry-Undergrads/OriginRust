@@ -948,13 +948,10 @@ fn draw_lines(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
     for (j, level) in drawn_levels(lv) {
         let lines: Vec<(Vec<P>, bool)> = lines_at(grid, level, geom)
             .into_iter()
-            .map(|(pts, closed)| (pts.iter().map(|p| page(geom, *p)).collect(), closed))
+            .filter_map(|(pts, closed)| Some((line_on_page(&pts, geom)?, closed)))
             .collect();
         let mut best: Option<(f64, Vec<P>)> = None;
         for (page_pts, closed) in lines {
-            if page_pts.len() < 2 || page_pts.iter().any(|p| !p.0.is_finite() || !p.1.is_finite()) {
-                continue;
-            }
             for (i, p) in page_pts.iter().enumerate() {
                 if i == 0 {
                     move_to(&mut d, p.0, p.1);
@@ -1030,6 +1027,13 @@ fn lines_at(grid: &FieldGrid, level: f64, geom: &LayerGeometry) -> Vec<(Vec<P>, 
         Some(m) => mesh::level_lines(m, level, geom),
         None => level_lines(grid, level),
     }
+}
+
+/// A level line on the page, or `None` when it is not drawn: a single point, or a line with a point that has no place on
+/// the page (0 on a logarithmic axis).
+fn line_on_page(pts: &[P], geom: &LayerGeometry) -> Option<Vec<P>> {
+    let pts: Vec<P> = pts.iter().map(|p| page(geom, *p)).collect();
+    (pts.len() >= 2 && pts.iter().all(|p| p.0.is_finite() && p.1.is_finite())).then_some(pts)
 }
 
 /// Moves each end of the pieces that is less than about a millionth of a point from an earlier end onto that one: the
@@ -1332,14 +1336,13 @@ pub fn contour_lines(
         (Some(m), ContourPlane::Polar { circle }) => Some((m.x.0, circle)),
         _ => None,
     };
-    let finite = |p: &[(f64, f64)]| p.iter().all(|q| q.0.is_finite() && q.1.is_finite());
     Ok(drawn_levels(&lv)
         .into_iter()
         .map(|(_, level)| {
             let lines = lines_at(&grid, level, geom)
                 .into_iter()
-                .map(|(pts, closed)| {
-                    let mut pts: Vec<(f64, f64)> = pts.into_iter().map(|p| (p.0, p.1)).collect();
+                .filter(|(pts, _)| line_on_page(pts, geom).is_some())
+                .map(|(mut pts, closed)| {
                     if let Some((start, circle)) = polar {
                         unwrap_angles(&mut pts, start, circle, closed);
                         // The closing point is in the list now.
@@ -1347,7 +1350,6 @@ pub fn contour_lines(
                     }
                     (pts, closed)
                 })
-                .filter(|(pts, _)| pts.len() >= 2 && finite(pts))
                 .collect();
             ContourLevel { level, lines }
         })

@@ -1072,6 +1072,100 @@ fn the_border_of_a_custom_boundary_is_one_closed_line_inside_the_triangles_and_a
     assert_eq!(subpaths(&d), (1, 1), "{d}");
 }
 
+/// The border of a contour of the points with a custom boundary.
+fn border_with_boundary(points: &[(f64, f64)], boundary: &[(f64, f64)]) -> String {
+    let mut p = Project::new();
+    let book = p.add_workbook("boundary");
+    let mut col = |v: Vec<f64>, d| p.add_column(book, 0, d, ColumnData::numeric(v)).unwrap();
+    let x = col(points.iter().map(|q| q.0).collect(), Designation::X);
+    let y = col(points.iter().map(|q| q.1).collect(), Designation::Y);
+    let z = col((0..points.len()).map(|i| i as f64).collect(), Designation::Z);
+    let bx = col(boundary.iter().map(|q| q.0).collect(), Designation::Y);
+    let by = col(boundary.iter().map(|q| q.1).collect(), Designation::Y);
+    let g = p.plot_xyz(FieldTemplate::ContourFill, x, y, z).unwrap();
+    let field = field_of(&mut p, g);
+    field.lines = false;
+    field.border = Some(LineStyle::solid(Color::BLACK, 1.0));
+    field.xyz.boundary = Some(argos_core::graph::ContourBoundary { x: Some(bx), y: Some(by), z: None });
+    let mut border = strokes(&p, g);
+    assert_eq!(border.len(), 1);
+    border.remove(0)
+}
+
+#[test]
+fn a_custom_boundary_on_the_edge_of_the_data_is_drawn_once() {
+    let square = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
+    let inner = [(0.45, 0.55), (0.3, 0.2)];
+    let middles = [(0.5, 0.0), (0.2, 0.0), (1.0, 0.7), (0.3, 1.0), (0.0, 0.6)];
+    let corners = [&square[..], &inner].concat();
+    let split = [&corners[..], &middles].concat();
+    // As it is, and turned and moved, where the points in the middle of a side are beside it by a rounding error.
+    for angle in [0.0f64, 0.3, 0.7, 1.1, 2.0] {
+        let (sin, cos) = angle.sin_cos();
+        let turn = |p: &[(f64, f64)]| -> Vec<(f64, f64)> {
+            p.iter().map(|q| (3.0 + q.0 * cos - q.1 * sin, 2.0 + q.0 * sin + q.1 * cos)).collect()
+        };
+        let mut reversed = square;
+        reversed.reverse();
+        for points in [&corners, &split] {
+            for boundary in [square, reversed] {
+                let d = border_with_boundary(&turn(points), &turn(&boundary));
+                assert_eq!(subpaths(&d), (1, 1), "{angle}: {d}");
+                assert_eq!(d.matches('L').count(), 3, "{angle}: {d}");
+            }
+        }
+        // Corners of the boundary in the middle of a side of the data.
+        let d = border_with_boundary(&turn(&corners), &turn(&[&square[..1], &[(0.4, 0.0)], &square[1..]].concat()));
+        assert_eq!((subpaths(&d), d.matches('L').count()), ((1, 1), 4), "{angle}: {d}");
+        // A boundary along a part of the lower side, and one that is longer than it.
+        for part in
+            [[(0.2, 0.0), (0.7, 0.0), (0.7, 0.6), (0.2, 0.6)], [(-0.5, 0.0), (1.5, 0.0), (1.5, 0.6), (-0.5, 0.6)]]
+        {
+            let d = border_with_boundary(&turn(&split), &turn(&part));
+            assert_eq!(subpaths(&d), (1, 1), "{angle}: {d}");
+        }
+    }
+}
+
+#[test]
+fn a_custom_boundary_on_the_edge_of_the_data_is_drawn_once_when_the_ranges_differ_much() {
+    let square = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
+    let scaled = |p: &[(f64, f64)]| -> Vec<(f64, f64)> { p.iter().map(|q| (q.0 * 1e6, q.1 * 1e-6)).collect() };
+    let points = [&square[..], &[(0.45, 0.55), (0.5, 0.0), (0.0, 0.3)]].concat();
+    let d = border_with_boundary(&scaled(&points), &scaled(&square));
+    assert_eq!((subpaths(&d), d.matches('L').count()), ((1, 1), 3), "{d}");
+}
+
+#[test]
+fn lines_with_a_point_that_has_no_place_on_a_log_axis_are_neither_drawn_nor_extracted() {
+    // X from 0 to 10. The level lines of z = y all start at x = 0; those of z = x are at x = level.
+    let graph = |along_x: bool| {
+        let mut p = Project::new();
+        let m = p.add_matrix_book("log");
+        let s = &mut p.matrix_book_mut(m).unwrap().sheets[0];
+        s.set_dimensions(11, 11, Some((0.0, 10.0, 0.0, 10.0))).unwrap();
+        for r in 0..11 {
+            for c in 0..11 {
+                s.set_value(r, c, if along_x { c } else { r } as f64).unwrap();
+            }
+        }
+        let g = p.plot_matrix(FieldTemplate::ContourFill, m, 0).unwrap();
+        (p, g)
+    };
+    let count = |p: &Project, g| crate::contour_lines(p, g, 0).unwrap().iter().map(|l| l.lines.len()).sum::<usize>();
+    let drawn = |p: &Project, g| strokes(p, g).iter().map(|d| subpaths(d).0).sum::<usize>();
+    for along_x in [false, true] {
+        let (mut p, g) = graph(along_x);
+        let linear = count(&p, g);
+        assert!(linear > 3 && drawn(&p, g) == linear);
+        let axis = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+        axis.scale = argos_core::graph::ScaleKind::Log10;
+        (axis.min, axis.max) = (Some(0.1), Some(10.0));
+        assert_eq!(count(&p, g), if along_x { linear } else { 0 });
+        assert_eq!(drawn(&p, g), count(&p, g));
+    }
+}
+
 #[test]
 fn angles_of_scattered_polar_points_are_read_from_their_range_and_not_turned_below_zero() {
     let mut p = Project::new();

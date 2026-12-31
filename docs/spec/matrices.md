@@ -417,8 +417,8 @@ Points on one line, or fewer than three, are refused with the reason.
 saved as before) and the colour, width and dash of the line; the line starts as the contour's line style. It is drawn
 over the fill and the level lines, on every contour plot of XYZ columns, of a matrix and of a grid:
 - on triangles: the sides of the drawn triangles that border no other drawn triangle, so the outline of the drawn area;
-  a custom boundary adds its own outline inside the triangles (its pieces along one side are merged). A polar hole's
-  edge is not drawn (Argos's choice).
+  a custom boundary adds its own outline inside the triangles (its pieces along one side are merged). Where it runs along
+  the edge of the data, the line is drawn once. A polar hole's edge is not drawn (Argos's choice).
 - on a matrix or a full grid: the sides of the polygons of the cells with at least three values that no other such
   polygon shares. A missing value leaves a triangle round it, so its outline is drawn too. A polar grid closed round
   the circle (angles 0 to 330 in steps of 30, say, or 0 to 360 with both ends in the data) has no line at its seam: its
@@ -435,6 +435,7 @@ of the axes (data units, not page or logarithmic ones), and for a polar plot ang
 (what the data has). It uses the same function as the drawing (`plot/src/field.rs`, `contour_lines`), so the lines of
 the triangles are cut by a custom boundary and by a polar hole, as they are drawn. A heat map, or a layer without
 levels or data, is refused with the reason. Argos's choice: the workbook holds only these columns, with no source row.
+- A line with a point that has no place on the page (0 on a logarithmic axis) is not drawn, and not written either.
 - A contour whose lines are off (a Polar Contour starts with them off) is refused: "turn on its lines to extract them".
   The lines are not written for a level that is not drawn.
 - A 3D surface (a colour map of a 3D space, or wire frame and 3D bars) is refused: "Only a contour plot has contour

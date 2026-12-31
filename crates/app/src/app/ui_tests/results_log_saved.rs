@@ -1,4 +1,5 @@
 //! The Results Log is saved with the project, comes back when it is opened, and is empty after New (T825).
+use super::autosave::{orphans, plant_orphan, recovery_file, start_in};
 use super::*;
 
 fn settle(h: &mut Harness<'static, ArgosApp>) {
@@ -56,4 +57,27 @@ fn opening_a_project_without_a_log_leaves_no_reports_of_the_one_before() {
     assert!(h.state_mut().load_project(plain));
     settle(&mut h);
     assert!(h.state().logs.results.is_empty());
+}
+
+#[test]
+fn recover_brings_back_the_results_log_and_keeps_it_in_our_own_copy() {
+    let dir = scratch("recover");
+    let original = scratch("recover-original").join("lab.argos");
+    // A project of a crashed run, with one report in its log (as a project saved with reports has).
+    let h = super::start(vec![data_file("results-log-recover")]);
+    let mut planted = h.state().doc.project().clone();
+    planted.results_log = vec![argos_core::LoggedResult { title: "Fit A".into(), lines: vec!["x = 1".into()] }];
+    plant_orphan(&dir, &planted, Some(&original));
+    drop(h);
+
+    let mut h = start_in(Vec::new(), &dir, None);
+    assert_eq!(orphans(&dir), 1);
+    click(&mut h, "Recover");
+    let [block] = h.state().logs.results.as_slice() else { panic!("expected the recovered report") };
+    assert_eq!(block.title, "Fit A");
+    assert_eq!(block.lines, vec!["x = 1".to_string()]);
+    assert!(project(&h).results_log.is_empty(), "the document does not hold the log");
+    // This run's own copy keeps the log, so the next recovery of it does not lose the report.
+    let own = argos_io::project_file::load(&recovery_file(&h)).unwrap();
+    assert_eq!(own.results_log, planted.results_log);
 }

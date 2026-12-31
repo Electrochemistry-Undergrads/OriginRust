@@ -27,6 +27,50 @@ pub enum UserTemplateError {
     /// A plot's look is made of the columns it reads, so there is nothing a template could keep.
     #[error("a graph with {0} cannot be saved as a template yet")]
     Unsupported(&'static str),
+    /// A template saved by an earlier version holds the column ids of a sheet that is not this one: it cannot plot.
+    #[error("this template was saved with {0}, which it cannot plot any more; save the graph as a template again")]
+    Stale(&'static str),
+}
+
+/// What makes the look of `graph` depend on its data, if anything (the first one found): such a graph
+/// cannot be a template (see [`UserTemplate::from_graph`]).
+fn unsupported(graph: &Graph) -> Option<&'static str> {
+    for layer in &graph.layers {
+        if layer.field.is_some() {
+            return Some("a contour, heat map or surface plot");
+        }
+        for p in &layer.plots {
+            if p.indexed.is_some() {
+                return Some("a grouped plot of indexed data");
+            }
+            if p.stat.is_some() {
+                return Some("an interval plot or Pareto chart");
+            }
+            match p.kind {
+                PlotKind::Treemap => return Some("a treemap"),
+                PlotKind::Sunburst => return Some("a sunburst plot"),
+                k if k.is_parallel() => return Some("a parallel plot"),
+                k if k.is_floating() => return Some("floating bars"),
+                _ => {}
+            }
+            if p.y_base.is_some() {
+                return Some("a fill between two curves");
+            }
+            if p.decor.vector.is_some() {
+                return Some("a vector plot");
+            }
+            if p.decor.stock.is_some() {
+                return Some("a stock chart");
+            }
+            if p.decor.piper.is_some() {
+                return Some("a Piper diagram");
+            }
+            if p.sankey.source.is_some() || p.sankey.target.is_some() || !p.sankey.stages.is_empty() {
+                return Some("a Sankey, network, chord or UpSet plot");
+            }
+        }
+    }
+    None
 }
 
 /// The placeholder column of slot `slot` (0-based): slot numbers start at 1 so that no slot is `ColumnId(0)`.
@@ -46,32 +90,22 @@ impl UserTemplate {
     /// back to all plots. Text objects, the legend text, drawn objects, axis titles and fixed or
     /// automatic axis ranges stay as they are. Refused for plots that are made of their data
     /// structure: treemap, sunburst, grouped column and box plots of indexed data, interval plots and Pareto charts, parallel plot and parallel
-    /// index, floating column and bar, and the fill between two curves.
+    /// index, floating column and bar, the fill between two curves, vector, stock and Piper plots, Sankey,
+    /// network, chord and UpSet plots, and contour, heat map and surface plots (their columns or matrix
+    /// book are not kept). The slicer, the browser and the slope annotations are not kept.
     pub fn from_graph(name: &str, graph: &Graph) -> Result<UserTemplate, UserTemplateError> {
-        for p in graph.layers.iter().flat_map(|l| &l.plots) {
-            if p.indexed.is_some() {
-                return Err(UserTemplateError::Unsupported("a grouped plot of indexed data"));
-            }
-            if p.stat.is_some() {
-                return Err(UserTemplateError::Unsupported("an interval plot or Pareto chart"));
-            }
-            match p.kind {
-                PlotKind::Treemap => return Err(UserTemplateError::Unsupported("a treemap")),
-                PlotKind::Sunburst => return Err(UserTemplateError::Unsupported("a sunburst plot")),
-                k if k.is_parallel() => return Err(UserTemplateError::Unsupported("a parallel plot")),
-                k if k.is_floating() => return Err(UserTemplateError::Unsupported("floating bars")),
-                _ => {}
-            }
-            if p.y_base.is_some() {
-                return Err(UserTemplateError::Unsupported("a fill between two curves"));
-            }
+        if let Some(what) = unsupported(graph) {
+            return Err(UserTemplateError::Unsupported(what));
         }
         let mut g = graph.clone();
         g.id = WindowId(0);
         g.name = name.to_string();
         g.long_name.clear();
+        g.slicer = None;
+        g.browser = None;
         let mut slot = 0;
         for layer in &mut g.layers {
+            layer.slopes.clear();
             let first_slot = slot;
             let columns: Vec<ColumnId> = layer.plots.iter().map(|p| p.y).collect();
             for p in &mut layer.plots {
@@ -155,6 +189,10 @@ impl Project {
         template: &UserTemplate,
         ys: &[ColumnId],
     ) -> Result<WindowId, ProjectError> {
+        // A template saved before its look was kept without data still holds the ids of another sheet.
+        if let Some(what) = unsupported(&template.graph) {
+            return Err(ProjectError::Template(UserTemplateError::Stale(what)));
+        }
         for y in ys {
             self.column(*y).ok_or(ProjectError::NoSuchColumn(*y))?;
         }
@@ -164,9 +202,12 @@ impl Project {
         graph.id = id;
         graph.name = self.unique_name("Graph");
         graph.long_name = long_name.unwrap_or_default();
+        graph.slicer = None;
+        graph.browser = None;
         for layer in &mut graph.layers {
             layer.plots.clear();
             layer.plot_offsets.clear();
+            layer.slopes.clear();
         }
         self.windows.push(crate::project::Window::Graph(graph));
 

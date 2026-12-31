@@ -1,5 +1,6 @@
 use super::*;
-use argos_core::template::Template;
+use argos_core::graph::FieldSource;
+use argos_core::template::{FieldTemplate, Template};
 use argos_core::{ColumnData, ColumnId, Designation, RecalcMode};
 use std::io::Write;
 
@@ -302,6 +303,33 @@ fn a_failed_save_leaves_the_old_file_and_no_temporary_file() {
     assert_eq!(std::fs::read(&path).unwrap(), before);
     assert!(matches!(save_window(&p, WindowId(999), &path), Err(IoError::NoSuchWindow { id: 999 })));
     assert_eq!(std::fs::read(&path).unwrap(), before);
+}
+
+#[test]
+fn a_matrix_contour_graph_file_holds_its_matrix_book_and_opens_with_its_data() {
+    let dir = Scratch::new("matrix");
+    let mut p = Project::new();
+    let m = p.add_matrix_book("grid");
+    p.matrix_sheet_mut(m, 0).unwrap().set_values("i * 10 + j").unwrap();
+    p.add_matrix_book("not read by the graph");
+    let g = p.plot_matrix(FieldTemplate::ContourFill, m, 0).unwrap();
+    let path = dir.file("grid.argosgraph");
+    let saved = save_window(&p, g, &path).unwrap();
+    assert_eq!((saved.kind, saved.windows), (WindowFileKind::Graph, 2));
+
+    let back = load_window(&path).unwrap();
+    let mut other = Project::new();
+    other.add_workbook("mine");
+    let (ids, dropped) = other.append_windows(back.project);
+    assert_eq!((ids.len(), dropped), (2, 0));
+    let new_graph = other.graph(ids[back.primary]).unwrap();
+    let Some(field) = new_graph.layers[0].field.as_ref() else { panic!("the graph has its field plot") };
+    let FieldSource::Matrix { window, sheet } = field.source else { panic!("the field reads a matrix book") };
+    assert_eq!(other.matrix_book(window).map(|b| b.long_name.as_str()), Some("grid"));
+    let before = p.matrix_sheet(m, 0).unwrap();
+    let after = other.matrix_sheet(window, sheet).unwrap();
+    assert_eq!((after.rows, after.cols), (before.rows, before.cols));
+    assert_eq!(after.data, before.data);
 }
 
 #[test]

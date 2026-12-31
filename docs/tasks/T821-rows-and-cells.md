@@ -20,6 +20,10 @@ older faults of worksheet rows and cells, found by the review of the linked cell
   columns (13g-1, "New ids"); appended ones also their comments and view modes.
 - Sorting or filtering a mirror away from its source is refused with a message that names the source sheet; so is sorting
   by a calculated column whose rows would stay.
+- Leftovers of the window and template work, done 2026-12-31 (not measured; Argos's choices): Save Window As keeps the
+  matrix book of a contour, heat map or surface graph, the window comments and the graph's view mode; graph templates
+  refuse vector, stock, Piper, Sankey-family, contour and heat map plots (and a template saved before that, on plotting),
+  and drop the slicer, browser and slope annotations.
 
 **Size:** M. **Source:** review of T211 and T756.
 **Spec:** `docs/spec/workbook-model.md` 13g-1 (mirrors), 13j ("Rows that move"), 13j0 and 13u;
@@ -73,9 +77,7 @@ decided or built on, the measurement holds:
 - A function that works its columns out as a whole (`movavg`, `sort`, `interp`, `countif` and the others of T808) reads
   all of its columns' cells, as `rank` does. A link from one row of its result to another row of the column it reads is
   therefore taken for a circle and keeps its value.
-- Older faults found on the way, not part of this task: a masked cell in a circle loses its value when it is unmasked;
-  Save Window As leaves out the matrix book of a contour or surface graph, the window comments and the view modes; graph
-  templates keep the column ids of vector, stock, Piper and Sankey plots.
+- Older faults found on the way, not part of this task: a masked cell in a circle loses its value when it is unmasked.
 - `shift(col(A)*rnd(), -2)` draws other random numbers cell by cell than normally, because its rows are worked out of order.
 - Cell by cell, `lookup` takes a statistic as its option but no arithmetic on one (`-min(col(B))` is refused as a whole
   number). Arithmetic on a statistic as an argument of a column function is worked out for every row: slow, same values.

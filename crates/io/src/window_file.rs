@@ -2,8 +2,8 @@
 //!
 //! A window file is the `.argos` archive of a small project (see `project_file`) with the key
 //! `"window": "workbook"` or `"graph"` in its manifest and its own extension, `.argosbook` or
-//! `.argosgraph`. A graph file also holds the workbooks its plots read, so that it opens with its
-//! data. Opening one adds its windows to the open project with [`argos_core::Project::append_windows`];
+//! `.argosgraph`. A graph file also holds the workbooks its plots read and the matrix books of its
+//! contour, heat map and surface plots, so that it opens with its data. Opening one adds its windows to the open project with [`argos_core::Project::append_windows`];
 //! it never replaces the project, and [`project_file::load`] refuses it.
 //!
 //! The rules are in `docs/spec/window-files.md`. Origin's own window files (`.ogw`, `.ogg`) are never
@@ -24,7 +24,7 @@ pub const GRAPH_EXTENSION: &str = "argosgraph";
 pub enum WindowFileKind {
     /// A workbook, in `.argosbook`.
     Book,
-    /// A graph with the workbooks it reads, in `.argosgraph`.
+    /// A graph with the workbooks and matrix books it reads, in `.argosgraph`.
     Graph,
 }
 
@@ -107,7 +107,7 @@ pub fn default_extension(path: &Path, kind: WindowFileKind) -> PathBuf {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SavedWindow {
     pub kind: WindowFileKind,
-    /// How many windows the file holds: 1 for a workbook, the graph plus its source books for a graph.
+    /// How many windows the file holds: 1 for a workbook; for a graph, the graph plus its source and matrix books.
     pub windows: usize,
     /// What was dropped because it pointed outside the file (see `Project::extract_window`).
     pub notes: Vec<String>,
@@ -128,7 +128,7 @@ pub fn save_window(project: &Project, window: WindowId, path: &Path) -> Result<S
 #[derive(Clone, Debug)]
 pub struct WindowFile {
     pub kind: WindowFileKind,
-    /// The windows of the file (the saved window and, for a graph, its source books) with their
+    /// The windows of the file (the saved window and, for a graph, its source and matrix books) with their
     /// ids as saved. Append it with `Project::append_windows`.
     pub project: Project,
     /// The position of the saved window in `project.windows`: the first window of the kind

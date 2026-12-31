@@ -8120,12 +8120,16 @@ datasets are styled, the default folder and name).
   style in order, legend and text objects (with `%(...)` substitutions, re-evaluated on the new data), drawn
   objects and straight lines. Each plot becomes a numbered slot; columns, row ranges, data-label and
   tick-label columns are dropped. Refused: treemaps, sunbursts, parallel plots, floating bars and fills
-  between two curves, whose look is made of their data. The file is a `.argos` archive with the marker
+  between two curves, whose look is made of their data; and (T821, not measured: Argos's choice) vector,
+  stock and Piper plots, Sankey, network, chord and UpSet plots and contour, heat map and surface plots, which
+  take 2 to 6 columns or a matrix book per plot, not one column per slot. The slicer, the browser and the
+  slope annotations are not kept. The file is a `.argos` archive with the marker
   `"template": "graph"` and no workbook.
 - **Plotting** (Plot > User Templates > a saved name, on a workbook with Y columns selected; `argos plot -t
   NAME`): column `i` takes slot `i mod n`; columns beyond the slots repeat the styles and take colours from
-  the layer's palette in plot order, and the layer's group increments apply; with fewer columns the extra
-  slots are left out, and a linked layer left without plots (the right Y of a double-Y template given one
+  the layer's palette in plot order, and the layer's group increments apply; a template saved by an earlier
+  version that holds the column ids of such a plot is refused on plotting (it adds no graph; save the graph again);
+  with fewer columns the extra slots are left out, and a linked layer left without plots (the right Y of a double-Y template given one
   column) is removed. The new graph's long name is that of the first column's workbook. One undo step.
 - **Managing** (Plot > User Templates > Manage...): the saved names with Rename (refused onto another
   template's name) and Delete, and the folder shown. The list is read from the folder at start and after

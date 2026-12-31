@@ -8130,7 +8130,16 @@ impl ArgosApp {
             .and_then(|id| project.graph(id))
             .or_else(|| project.graphs().find(|g| shows(g).is_some()))
             .and_then(|g| shows(g).map(|(l, i)| (g.id, l, i)));
-        let Some((graph, layer, plot)) = target else { return };
+        // The marks go when the picked plot is gone (T353): the remembered graph's marks are cleared.
+        let Some((graph, layer, plot)) = target else {
+            if let Some(s) = self.anchor_graph.and_then(|g| self.graphs.get_mut(&g)) {
+                s.pick_marks = None;
+            }
+            return;
+        };
+        if let Some(s) = self.anchor_graph.filter(|&old| old != graph).and_then(|old| self.graphs.get_mut(&old)) {
+            s.pick_marks = None;
+        }
         self.anchor_graph = Some(graph);
         let rect = self.analysis.as_ref().and_then(|d| d.window_rect);
         let (enter, double) = ctx.input(|i| {
@@ -8152,7 +8161,7 @@ impl ArgosApp {
         let marks = self.analysis.as_ref().filter(|d| d.anchor_picking).map(|d| {
             let (points, linear) = d.anchor_marks();
             let mut lifted: Vec<(f64, f64)> =
-                points.into_iter().filter_map(|p| crate::reader::lifted(project, graph, layer, plot, p)).collect();
+                crate::reader::lifted_all(project, graph, layer, plot, &points).into_iter().flatten().collect();
             let mut marks = crate::reader::PickMarks { layer, plot, points: lifted.clone(), ..Default::default() };
             if linear {
                 lifted.sort_by(|a, b| a.0.total_cmp(&b.0));

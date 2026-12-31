@@ -6,7 +6,7 @@
 use crate::gadget::plot_xy;
 use argos_core::graph::{Plot, PlotKind};
 use argos_core::stack::Place;
-use argos_core::{Project, WindowId};
+use argos_core::{ColumnId, Project, WindowId};
 use argos_plot::LayerGeometry;
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
 
@@ -446,14 +446,65 @@ pub struct PickMarks {
     pub bands: Vec<[(f64, f64); 2]>,
 }
 
-/// The value (X, Y) of a row of `plot` as it is drawn: the row's Y is moved up by the Cumulative
-/// stacking lift, so a mark sits on the curve. `None` when no row of the plot holds that value any
-/// more (the data changed or the row is out of its range).
-pub fn lifted(project: &Project, graph: WindowId, layer: usize, plot: usize, (x, y): (f64, f64)) -> Option<(f64, f64)> {
-    let (xs, ys) = plot_xy(project, graph, layer, plot)?;
-    let row = xs.iter().zip(&ys).position(|(&xv, &yv)| xv == x && yv == y)?;
-    let lift = cumulative_add(project, graph, layer, plot).and_then(|a| a.get(row).copied()).unwrap_or(0.0);
-    Some((x, y + lift))
+/// Whether the plot at `layer` and `plot` of `graph` still plots the column `y`: a picking window
+/// keeps its plot's place, and the graph may have changed under it (T353).
+pub fn plot_holds(project: &Project, graph: WindowId, layer: usize, plot: usize, y: ColumnId) -> bool {
+    project.graph(graph).and_then(|g| g.layers.get(layer)).and_then(|l| l.plots.get(plot)).is_some_and(|p| p.y == y)
+}
+
+/// The Cumulative stacking lift of a row, `0` outside that stacking.
+fn lift_of(lift: Option<&Vec<f64>>, row: usize) -> f64 {
+    lift.and_then(|a| a.get(row).copied()).unwrap_or(0.0)
+}
+
+/// The values (X, Y) of the rows of a plot as they are drawn (T353): each Y is moved up by the
+/// Cumulative stacking lift, so a mark sits on the curve. `None` for a row that is not drawn (hidden,
+/// filtered, outside the plot's row range, or not finite).
+pub fn lifted_rows(
+    project: &Project,
+    graph: WindowId,
+    layer: usize,
+    plot: usize,
+    rows: &[usize],
+) -> Vec<Option<(f64, f64)>> {
+    let lift = cumulative_add(project, graph, layer, plot);
+    rows.iter()
+        .map(|&row| {
+            let (_, x, y) = point_data(project, graph, Point { layer, plot, row })?;
+            Some((x, y + lift_of(lift.as_ref(), row)))
+        })
+        .collect()
+}
+
+/// The values (X, Y) of picked points as they are drawn (T353), each lifted as [`lifted_rows`]. A point
+/// is taken from the first drawn row that holds its value; `None` when no drawn row holds it any more.
+/// The plot's columns are read in place, once for all points, and the lift is computed once.
+pub fn lifted_all(
+    project: &Project,
+    graph: WindowId,
+    layer: usize,
+    plot: usize,
+    points: &[(f64, f64)],
+) -> Vec<Option<(f64, f64)>> {
+    let Some(p) = project.graph(graph).and_then(|g| g.layers.get(layer)).and_then(|l| l.plots.get(plot)) else {
+        return vec![None; points.len()];
+    };
+    let Some((x, y)) = samples(project, p) else { return vec![None; points.len()] };
+    if points.is_empty() {
+        return Vec::new();
+    }
+    let (start, end) = argos_core::stack::row_range(p, x.map_or(y.len(), |x| x.len().min(y.len())));
+    let xv = |row: usize| x.map_or(row as f64 + 1.0, |x| x[row]);
+    let rows: Vec<Option<usize>> = points
+        .iter()
+        .map(|&(px, py)| {
+            (start..end).find(|&row| {
+                xv(row) == px && y[row] == py && point_data(project, graph, Point { layer, plot, row }).is_some()
+            })
+        })
+        .collect();
+    let lift = cumulative_add(project, graph, layer, plot);
+    rows.iter().zip(points).map(|(row, &(px, py))| row.map(|row| (px, py + lift_of(lift.as_ref(), row)))).collect()
 }
 
 /// Where a data value of a plot is on the screen, as [`place`] puts a data point.
@@ -608,5 +659,130 @@ mod tests {
         p.graph_mut(graph).unwrap().layers[0].plots[0].rows = Some((1, 3));
         assert!(place(&p, graph, &geometry, &to_screen, a).is_none());
         assert_eq!(step(&p, graph, hidden, -1), hidden, "the reader stays within the plot range");
+    }
+}
+
+#[cfg(test)]
+mod pick_mark_tests {
+    use super::*;
+    use argos_core::{ColumnData, Designation, template::Template};
+
+    const BLUE: Color32 = Color32::from_rgb(0, 90, 200);
+
+    /// A straight-line plot of 20 rows: row i (0-based) is (i + 1, 0.5 (i + 1)).
+    fn line_plot() -> (Project, WindowId, Vec<LayerGeometry>) {
+        let mut p = Project::new();
+        let b = p.add_workbook("Data");
+        let x = p.add_column(b, 0, Designation::X, ColumnData::numeric((1..=20).map(f64::from).collect())).unwrap();
+        let y = p
+            .add_column(b, 0, Designation::Y, ColumnData::numeric((1..=20).map(|v| 0.5 * f64::from(v)).collect()))
+            .unwrap();
+        let g = p.add_graph(Template::Scatter);
+        p.add_plot_xy(g, 0, Some(x), y, None).unwrap();
+        let layer = &mut p.graph_mut(g).unwrap().layers[0];
+        layer.x_axis.min = Some(0.0);
+        layer.x_axis.max = Some(21.0);
+        layer.y_axis.min = Some(0.0);
+        layer.y_axis.max = Some(11.0);
+        let geometry = argos_plot::layout_geometry(&p, g).unwrap();
+        (p, g, geometry)
+    }
+
+    /// The shapes a picking window's marks paint on the graph, in paint order.
+    fn painted(p: &Project, g: WindowId, geometry: &[LayerGeometry], marks: &PickMarks) -> Vec<egui::Shape> {
+        let to_screen = |(x, y): (f64, f64)| egui::pos2(x as f32, y as f32);
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0))),
+            ..Default::default()
+        };
+        let out = ctx.run(raw, |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            draw_marks(&painter, p, g, geometry, &to_screen, marks);
+        });
+        out.shapes.into_iter().map(|c| c.shape).collect()
+    }
+
+    fn close(a: Pos2, b: Pos2) -> bool {
+        (a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3
+    }
+
+    #[test]
+    fn the_picks_are_painted_on_the_points_the_data_reader_marks() {
+        let (p, g, geometry) = line_plot();
+        let to_screen = |(x, y): (f64, f64)| egui::pos2(x as f32, y as f32);
+        let at = |row: usize| screen_point(&p, g, &geometry, &to_screen, Point { layer: 0, plot: 0, row }).unwrap();
+        // Rows 2 and 18 (0-based), joined by one line.
+        let picked = lifted_all(&p, g, 0, 0, &[(3.0, 1.5), (19.0, 9.5)]);
+        let [Some(a), Some(b)] = picked[..] else { panic!("both rows are drawn") };
+        let marks = PickMarks { points: vec![a, b], lines: vec![[a, b]], ..Default::default() };
+        let shapes = painted(&p, g, &geometry, &marks);
+
+        let squares: Vec<Rect> = shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Rect(r) if r.fill == Color32::TRANSPARENT && r.stroke.color == BLUE => Some(r.rect),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(squares.len(), 2, "one square per point");
+        assert!(close(squares[0].center(), at(2)), "{:?} at {:?}", squares[0], at(2));
+        assert!(close(squares[1].center(), at(18)), "{:?} at {:?}", squares[1], at(18));
+
+        let segments: Vec<[Pos2; 2]> = shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::LineSegment { points, stroke } if stroke.color == BLUE => Some(*points),
+                _ => None,
+            })
+            .collect();
+        assert!(segments.len() > 1, "the line is sampled along X");
+        assert!(close(segments[0][0], at(2)), "the line starts at the first point");
+        assert!(close(segments[segments.len() - 1][1], at(18)), "the line ends at the second point");
+    }
+
+    #[test]
+    fn the_limits_and_bands_of_a_range_are_painted_at_their_x() {
+        let (p, g, geometry) = line_plot();
+        let to_screen = |(x, y): (f64, f64)| egui::pos2(x as f32, y as f32);
+        let at = |row: usize| screen_point(&p, g, &geometry, &to_screen, Point { layer: 0, plot: 0, row }).unwrap();
+        // Limits at rows 2 and 6, one range between them.
+        let limits = lifted_rows(&p, g, 0, 0, &[2, 6]);
+        let [Some(a), Some(b)] = limits[..] else { panic!("both rows are drawn") };
+        let marks = PickMarks { limits: vec![a, b], bands: vec![[a, b]], ..Default::default() };
+        let shapes = painted(&p, g, &geometry, &marks);
+
+        let vlines: Vec<[Pos2; 2]> = shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::LineSegment { points, stroke } if stroke.color == BLUE => Some(*points),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(vlines.len(), 2, "a vertical line at each limit");
+        assert!((vlines[0][0].x - at(2).x).abs() < 1e-3 && (vlines[1][0].x - at(6).x).abs() < 1e-3);
+        assert!(vlines.iter().all(|v| v[0].y < v[1].y), "each line spans the frame");
+
+        let bands: Vec<Rect> = shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Rect(r) if r.fill == Color32::from_rgba_unmultiplied(0, 90, 200, 40) => Some(r.rect),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(bands.len(), 1, "one band for the range");
+        assert!((bands[0].left() - at(2).x).abs() < 1e-3 && (bands[0].right() - at(6).x).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_picked_point_is_kept_only_while_its_row_is_drawn() {
+        let (mut p, g, _) = line_plot();
+        let point = (3.0, 1.5);
+        assert_eq!(lifted_all(&p, g, 0, 0, &[point]), vec![Some(point)]);
+        assert!(plot_holds(&p, g, 0, 0, p.graph(g).unwrap().layers[0].plots[0].y));
+        // A hidden plot draws no row, so its picks are not drawn.
+        p.graph_mut(g).unwrap().layers[0].plots[0].visible = false;
+        assert_eq!(lifted_all(&p, g, 0, 0, &[point]), vec![None]);
+        assert_eq!(lifted_rows(&p, g, 0, 0, &[2]), vec![None]);
     }
 }

@@ -71,24 +71,26 @@ impl RangePickDialog {
     }
 
     /// What is drawn on the graph while picking (T353): a vertical line at each limit, a band for each
-    /// finished range and, with the end-point baseline, the line through its ends. A limit whose row
-    /// the plot no longer holds is not drawn.
+    /// finished range and, with the end-point baseline, the line through its ends. A limit is drawn only
+    /// while its row is drawn and still holds the X that was picked (an edited X moves it off); a range
+    /// only when both its limits are.
     pub fn marks(&self, project: &Project) -> reader::PickMarks {
         let mut marks = reader::PickMarks { layer: self.layer, plot: self.plot, ..Default::default() };
-        let Some((_, ys)) = crate::gadget::plot_xy(project, self.graph, self.layer, self.plot) else {
+        if !reader::plot_holds(project, self.graph, self.layer, self.plot, self.y) {
             return marks;
-        };
-        let y_at = |row: usize| ys.get(row).copied().filter(|v| v.is_finite());
-        marks.limits = self.limits.iter().filter_map(|&(row, x)| y_at(row).map(|y| (x, y))).collect();
-        for [a, b] in self.limits.as_chunks::<2>().0 {
-            let (Some(ya), Some(yb)) = (y_at(a.0), y_at(b.0)) else { continue };
-            let ends = [(a.1, ya), (b.1, yb)];
-            marks.bands.push(ends);
-            if self.end_point_baseline {
-                let lifted: Vec<Option<(f64, f64)>> =
-                    ends.iter().map(|&p| reader::lifted(project, self.graph, self.layer, self.plot, p)).collect();
-                if let [Some(p), Some(q)] = lifted[..] {
-                    marks.lines.push([p, q]);
+        }
+        let rows: Vec<usize> = self.limits.iter().map(|l| l.0).collect();
+        let drawn: Vec<Option<(f64, f64)>> = reader::lifted_rows(project, self.graph, self.layer, self.plot, &rows)
+            .into_iter()
+            .zip(&self.limits)
+            .map(|(p, &(_, x))| p.filter(|&(px, _)| px == x))
+            .collect();
+        marks.limits = drawn.iter().flatten().copied().collect();
+        for [a, b] in drawn.as_chunks::<2>().0 {
+            if let (Some(a), Some(b)) = (a, b) {
+                marks.bands.push([*a, *b]);
+                if self.end_point_baseline {
+                    marks.lines.push([*a, *b]);
                 }
             }
         }
@@ -177,5 +179,58 @@ impl RangePickDialog {
             }
         }
         RangePickOutcome::Open
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use argos_core::{ColumnData, Designation, template::Template};
+
+    /// Rows 0 to 9 of a plot: X = row + 1, Y = 2 X; the window picks rows 2 and 6 as one range.
+    fn picked() -> (Project, WindowId, ColumnId, RangePickDialog) {
+        let mut p = Project::new();
+        let b = p.add_workbook("Data");
+        let x = p.add_column(b, 0, Designation::X, ColumnData::numeric((1..=10).map(f64::from).collect())).unwrap();
+        let y = p
+            .add_column(b, 0, Designation::Y, ColumnData::numeric((1..=10).map(|v| 2.0 * f64::from(v)).collect()))
+            .unwrap();
+        let g = p.add_graph(Template::Scatter);
+        p.add_plot_xy(g, 0, Some(x), y, None).unwrap();
+        let mut d = RangePickDialog::new(&p, g, y, 0).unwrap();
+        assert!(d.pick(&p, reader::Point { layer: 0, plot: 0, row: 2 }));
+        assert!(d.pick(&p, reader::Point { layer: 0, plot: 0, row: 6 }));
+        (p, g, x, d)
+    }
+
+    #[test]
+    fn the_range_is_drawn_while_its_limits_hold_the_picked_x() {
+        let (p, _, _, d) = picked();
+        let marks = d.marks(&p);
+        assert_eq!(marks.limits, vec![(3.0, 6.0), (7.0, 14.0)]);
+        assert_eq!(marks.bands, vec![[(3.0, 6.0), (7.0, 14.0)]]);
+    }
+
+    #[test]
+    fn an_edited_x_takes_its_limit_and_band_away() {
+        let (mut p, _, x, d) = picked();
+        // Row 2 (the first limit) now reads X = 100: the line and the band would sit where no picked point is.
+        p.column_mut(x).unwrap().set_cell_text(2, "100");
+        let marks = d.marks(&p);
+        assert_eq!(marks.limits, vec![(7.0, 14.0)], "only the second limit is still at its picked X");
+        assert!(marks.bands.is_empty(), "a band needs both limits");
+        assert_eq!(d.ranges(), vec![(2, 6)], "Integrate still takes the rows");
+    }
+
+    #[test]
+    fn the_marks_go_when_the_picked_plot_is_removed() {
+        let (mut p, g, x, d) = picked();
+        // Another curve over the same X moves into the picked plot's place: the limits are not its points.
+        let b = p.add_workbook("Other");
+        let other = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0; 10])).unwrap();
+        p.add_plot_xy(g, 0, Some(x), other, None).unwrap();
+        p.graph_mut(g).unwrap().layers[0].plots.remove(0);
+        let marks = d.marks(&p);
+        assert!(marks.limits.is_empty() && marks.bands.is_empty() && marks.lines.is_empty());
     }
 }

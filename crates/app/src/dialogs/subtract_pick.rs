@@ -72,8 +72,10 @@ impl SubtractPickDialog {
     /// once there are two. A point whose value the plot no longer holds is not drawn.
     pub fn marks(&self, project: &Project) -> reader::PickMarks {
         let mut marks = reader::PickMarks { layer: self.layer, plot: self.plot, ..Default::default() };
-        let picked: Vec<Option<(f64, f64)>> =
-            self.points.iter().map(|&p| reader::lifted(project, self.graph, self.layer, self.plot, p)).collect();
+        if !reader::plot_holds(project, self.graph, self.layer, self.plot, self.y) {
+            return marks;
+        }
+        let picked = reader::lifted_all(project, self.graph, self.layer, self.plot, &self.points);
         marks.points = picked.iter().flatten().copied().collect();
         if let [Some(a), Some(b)] = picked[..] {
             marks.lines.push([a, b]);

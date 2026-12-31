@@ -2353,13 +2353,9 @@ impl AnalysisDialog {
                 ChainBaseline::Anchors(points, method)
             }
             ChainBaselineKind::Picked => {
-                let method = match self.chain_goal {
-                    ChainGoal::CreateBaseline | ChainGoal::SubtractBaseline => self.chain_interp,
-                    _ => InterpMethod::Linear,
-                };
                 let mut points = self.chain_picked.clone();
                 points.sort_by(|a, b| a.0.total_cmp(&b.0));
-                ChainBaseline::Anchors(points, method)
+                ChainBaseline::Anchors(points, self.picked_method())
             }
             ChainBaselineKind::SecondDerivative => {
                 // The baseline goals join the anchors with the Create Baseline page's method; the
@@ -2370,6 +2366,15 @@ impl AnalysisDialog {
                 };
                 ChainBaseline::SecondDerivative { points: self.chain_points, method }
             }
+        }
+    }
+
+    /// How the picked anchors are joined (T353, T351): with the Create Baseline page's method for the
+    /// baseline goals, with straight lines for the peak goals.
+    fn picked_method(&self) -> InterpMethod {
+        match self.chain_goal {
+            ChainGoal::CreateBaseline | ChainGoal::SubtractBaseline => self.chain_interp,
+            _ => InterpMethod::Linear,
         }
     }
 
@@ -2390,9 +2395,9 @@ impl AnalysisDialog {
     }
 
     /// The anchors picked on the graph so far, and whether the curve through them is a straight line
-    /// (the Line interpolation): what the graph draws while the anchors are picked (T353).
+    /// (the same method the baseline uses): what the graph draws while the anchors are picked (T353).
     pub fn anchor_marks(&self) -> (Vec<(f64, f64)>, bool) {
-        (self.chain_picked.clone(), self.chain_interp == InterpMethod::Linear)
+        (self.chain_picked.clone(), self.picked_method() == InterpMethod::Linear)
     }
 
     /// The anchors picked so far (for tests).
@@ -5643,5 +5648,34 @@ mod percentile_tests {
         assert_eq!(super::parse_percentiles(""), Ok(vec![]));
         assert!(super::parse_percentiles("5 x").is_err());
         assert!(super::parse_percentiles("120").is_err());
+    }
+}
+
+#[cfg(test)]
+mod anchor_join_tests {
+    use super::*;
+    use argos_core::{ColumnData, Designation};
+
+    /// T353: the picked anchors are joined as the baseline joins them: with the Create Baseline page's
+    /// method for the baseline goals, with straight lines for the peak goals.
+    #[test]
+    fn the_picked_anchors_are_joined_as_the_baseline_joins_them() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..21).map(f64::from).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let y =
+            p.add_column(book, 0, Designation::Y, ColumnData::numeric(x.iter().map(|v| v * 2.0).collect())).unwrap();
+        let mut d = AnalysisDialog::new(&p, AnalysisKind::PeakChain, vec![y]).unwrap();
+        d.chain_baseline = ChainBaselineKind::Picked;
+        assert!(d.pick_anchor(2.0, 4.0) && d.pick_anchor(18.0, 36.0));
+        d.chain_goal = ChainGoal::SubtractBaseline;
+        d.chain_interp = InterpMethod::CubicSpline;
+        assert!(!d.anchor_marks().1, "the baseline is a spline, so the anchors are not joined by a line");
+        d.chain_interp = InterpMethod::Linear;
+        assert!(d.anchor_marks().1, "the Line method joins them");
+        d.chain_interp = InterpMethod::CubicSpline;
+        d.chain_goal = ChainGoal::Integrate;
+        assert!(d.anchor_marks().1, "the peak goals use straight lines, whatever the Create Baseline method");
     }
 }

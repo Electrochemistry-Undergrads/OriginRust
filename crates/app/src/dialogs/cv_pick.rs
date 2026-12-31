@@ -72,11 +72,11 @@ impl CvPickDialog {
     /// there are two. A foot whose value the plot no longer holds is not drawn.
     pub fn marks(&self, project: &Project) -> reader::PickMarks {
         let mut marks = reader::PickMarks { layer: self.layer, plot: self.plot, ..Default::default() };
-        let picked: Vec<Option<(f64, f64)>> = self
-            .feet
-            .iter()
-            .map(|&(_, e, i)| reader::lifted(project, self.graph, self.layer, self.plot, (e, i)))
-            .collect();
+        if !reader::plot_holds(project, self.graph, self.layer, self.plot, self.y) {
+            return marks;
+        }
+        let feet: Vec<(f64, f64)> = self.feet.iter().map(|&(_, e, i)| (e, i)).collect();
+        let picked = reader::lifted_all(project, self.graph, self.layer, self.plot, &feet);
         marks.points = picked.iter().flatten().copied().collect();
         if let [Some(a), Some(b)] = picked[..] {
             marks.lines.push([a, b]);

@@ -2913,6 +2913,40 @@ fn peak_analyzer_anchors_are_picked_on_the_graph() {
     assert!((base[0] - line(0.0)).abs() < 1e-3 && (base[199] - line(19.9)).abs() < 1e-3, "{} {}", base[0], base[199]);
 }
 
+/// T353: the anchors' marks go when the picked plot is removed while the anchors are picked: the
+/// graph keeps no mark of a curve it no longer plots.
+#[test]
+fn the_anchor_marks_go_when_the_picked_plot_is_removed() {
+    let mut text = String::from("t,i\n");
+    for k in 0..200 {
+        let x = f64::from(k) * 0.1;
+        text.push_str(&format!("{x},{}\n", 0.5 + 0.05 * x + 2.0 * (-(x - 10.0).powi(2) / (2.0 * 0.6 * 0.6)).exp()));
+    }
+    let mut h = start(vec![csv_file("pa-anchors-removed", "slope", &text)]);
+    let gid = project(&h).graphs().next().unwrap().id;
+    show_window(&mut h, "Book1 - slope.csv");
+    menu_path(&mut h, &["Analysis", "Peaks and Baseline", "Peak Analyzer..."]);
+    click(&mut h, "Next");
+    h.state_mut().analysis.as_mut().unwrap().choose_picked_anchors();
+    settle(&mut h);
+    h.state_mut().analysis.as_mut().unwrap().anchor_picking = true;
+    settle(&mut h);
+    for row in [20, 180] {
+        h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
+            Some(crate::reader::Point { layer: 0, plot: 0, row });
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+    }
+    assert_eq!(h.state().graphs[&gid].pick_marks.as_ref().map(|m| m.points.len()), Some(2), "the anchors are drawn");
+    // The picked curve goes from the graph while the window still picks.
+    h.state_mut().doc.apply("Remove plot", |p| {
+        p.graph_mut(gid).unwrap().layers[0].plots.clear();
+    });
+    settle(&mut h);
+    assert!(h.state().analysis.as_ref().is_some_and(|d| d.anchor_picking), "the window still picks");
+    assert!(h.state().graphs[&gid].pick_marks.is_none(), "no mark is left for a removed curve");
+}
+
 /// The Fit Peaks goal of the Peak Analyzer offers Origin's Voigt and a function per peak; OK fits
 /// the found peaks with them.
 #[test]

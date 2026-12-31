@@ -671,8 +671,10 @@ or Enter picks a limit, every two limits make one range (the rows between them, 
 Last takes the last limit back, a tick subtracts the line through each range's ends, and Integrate runs
 Integrate Ranges over those rows (one undo step, "Integrate ranges"; the `Integrate<n>` sheet as from the
 window). While picking, the limits are drawn on the graph as vertical lines, each finished range as a light band
-between its limits, and with the end-point baseline tick the line through each range's ends (T353); the marks go
-with the window, and Remove Last takes one back; no export, copy, print or saved project holds them.
+between its limits, and with the end-point baseline tick the line through each range's ends (T353); a limit is
+drawn only while its row is drawn and still holds the X that was picked (an edited X takes its line and band
+away); the marks go with the window, when the picked plot goes from the graph, and Remove Last takes one back; no
+export, copy, print or saved project holds them. Not measured: the placement of Origin's marks.
 Not measured: Origin's own marks.
 
 ## 11. Peak chain (Argos's Peak Analyzer)
@@ -1037,7 +1039,9 @@ point as an anchor (a second point at the same X is left out); Remove Last, Clea
 list, and the reader goes off when the picking stops or the window closes. The anchors, sorted by X, are joined as
 the other anchors are (straight lines for the peak goals, the Create Baseline page's method for the baseline
 goals: `ChainBaseline::Anchors`). At least two anchors are needed. While picking, the anchors are marked on the
-graph, and with the Line method the marks are joined in order of X (T351); Stop Picking takes the marks away.
+graph; they are joined in order of X for the peak goals and, for the baseline goals, with the Line method only
+(the same method as the baseline; T353). Stop Picking takes the marks away, and so does removing the picked plot
+from the graph (no mark is left for a curve the graph does not plot).
 
 ### 11.7 End Points Weighted, measured and built (T328)
 

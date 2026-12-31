@@ -31,6 +31,7 @@ ONLY_READ_BY_PEOPLE = re.compile(r"docs/(tasks|archive|perf)/.+|(AGENTS|CLAUDE|H
 TEST_CODE = re.compile(r"^crates/.*(/|_)(tests?|benches|examples)(/|\.rs$)")
 TEST_FUNCTION = re.compile(r"#\[test\]\s*(?:(?:#\[[^\n]*\]|//[^\n]*)\s*)*(?:pub\s+)?fn\s+(\w+)")
 MARK = "Merge-When-Green: yes"  # ci.yml looks for it
+EDITION = "2024"  # of all crates, in Cargo.toml
 SHOWN = 8  # errors or failed tests
 LINES = 14  # of each
 
@@ -233,6 +234,28 @@ def short(items: list[str]) -> str:
     return "\n".join("    " + line for line in out)
 
 
+def format_code(files: list[str]) -> None:
+    """Formats these files only: `cargo fmt` reads all crates each time, and rustfmt given a path reads the modules below it too."""
+
+    if any("/fixtures/" in f for f in files):
+        # Some are declared or included in a way that only `cargo fmt` follows.
+        subprocess.run(["cargo", "fmt", "--all"], cwd=ROOT, capture_output=True)
+        return
+    # A module that is not to be formatted says so where it is declared.
+    marked = subprocess.run(["git", "grep", "-h", "-A3", "rustfmt::skip", "--", "crates/*.rs"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
+    skip = {Path(path).stem or name for path, name in re.findall(r'rustfmt::skip\]\s*(?:#\[(?:path = "([^"]+)")?[^\n]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+);', marked)}
+
+    def one(file: Path) -> None:
+        text = file.read_bytes()
+        done = subprocess.run(["rustfmt", "--edition", EDITION], input=text, cwd=ROOT, capture_output=True)
+        # What rustfmt cannot read is an error of the compiler too, which explains it better.
+        if done.returncode == 0 and done.stdout and done.stdout != text:
+            file.write_bytes(done.stdout)
+
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(one, [ROOT / f for f in files if re.fullmatch(r"crates/.+\.rs", f) and Path(f).stem not in skip and (ROOT / f).is_file()]))
+
+
 class Checks:
     def __init__(self, log: Path):
         self.log = log
@@ -313,8 +336,7 @@ def main() -> int:
         print("ok   no crate changed")
         good = True
     elif args.what == "edit":
-        # What rustfmt cannot read is an error of the compiler too, which explains it better.
-        subprocess.run(["cargo", "fmt", "--all"], cwd=ROOT, capture_output=True)
+        format_code(files)
         # argos-features keeps the settings of the libraries equal; without it cargo compiles them a second time.
         same = [] if crates == ["--workspace"] else ["-p", "argos-features"]
         # The tests of a crate take as long to compile as the crate, so only for a change in them.

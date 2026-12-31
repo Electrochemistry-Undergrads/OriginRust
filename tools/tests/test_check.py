@@ -64,6 +64,15 @@ class Check(unittest.TestCase):
         # Nothing found: all changed crates, as without a name.
         self.assertEqual(check.tests_named("no_such_test_anywhere", six), six)
 
+    def test_only_the_given_files_are_formatted_and_not_those_marked_to_stay(self):
+        with tempfile.TemporaryDirectory(dir=check.ROOT / "crates") as folder:
+            files = [Path(folder, n) for n in ("a.rs", "graph_tables.rs", "broken.rs")]
+            for file, text in zip(files, ("fn  a( ){}\n", "fn  a( ){}\n", "fn a( {\n")):
+                file.write_bytes(text.encode())
+            check.format_code([f.relative_to(check.ROOT).as_posix() for f in files])
+            self.assertEqual([f.read_bytes() for f in files], [b"fn a() {}\n", b"fn  a( ){}\n", b"fn a( {\n"])
+        self.assertIn(f'edition = "{check.EDITION}"', (check.ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+
     def test_files_belong_to_crates(self):
         self.assertEqual(check.crates_of(["crates/calc/src/fft.rs", "crates/app/Cargo.toml", "docs/a.md"]), ["-p", "argos-app", "-p", "argos-calc"])
         self.assertEqual(check.crates_of(["docs/tasks/T1.md"]), [])

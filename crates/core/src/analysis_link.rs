@@ -5,10 +5,9 @@
 //! column the run read changes, an Auto link is run again at once (inside the same undo step as the
 //! edit) and a Manual link is marked pending until [`Project::recalculate_analysis`] is called. The
 //! results are replaced in place, so graphs and formulas that refer to the result columns keep working.
-//! Smooth, Integrate, Find Peaks, Average/Merge Multiple Curves, Intersect, Polygon Area, the data
-//! manipulation tools (T23), Simulate Curve (T47, which follows the column its X values come from),
-//! the IIR and FIR filters (T55) and Apply IIR Filter (T802), FFT and IFFT (T765) and the sheets of Find X from Y and Find Y from X (T779) can be
-//! linked; the other tools run once.
+//! Which tools can be linked is what [`LinkTool`] lists; the other tools run once. A run is linked only when
+//! no result column is one that it reads, itself or through other linked results and formulas
+//! ([`Project::can_link_run`]): repeated, it would run on its own result.
 
 use std::collections::HashSet;
 
@@ -23,7 +22,7 @@ use crate::analysis::{
 };
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
 use crate::fitting::find_xy::FindTable;
-use crate::{ColumnId, Project};
+use crate::{ColumnId, Designation, Project};
 
 /// The tools whose runs can be repeated, in a form that is saved with the project.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -182,6 +181,11 @@ impl AnalysisLink {
         out.extend(self.tool.clone().columns_mut().into_iter().map(|c| *c).filter(|c| !self.columns.contains(c)));
         out
     }
+
+    /// The result columns that the run made; none when it writes into columns of the user.
+    fn made(&self) -> &[ColumnId] {
+        made(&self.output, &self.outputs)
+    }
 }
 
 /// The analysis lock a graph layer shows (T186): the plot whose data an analysis that follows it
@@ -193,6 +197,11 @@ pub struct PlotLock {
     pub link: usize,
     pub mode: RecalcMode,
     pub pending: bool,
+}
+
+/// Those of the result columns `outputs` that a run into `output` made itself.
+fn made<'a>(output: &OutputTarget, outputs: &'a [ColumnId]) -> &'a [ColumnId] {
+    if matches!(output, OutputTarget::Existing(_)) { &[] } else { outputs }
 }
 
 /// Whether two long names are the same label with a different number at the end
@@ -225,20 +234,24 @@ impl Project {
     }
 
     /// True if a run of `request` into `output` can be linked: the tool can be linked and no result
-    /// column is one that the run reads. A run that writes into its own input (Existing columns on
-    /// the input) would be run again on its own result at every edit, so it is not linked.
+    /// column is one that the run reads, itself or through other linked results and formulas. A run
+    /// that writes into its own input (Existing columns on the input) would be run again on its own
+    /// result at every edit, so it is not linked.
     pub fn can_link_run(&self, request: &Request, output: &OutputTarget) -> bool {
         let Some(tool) = LinkTool::from_tool(&request.tool) else { return false };
-        let reads = self.run_reads(&request.columns, &tool);
         match output {
-            OutputTarget::Existing(ids) => !ids.iter().any(|c| reads.contains(c)),
+            OutputTarget::Existing(ids) => {
+                let reads = self.reads_through(self.run_reads(&request.columns, &tool, &[]));
+                !ids.iter().any(|c| reads.contains(c))
+            }
             _ => true,
         }
     }
 
     /// The columns a run of `tool` on `columns` reads: its inputs and the columns its options name,
-    /// each with the X column that it reads from the sheet.
-    pub(crate) fn run_reads(&self, columns: &[ColumnId], tool: &LinkTool) -> Vec<ColumnId> {
+    /// each with the X column that it reads from the sheet. `own` are the results the run made
+    /// before: they are never the X column of its input (see [`Project::x_apart_from`]).
+    fn run_reads(&self, columns: &[ColumnId], tool: &LinkTool, own: &[ColumnId]) -> Vec<ColumnId> {
         let mut tool = tool.clone();
         let mut sources = columns.to_vec();
         sources.extend(tool.columns_mut().into_iter().map(|c| *c).filter(|c| !columns.contains(c)));
@@ -247,12 +260,54 @@ impl Project {
             out.push(id);
             if let Some((_, sheet, _)) = self.locate(id)
                 && let Some(at) = sheet.column_index(id)
-                && let Some(x) = sheet.x_for(at)
+                && let Some(x) = self.x_apart_from(sheet, at, own)
             {
-                out.push(x.id);
+                out.push(x);
             }
         }
         out
+    }
+
+    /// The X column of the column at `index`, as [`crate::Worksheet::x_for`] finds it, but never one that
+    /// comes from the columns `own`. In a sheet without an X column the InterpolatedX of a Trace
+    /// Interpolation would else become the X of its own input.
+    fn x_apart_from(&self, sheet: &crate::Worksheet, index: usize, own: &[ColumnId]) -> Option<ColumnId> {
+        let mut x = sheet.x_for(index)?.id;
+        if own.is_empty() || !self.comes_from(x, own) {
+            return Some(x);
+        }
+        let columns = &sheet.columns;
+        let all = columns[..index].iter().rev().chain(columns).filter(|c| c.designation == Designation::X);
+        for c in all {
+            x = c.id;
+            if !self.comes_from(x, own) {
+                return Some(x);
+            }
+        }
+        None
+    }
+
+    /// Whether `column` is one of `own` or is worked out from one of them.
+    fn comes_from(&self, column: ColumnId, own: &[ColumnId]) -> bool {
+        own.contains(&column) || self.reads_through(vec![column]).iter().any(|c| own.contains(c))
+    }
+
+    /// `columns` and every column they are worked out from by linked runs and by column formulas that recalculate.
+    fn reads_through(&self, columns: Vec<ColumnId>) -> HashSet<ColumnId> {
+        let mut seen = HashSet::new();
+        let mut next = columns;
+        while let Some(id) = next.pop() {
+            if !seen.insert(id) {
+                continue;
+            }
+            for link in self.analysis_links.iter().filter(|l| l.outputs.contains(&id)) {
+                next.extend(self.run_reads(&link.columns, &link.tool, &[]));
+            }
+            if self.column(id).is_some_and(|c| c.is_locked()) {
+                next.extend(self.formula_sources(id));
+            }
+        }
+        seen
     }
 
     /// Runs a tool like [`Project::analyze_to`]; with `mode` Auto or Manual (and a tool that can be
@@ -277,21 +332,29 @@ impl Project {
         output: &OutputTarget,
         mode: RecalcMode,
     ) -> Result<(Report, Vec<ColumnId>), AnalysisError> {
+        let existing = previous.and_then(|p| p.first()).and_then(|c| self.analysis_link_of(*c));
+        // The earlier run wrote into columns of the user and this one goes elsewhere: those columns stay.
+        let users = existing.is_some_and(|i| {
+            let link = &self.analysis_links[i];
+            matches!(link.output, OutputTarget::Existing(_)) && link.output != *output
+        });
+        // What the run reads is looked up before it adds columns to the sheet.
+        let own = if users { &[] } else { made(output, previous.unwrap_or_default()) };
+        let linked = (mode != RecalcMode::None).then(|| LinkTool::from_tool(&request.tool)).flatten();
+        let linked = linked.map(|tool| {
+            let reads = self.reads_through(self.run_reads(&request.columns, &tool, own));
+            (tool, reads)
+        });
         let (report, outputs) = match previous {
-            Some(prev) => self.analyze_into(prev, request, output)?,
+            Some(prev) => self.analyze_over(prev, users, request, output)?,
             None => {
                 let report = self.analyze_to(request, output)?;
                 let ids = report.new_columns.clone();
                 (report, ids)
             }
         };
-        let existing = previous.and_then(|p| p.first()).and_then(|c| self.analysis_link_of(*c));
-        let linked = (mode != RecalcMode::None).then(|| LinkTool::from_tool(&request.tool)).flatten();
         // A run that wrote into a column it reads runs once only (see `can_link_run`).
-        let linked = linked.filter(|tool| {
-            let reads = self.run_reads(&request.columns, tool);
-            !outputs.iter().any(|c| reads.contains(c))
-        });
+        let linked = linked.filter(|(_, reads)| !outputs.iter().any(|c| reads.contains(c))).map(|(tool, _)| tool);
         match linked {
             Some(tool) => {
                 let link = AnalysisLink {
@@ -304,7 +367,12 @@ impl Project {
                 };
                 let at = match existing {
                     Some(i) => {
-                        self.analysis_links[i] = link;
+                        let old = std::mem::replace(&mut self.analysis_links[i], link);
+                        for id in old.outputs {
+                            if let Some(c) = self.column_mut(id) {
+                                c.analysis = None;
+                            }
+                        }
                         i
                     }
                     None => {
@@ -335,25 +403,42 @@ impl Project {
     }
 
     /// Runs the tool again and replaces the columns in `outputs` with the new results, so that
-    /// everything that refers to them keeps working. When the old columns are gone or the number of
-    /// result columns changed, the new columns stay and the returned list names them.
+    /// everything that refers to them keeps working. When the old columns are gone, the number of
+    /// result columns changed or `output` names other existing columns, the columns just written stay
+    /// and the returned list names them.
     pub fn analyze_into(
         &mut self,
         outputs: &[ColumnId],
         request: &Request,
         output: &OutputTarget,
     ) -> Result<(Report, Vec<ColumnId>), AnalysisError> {
-        let mut report = self.analyze_to(request, output)?;
+        self.analyze_over(outputs, false, request, output)
+    }
+
+    /// [`Project::analyze_into`]; with `users` the old results are in columns of the user, which are left as they are.
+    fn analyze_over(
+        &mut self,
+        outputs: &[ColumnId],
+        users: bool,
+        request: &Request,
+        output: &OutputTarget,
+    ) -> Result<(Report, Vec<ColumnId>), AnalysisError> {
+        let own = if users { &[] } else { made(output, outputs) };
+        let mut report = self.analyze_apart_from(own, request, output)?;
+        // The run wrote into columns of the user: they are not copied into the old results and removed.
+        let elsewhere = users || matches!(output, OutputTarget::Existing(t) if !outputs.starts_with(t));
         let new_ids = report.new_columns.clone();
         // An IIR filter has two kinds of results, the filtered columns and the sheets of the filter.
-        if matches!(request.tool, Tool::IirFilter(_))
+        if !elsewhere
+            && matches!(request.tool, Tool::IirFilter(_))
             && let Some(ids) = self.replace_iir_run(outputs, &mut report)
         {
             return Ok((report, ids));
         }
-        let usable = outputs.len() == new_ids.len() && outputs.iter().all(|c| self.column(*c).is_some());
+        let usable = !elsewhere && outputs.len() == new_ids.len() && outputs.iter().all(|c| self.column(*c).is_some());
         if !usable {
-            self.retire_outputs(outputs, &new_ids, request, output, &mut report);
+            let keep = users || matches!(output, OutputTarget::Existing(_));
+            self.retire_outputs(outputs, &new_ids, request, keep, &mut report);
             return Ok((report, new_ids));
         }
         // Columns that the run wrote in place (an existing-columns target) need no copying.
@@ -389,6 +474,35 @@ impl Project {
         report.new_columns = outputs.to_vec();
         self.find_report_sheets(&mut report);
         Ok((report, outputs.to_vec()))
+    }
+
+    /// Runs the tool while the X columns that come from its own earlier results `own` do not count as X
+    /// columns, so that a repeated run reads what the first one read (see [`Project::x_apart_from`]).
+    fn analyze_apart_from(
+        &mut self,
+        own: &[ColumnId],
+        request: &Request,
+        output: &OutputTarget,
+    ) -> Result<Report, AnalysisError> {
+        let mut read = request.columns.clone();
+        if let Some(mut tool) = LinkTool::from_tool(&request.tool) {
+            read.extend(tool.columns_mut().into_iter().map(|c| *c));
+        }
+        let mut hidden: Vec<ColumnId> = Vec::new();
+        if !own.is_empty() {
+            for sheet in read.iter().filter_map(|c| self.locate(*c)).map(|(_, sheet, _)| sheet) {
+                let xs = sheet.columns.iter().filter(|c| c.designation == Designation::X).map(|c| c.id);
+                hidden.extend(xs.filter(|x| !read.contains(x) && self.comes_from(*x, own)));
+            }
+        }
+        for id in &hidden {
+            self.column_mut(*id).expect("just found").designation = Designation::Y;
+        }
+        let result = self.analyze_to(request, output);
+        for id in &hidden {
+            self.column_mut(*id).expect("a run removes no column").designation = Designation::X;
+        }
+        result
     }
 
     /// Gives the column `old` the values and labels that a run wrote into `new`.
@@ -443,8 +557,8 @@ impl Project {
 
     /// The number of result columns changed, so the new columns stay and the old linked results
     /// would be left behind with a mark that no link names any more. Their columns (and a result
-    /// sheet that becomes empty) are removed; columns of an `Existing` target are the user's own, so
-    /// only their mark is cleared. Old columns without a mark were never linked and are left alone,
+    /// sheet that becomes empty) are removed; with `keep` (a target of existing columns, the user's own)
+    /// only the sheets of an IIR filter go and the other columns lose their mark. Old columns without a mark were never linked and are left alone,
     /// except for the tools that always write a sheet of their own whose width follows the data
     /// (cross tabulation, 2D binning: one column per level or bin) and are never linked: there the
     /// old sheet is the window's own earlier run and goes.
@@ -453,7 +567,7 @@ impl Project {
         old: &[ColumnId],
         new: &[ColumnId],
         request: &Request,
-        output: &OutputTarget,
+        keep: bool,
         report: &mut Report,
     ) {
         let own_sheet = matches!(request.tool, Tool::Crosstab(_) | Tool::Binning2D(_));
@@ -470,7 +584,7 @@ impl Project {
                     }
                 })
         };
-        let stale: Vec<ColumnId> = old
+        let mut stale: Vec<ColumnId> = old
             .iter()
             .copied()
             .filter(|&id| {
@@ -481,13 +595,16 @@ impl Project {
         if stale.is_empty() {
             return;
         }
-        let remove = !matches!(output, OutputTarget::Existing(_));
+        let sheets: Vec<ColumnId> = stale.iter().copied().filter(|&id| own_sheet || filter_sheet(id)).collect();
         for id in &stale {
             if let Some(c) = self.column_mut(*id) {
                 c.analysis = None;
             }
         }
-        if !remove {
+        if keep {
+            stale = sheets;
+        }
+        if stale.is_empty() {
             return;
         }
         let book = report.book;
@@ -611,7 +728,7 @@ impl Project {
     /// The input columns of a link and the X columns they read.
     pub(crate) fn link_sources(&self, index: usize) -> Vec<ColumnId> {
         let link = &self.analysis_links[index];
-        self.run_reads(&link.columns, &link.tool)
+        self.run_reads(&link.columns, &link.tool, link.made())
     }
 
     fn mark_link(&mut self, index: usize, state: FormulaState) {
@@ -1196,5 +1313,183 @@ mod tests {
             p.analyze_linked_into(Some(&out), &at, &OutputTarget::NextToInput, RecalcMode::Manual).unwrap();
         assert_eq!(again, out, "the same column is replaced");
         assert!(p.column(out[0]).unwrap().sampling.is_none(), "its old interval goes with its old X values");
+    }
+
+    fn column_math(columns: Vec<ColumnId>, add: f64) -> Request {
+        use crate::analysis::{ColumnMathSpec, CurveOperand};
+        let spec = ColumnMathSpec { op: argos_calc::CurveOp::Add, operand: CurveOperand::Constant(add) };
+        Request { columns, rows: RowRange::All, tool: Tool::ColumnMath(spec) }
+    }
+
+    fn trace() -> Tool {
+        Tool::TraceInterp(crate::analysis::TraceInterpSpec::default())
+    }
+
+    /// Changes `column` and brings everything calculated up to date, as an edit in a document does.
+    fn edit(p: &mut Project, column: ColumnId, v: Vec<f64>) {
+        let before = p.clone();
+        p.column_mut(column).unwrap().data = ColumnData::numeric(v);
+        p.follow_edit(&before);
+    }
+
+    #[test]
+    fn a_trace_interpolation_in_a_sheet_without_x_keeps_following_its_input() {
+        for mode in [RecalcMode::Auto, RecalcMode::Manual] {
+            let mut p = Project::new();
+            let book = p.add_workbook("Book1");
+            let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 3.0, 2.0, 5.0])).unwrap();
+            let request = Request { columns: vec![y], rows: RowRange::All, tool: trace() };
+            assert!(p.can_link_run(&request, &OutputTarget::NextToInput));
+            let mut fresh = p.clone();
+            let (_, out) = p.analyze_linked_into(None, &request, &OutputTarget::NextToInput, mode).unwrap();
+            assert_eq!(p.analysis_links.len(), 1, "{mode:?}: the run is linked");
+            // Apply again in the same window reads the row numbers again, not InterpolatedX1.
+            let first = values(&p, &out);
+            let (_, again) = p.analyze_linked_into(Some(&out), &request, &OutputTarget::NextToInput, mode).unwrap();
+            assert_eq!((again, p.analysis_links.len()), (out.clone(), 1));
+            assert_eq!(values(&p, &out), first);
+            // A second link on the same input reads InterpolatedX1, so its X is no X for the first one either.
+            let second = p.analyze_linked(&request, &OutputTarget::NextToInput, mode).unwrap().new_columns;
+            assert_eq!(p.analysis_links.len(), 2);
+
+            let changed = vec![4.0, 1.0, 6.0, 2.0, 9.0];
+            edit(&mut p, y, changed.clone());
+            if mode == RecalcMode::Manual {
+                assert_eq!(p.column(out[0]).unwrap().analysis.unwrap().state, FormulaState::Pending);
+                let before = p.clone();
+                assert!(p.recalculate_pending_analyses(book).is_empty());
+                p.follow_edit(&before);
+            }
+            fresh.column_mut(y).unwrap().data = ColumnData::numeric(changed);
+            assert_eq!(values(&p, &out), fresh_values(&fresh, &request), "{mode:?}");
+            assert_eq!(p.column(out[0]).unwrap().designation, Designation::X);
+            assert_eq!(p.column(second[0]).unwrap().designation, Designation::X);
+            assert_eq!(p.column(out[0]).unwrap().analysis.unwrap().state, FormulaState::Current, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn a_trace_interpolation_whose_x_column_is_deleted_does_not_read_its_own_result() {
+        let (mut p, x, y, book) = setup();
+        let request = Request { columns: vec![y], rows: RowRange::All, tool: trace() };
+        let out = p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap().new_columns;
+        let before = p.clone();
+        p.workbook_mut(book).unwrap().sheets[0].columns.retain(|c| c.id != x);
+        p.follow_edit(&before);
+        let changed: Vec<f64> = (0..20).map(|i| f64::from((i * 3) % 7)).collect();
+        edit(&mut p, y, changed);
+        let mut alone = p.clone();
+        alone.workbook_mut(book).unwrap().sheets[0].columns.retain(|c| c.id == y);
+        assert_eq!(values(&p, &out), fresh_values(&alone, &request), "the row numbers are the X now");
+    }
+
+    #[test]
+    fn a_circle_through_another_linked_result_or_a_formula_is_not_linked() {
+        for formula in [false, true] {
+            let mut p = Project::new();
+            let book = p.add_workbook("Book1");
+            p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+            let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+            let add = |c| column_math(vec![c], 10.0);
+            let mut c = p.analyze_linked(&add(b), &OutputTarget::NextToInput, RecalcMode::Auto).unwrap().new_columns[0];
+            if formula {
+                // The way back to B goes through a calculated column as well.
+                let name = p.column(c).unwrap().short_name.clone();
+                let before = p.clone();
+                c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0; 3])).unwrap();
+                let d = p.column_mut(c).unwrap();
+                d.formula = Some(format!("col({name})"));
+                d.recalc = RecalcMode::Auto;
+                p.follow_edit(&before);
+                assert_eq!(p.numeric(c).unwrap(), [11.0, 12.0, 13.0]);
+            }
+            let target = OutputTarget::Existing(vec![b]);
+            assert!(!p.can_link_run(&add(c), &target));
+            let before = p.clone();
+            p.analyze_linked(&add(c), &target, RecalcMode::Auto).unwrap();
+            p.follow_edit(&before);
+            assert_eq!(p.numeric(b).unwrap(), [21.0, 22.0, 23.0]);
+            assert_eq!(p.analysis_links.len(), 1, "only the first run is linked");
+            edit(&mut p, b, vec![5.0, 22.0, 23.0]);
+            assert_eq!(p.numeric(b).unwrap(), [5.0, 22.0, 23.0], "the edit is kept");
+            let first = p.analysis_links[0].outputs[0];
+            assert_eq!(p.numeric(first).unwrap(), [15.0, 32.0, 33.0], "the first result follows it");
+        }
+    }
+
+    #[test]
+    fn applying_again_into_existing_columns_keeps_them() {
+        for mode in [RecalcMode::Auto, RecalcMode::None] {
+            let (mut p, _x, y, book) = setup();
+            let d = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![7.0; 20])).unwrap();
+            let e = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![8.0; 20])).unwrap();
+            let request = column_math(vec![y], 10.0);
+            let want: Vec<f64> = p.numeric(y).unwrap().iter().map(|v| v + 10.0).collect();
+            let mut previous: Option<Vec<ColumnId>> = None;
+            // Beside the input, then into D, then into E: each time the column named holds the result.
+            for target in [None, Some(d), Some(e)] {
+                let output = target.map_or(OutputTarget::NextToInput, |t| OutputTarget::Existing(vec![t]));
+                let (report, ids) = p.analyze_linked_into(previous.as_deref(), &request, &output, mode).unwrap();
+                assert_eq!(report.new_columns, ids);
+                if let Some(t) = target {
+                    assert_eq!(ids, [t], "{mode:?}");
+                }
+                assert_eq!(p.numeric(ids[0]).unwrap(), want);
+                assert_eq!(p.workbook(book).unwrap().sheets[0].columns.len(), 5, "{mode:?}: no column is lost");
+                let marked: Vec<ColumnId> = p.workbook(book).unwrap().sheets[0]
+                    .columns
+                    .iter()
+                    .filter(|c| c.analysis.is_some())
+                    .map(|c| c.id)
+                    .collect();
+                if mode == RecalcMode::Auto {
+                    assert_eq!((p.analysis_links.len(), &p.analysis_links[0].outputs), (1, &ids));
+                    assert_eq!(marked, ids, "only the result carries the mark");
+                } else {
+                    assert!(p.analysis_links.is_empty() && marked.is_empty());
+                }
+                previous = Some(ids);
+            }
+            if mode == RecalcMode::Auto {
+                edit(&mut p, y, vec![1.0; 20]);
+                assert_eq!(p.numeric(e).unwrap(), [11.0; 20]);
+                assert_eq!(p.numeric(d).unwrap(), want, "D is no result any more");
+                // Back beside the input: E is a column of the user and keeps what it holds.
+                let (_, ids) =
+                    p.analyze_linked_into(previous.as_deref(), &request, &OutputTarget::NextToInput, mode).unwrap();
+                assert!(![y, d, e].contains(&ids[0]));
+                assert!(p.column(e).unwrap().analysis.is_none());
+                assert_eq!((p.analysis_links.len(), &p.analysis_links[0].outputs), (1, &ids));
+            }
+        }
+    }
+
+    #[test]
+    fn applying_into_the_input_after_a_run_beside_it_keeps_the_input() {
+        let (mut p, _x, y, book) = setup();
+        let request = column_math(vec![y], 10.0);
+        let want: Vec<f64> = p.numeric(y).unwrap().iter().map(|v| v + 10.0).collect();
+        let (_, c) = p.analyze_linked_into(None, &request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        let (_, ids) =
+            p.analyze_linked_into(Some(&c), &request, &OutputTarget::Existing(vec![y]), RecalcMode::Auto).unwrap();
+        assert_eq!(ids, [y]);
+        assert_eq!(p.numeric(y).unwrap(), want);
+        assert!(p.analysis_links.is_empty());
+        assert!(p.workbook(book).unwrap().sheets[0].columns.iter().all(|c| c.analysis.is_none()));
+    }
+
+    #[test]
+    fn an_iir_filter_moved_to_an_existing_column_keeps_one_set_of_sheets() {
+        use argos_calc::{IirOutputs, IirSpec};
+        let (mut p, _x, y, book) = setup();
+        let d = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![7.0; 20])).unwrap();
+        let spec = IirSpec { outputs: IirOutputs { sos: true, ..Default::default() }, ..Default::default() };
+        let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::IirFilter(spec) };
+        let (_, first) = p.analyze_linked_into(None, &request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        let target = OutputTarget::Existing(vec![d]);
+        let (_, ids) = p.analyze_linked_into(Some(&first), &request, &target, RecalcMode::Auto).unwrap();
+        assert_eq!(ids[0], d);
+        assert_eq!(p.numeric(d).unwrap(), p.numeric(first[0]).unwrap());
+        assert_eq!(p.workbook(book).unwrap().sheets.len(), 2, "the filter sheet of the first run is gone");
     }
 }

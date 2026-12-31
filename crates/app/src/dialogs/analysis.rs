@@ -4929,6 +4929,13 @@ impl AnalysisDialog {
         }
     }
 
+    /// Whether the earlier run of this window wrote into existing columns without Recalculate and `output` is
+    /// another place: those columns are the user's and must not take the new results. (With Recalculate
+    /// the link of the run says so, and `Project::analyze_linked_into` ends it.)
+    fn left_existing(&self, output: &OutputTarget) -> bool {
+        matches!(&self.applied_key, Some((_, old @ OutputTarget::Existing(_), RecalcMode::None)) if old != output)
+    }
+
     /// Runs the tool for OK, Apply and Auto Apply. A later run of the same window replaces the
     /// columns of the earlier one; all runs of the window are one undo step.
     fn run(&mut self, doc: &mut Document) -> Result<Report, String> {
@@ -4946,6 +4953,7 @@ impl AnalysisDialog {
             AnalysisKind::Histogram | AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
         ) || self.makes_fft_graphs()
             || self.cwt_outputs_on()
+            || self.left_existing(&output)
         {
             None
         } else {

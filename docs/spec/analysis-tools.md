@@ -617,7 +617,11 @@ Recalculate Auto or Manual, with the mechanism of the other linked tools (`LinkT
 the options name is a source too: the reference of Simple Curve Math and Simple Column Math, the
 reference of Normalize and the `at` column of Interpolate. Changing only that column reruns the link.
 A run whose results go into a column it reads (Existing columns on its input or on that input's X column)
-is not linked: Recalculate shows None, since a repeated run would add to its own result.
+is not linked: Recalculate shows None, since a repeated run would add to its own result. The same holds
+when the column it reads is worked out from the result column by other linked runs or by recalculating
+column formulas. A repeated run never takes its own result as the X of its input: in a sheet without an X
+column Trace Interpolation goes on with the row numbers although its InterpolatedX1 is an X column.
+Apply with another output in the same window leaves existing columns of the user in place.
 An even-grid Interpolate takes over the new interval of its grid when the X range of the data changes.
 A tool that reads another linked result follows that result in the same undo step. Tools whose number of
 result columns depends on the data (statistics, wavelets, STFT, convolution) still run once.

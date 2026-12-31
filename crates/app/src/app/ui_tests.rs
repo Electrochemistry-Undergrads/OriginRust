@@ -7974,6 +7974,27 @@ fn the_output_node_can_send_results_to_a_new_sheet_or_to_existing_columns() {
     assert!(b.sheets[0].columns[2].long_name.starts_with("Smoothed"), "{}", b.sheets[0].columns[2].long_name);
 }
 
+/// T03: Apply into the input column, then Apply with new columns in the same window: the input keeps what the first
+/// run gave it and the second result stands beside it.
+#[test]
+fn applying_beside_the_input_after_existing_columns_leaves_the_input_alone() {
+    let mut h = start(vec![data_file("apply-moved-output")]);
+    let b_id = column_id(&h, "B");
+    let input = project(&h).numeric(b_id).unwrap().to_vec();
+    open_analysis_on(&mut h, AnalysisKind::ColumnMath, &["B"]);
+    click(&mut h, "Apply");
+    let plus = |n: f64| input.iter().map(|v| v + n).collect::<Vec<f64>>();
+    assert_eq!(project(&h).numeric(b_id).unwrap(), plus(10.0));
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Existing columns")).click();
+    settle(&mut h);
+    click(&mut h, "New columns beside the input");
+    click(&mut h, "Apply");
+    assert_eq!(project(&h).numeric(b_id).unwrap(), plus(10.0), "the input is not written again");
+    let sheet = &project(&h).workbooks().next().unwrap().sheets[0];
+    assert_eq!(sheet.columns.len(), 4, "the result has a column of its own");
+    assert_eq!(sheet.columns[2].numeric().unwrap(), plus(20.0));
+}
+
 #[test]
 fn auto_apply_runs_the_tool_again_after_each_change_and_replaces_its_result() {
     let mut h = start(vec![data_file("auto-apply")]);

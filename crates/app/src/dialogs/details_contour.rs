@@ -22,11 +22,15 @@ pub(super) fn name(project: &Project, field: &FieldPlot) -> String {
 }
 
 pub(super) fn color_map_tab(ui: &mut egui::Ui, field: &mut FieldPlot) {
+    // The triangles and the data points are those of XYZ columns only.
+    let xyz = field.is_xyz_contour();
     group_box(ui, "Color Fill Control", |ui| {
         ui.checkbox(&mut field.fill, "Color Fill");
-        ui.checkbox(&mut field.xyz.show_triangles, "Show Grid Lines")
-            .on_hover_text("The triangles between neighbouring data points. The plot is drawn on them.");
-        ui.checkbox(&mut field.xyz.show_points, "Show Data Points");
+        if xyz {
+            ui.checkbox(&mut field.xyz.show_triangles, "Show Grid Lines")
+                .on_hover_text("The triangles between neighbouring data points. The plot is drawn on them.");
+            ui.checkbox(&mut field.xyz.show_points, "Show Data Points");
+        }
     });
     group_box(ui, "Boundary", |ui| {
         let mut on = field.border.is_some();

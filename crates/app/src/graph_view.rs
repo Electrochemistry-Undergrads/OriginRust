@@ -2408,11 +2408,7 @@ fn menu_for(
             ObjectKind::Scale(k) => menus::graph_scale_menu(layer, k),
         },
         MenuTarget::Hit(Hit::Layer(layer)) => {
-            let contour = graph
-                .layers
-                .get(layer)
-                .and_then(|l| l.field.as_ref())
-                .is_some_and(|f| f.kind == argos_core::graph::FieldKind::Contour);
+            let contour = graph.layers.get(layer).is_some_and(argos_plot::is_contour_layer);
             let mut entries = if contour { menus::graph_contour_menu(layer) } else { Vec::new() };
             entries.extend(menus::graph_page_menu(layer, page));
             entries

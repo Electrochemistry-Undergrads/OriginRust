@@ -1092,16 +1092,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     }
     place_bars(&mut plots, &layer.bars);
     attach_waterfall_colors(project, layer, &mut plots);
-    let mut field = layer
-        .field
-        .as_ref()
-        .and_then(|f| crate::field::resolve(project, f, argos_core::contour_mesh::ContourPlane::of(layer)));
-    // A polar contour closes round the circle, as Origin 2016's does (T399).
-    if let (Some(grid), Some(polar)) = (field.as_mut(), layer.coords.polar())
-        && !polar.radar
-    {
-        grid.wrap_full_circle(polar.radius == argos_core::graph::RadiusColumn::Y);
-    }
+    // A polar contour closes round the circle, as Origin 2016's does (T399); Extract Contour Lines reads the same grid.
+    let field = layer.field.as_ref().and_then(|f| crate::field::drawn_grid(project, f, layer));
     // The violins of a layer are scaled against each other.
     crate::violin::scale_layer(&mut plots);
     LayerData { plots, members, bracket_step: std::cell::Cell::new(0.0), field }

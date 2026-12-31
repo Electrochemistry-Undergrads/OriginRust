@@ -38,6 +38,9 @@ pub(crate) struct FieldGrid {
     /// A contour drawn on triangles: there are no rows and columns then, and the coordinates above are the range
     /// of the points.
     pub mesh: Option<Box<ContourMesh>>,
+    /// Set when `wrap_full_circle` closed the grid round a circle: `Some(true)` for the columns (angles on X), `Some(false)`
+    /// for the rows. The last column (row) is then a copy of the first.
+    pub wrapped: Option<bool>,
 }
 
 impl FieldGrid {
@@ -64,11 +67,13 @@ impl FieldGrid {
             self.z = z;
             self.cols += 1;
             self.x_to = to + step;
+            self.wrapped = Some(true);
         } else {
             let first: Vec<f64> = self.z[..self.cols].to_vec();
             self.z.extend(first);
             self.rows += 1;
             self.y_to = to + step;
+            self.wrapped = Some(false);
         }
     }
 
@@ -112,6 +117,23 @@ impl FieldGrid {
     }
 }
 
+/// The numbers a layer draws its contour from: `resolve`, and a polar grid closed round the circle (T399) as the
+/// drawing has it, so that the extracted lines are the drawn ones.
+pub(crate) fn drawn_grid(project: &Project, field: &FieldPlot, layer: &argos_core::graph::Layer) -> Option<FieldGrid> {
+    let mut grid = resolve(project, field, ContourPlane::of(layer))?;
+    if let Some(polar) = layer.coords.polar()
+        && !polar.radar
+    {
+        grid.wrap_full_circle(polar.radius == argos_core::graph::RadiusColumn::Y);
+    }
+    Some(grid)
+}
+
+/// Whether a layer is a contour plot whose lines can be extracted: a contour of a field, not a 3D surface.
+pub fn is_contour_layer(layer: &argos_core::graph::Layer) -> bool {
+    layer.coords.space3d().is_none() && layer.field.as_ref().is_some_and(|f| f.kind == FieldKind::Contour)
+}
+
 /// Reads the field's numbers from the project; `None` when the source is missing, empty, or XYZ
 /// columns that do not form a grid for a heat map or a surface for a contour. `plane` is the layer's.
 pub(crate) fn resolve(project: &Project, field: &FieldPlot, plane: ContourPlane) -> Option<FieldGrid> {
@@ -136,6 +158,7 @@ pub(crate) fn resolve(project: &Project, field: &FieldPlot, plane: ContourPlane)
                 z_label: s.z.title(),
                 cells,
                 mesh: None,
+                wrapped: None,
             })
         }
         FieldSource::Cells { columns, first_row, end_row, rows_along_x } => {
@@ -165,6 +188,7 @@ pub(crate) fn resolve(project: &Project, field: &FieldPlot, plane: ContourPlane)
                 z_label: String::new(),
                 cells,
                 mesh: None,
+                wrapped: None,
             })
         }
         FieldSource::Xyz { x, y, z } | FieldSource::Ternary { a: x, b: y, z, .. } => {
@@ -190,6 +214,7 @@ pub(crate) fn resolve(project: &Project, field: &FieldPlot, plane: ContourPlane)
                     z_label,
                     cells,
                     mesh: None,
+                    wrapped: None,
                 },
                 ContourData::Mesh(m) => FieldGrid {
                     rows: 0,
@@ -204,6 +229,7 @@ pub(crate) fn resolve(project: &Project, field: &FieldPlot, plane: ContourPlane)
                     z_label,
                     cells,
                     mesh: Some(m),
+                    wrapped: None,
                 },
             })
         }
@@ -999,12 +1025,95 @@ fn lines_at(grid: &FieldGrid, level: f64, geom: &LayerGeometry) -> Vec<(Vec<P>, 
     }
 }
 
+/// Joins pieces of line that share an end (bit for bit) into polylines, each closed when it comes back to its
+/// start. A dash runs on along a polyline, but restarts at every piece, so the border is joined before it is drawn.
+pub(crate) fn join_segments(segs: &[(P, P)]) -> Vec<(Vec<P>, bool)> {
+    let key = |p: P| (p.0.to_bits(), p.1.to_bits());
+    let mut by_end: HashMap<(u64, u64), Vec<usize>> = HashMap::new();
+    for (i, (a, b)) in segs.iter().enumerate() {
+        by_end.entry(key(*a)).or_default().push(i);
+        by_end.entry(key(*b)).or_default().push(i);
+    }
+    let mut used = vec![false; segs.len()];
+    // The next unused piece at `end`, and its other end.
+    let walk = |used: &mut Vec<bool>, end: P| -> Option<P> {
+        let i = by_end[&key(end)].iter().copied().find(|&i| !used[i])?;
+        used[i] = true;
+        let (p, q) = segs[i];
+        Some(if key(p) == key(end) { q } else { p })
+    };
+    let mut out = Vec::new();
+    for (s, &(a, b)) in segs.iter().enumerate() {
+        if used[s] {
+            continue;
+        }
+        used[s] = true;
+        if key(a) == key(b) {
+            continue;
+        }
+        // Forward from b until the chain ends or comes back to a.
+        let mut fwd = vec![b];
+        let mut closed = false;
+        let mut tail = b;
+        while let Some(next) = walk(&mut used, tail) {
+            if key(next) == key(a) {
+                closed = true;
+                break;
+            }
+            fwd.push(next);
+            tail = next;
+        }
+        let mut pts = vec![a];
+        if !closed {
+            // Backward from a: the pieces found are prepended in reverse.
+            let mut back = Vec::new();
+            let mut tail = a;
+            while let Some(next) = walk(&mut used, tail) {
+                back.push(next);
+                tail = next;
+            }
+            pts = back.into_iter().rev().chain(pts).collect();
+        }
+        pts.extend(fwd);
+        out.push((pts, closed));
+    }
+    out
+}
+
+/// Writes polylines as subpaths of `d`: each one from its first point to its last, closed with `Z` when it closes.
+pub(crate) fn write_polylines(d: &mut String, lines: &[(Vec<P>, bool)]) {
+    for (pts, closed) in lines {
+        for (i, p) in pts.iter().enumerate() {
+            if i == 0 {
+                move_to(d, p.0, p.1);
+            } else {
+                line_to(d, p.0, p.1);
+            }
+        }
+        if *closed {
+            d.push('Z');
+        }
+    }
+}
+
 /// The line along the border of the drawn cells of a grid: the sides of the polygons of the cells with at least
-/// three values that no other such polygon shares. A cell with a missing value is a triangle of the other three, so
-/// its diagonal is border too.
+/// three values that no other such polygon shares, joined into lines. A cell with a missing value is a triangle of the
+/// other three, so its diagonal is border too. A grid closed round a circle has its copy of the first column (row)
+/// read as the first one, so the seam is not border.
 fn grid_border_path(grid: &FieldGrid, geom: &LayerGeometry) -> String {
     use std::collections::BTreeMap;
-    let id = |(r, c): (usize, usize)| r * grid.cols + c;
+    // The place of a corner, with the copy of the first column (row) moved to the first one.
+    let node = |(r, c): (usize, usize)| -> (usize, usize) {
+        match grid.wrapped {
+            Some(true) if c + 1 == grid.cols => (r, 0),
+            Some(false) if r + 1 == grid.rows => (0, c),
+            _ => (r, c),
+        }
+    };
+    let id = |p: (usize, usize)| {
+        let (r, c) = node(p);
+        r * grid.cols + c
+    };
     // Per side: how many polygons have it, and its ends.
     let mut sides: BTreeMap<(usize, usize), (usize, (usize, usize), (usize, usize))> = BTreeMap::new();
     for r in 0..grid.rows.saturating_sub(1) {
@@ -1019,17 +1128,17 @@ fn grid_border_path(grid: &FieldGrid, geom: &LayerGeometry) -> String {
             for k in 0..live.len() {
                 let (a, b) = (live[k], live[(k + 1) % live.len()]);
                 let key = (id(a).min(id(b)), id(a).max(id(b)));
-                sides.entry(key).and_modify(|e| e.0 += 1).or_insert((1, a, b));
+                sides.entry(key).and_modify(|e| e.0 += 1).or_insert((1, node(a), node(b)));
             }
         }
     }
+    let segs: Vec<(P, P)> = sides
+        .into_values()
+        .filter(|s| s.0 == 1)
+        .map(|(_, a, b)| (page(geom, (grid.x_at(a.1), grid.y_at(a.0))), page(geom, (grid.x_at(b.1), grid.y_at(b.0)))))
+        .collect();
     let mut d = String::new();
-    for (_, a, b) in sides.into_values().filter(|s| s.0 == 1) {
-        let p = page(geom, (grid.x_at(a.1), grid.y_at(a.0)));
-        let q = page(geom, (grid.x_at(b.1), grid.y_at(b.0)));
-        move_to(&mut d, p.0, p.1);
-        line_to(&mut d, q.0, q.1);
-    }
+    write_polylines(&mut d, &join_segments(&segs));
     d
 }
 
@@ -1175,31 +1284,69 @@ pub struct ContourLevel {
 }
 
 /// The level lines of the contour plot of `layer` (Extract Contour Lines): the lines drawn at each level, with the
-/// same function as the drawing. Refused for a heat map and for a layer without a contour.
+/// same function as the drawing. Refused for a heat map, a 3D surface, and a plot that shows no lines.
 pub fn contour_lines(
     project: &Project,
     graph: argos_core::WindowId,
     layer: usize,
 ) -> Result<Vec<ContourLevel>, String> {
     let l = project.graph(graph).and_then(|g| g.layers.get(layer)).ok_or("The layer is missing")?;
-    let field =
-        l.field.as_ref().filter(|f| f.kind == FieldKind::Contour).ok_or("Only a contour plot has contour lines")?;
+    if !is_contour_layer(l) {
+        return Err("Only a contour plot has contour lines".into());
+    }
+    let field = l.field.as_ref().ok_or("Only a contour plot has contour lines")?;
+    if !field.lines {
+        return Err("The contour shows no lines: turn on its lines to extract them".into());
+    }
     let geom = crate::layout_geometry(project, graph).map_err(|e| e.to_string())?;
     let geom = geom.get(layer).ok_or("The layer has no geometry")?;
-    let grid = resolve(project, field, ContourPlane::of(l)).ok_or("The contour has no data to draw")?;
+    let grid = drawn_grid(project, field, l).ok_or("The contour has no data to draw")?;
     let lv = levels(field, &grid).ok_or("The contour has no levels to draw")?;
+    // The angles of a polar contour of triangles are taken from the data's range and unwrapped along each line.
+    let polar = match (&grid.mesh, ContourPlane::of(l)) {
+        (Some(m), ContourPlane::Polar { circle }) => Some((m.x.0, circle)),
+        _ => None,
+    };
     let finite = |p: &[(f64, f64)]| p.iter().all(|q| q.0.is_finite() && q.1.is_finite());
     Ok(drawn_levels(&lv)
         .into_iter()
         .map(|(_, level)| {
             let lines = lines_at(&grid, level, geom)
                 .into_iter()
-                .map(|(pts, closed)| (pts.into_iter().map(|p| (p.0, p.1)).collect::<Vec<_>>(), closed))
+                .map(|(pts, closed)| {
+                    let mut pts: Vec<(f64, f64)> = pts.into_iter().map(|p| (p.0, p.1)).collect();
+                    if let Some((start, circle)) = polar {
+                        unwrap_angles(&mut pts, start, circle, closed);
+                        // The closing point is in the list now.
+                        return (pts, false);
+                    }
+                    (pts, closed)
+                })
                 .filter(|(pts, _)| pts.len() >= 2 && finite(pts))
                 .collect();
             ContourLevel { level, lines }
         })
         .collect())
+}
+
+/// Brings the angles of a polar line into the data's range (from `start` over one turn of `circle`), then moves each
+/// following point by whole turns so that no step is longer than half a turn. A closed line gets its closing point
+/// as the last point, at the turn where the line ends (the caller then does not close it again).
+fn unwrap_angles(pts: &mut Vec<(f64, f64)>, start: f64, circle: f64, closed: bool) {
+    let mut prev: Option<f64> = None;
+    for p in pts.iter_mut() {
+        let a = match prev {
+            None => start + (p.0 - start).rem_euclid(circle),
+            Some(q) => p.0 - circle * ((p.0 - q) / circle).round(),
+        };
+        p.0 = a;
+        prev = Some(a);
+    }
+    if closed && pts.len() >= 2 {
+        let first = pts[0];
+        let turns = pts.last().map_or(0.0, |p| ((p.0 - first.0) / circle).round());
+        pts.push((first.0 + circle * turns, first.1));
+    }
 }
 
 /// The columns of extracted contour lines: per level with lines, its X and Y, one row per point. A closed line
@@ -1401,6 +1548,7 @@ mod tests {
             z_label: String::new(),
             cells: false,
             mesh: None,
+            wrapped: None,
         };
         let lines = level_lines(&grid, 5.0);
         assert_eq!(lines.len(), 1);

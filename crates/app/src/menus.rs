@@ -3704,14 +3704,14 @@ fn new_layer_menu() -> Entry {
     sub("New Layer(Axes)", entries)
 }
 
-/// The menu of the page outside the plots and axes, or of the inside of a layer.
-/// The menu of the page or of a layer's empty area; `page` is the clicked page point (Paste puts a
-/// copied drawn object there, T125).
 /// The entries a contour plot's layer adds to its menu (T784): Extract Contour Lines, then a separator.
 pub fn graph_contour_menu(layer: usize) -> Vec<Entry> {
     vec![item("Extract Contour Lines", Cmd::ExtractContourLines { layer }), sep()]
 }
 
+/// The menu of the page outside the plots and axes, or of the inside of a layer.
+/// The menu of the page or of a layer's empty area; `page` is the clicked page point (Paste puts a
+/// copied drawn object there, T125).
 pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
     let paste = crate::shape_clip::has().then(|| item("Paste", Cmd::PasteShape { layer, page }));
     let mut v: Vec<Entry> = paste.into_iter().collect();

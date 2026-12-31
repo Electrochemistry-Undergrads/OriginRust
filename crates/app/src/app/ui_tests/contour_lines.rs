@@ -71,3 +71,35 @@ fn the_boundary_line_is_a_tick_in_plot_details_that_cancel_takes_back() {
     click(&mut h, "Cancel");
     assert!(border(&h).is_none(), "Cancel takes the change back");
 }
+
+#[test]
+fn the_boundary_tick_is_in_plot_details_of_a_matrix_contour_too() {
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut matrix = None;
+    h.state_mut().doc.apply("Data", |p| {
+        let m = p.add_matrix_book("field");
+        let s = &mut p.matrix_book_mut(m).unwrap().sheets[0];
+        s.set_dimensions(3, 3, Some((0.0, 2.0, 0.0, 2.0))).unwrap();
+        for r in 0..3 {
+            for c in 0..3 {
+                s.set_value(r, c, (r * 3 + c) as f64).unwrap();
+            }
+        }
+        matrix = Some(m);
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::PlotField { template: FieldTemplate::ContourFill, matrix, xyz: None }, &ctx);
+    settle(&mut h);
+    let graph = project(&h).graphs().next().expect("a contour graph").id;
+    let border = |h: &Harness<'static, ArgosApp>| {
+        project(h).graph(graph).unwrap().layers[0].field.as_ref().unwrap().border.clone()
+    };
+    assert!(border(&h).is_none(), "off by default");
+    h.state_mut().apply(Action::GraphProperties { graph, layer: 0, tab: PropsTab::Plots, plot: None }, &ctx);
+    settle(&mut h);
+    click(&mut h, "Show");
+    assert!(border(&h).is_some(), "the tick draws the boundary of a matrix contour");
+    click(&mut h, "Cancel");
+    assert!(border(&h).is_none(), "Cancel takes the change back");
+}

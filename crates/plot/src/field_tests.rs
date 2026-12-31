@@ -873,7 +873,8 @@ fn the_border_of_a_triangle_mesh_is_its_three_sides_and_is_off_by_default() {
     let drawn_border = strokes(&p, g);
     assert_eq!(drawn_border.len(), 1);
     let d = &drawn_border[0];
-    assert_eq!(d.matches('M').count(), 3, "one piece per side");
+    // The three sides join into one closed line, so a dash runs on round the triangle.
+    assert_eq!((d.matches('M').count(), d.matches('Z').count()), (1, 1), "{d}");
     let geom = &crate::layout_geometry(&p, g).unwrap()[0];
     let corners = [(0.0, 0.0), (4.0, 0.0), (0.0, 3.0)];
     for (x, y) in crate::hit::path_points(d) {
@@ -902,8 +903,117 @@ fn the_border_of_a_matrix_goes_round_its_cells_and_round_a_missing_one() {
     field_of(&mut p, g).border = Some(LineStyle::solid(Color::BLACK, 1.0));
     let border = strokes(&p, g);
     assert_eq!(border.len(), 1);
-    // Eight sides round the outside of the four cells, and the four sides that the missing point cuts off them.
-    assert_eq!(border[0].matches('M').count(), 12);
+    // Eight sides round the outside of the four cells, and the four sides that the missing point cuts off them:
+    // twelve sides in all, joined into lines.
+    let d = &border[0];
+    assert_eq!(d.matches('L').count() + d.matches('Z').count(), 12, "{d}");
+}
+
+/// The number of subpaths and of closed subpaths of a path.
+fn subpaths(d: &str) -> (usize, usize) {
+    (d.matches('M').count(), d.matches('Z').count())
+}
+
+#[test]
+fn the_border_of_a_full_matrix_is_one_closed_line_so_that_a_dash_runs_on() {
+    let mut p = Project::new();
+    let m = p.add_matrix_book("full");
+    {
+        let s = &mut p.matrix_book_mut(m).unwrap().sheets[0];
+        s.set_dimensions(3, 3, Some((0.0, 2.0, 0.0, 2.0))).unwrap();
+        for r in 0..3 {
+            for c in 0..3 {
+                s.set_value(r, c, (r * 3 + c) as f64).unwrap();
+            }
+        }
+    }
+    let g = p.plot_matrix(FieldTemplate::ContourFill, m, 0).unwrap();
+    field_of(&mut p, g).lines = false;
+    field_of(&mut p, g).border = Some(LineStyle::solid(Color::BLACK, 1.0));
+    let border = strokes(&p, g);
+    assert_eq!(border.len(), 1);
+    assert_eq!(subpaths(&border[0]), (1, 1), "{}", border[0]);
+}
+
+/// A full polar grid: angles 0, 30, ..., 330 and radii 1 to 6, with z = radius, so that each level is a circle.
+fn full_polar_grid() -> (Project, WindowId) {
+    let (mut x, mut y, mut z) = (Vec::new(), Vec::new(), Vec::new());
+    for a in 0..12 {
+        for r in 1..=6 {
+            x.push(f64::from(a * 30));
+            y.push(f64::from(r));
+            z.push(f64::from(r));
+        }
+    }
+    contour_of(&x, &y, &z, true)
+}
+
+#[test]
+fn the_lines_of_a_polar_grid_closed_round_the_circle_are_the_drawn_ones() {
+    let (mut p, g) = full_polar_grid();
+    field_of(&mut p, g).lines = true;
+    let levels = crate::contour_lines(&p, g, 0).unwrap();
+    assert!(!levels.is_empty());
+    for level in &levels {
+        for (line, closed) in &level.lines {
+            // The circle runs through the wedge from 330 to 360 degrees: an open line goes from 0 to 360 (the same
+            // place), as the drawing does.
+            let (first, last) = (line[0], *line.last().unwrap());
+            assert!(!closed && first.0 == 0.0 && last.0 == 360.0 && first.1 == last.1, "{line:?}");
+            assert!(line.iter().all(|q| (0.0..=360.0 + 1e-9).contains(&q.0)), "{line:?}");
+        }
+    }
+}
+
+#[test]
+fn a_polar_border_of_a_full_grid_has_the_rings_and_no_spoke_at_the_seam() {
+    let (mut p, g) = full_polar_grid();
+    field_of(&mut p, g).lines = false;
+    field_of(&mut p, g).border = Some(LineStyle::solid(Color::BLACK, 1.0));
+    let border = strokes(&p, g);
+    assert_eq!(border.len(), 1);
+    // The inner and the outer ring only: a spoke at 0 degrees would cut the disc.
+    assert_eq!(subpaths(&border[0]), (2, 2), "{}", border[0]);
+}
+
+#[test]
+fn angles_of_scattered_polar_points_are_read_from_their_range_and_not_turned_below_zero() {
+    let mut p = Project::new();
+    let book = p.add_workbook("polar scatter");
+    let n = 40;
+    let angles: Vec<f64> = (0..n).map(|i| f64::from(i * 37 % 360)).collect();
+    let radii: Vec<f64> = (0..n).map(|i| f64::from(1 + i * 7 % 5)).collect();
+    let mut col = |v: &[f64], d| p.add_column(book, 0, d, ColumnData::numeric(v.to_vec())).unwrap();
+    let (x, y, z) = (col(&angles, Designation::X), col(&radii, Designation::Y), col(&radii, Designation::Z));
+    let g = p.plot_xyz_polar(x, y, z).unwrap();
+    field_of(&mut p, g).lines = true;
+    let levels = crate::contour_lines(&p, g, 0).unwrap();
+    let mut widest = 0.0f64;
+    for level in &levels {
+        for (line, _) in &level.lines {
+            // The first angle is in the data's range; the following ones continue the line by whole turns past it.
+            assert!((0.0..360.0).contains(&line[0].0), "{line:?}");
+            for w in line.windows(2) {
+                // No step is longer than half a turn: a line round the circle is not cut into pieces.
+                assert!((w[1].0 - w[0].0).abs() <= 180.0 + 1e-9, "{w:?}");
+            }
+            widest = line.iter().fold(widest, |m, q| m.max(q.0));
+        }
+    }
+    assert!(widest > 180.0, "a point above half a turn is read as such: {widest}");
+}
+
+#[test]
+fn extracted_lines_are_refused_for_a_contour_without_lines_and_for_a_3d_surface() {
+    let (mut p, g) = full_polar_grid();
+    field_of(&mut p, g).lines = false;
+    let err = crate::contour_lines(&p, g, 0).unwrap_err();
+    assert!(err.contains("lines"), "{err}");
+    field_of(&mut p, g).lines = true;
+    assert!(crate::contour_lines(&p, g, 0).is_ok());
+    p.graph_mut(g).unwrap().layers[0].coords = argos_core::graph::Coords::Space3d(Default::default());
+    let err = crate::contour_lines(&p, g, 0).unwrap_err();
+    assert!(err.contains("Only a contour plot"), "{err}");
 }
 
 #[test]

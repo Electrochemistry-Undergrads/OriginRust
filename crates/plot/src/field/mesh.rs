@@ -117,7 +117,8 @@ pub(super) fn level_lines(m: &ContourMesh, level: f64, geom: &LayerGeometry) -> 
 }
 
 /// The sides of the drawn triangles that border no other drawn triangle, and the parts of the custom boundary inside
-/// the drawn triangles, as a path on the page. A triangle is drawn unless the boundary leaves it out.
+/// the drawn triangles, as a path on the page, joined into lines so that a dash runs on along them. A triangle is drawn
+/// unless the boundary leaves it out.
 pub(super) fn border_path(m: &ContourMesh, geom: &LayerGeometry) -> String {
     use std::collections::HashMap;
     let hole = hole(m, geom);
@@ -143,29 +144,49 @@ pub(super) fn border_path(m: &ContourMesh, geom: &LayerGeometry) -> String {
     }
     if let Some(outline) = &m.outline {
         for (a, b) in outline.sides() {
-            for &t in &drawn {
-                let (corners, _) = m.mesh.corners(t);
-                if let Some((p, q)) = clip_to_triangle(a, b, &corners) {
-                    let line = LevelLine { points: vec![p, q], closed: false };
-                    lines.extend(match hole {
-                        Some(radius) => line_outside_circle(&line, radius),
-                        None => vec![line],
-                    });
-                }
+            for piece in outline_pieces(m, a, b, &drawn) {
+                let line = LevelLine { points: vec![piece.0, piece.1], closed: false };
+                lines.extend(match hole {
+                    Some(radius) => line_outside_circle(&line, radius),
+                    None => vec![line],
+                });
             }
         }
     }
+    let segs: Vec<(P, P)> = lines
+        .iter()
+        .flat_map(|line| line.points.windows(2).map(|w| (on_page(m, w[0], geom), on_page(m, w[1], geom))))
+        .filter(|(p, q)| finite(&[*p, *q]))
+        .collect();
     let mut d = String::new();
-    for line in lines {
-        let pts: Vec<P> = line.points.iter().map(|p| on_page(m, *p, geom)).collect();
-        if let [a, b] = pts[..]
-            && finite(&pts)
-        {
-            move_to(&mut d, a.0, a.1);
-            line_to(&mut d, b.0, b.1);
+    write_polylines(&mut d, &join_segments(&segs));
+    d
+}
+
+/// The parts of the custom boundary side `a`-`b` inside the drawn triangles, each contiguous run once: the pieces
+/// of neighbouring triangles are merged along the side, so that a dash is not restarted at every triangle.
+fn outline_pieces(m: &ContourMesh, a: P, b: P, drawn: &[usize]) -> Vec<(P, P)> {
+    let d = (b.0 - a.0, b.1 - a.1);
+    let len2 = d.0 * d.0 + d.1 * d.1;
+    let param = |p: P| ((p.0 - a.0) * d.0 + (p.1 - a.1) * d.1) / len2;
+    let mut runs: Vec<(f64, f64)> = Vec::new();
+    for &t in drawn {
+        let (corners, _) = m.mesh.corners(t);
+        if let Some((p, q)) = clip_to_triangle(a, b, &corners) {
+            let (s, e) = (param(p), param(q));
+            runs.push((s.min(e), s.max(e)));
         }
     }
-    d
+    runs.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let mut merged: Vec<(f64, f64)> = Vec::new();
+    for (s, e) in runs {
+        match merged.last_mut() {
+            Some(last) if s <= last.1 + 1e-12 => last.1 = last.1.max(e),
+            _ => merged.push((s, e)),
+        }
+    }
+    let at = |t: f64| (a.0 + d.0 * t, a.1 + d.1 * t);
+    merged.into_iter().map(|(s, e)| (at(s), at(e))).collect()
 }
 
 /// The triangles (inside the custom boundary, in half the width of the level lines) and the data points.

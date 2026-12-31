@@ -620,6 +620,24 @@ fn passes_through(a: (Option<(f64, f64)>, Option<(f64, f64)>), b: (Option<(f64, 
     (p < wedge) != (q < wedge)
 }
 
+/// Segments in a group and in a block of groups, see [`intersections`].
+const GROUP: usize = 32;
+const BLOCK: usize = 32 * GROUP;
+
+/// The bounding boxes (lowest and highest X, lowest and highest Y) of every `size` segments of a polyline.
+fn boxes(pts: &[(f64, f64)], size: usize) -> Vec<[f64; 4]> {
+    (0..pts.len() - 1)
+        .step_by(size)
+        .map(|i| {
+            pts[i..(i + size + 1).min(pts.len())]
+                .iter()
+                .fold([f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY], |b, p| {
+                    [b[0].min(p.0), b[1].max(p.0), b[2].min(p.1), b[3].max(p.1)]
+                })
+        })
+        .collect()
+}
+
 /// The points where curve A meets curve B, both taken as polylines through their points in order
 /// (the curves need not be functions of X, so cyclic voltammograms work). They are sorted by
 /// position along A, or by X when A's X runs one way (as Origin 2016's `intersect` lists them, T722: a
@@ -630,8 +648,8 @@ fn passes_through(a: (Option<(f64, f64)>, Option<(f64, f64)>), b: (Option<(f64, 
 /// the curves coincide are reported by their two ends as [`MeetKind::Touching`], whatever happens
 /// after them. A point on both curves that is a vertex of either one is found once.
 ///
-/// The test is pairwise over all segments (cost proportional to the product of the two lengths,
-/// with a quick rejection by bounding box).
+/// Every segment of A is tested against those of B whose bounding box it reaches; whole groups of segments of B that
+/// lie elsewhere are passed over together.
 pub fn intersections(ax: &[f64], ay: &[f64], bx: &[f64], by: &[f64], include_touching: bool) -> Vec<Intersection> {
     let a = distinct_points(ax, ay);
     let b = distinct_points(bx, by);
@@ -650,6 +668,7 @@ pub fn intersections(ax: &[f64], ay: &[f64], bx: &[f64], by: &[f64], include_tou
     let dist_tol = 1e-12 * scale;
     let e = 1e-10;
 
+    let (groups, blocks) = (boxes(&b, GROUP), boxes(&b, BLOCK));
     let mut hits: Vec<Hit> = Vec::new();
     // The two ends of every shared stretch of a pair of segments, to find the points inside a stretch.
     let mut stretches: Vec<(Hit, Hit)> = Vec::new();
@@ -658,7 +677,14 @@ pub fn intersections(ax: &[f64], ay: &[f64], bx: &[f64], by: &[f64], include_tou
         let r = sub(p2, p);
         let (a_lo_x, a_hi_x) = (p.0.min(p2.0) - dist_tol, p.0.max(p2.0) + dist_tol);
         let (a_lo_y, a_hi_y) = (p.1.min(p2.1) - dist_tol, p.1.max(p2.1) + dist_tol);
-        for j in 0..b.len() - 1 {
+        let reaches =
+            |[lo_x, hi_x, lo_y, hi_y]: [f64; 4]| hi_x >= a_lo_x && lo_x <= a_hi_x && hi_y >= a_lo_y && lo_y <= a_hi_y;
+        let segments = (0..blocks.len())
+            .filter(|&k| reaches(blocks[k]))
+            .flat_map(|k| k * BLOCK / GROUP..((k + 1) * BLOCK / GROUP).min(groups.len()))
+            .filter(|&k| reaches(groups[k]))
+            .flat_map(|k| k * GROUP..((k + 1) * GROUP).min(b.len() - 1));
+        for j in segments {
             let (q, q2) = (b[j], b[j + 1]);
             if q.0.max(q2.0) < a_lo_x || q.0.min(q2.0) > a_hi_x || q.1.max(q2.1) < a_lo_y || q.1.min(q2.1) > a_hi_y {
                 continue;

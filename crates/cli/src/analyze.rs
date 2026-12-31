@@ -35,6 +35,7 @@ fn print_table(t: &analysis::ResultTable) {
         })
         .collect();
     // Where the rows have different units (A and mA columns), each number carries its own unit.
+    let mixed: Vec<bool> = (0..t.headers.len()).map(|c| t.mixed_units(c)).collect();
     let cells: Vec<Vec<String>> = t
         .rows
         .iter()
@@ -43,7 +44,7 @@ fn print_table(t: &analysis::ResultTable) {
             v.iter()
                 .enumerate()
                 .map(|(c, x)| match t.unit(r, c) {
-                    u if t.mixed_units(c) && !u.is_empty() => format!("{} {u}", short_number(*x)),
+                    u if mixed[c] && !u.is_empty() => format!("{} {u}", short_number(*x)),
                     _ => t.date_text(c, *x).unwrap_or_else(|| short_number(*x)),
                 })
                 .collect()

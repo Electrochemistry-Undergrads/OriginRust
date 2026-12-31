@@ -42,6 +42,7 @@ mod interval_censor_reference;
 mod lifedata_reference;
 mod lifereg_interval_reference;
 mod lifereg_reference;
+mod many_points;
 mod mpl_hexbin;
 mod origin_bin2d;
 mod origin_bspline;

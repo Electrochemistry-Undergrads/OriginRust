@@ -67,6 +67,28 @@ fn basis(t: &[f64], l: usize, x: f64) -> [f64; K1 + 1] {
     h
 }
 
+/// Adds a row with the numbers `h` from column `from` on, and the right side `y`, to the triangular band system `g`, `c`.
+fn add_row(g: &mut [[f64; K2 + 1]], c: &mut [f64], from: usize, mut h: [f64; K2 + 1], mut y: f64) {
+    for j in from..g.len() {
+        if h[1] != 0.0 {
+            let empty = g[j][1] == 0.0;
+            let (cs, sn) = givens(h[1], &mut g[j][1]);
+            rotate(cs, sn, &mut y, &mut c[j]);
+            for i in 2..=K2 {
+                rotate(cs, sn, &mut h[i], &mut g[j][i]);
+            }
+            if empty {
+                return;
+            }
+        }
+        h.copy_within(2.., 1);
+        h[K2] = 0.0;
+        if h[1..].iter().all(|v| *v == 0.0) {
+            return;
+        }
+    }
+}
+
 /// Back substitution for an upper triangular band matrix `a` (bandwidth `k`, row i holds the
 /// diagonal in column 1) and right side `z`; returns the solution (1-based).
 fn back(a: &[[f64; K2 + 1]], z: &[f64], n: usize, k: usize) -> Vec<f64> {
@@ -376,33 +398,17 @@ fn tune_penalty(
     let ls = intervals(x, t, m, nk1);
     for iter in 1..=MAXIT {
         let pinv = 1.0 / p;
-        let mut c = z.to_vec();
-        let mut g: Vec<[f64; K2 + 1]> = a.to_vec();
-        for row in g.iter_mut() {
-            row[K2] = 0.0;
-        }
-        for jj in 1..=n8 {
-            let mut h = [0.0; K2 + 1];
-            for i in 1..=K2 {
-                h[i] = b[jj][i] * pinv;
-            }
-            let mut yi = 0.0;
-            for j in jj..=nk1 {
-                let piv = h[1];
-                let (cs, sn) = givens(piv, &mut g[j][1]);
-                rotate(cs, sn, &mut yi, &mut c[j]);
-                if j == nk1 {
-                    break;
-                }
-                let i2 = if j > n8 { nk1 - j } else { K1 };
-                for i in 1..=i2 {
-                    let i1 = i + 1;
-                    let mut hv = h[i1];
-                    rotate(cs, sn, &mut hv, &mut g[j][i1]);
-                    h[i1] = hv;
-                    h[i] = h[i1];
-                }
-                h[i2 + 1] = 0.0;
+        // The rows of the least-squares fit (`a`, `z`) and of the penalty (`b`, right side 0), taken together in the
+        // order of their first column: each then ends after a few rotations. With the penalty after all of `a`
+        // every one of its rows would run on to the last knot, which takes minutes with 10,000 knots.
+        let mut c = vec![0.0; nk1 + 1];
+        let mut g = vec![[0.0; K2 + 1]; nk1 + 1];
+        for row in 1..=nk1 {
+            let mut fit = a[row];
+            fit[K2] = 0.0;
+            add_row(&mut g, &mut c, row, fit, z[row]);
+            if row <= n8 {
+                add_row(&mut g, &mut c, row, b[row].map(|v| v * pinv), 0.0);
             }
         }
         let c = back(&g, &c, nk1, K2);

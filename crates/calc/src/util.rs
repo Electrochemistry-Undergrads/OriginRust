@@ -1,5 +1,10 @@
 //! Small shared helpers.
 
+/// How many threads a long calculation is divided over.
+pub(crate) fn threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8)
+}
+
 /// Mean of `v` (NaN when empty). Equal values give exactly that value: the rounding of their sum would leave them a
 /// spread near 1e-17 instead of 0, and every quotient by it would be noise.
 pub(crate) fn mean(v: &[f64]) -> f64 {

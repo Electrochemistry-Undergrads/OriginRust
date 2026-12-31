@@ -239,53 +239,107 @@ fn binomial_pass(s: &[f64], b: Boundary) -> Vec<f64> {
 
 /// Local regression at every point: the `q` points nearest in X, tricube weights on the distance
 /// scaled by the largest of those distances, a polynomial of degree `deg` evaluated at the point.
+///
+/// The nearest points lie side by side when the points are in order of X, so they are found by growing a window from
+/// the point outwards; sorting all points by distance for every point takes minutes from 100,000 points on.
 fn local_regression(x: &[f64], y: &[f64], q: usize, deg: usize) -> Vec<f64> {
     let n = y.len();
     let q = q.clamp(1, n);
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        if q <= deg {
-            out.push(y[i]);
-            continue;
-        }
-        let mut order: Vec<usize> = (0..n).collect();
-        order.sort_by(|&a, &b| (x[a] - x[i]).abs().total_cmp(&(x[b] - x[i]).abs()));
-        order.truncate(q);
-        let h = order.iter().map(|&j| (x[j] - x[i]).abs()).fold(0.0, f64::max);
-        let (mut xs, mut ys, mut ws) = (Vec::new(), Vec::new(), Vec::new());
-        for &j in &order {
-            let u = if h > 0.0 { (x[j] - x[i]).abs() / h } else { 0.0 };
-            let w = (1.0 - u.powi(3)).powi(3);
-            if w > 0.0 {
-                xs.push(x[j] - x[i]);
-                ys.push(y[j]);
-                ws.push(w);
-            }
-        }
-        out.push(weighted_poly_at_zero(&xs, &ys, &ws, deg).unwrap_or(y[i]));
+    if q <= deg {
+        return y.to_vec();
     }
+    let mut by_x: Vec<usize> = (0..n).collect();
+    by_x.sort_by(|&a, &b| x[a].total_cmp(&x[b]));
+    let mut out = vec![0.0; n];
+    let threads = if n.saturating_mul(q) < 1 << 18 { 1 } else { crate::util::threads() };
+    let mut rank = vec![0; n];
+    for (at, &i) in by_x.iter().enumerate() {
+        rank[i] = at;
+    }
+    let share = n.div_ceil(threads);
+    std::thread::scope(|scope| {
+        for (part, out) in out.chunks_mut(share).enumerate() {
+            let (by_x, rank) = (&by_x, &rank);
+            scope.spawn(move || {
+                let (mut near, mut points) = (Vec::with_capacity(q), Vec::with_capacity(q));
+                for (at, out) in out.iter_mut().enumerate() {
+                    let i = part * share + at;
+                    nearest(x, by_x, rank[i], q, &mut near);
+                    let h = near.last().map_or(0.0, |&j| (x[j] - x[i]).abs());
+                    points.clear();
+                    for &j in &near {
+                        let u = if h > 0.0 { (x[j] - x[i]).abs() / h } else { 0.0 };
+                        let w = (1.0 - u.powi(3)).powi(3);
+                        if w > 0.0 {
+                            points.push([x[j] - x[i], y[j], w]);
+                        }
+                    }
+                    *out = weighted_poly_at_zero(&points, deg).unwrap_or(y[i]);
+                }
+            });
+        }
+    });
     out
 }
 
-/// Value at 0 of the weighted least-squares polynomial of degree `deg` (normal equations).
+/// The `q` points nearest in X to the point at place `at` of `by_x` (the points in order of X), the nearest first and
+/// of equally near ones the one that comes first in the data.
+fn nearest(x: &[f64], by_x: &[usize], at: usize, q: usize, near: &mut Vec<usize>) {
+    let away = |place: usize| (x[by_x[place]] - x[by_x[at]]).abs();
+    let (mut from, mut to) = (at, at + 1);
+    while to - from < q {
+        if to == by_x.len() || (from > 0 && away(from - 1) <= away(to)) {
+            from -= 1;
+        } else {
+            to += 1;
+        }
+    }
+    // All that are as far as the farthest, so that the choice between them is the order of the data.
+    let h = away(from).max(away(to - 1));
+    while from > 0 && away(from - 1) <= h {
+        from -= 1;
+    }
+    while to < by_x.len() && away(to) <= h {
+        to += 1;
+    }
+    near.clear();
+    near.extend_from_slice(&by_x[from..to]);
+    if !near.is_sorted() {
+        near.sort_unstable();
+    }
+    let middle = x[by_x[at]];
+    near.sort_by(|&a, &b| (x[a] - middle).abs().total_cmp(&(x[b] - middle).abs()));
+    near.truncate(q);
+}
+
+/// Value at 0 of the weighted least-squares polynomial of degree `deg` (at most 2) through `points`, each an X, a Y
+/// and a weight (normal equations).
 #[allow(clippy::needless_range_loop)]
-fn weighted_poly_at_zero(xs: &[f64], ys: &[f64], ws: &[f64], deg: usize) -> Option<f64> {
+fn weighted_poly_at_zero(points: &[[f64; 3]], deg: usize) -> Option<f64> {
     let m = deg + 1;
-    if xs.len() < m {
+    if points.len() < m {
         return None;
     }
     // Scale x so the normal equations stay well conditioned.
-    let scale = xs.iter().fold(0.0_f64, |a, v| a.max(v.abs()));
+    let scale = points.iter().fold(0.0_f64, |a, p| a.max(p[0].abs()));
     let scale = if scale > 0.0 { scale } else { 1.0 };
-    let mut a = vec![vec![0.0; m + 1]; m];
-    for ((&x, &y), &w) in xs.iter().zip(ys).zip(ws) {
+    let (mut left, mut right) = ([0.0; 5], [0.0; 3]);
+    for &[x, y, w] in points {
         let t = x / scale;
-        for r in 0..m {
-            for c in 0..m {
-                a[r][c] += w * t.powi((r + c) as i32);
-            }
-            a[r][m] += w * y * t.powi(r as i32);
+        let mut powers = [1.0, t, t * t, 0.0, 0.0];
+        powers[3] = t * powers[2];
+        powers[4] = powers[2] * powers[2];
+        for (sum, p) in left.iter_mut().zip(powers) {
+            *sum += w * p;
         }
+        for (sum, p) in right.iter_mut().zip(powers) {
+            *sum += w * y * p;
+        }
+    }
+    let mut a = [[0.0; 4]; 3];
+    for r in 0..m {
+        a[r][..m].copy_from_slice(&left[r..r + m]);
+        a[r][m] = right[r];
     }
     for col in 0..m {
         let piv = (col..m).max_by(|&p, &q| a[p][col].abs().total_cmp(&a[q][col].abs()))?;

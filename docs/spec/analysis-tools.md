@@ -2451,9 +2451,11 @@ samples, signals of 1, 2, 3, 17, 30, 31 samples, Morlet wave numbers 5 to 20, DG
   call does not write, so it is not measured. The earlier note that the coefficients differ was wrong.
 - Columns come in the order of the scale column; the sheet has `n` rows and one column per scale, no X column.
 
-Argos: `argos_calc::cwt::cwt`, `Tool::ContinuousWavelet`, `argos analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`.
-Differences kept: the short names are A, B, ... (Origin's first column is named `Coefficient`), the coefficient matrix, the image
-plot and the pseudo-frequency are not made by the script route (the window makes them, 19.9), and the scale column must be a Y column of the project.
+Argos: `argos_calc::cwt::cwt`, `Tool::ContinuousWavelet`, `argos analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`;
+the two outputs of 19.9 are `--pseudo-frequency` and `--coefficient-matrix` (MCP: `pseudo_frequency`, `coefficient_matrix`).
+Differences kept: the short names are A, B, ... (Origin's first column is named `Coefficient`), and the scale column must be a Y column
+of the project. Origin's script route does not write the coefficient matrix, the image plot or the pseudo-frequency; Argos's command
+line and MCP write them with the options above (the same outputs as the window, 19.9).
 
 ### 19.7 The windows
 
@@ -2487,7 +2489,7 @@ value in the signal or in the scales (`re-workspace/scratch/t679`).
 
 The comment spelling for Haar in Decompose, what `Recalculate` does for these five, the preview pane's drawing, the Results Log
 lines, the menu itself, the
-image plot and the coefficient matrix of `cwt` (19.9: built in the window, not compared with Origin), the pseudo-frequency output (19.9: not compared with Origin), missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
+image plot and the coefficient matrix of `cwt` (19.9: built in the window, not compared with Origin), the pseudo-frequency output (19.9: not compared with Origin; its command-line and MCP options are tested against computed values and the results sheet, not against a window run), missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
 coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth
 wavelets and lengths beyond the six DB2 fixtures in 19.5.
 
@@ -2531,6 +2533,11 @@ Built from OriginLab's published pages (not measured in Origin; the checks are n
     `an_even_x_is_the_range...`, `an_uneven_x_makes_the_matrix_count_the_rows...`, `the_matrix_follows_the_rows_of_the_run...`,
     `each_signal_keeps_its_own_x...`; io `cwt_outputs.rs` (save and open); plot `cwt_heat_map.rs` (a label in the SVG and its row);
     UI `continuous_wavelet_apply_then_ok...`, `auto_apply_is_not_offered_while_continuous_wavelet...`.
+  - Command line and MCP (T803, 2026-12-31): `argos analyze cwt ... --pseudo-frequency --coefficient-matrix` makes what the window
+    makes, by the same core run (no copy of its logic); the notes name the Pseudo-Frequency column and the matrix book, and the
+    message names the heat map. Tests: CLI `cwt_pseudo_frequency_and_coefficient_matrix_write_their_outputs` (the pseudo values
+    1/floor(s) of 0.8125, the matrix rows against the results, X and Y ranges, the tick labels; without the options the results
+    are the same); MCP `cwt_outputs_reach_mcp_as_the_command_line_options`. Both outputs are still not compared with Origin.
 - **Multi-Scale DWT** (`mdwt`; Argos `Tool::WaveletMultiScale`, CLI `argos analyze wavelet-mdwt --level N`, MCP `wavelet_mdwt`
   through the analyze bridge). The page says it is a series of 1D decompositions (`nag_dwt`), so it is the 1D `dwt` applied to the
   approximation of each level (`argos_calc::wavelet::decompose`). Output in a new sheet, in the order of Origin's sample report

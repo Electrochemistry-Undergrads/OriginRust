@@ -515,6 +515,12 @@ pub struct ContinuousWavelet {
     /// Wave number of the Morlet (5 to 20) or order of the DGauss (1 to 8).
     #[arg(long, default_value_t = 5.0)]
     pub param: f64,
+    /// Origin's Use Pseudo-Frequency: a Pseudo-Frequency column at the end of the scale column's sheet (`Fa = Fc / (s dt)`).
+    #[arg(long)]
+    pub pseudo_frequency: bool,
+    /// Origin's Coefficient Matrix: a matrix book with the coefficients (rows = scales) and a heat map of it.
+    #[arg(long)]
+    pub coefficient_matrix: bool,
 }
 
 #[derive(Args, Debug)]

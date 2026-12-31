@@ -1,7 +1,7 @@
 # T803: Wavelets: pseudo-frequency, Multi-Scale DWT, 2D Decompose and Reconstruction
 
 **Status:** done 2026-12-27: Continuous Wavelet's Use Pseudo-Frequency and Coefficient
-Matrix (window, undo, heat map with the pseudo-frequencies or scales as Y labels); Multi-Scale DWT (window, menu, CLI); 2D Decompose and 2D Reconstruction (matrix window menu, undo,
+Matrix (window, undo, heat map with the pseudo-frequencies or scales as Y labels; command line and MCP `--pseudo-frequency`, `--coefficient-matrix`, 2026-12-31); Multi-Scale DWT (window, menu, CLI); 2D Decompose and 2D Reconstruction (matrix window menu, undo,
 `argos matrix wavelet2d`). Left: see the end of this brief.
 **Size:** M. **Spec:** `docs/spec/analysis-tools.md` 19.9 (new), 19.8 (updated).
 
@@ -53,6 +53,8 @@ image plot, Multi-Scale DWT (`mdwt`), and 2D Decompose and Reconstruction (`dwt2
   For DB2 and Bior2.2 `pywt.dwt2` is shifted by one sample (its even-length alignment differs), so it is not the reference there.
 - The inverse of `dwt2` returns the matrix for all 21 wavelets (`wavelet2d.rs` and `wavelet_2d_pywt.rs`).
 - Zero-padded levels of DB2 against `pywt.wavedec(mode="zero")` (`wavelet_2d_pywt.rs`).
+- CLI `cwt_pseudo_frequency_and_coefficient_matrix_write_their_outputs` and MCP `cwt_outputs_reach_mcp_as_the_command_line_options`:
+  the options make the window's outputs; the pseudo values are 0.8125 / floor(s) (Morlet 5, dt 1), the matrix rows are the results.
 - CLI `wavelet_mdwt_writes_the_levels_coarsest_first`: Haar, two levels of the ramp, by hand.
 
 ## What it does now
@@ -77,8 +79,6 @@ spread 0. Missing values are refused in the core tests (`matrix_wavelet2d.rs`, `
 
 ## Left
 
-- The Continuous Wavelet outputs (pseudo-frequency column, coefficient matrix) have no command-line or script option: `argos analyze cwt`
-  writes only the results sheet. MCP has the same route as the command line.
 - No contour plot for the coefficient matrix: the heat map is the image plot.
 - The 2D window's Wavelet Type is set in the window only; `argos matrix wavelet2d` takes `--wavelet`.
 - MCP has no route for the 2D items (no neighbouring matrix tool has one).

@@ -27,7 +27,7 @@ little-endian 16-bit (EDF) or 24-bit (BDF) integers.
 | Comment | the rate, samples per record / duration: `2 Hz`, `4 Hz` | the same |
 | Values | `(d - trunc((dmax + dmin) / 2)) * (pmax - pmin) / (dmax - dmin) + (pmax + pmin) / 2`: EEG -100..100 over -2048..2047 gave 0, 99.97558, -100.02442, 50.01221 (the standard's `(d - dmin) * gain + pmin` would add 0.0244) | the same |
 | X | a sampling interval on each column: from the start as a date number (2461378.4309 for 2026-12-04 10:20:30), in steps of the whole duration / (samples - 1) in days (2 s / 3, 2 s / 7, 0.5 s / 2), taken as ((start + duration) - start) / (samples - 1) on the date numbers, so it carries their rounding (7.71600753e-6 rather than 7.71604938e-6 days for 2 s / 3), named by the label, units the dimension | the same, to the last digit |
-| EDF+ | refused (`impEDF` fails on a reserved field starting `EDF+`) | read; the timed annotations of `EDF Annotations` (BDF+: `BDF Annotations`) become a second sheet `Annotations` (below); EDF+D gaps are not kept (a warning) |
+| EDF+ | refused (`impEDF` fails on a reserved field starting `EDF+`) | read; the timed annotations of `EDF Annotations` (BDF+: `BDF Annotations`) become a second sheet `Annotations` (below); EDF+D gaps give a Time column (see below) |
 | Book | long name the file name | the same |
 
 The import's header facts are the patient, recording, start, data records, record duration format and, with annotations, their count.
@@ -45,13 +45,25 @@ duration, or no end mark) are left out or read as far as they go, with a warning
 layout is Argos's own, not measured in Origin.
 
 
+### EDF+D gaps
+
+In an EDF+D or BDF+D recording the time of each record is its time-keeping entry (the record's start, from the first
+annotation signal). When a record starts other than one duration after the one before (by more than 1 microsecond),
+the recording has gaps: each signal with a new samples-per-record count gets a Time column before its data (X,
+long name `Time`, date numbers shown as time with milliseconds, `HmsMs`), the value of sample k of record r being the
+start of record r plus k times the duration over the samples per record (the start of the file as a date number, as
+the sampling intervals). The data columns then have no sampling interval, and the import warns that the times are in
+a Time column. A record without its own start continues from the record before. Without any start the gaps cannot be
+seen: the import warns as before. Without gaps nothing changes: the sampling intervals, no warning. Argos's own
+layout, not measured in Origin.
+
 ## 3. Not done
 
-- The gaps of EDF+D recordings (the times of the records).
 - Origin's import options (partial import, skipping points).
 
 ## Tests
 
 - `crates/io/src/edf.rs`: two signals as Origin read them, BDF and half-second records, EDF+ and BDF+ annotations as a
-  sheet (and an annotation-only file), TAL entries and damaged files, short files.
+  sheet (and an annotation-only file), TAL entries and damaged files, EDF+D gaps (true times; no gap keeps the
+  intervals), short files.
 - `crates/cli/tests/it/import_edf.rs`: `argos import` of a one-signal recording.

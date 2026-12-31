@@ -23,6 +23,8 @@ use crate::error::IoError;
 use argos_core::ColumnId;
 use argos_core::column::{Column, ColumnData, Designation, default_short_name};
 use argos_core::datetime;
+use argos_core::datetime::{DatePattern, TimePattern};
+use argos_core::format::NumberFormat;
 use argos_core::sampling::SamplingInterval;
 use argos_core::worksheet::ImportSource;
 use argos_core::{WindowId, Workbook, Worksheet};
@@ -190,20 +192,26 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         offsets.push(next);
         next += s.samples;
     }
-    // The timed annotations of every annotation signal.
+    // The timed annotations of every annotation signal; the first one's time-keeping entries give each record's start.
     let mut annotations = Vec::new();
+    let mut starts: Vec<Option<f64>> = vec![None; records];
     let mut bad_entries = 0;
+    let mut first_annotation = true;
     for (i, s) in signals.iter().enumerate() {
         if !is_annotation(s) || s.samples == 0 {
             continue;
         }
-        for r in 0..records {
+        for (r, start_of_record) in starts.iter_mut().enumerate() {
             let base = header_size + r * record_bytes + offsets[i] * width;
             let raw = bytes.get(base..base + s.samples * width).unwrap_or_default();
-            let (_, found, bad) = tals(raw);
+            let (st, found, bad) = tals(raw);
+            if first_annotation {
+                *start_of_record = st;
+            }
             annotations.extend(found);
             bad_entries += bad;
         }
+        first_annotation = false;
     }
     if bad_entries > 0 {
         warnings.push(format!("{bad_entries} annotation entries are malformed; the readable parts are kept"));
@@ -214,8 +222,29 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         _ if has_data => return Err(fail("no record duration".into())),
         _ => 0.0,
     };
-    if reserved.starts_with("EDF+D") || reserved.starts_with("BDF+D") {
-        warnings.push("an EDF+D recording may have gaps; the time runs on without them".to_string());
+    // EDF+D and BDF+D with data: the record starts give the true times. Without any start the gaps cannot be seen,
+    // so the warning stays; with starts but no gap the uniform sampling intervals are right and nothing is said.
+    let edf_d = (reserved.starts_with("EDF+D") || reserved.starts_with("BDF+D")) && has_data;
+    let mut gap_times = None;
+    let first_start = starts.first().copied().flatten();
+    if let Some(t0) = first_start {
+        let mut t = t0;
+        let mut times = Vec::with_capacity(records);
+        for (r, st) in starts.iter().enumerate() {
+            t = if r == 0 { t0 } else { st.unwrap_or(t + duration) };
+            times.push(t);
+        }
+        let gaps = times.iter().enumerate().any(|(r, t)| (t - (t0 + r as f64 * duration)).abs() > 1e-6);
+        if edf_d && gaps {
+            gap_times = Some(times);
+        }
+    }
+    if edf_d {
+        if first_start.is_none() {
+            warnings.push("an EDF+D recording may have gaps; the time runs on without them".to_string());
+        } else if gap_times.is_some() {
+            warnings.push("the recording has gaps; its times are in a Time column".to_string());
+        }
     }
     let x0 = start(&field(bytes, 168, 8), &field(bytes, 176, 8)).unwrap_or_else(|| {
         warnings.push("the start date or time cannot be read; the time starts at 0".to_string());
@@ -226,6 +255,7 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         let name: String = stem.chars().take(31).collect();
         if name.trim().is_empty() { "Sheet1".to_string() } else { name }
     });
+    let mut last_samples = None;
     for (i, s) in signals.iter().enumerate() {
         if is_annotation(s) || s.samples == 0 {
             continue;
@@ -234,6 +264,22 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         let n = s.samples.saturating_mul(records);
         if n > MAX_SAMPLES {
             return Err(fail(format!("signal {} has {n} samples", s.label)));
+        }
+        // With gaps, a Time column (date numbers) before each change of samples per record; the data columns follow it.
+        if let Some(times) = gap_times.as_ref().filter(|_| last_samples != Some(s.samples)) {
+            let mut xs = Vec::with_capacity(n);
+            for t in times {
+                for k in 0..s.samples {
+                    xs.push(x0 + (*t + k as f64 * duration / s.samples as f64) / 86_400.0);
+                }
+            }
+            let at = sheet.columns.len();
+            let mut time =
+                Column::new(ColumnId(at as u64 + 1), default_short_name(at), Designation::X, ColumnData::numeric(xs));
+            time.long_name = "Time".to_string();
+            time.format = NumberFormat::DateTime(DatePattern::default(), TimePattern::HmsMs);
+            sheet.columns.push(time);
+            last_samples = Some(s.samples);
         }
         let mut values = Vec::with_capacity(n);
         for r in 0..records {
@@ -255,8 +301,11 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         col.units = s.dim.clone();
         col.comments = format!("{} Hz", s.samples as f64 / duration);
         // As Origin: the step between the start and end date numbers (so it carries their rounding), over n - 1.
-        let inc = if n > 1 { ((x0 + total / 86_400.0) - x0) / (n - 1) as f64 } else { duration / 86_400.0 };
-        col.sampling = Some(SamplingInterval { x0, inc, long_name: s.label.clone(), units: s.dim.clone() });
+        // With gaps the times are in the Time column, so the sampling is left out.
+        if gap_times.is_none() {
+            let inc = if n > 1 { ((x0 + total / 86_400.0) - x0) / (n - 1) as f64 } else { duration / 86_400.0 };
+            col.sampling = Some(SamplingInterval { x0, inc, long_name: s.label.clone(), units: s.dim.clone() });
+        }
         sheet.columns.push(col);
     }
     let signal_sheet = !sheet.columns.is_empty();
@@ -654,6 +703,74 @@ mod tests {
         let mut zero = base.clone();
         zero[244..252].copy_from_slice(&pad("0", 8));
         assert!(read_edf(&zero, "zero.edf").is_err());
+    }
+
+    /// Two 1 s records of ECG (2 samples each), Temp (4 each) and annotations; the second record's time stamp is `second`.
+    fn d_file(second: &[u8]) -> Vec<u8> {
+        file(
+            &[
+                S {
+                    label: "ECG",
+                    dim: "mV",
+                    p: (-5.0, 5.0),
+                    d: (-32768, 32767),
+                    records: vec![vec![1, 2], vec![3, 4]],
+                },
+                S {
+                    label: "Temp",
+                    dim: "degC",
+                    p: (30.0, 40.0),
+                    d: (0, 1000),
+                    records: vec![vec![0, 250, 500, 1000], vec![100, 200, 300, 400]],
+                },
+                S {
+                    label: "EDF Annotations",
+                    dim: "",
+                    p: (-1.0, 1.0),
+                    d: (-32768, 32767),
+                    records: vec![tal_samples(b"+0\x14\x14\0", 10, false), tal_samples(second, 10, false)],
+                },
+            ],
+            "1",
+            "EDF+D",
+            false,
+        )
+    }
+
+    #[test]
+    fn edf_d_gaps_get_their_true_times() {
+        // The second record starts at 10 s, so there is a gap after the first second.
+        let gapped = read_edf(&d_file(b"+10\x14\x14\0"), "gaps.edf").unwrap();
+        let s = &gapped.workbook.sheets[0];
+        let designations: Vec<Designation> = s.columns.iter().map(|c| c.designation).collect();
+        assert_eq!(designations, [Designation::X, Designation::Y, Designation::X, Designation::Y]);
+        assert_eq!(s.columns[0].long_name, "Time");
+        assert!(matches!(s.columns[0].format, NumberFormat::DateTime(..)));
+        let x = values(&gapped, 0);
+        let secs: Vec<f64> = x.iter().map(|v| (v - x[0]) * 86_400.0).collect();
+        assert_eq!(secs.len(), 4);
+        assert!(secs.iter().zip([0.0, 0.5, 10.0, 10.5]).all(|(a, b)| (a - b).abs() < 1e-3), "{secs:?}");
+        let temp_secs: Vec<f64> = values(&gapped, 2).iter().map(|v| (v - x[0]) * 86_400.0).collect();
+        assert!(
+            temp_secs.iter().zip([0.0, 0.25, 0.5, 0.75, 10.0, 10.25, 10.5, 10.75]).all(|(a, b)| (a - b).abs() < 1e-3)
+        );
+        // The values are those of the recording without the gap; their columns have no sampling interval.
+        let plain = read_edf(&d_file(b"+1\x14\x14\0"), "plain.edf").unwrap();
+        assert!(close(&values(&gapped, 1), &values(&plain, 0)));
+        assert!(close(&values(&gapped, 3), &values(&plain, 1)));
+        assert!(s.columns[1].sampling.is_none() && s.columns[3].sampling.is_none());
+        assert!(gapped.warnings.iter().any(|w| w.contains("Time column")), "{:?}", gapped.warnings);
+        // Times that go backwards are read as they are.
+        assert!(read_edf(&d_file(b"-1\x14\x14\0"), "back.edf").is_ok());
+    }
+
+    #[test]
+    fn edf_d_without_gaps_keeps_intervals() {
+        let plain = read_edf(&d_file(b"+1\x14\x14\0"), "plain.edf").unwrap();
+        let s = &plain.workbook.sheets[0];
+        assert_eq!(s.columns.len(), 2);
+        assert!(s.columns.iter().all(|c| c.sampling.is_some()));
+        assert!(plain.warnings.is_empty(), "{:?}", plain.warnings);
     }
 
     #[test]

@@ -91,6 +91,7 @@ pub enum Job {
         scales: String,
         wavelet: argos_core::analysis::CwtWavelet,
         param: f64,
+        outputs: argos_core::cwt_outputs::CwtOutputs,
     },
     /// Normalize with a reference column (T260); the column is looked up once the project is
     /// loaded. `stat` is the statistic matched (Origin's ref), `None` the cell at `row` (0-based).
@@ -427,9 +428,9 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             let detail = named_columns(project, book, sheet, std::slice::from_ref(&detail))?[0];
             Tool::WaveletReconstruct(analysis::WaveletReconstructSpec { detail, wavelet, extension })
         }
-        Job::ContinuousWavelet { scales, wavelet, param } => {
+        Job::ContinuousWavelet { scales, wavelet, param, outputs } => {
             let scales = named_columns(project, book, sheet, std::slice::from_ref(&scales))?[0];
-            Tool::ContinuousWavelet(analysis::CwtSpec { scales, wavelet, param, outputs: Default::default() })
+            Tool::ContinuousWavelet(analysis::CwtSpec { scales, wavelet, param, outputs })
         }
         Job::Fft { imaginary, mut spec } => {
             spec.imaginary = Some(named_columns(project, book, sheet, std::slice::from_ref(&imaginary))?[0]);

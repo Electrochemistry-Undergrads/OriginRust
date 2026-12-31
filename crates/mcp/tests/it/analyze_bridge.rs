@@ -563,3 +563,41 @@ fn bridged_gage_study_gives_the_numbers_of_the_command_line() {
         &["gage", "--y", "part,operator,value", "--kind", "xbar-r"],
     );
 }
+
+/// T803: Continuous Wavelet's two outputs reach `analyze` as the command line's options: the notes name the pseudo-frequency
+/// column and the matrix book, and the graph is the heat map. Without them the notes are empty.
+#[test]
+fn cwt_outputs_reach_mcp_as_the_command_line_options() {
+    let dir = Dir::new("cwt-outputs");
+    // The impulse of the command line's test: scales 1, 2.9 and 4 in rows 0 to 2, X = 0 to 15.
+    let mut text = String::from("t,sig,scale\n");
+    for i in 0..16 {
+        let s = ["1", "2.9", "4"].get(i).copied().unwrap_or("");
+        text.push_str(&format!("{i},{},{s}\n", if i == 8 { 1 } else { 0 }));
+    }
+    std::fs::write(dir.0.join("data.csv"), text).unwrap();
+    let mut s = server(&dir);
+    let listing = payload(&call(&mut s, "list_analysis_tools", json!({})));
+    let cwt = listing["tools"].as_array().unwrap().iter().find(|t| t["name"] == "cwt").unwrap();
+    assert_eq!(cwt["input_schema"]["properties"]["pseudo_frequency"]["type"], "boolean");
+    assert_eq!(cwt["input_schema"]["properties"]["coefficient_matrix"]["type"], "boolean");
+    let plain =
+        payload(&call(&mut s, "analyze", json!({"tool": "cwt", "columns": ["sig"], "options": {"with": "scale"}})));
+    assert_eq!(plain["notes"], json!([]), "{plain}");
+    let mut s = server(&dir);
+    let r = call(
+        &mut s,
+        "analyze",
+        json!({
+            "tool": "cwt",
+            "columns": ["sig"],
+            "options": {"with": "scale", "pseudo_frequency": true, "coefficient_matrix": true}
+        }),
+    );
+    let out = payload(&r);
+    let notes: Vec<&str> = out["notes"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
+    assert!(notes.iter().any(|n| n.starts_with("Pseudo-Frequency added as column")), "{notes:?}");
+    assert!(notes.iter().any(|n| n.starts_with("coefficient matrix in book ")), "{notes:?}");
+    assert!(out["new_graph"].is_string(), "{out}");
+    assert!(out["message"].as_str().unwrap().contains("graph"), "{out}");
+}

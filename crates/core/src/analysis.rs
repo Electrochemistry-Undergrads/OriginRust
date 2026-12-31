@@ -5673,12 +5673,18 @@ impl Project {
             notes.extend(extra.note);
             let mut labels = extra.uneven_scales.then_some(spec.scales);
             if let Some(values) = extra.pseudo {
-                labels = Some(self.add_pseudo_frequency(spec.scales, values)?);
+                let column = self.add_pseudo_frequency(spec.scales, values)?;
+                // T803: the command line and MCP name the column, as the results sheet and the graph are named.
+                let short = self.column(column).map_or(String::new(), |c| c.short_name.clone());
+                notes.push(format!("Pseudo-Frequency added as column {short} of the scales' sheet"));
+                labels = Some(column);
             }
             if let Some(sheets) = extra.matrix {
                 let names: Vec<&str> = sheets.iter().map(|s| s.name.as_str()).collect();
                 let label = format!("CWT coefficients of {}", names.join(", "));
                 let book = self.adopt_matrix_book(&label, sheets);
+                let book_name = self.matrix_book(book).map_or(String::new(), |b| b.name.clone());
+                notes.push(format!("coefficient matrix in book {book_name}"));
                 cwt_heat = Some(self.coefficient_heat_map(book, labels)?);
             }
         }

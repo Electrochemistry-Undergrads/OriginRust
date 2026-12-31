@@ -4354,6 +4354,97 @@ fn cwt_writes_one_column_per_scale_and_refuses_what_origin_refuses() {
     assert!(!ok && stderr.contains("wave number"), "{stderr}");
 }
 
+/// T803: `--pseudo-frequency` and `--coefficient-matrix` make what the window makes: the Pseudo-Frequency column beside the
+/// scales, a matrix book with one row per scale, and a heat map. Without them the output does not change.
+#[test]
+fn cwt_pseudo_frequency_and_coefficient_matrix_write_their_outputs() {
+    let dir = scratch("cwt-outputs");
+    // The impulse and the scales of the test above: scales 1, 2.9 and 4 in rows 0 to 2, X = 0 to 15 with step 1.
+    let mut text = String::from("t,sig,scale\n");
+    for i in 0..16 {
+        let s = ["1", "2.9", "4"].get(i).copied().unwrap_or("");
+        text.push_str(&format!("{i},{},{s}\n", if i == 8 { 1 } else { 0 }));
+    }
+    let data = dir.join("cwt.csv");
+    std::fs::write(&data, text).unwrap();
+    let file = data.to_str().unwrap();
+    let plain_csv = dir.join("plain.csv");
+    let (ok, _, stderr) =
+        argos(&["analyze", "cwt", file, "--y", "sig", "--with", "scale", "--export", plain_csv.to_str().unwrap()]);
+    assert!(ok, "stderr: {stderr}");
+    let plain_project = dir.join("plain.argos");
+    let (ok, _, stderr) =
+        argos(&["analyze", "cwt", file, "--y", "sig", "--with", "scale", "--save", plain_project.to_str().unwrap()]);
+    assert!(ok, "stderr: {stderr}");
+    let p = argos_io::project_file::load(&plain_project).unwrap();
+    assert!(p.matrix_books().next().is_none(), "no matrix without the option");
+    assert!(
+        p.workbooks()
+            .flat_map(|b| b.sheets.iter())
+            .flat_map(|s| s.columns.iter())
+            .all(|c| c.long_name != "Pseudo-Frequency")
+    );
+
+    let with_csv = dir.join("with.csv");
+    let project = dir.join("cwt.argos");
+    let (ok, stdout, stderr) = argos(&[
+        "analyze",
+        "cwt",
+        file,
+        "--y",
+        "sig",
+        "--with",
+        "scale",
+        "--pseudo-frequency",
+        "--coefficient-matrix",
+        "--export",
+        with_csv.to_str().unwrap(),
+        "--save",
+        project.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("CWTResults1") && stdout.contains("graph"), "{stdout}");
+    // The results sheet is the same as without the options.
+    assert_eq!(std::fs::read_to_string(&with_csv).unwrap(), std::fs::read_to_string(&plain_csv).unwrap());
+
+    let p = argos_io::project_file::load(&project).unwrap();
+    let book = p.workbooks().next().unwrap();
+    // Pseudo-Frequency = Fc / (floor(s) * dt) with Fc = 0.8125 for the Morlet wave number 5 (19.9) and dt = 1: the
+    // scales 1, 2.9 and 4 cut to 1, 2 and 4. Missing below the last scale.
+    let (pseudo_id, pseudo) = book
+        .sheets
+        .iter()
+        .flat_map(|s| s.columns.iter())
+        .find(|c| c.long_name == "Pseudo-Frequency")
+        .map(|c| (c.id, c.numeric().unwrap().to_vec()))
+        .expect("a Pseudo-Frequency column");
+    let fc = 0.8125;
+    assert_eq!(pseudo.len(), 16);
+    for (k, floor) in [1.0, 2.0, 4.0].into_iter().enumerate() {
+        assert!((pseudo[k] - fc / floor).abs() < 1e-12, "row {k}: {}", pseudo[k]);
+    }
+    assert!(pseudo[3..].iter().all(|v| v.is_nan()), "{pseudo:?}");
+
+    // The matrix: one row per scale (the scales are not evenly spaced, so the rows stand at 1 to 3), 16 columns over X.
+    let m = &p.matrix_books().next().expect("a coefficient matrix book").sheets[0];
+    assert_eq!((m.rows, m.cols), (3, 16));
+    assert_eq!((m.x_from, m.x_to), (0.0, 15.0));
+    assert_eq!((m.y_from, m.y_to), (1.0, 3.0));
+    let results = book.sheets.iter().find(|s| s.name == "CWTResults1").expect("the results sheet");
+    for (k, result) in results.columns.iter().take(3).enumerate() {
+        for (j, want) in result.numeric().unwrap().iter().enumerate() {
+            assert!((m.value(k, j) - want).abs() < 1e-12, "row {k} column {j}: {} vs {want}", m.value(k, j));
+        }
+    }
+    // The heat map labels its Y ticks with the Pseudo-Frequency column.
+    let labelled = p.graphs().any(|g| {
+        g.layers.first().is_some_and(|l| {
+            matches!(l.y_axis.tick_label_source, argos_core::graph::TickLabelSource::Column { column } if column == pseudo_id)
+        })
+    });
+    assert!(labelled, "a heat map whose Y tick labels are the pseudo-frequencies");
+}
+
 /// Origin's Peak Analyzer goal Subtract Baseline: User Defined anchors by the 2nd derivative,
 /// Subtracted_Data Y1 and Baseline_Data Y1 beside the curve.
 #[test]

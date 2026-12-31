@@ -246,13 +246,21 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::WaveletReconstruct(tool::WaveletReconstruct { target, detail, wavelet, ext }) => {
             (target, Job::WaveletReconstruct { detail, wavelet: wavelet_arg(&wavelet)?, extension: wavelet_ext(ext) })
         }
-        AnalyzeTool::ContinuousWavelet(tool::ContinuousWavelet { target, scales, wavelet, param }) => {
+        AnalyzeTool::ContinuousWavelet(tool::ContinuousWavelet {
+            target,
+            scales,
+            wavelet,
+            param,
+            pseudo_frequency,
+            coefficient_matrix,
+        }) => {
             let wavelet = match wavelet {
                 CwtWaveletArg::Morlet => analysis::CwtWavelet::Morlet,
                 CwtWaveletArg::Dgauss => analysis::CwtWavelet::DGauss,
                 CwtWaveletArg::Mexhat => analysis::CwtWavelet::MexHat,
             };
-            (target, Job::ContinuousWavelet { scales, wavelet, param })
+            let outputs = argos_core::cwt_outputs::CwtOutputs { pseudo_frequency, coefficient_matrix };
+            (target, Job::ContinuousWavelet { scales, wavelet, param, outputs })
         }
         AnalyzeTool::WaveletDenoise(tool::WaveletDenoise { target, wavelet, ext, threshold, level, percent }) => {
             let threshold = match threshold {

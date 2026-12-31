@@ -11,7 +11,7 @@
 
 use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Cap, Item, Join, Scene, Stroke, TextItem};
-use crate::vector::{Seg, flatten, item_segs};
+use crate::vector::{Seg, flatten, item_segs, painted_dots};
 use argos_core::Color;
 use argos_core::graph::Font;
 use std::collections::HashMap;
@@ -363,8 +363,11 @@ impl Emf<'_> {
             Item::Text(t) => return self.text(t),
             Item::Rect { fill, stroke, .. } | Item::Path { fill, stroke, .. } => (*fill, stroke),
             // Pictures (T216): bitmaps (T237 slice 9).
-            Item::Image { rect, png, .. } => {
+            Item::Image { rect, png, blocks } => {
                 if let Some((w, h, rgba)) = png_rgba(png) {
+                    if let Some(dots) = blocks.then(|| painted_dots(*rect, w, h, &rgba)).flatten() {
+                        return dots.iter().for_each(|dot| self.item(dot));
+                    }
                     self.bitmap(*rect, w, h, &rgba);
                 }
                 return;

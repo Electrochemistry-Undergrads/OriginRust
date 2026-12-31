@@ -1,6 +1,7 @@
 //! Heat maps and contour plots: golden images and what the pictures must contain.
 
 use super::*;
+use crate::scene::Item;
 use argos_core::template::FieldTemplate;
 use argos_core::{ColumnData, Designation};
 
@@ -236,6 +237,28 @@ fn a_heat_map_of_very_many_blocks_is_one_picture_with_every_cell_in_its_place() 
         let pdf = render_pdf(&p, g).unwrap();
         assert!(pdf.len() < 3_000_000, "{} bytes", pdf.len());
     }
+}
+
+/// Bitmaps in EPS and EMF have no clear dots: a picture with some is written as rectangles there, and the clear dots are
+/// left out.
+#[test]
+fn clear_dots_of_a_picture_stay_clear_in_eps() {
+    let rect = Rect { x: 10.0, y: 20.0, w: 40.0, h: 10.0 };
+    let (red, blue, clear) = ([255, 0, 0, 255], [0, 0, 255, 255], [0; 4]);
+    let dots = [red, red, clear, blue, blue, clear, clear, red].concat();
+    let items = crate::vector::painted_dots(rect, 4, 2, &dots).unwrap();
+    let places: Vec<[f64; 4]> = items
+        .iter()
+        .map(|i| match i {
+            Item::Rect { rect: r, .. } => [r.x, r.y, r.w, r.h],
+            _ => panic!("{i:?}"),
+        })
+        .collect();
+    assert_eq!(
+        places,
+        [[10.0, 20.0, 20.0, 5.0], [40.0, 20.0, 10.0, 5.0], [10.0, 25.0, 10.0, 5.0], [40.0, 25.0, 10.0, 5.0]]
+    );
+    assert_eq!(crate::vector::painted_dots(rect, 1, 1, &red), None);
 }
 
 #[test]

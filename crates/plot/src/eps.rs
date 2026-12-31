@@ -10,7 +10,9 @@
 //! are blended onto the page background (see [`crate::vector::flatten`]).
 
 use crate::scene::{Anchor, Cap, Item, Join, Scene, Stroke, TextItem, push_num};
-use crate::vector::{Seg, flatten, item_segs, latin1_stand_in, ps_font_name, standard_family, symbol_byte};
+use crate::vector::{
+    Seg, flatten, item_segs, latin1_stand_in, painted_dots, ps_font_name, standard_family, symbol_byte,
+};
 use argos_core::Color;
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -228,15 +230,18 @@ impl Writer {
         self.body.push('\n');
     }
 
-    /// The cells of a large heat map: a bitmap of 8-bit colours in hexadecimal, its first row at the top. Clear dots get
-    /// the colour of the page.
+    /// The cells of a large heat map: a bitmap of 8-bit colours in hexadecimal, its first row at the top. One with
+    /// clear dots is drawn as rectangles, so that what lies under them stays.
     fn blocks(&mut self, rect: crate::Rect, png: &[u8]) {
         let Some((w, h, rgba)) = crate::emf::png_rgba(png) else { return };
+        if let Some(dots) = painted_dots(rect, w, h, &rgba) {
+            return dots.iter().for_each(|dot| self.item(dot));
+        }
         self.body.push_str("q ");
         self.point(rect.x, rect.y + rect.h);
         self.body.push_str("translate ");
         self.nums(&[rect.w, rect.h]);
-        let _ = write!(self.body, "scale\n/row {} string def ", w * 3);
+        let _ = write!(self.body, "scale\n/row {} string def ", (w * 3).min(65_535)); // the longest string there is
         let _ = writeln!(
             self.body,
             "{w} {h} 8 [{w} 0 0 -{h} 0 {h}] {{currentfile row readhexstring pop}} false 3 colorimage"

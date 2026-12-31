@@ -1,6 +1,7 @@
 //! What the PostScript and metafile writers share: the scene's SVG path data as plain segments,
 //! the blending that stands in for transparency, and the mapping from text to standard fonts.
 
+use crate::Rect;
 use crate::scene::Item;
 use argos_core::Color;
 
@@ -167,6 +168,31 @@ pub(crate) fn flatten(color: Color, under: Color) -> Color {
     let t = color.opacity();
     let mix = |c: u8, u: u8| (f64::from(u) + (f64::from(c) - f64::from(u)) * t).round() as u8;
     Color::rgb(mix(color.r, under.r), mix(color.g, under.g), mix(color.b, under.b))
+}
+
+/// The dots of a picture over `rect` as rectangles, neighbours of one colour in a row together, without the clear ones:
+/// for a picture with holes in a format whose bitmaps have none. `None` when no dot is clear.
+pub(crate) fn painted_dots(rect: Rect, w: u32, h: u32, rgba: &[u8]) -> Option<Vec<Item>> {
+    if rgba.chunks_exact(4).all(|p| p[3] > 0) {
+        return None;
+    }
+    let (dx, dy) = (rect.w / f64::from(w), rect.h / f64::from(h));
+    let mut out = Vec::new();
+    for (r, row) in rgba.chunks_exact(w as usize * 4).enumerate() {
+        let dots: Vec<&[u8]> = row.chunks_exact(4).collect();
+        let mut from = 0;
+        for run in dots.chunk_by(|a, b| a == b) {
+            let c = run[0];
+            if c[3] > 0 {
+                let rect =
+                    Rect { x: rect.x + dx * from as f64, y: rect.y + dy * r as f64, w: dx * run.len() as f64, h: dy };
+                let fill = Some(Color { r: c[0], g: c[1], b: c[2], a: c[3] });
+                out.push(Item::Rect { rect, fill, stroke: None });
+            }
+            from += run.len();
+        }
+    }
+    Some(out)
 }
 
 /// The segments of a drawable item (a rectangle becomes four lines and a close); `None` for text.

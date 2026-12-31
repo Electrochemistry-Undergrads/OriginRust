@@ -275,3 +275,52 @@ fn fitted_labels_make_room_above_the_data_in_their_row_and_leave_the_x_limits_al
     // The label font is smaller than or equal to the tick font, so two lines fit a cell.
     assert!(b.layers[1].legend.font.size_pt <= a.layers[1].x_axis.tick_font.size_pt);
 }
+
+#[test]
+fn the_tick_step_follows_the_range_that_the_fit_labels_extend_also_when_fitted_again() {
+    let (mut p, cols) = project(3);
+    let plain = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    // Low cells: the labels take about half of their height, so the range about doubles.
+    let options = ScatterMatrixOptions {
+        linear_fit: true,
+        pearson_r: true,
+        adj_r2: true,
+        page_width_pt: Some(360.0),
+        page_height_pt: Some(288.0),
+        ..Default::default()
+    };
+    let fitted = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let x_axes = |p: &Project, g| -> Vec<_> {
+        p.graph(g).unwrap().layers.iter().map(|l| (l.x_axis.min, l.x_axis.max, l.x_axis.major_step)).collect()
+    };
+    let y_axes = |p: &Project, g| -> Vec<(f64, f64, f64)> {
+        let layers = &p.graph(g).unwrap().layers;
+        layers.iter().map(|l| (l.y_axis.min.unwrap(), l.y_axis.max.unwrap(), l.y_axis.major_step.unwrap())).collect()
+    };
+    let before = y_axes(&p, plain);
+    let check = |p: &Project, what: &str| {
+        let after = y_axes(p, fitted);
+        for (k, (&(lo, hi, step), &(_, _, old_step))) in after.iter().zip(&before).enumerate() {
+            let quarter = (hi - lo) / 4.0;
+            assert!(
+                (step - quarter).abs() <= 0.05 * quarter,
+                "{what}, cell {k}: step {step} of the range {lo} to {hi}"
+            );
+            assert!(step > 1.2 * old_step, "{what}, cell {k}: step {step}, {old_step} without the labels");
+            assert_eq!((lo, hi, step), after[k / 3 * 3], "{what}, cell {k}: the row shares its Y axis");
+        }
+        assert_eq!(x_axes(p, fitted), x_axes(p, plain), "{what}: the X axes stay the variables'");
+        after
+    };
+    let first = check(&p, "as made");
+    // Again with the same cells: nothing changes; with lower cells the step follows, and back again.
+    let graph = p.graph(fitted).unwrap();
+    let cells = frames_in_points(&graph.layers, graph.page.width_pt, graph.page.height_pt);
+    p.fit_scatter_matrix_labels(fitted, &cells);
+    assert_eq!(check(&p, "fitted again"), first);
+    let low: Vec<_> = cells.iter().map(|&(w, h)| (w, 0.6 * h)).collect();
+    p.fit_scatter_matrix_labels(fitted, &low);
+    assert_ne!(check(&p, "lower cells"), first);
+    p.fit_scatter_matrix_labels(fitted, &cells);
+    assert_eq!(check(&p, "fitted back"), first);
+}

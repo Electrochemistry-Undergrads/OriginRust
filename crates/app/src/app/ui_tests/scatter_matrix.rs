@@ -109,3 +109,38 @@ fn linear_fit_with_r_draws_a_line_in_each_off_diagonal_cell_and_one_undo_removes
     settle(&mut h);
     assert_eq!(project(&h).graphs().count(), graphs);
 }
+
+#[test]
+fn the_fit_labels_of_a_matrix_with_long_tick_labels_fit_its_cells_as_drawn() {
+    // Six variables with values around 1234567: the tick labels need so much room that the left column's cells
+    // are drawn narrower than they are stored, and the label font is limited by the cell's width.
+    let path = data_file("scatter-matrix-long");
+    let mut text = "a,b,c,d,e,f\n".to_string();
+    for i in 0..30 {
+        let row: Vec<String> = (1..=6).map(|k| (1_234_567 + i * k + (i * 7) % 5).to_string()).collect();
+        text += &(row.join(",") + "\n");
+    }
+    std::fs::write(&path, text).unwrap();
+    let mut h = start(vec![path]);
+    let book = h.state().books.keys().next().copied().unwrap();
+    let ctx = h.ctx.clone();
+    let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
+    assert_eq!(cols.len(), 6);
+    h.state_mut().apply(Action::PlotColumns { book, columns: cols, template: Template::ScatterMatrix }, &ctx);
+    settle(&mut h);
+    let d = h.state_mut().scatter_matrix.as_mut().unwrap();
+    (d.options.linear_fit, d.options.pearson_r, d.options.adj_r2) = (true, true, true);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    let g = project(&h).graphs().last().unwrap();
+    assert_eq!(g.layers.len(), 36);
+    let drawn = argos_plot::layout_geometry(project(&h), g.id).unwrap();
+    // The left column off the diagonal.
+    for k in (6..36).step_by(6) {
+        let (l, width) = (&g.layers[k], drawn[k].frame.w);
+        let stored = l.frame.width * g.page.width_pt;
+        assert!(width < stored - 1.0, "cell {k} is drawn narrower than stored: {width} and {stored} pt");
+        let size = l.legend.font.size_pt;
+        assert!(22.0 * 0.6 * size <= width - 12.0 + 1e-6, "cell {k}: font {size} pt in {width} pt");
+    }
+}

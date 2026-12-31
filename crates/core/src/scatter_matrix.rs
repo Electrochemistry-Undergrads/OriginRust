@@ -346,7 +346,7 @@ impl Project {
 
     /// Sizes the labels of the fit lines of the scatter matrix `graph` for cells of `cells` points (the width and
     /// height of each layer's frame), and makes room for them above the data. The graph is one just made by
-    /// [`Self::plot_scatter_matrix`]: the Y limits are set anew from the data. A renderer that draws the frames
+    /// [`Self::plot_scatter_matrix`]: the upper Y limits and Y steps are set anew from the data. A renderer that draws the frames
     /// smaller than they are stored, to keep the tick labels on the page, calls it again with the drawn sizes.
     pub fn fit_scatter_matrix_labels(&mut self, graph: WindowId, cells: &[(f64, f64)]) {
         let Some(g) = self.graph(graph) else { return };
@@ -381,7 +381,10 @@ impl Project {
             if let Some(&(_, hi, share)) = rows.iter().find(|r| r.0 == l.frame.top)
                 && let (Some(lo), Some(_)) = (l.y_axis.min, l.y_axis.max)
             {
-                l.y_axis.max = Some(lo + (hi - lo) / (1.0 - share));
+                let range = (hi - lo) / (1.0 - share);
+                l.y_axis.max = Some(lo + range);
+                // The tick step stays a quarter of the range, or the tick labels would crowd.
+                l.y_axis.major_step = Some(two_digit_step(range / STEPS));
             }
         }
     }

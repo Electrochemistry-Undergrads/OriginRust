@@ -9187,7 +9187,8 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
       (1 pt at least) when the longest line (22 characters at 0.6 em) would be wider than the cell less its margins,
       or the lines would take more than half the cell's height, so the text stays inside its cell. The row's Y range
       is extended at its top by the height of those lines (every cell of the row gets the same range, so they stay
-      level; the X limits are not changed), so the text sits above the data. Font and room are fitted once, when the
+      level; the X limits are not changed), so the text sits above the data. The row's Y tick step follows the
+      extended range: a quarter of it to two significant digits, as for every range here. Font and room are fitted once, when the
       graph is made, to the cells as they are drawn (the renderer makes a frame smaller where its tick labels would
       leave the page) on the page it is made with (`--width` and `--height` of `argos plot` count, and `width` and
       `height` in MCP); a later change of the page size does not fit them again. Switches off: no change, no extra
@@ -9205,7 +9206,8 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
     start at 0 on an automatic scale.
     - The limits are the automatic range of the variable's finite values (T20's rule, the limits a scatter
       of it gets alone). A constant variable gets one unit either side.
-    - The step is Origin's: a quarter of the range to two significant digits.
+    - The step is Origin's: a quarter of the range to two significant digits. Where fit labels extend a row's Y
+      range (above), it is a quarter of the extended range.
   - **Diagonal names:** each is written at 1.25 times the tick-label size. A long name is made smaller so that
     it takes at most 80 % of the cell's width, assuming an average glyph of 0.55 em. It is centred across the
     cell, at mid-height, or 10 % from the top above a histogram, where a tall bar can run under it.

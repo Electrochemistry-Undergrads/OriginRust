@@ -2066,6 +2066,38 @@ mod scatter_matrix_fit_tests {
     }
 
     #[test]
+    fn fit_labels_are_sized_for_the_cells_as_drawn_beside_long_tick_labels() {
+        // Tick labels such as 1234570 take so much of a 5 x 4 in page that the left column's cells are drawn
+        // narrower than they are stored; the label must fit the drawn cell.
+        let mut p = Project::new();
+        let book = p.add_workbook("data");
+        for slope in [1.0, -2.0, 0.5] {
+            let v = (0..30).map(|i| 1234567.0 + slope * i as f64 + ((i * 7) % 5) as f64).collect();
+            p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        }
+        let style = Style {
+            matrix_fit: Some(true),
+            matrix_r: Some(true),
+            matrix_adj_r2: Some(true),
+            width: Some(5.0),
+            height: Some(4.0),
+            ..Default::default()
+        };
+        let s = PlotSpec { y: vec!["A".into(), "B".into(), "C".into()], ..spec(style) };
+        let g = build_graph(&mut p, &s, Template::ScatterMatrix).unwrap();
+        let drawn = argos_plot::layout_geometry(&p, g).unwrap();
+        let graph = p.graph(g).unwrap();
+        // Cells (1, 0) and (2, 0): the left column off the diagonal.
+        for k in [3, 6] {
+            let (l, width) = (&graph.layers[k], drawn[k].frame.w);
+            let stored = l.frame.width * graph.page.width_pt;
+            assert!(width < stored - 1.0, "cell {k} is drawn narrower than stored: {width} and {stored} pt");
+            let size = l.legend.font.size_pt;
+            assert!(22.0 * 0.6 * size <= width - 12.0 + 1e-6, "cell {k}: font {size} pt in {width} pt");
+        }
+    }
+
+    #[test]
     fn a_true_r_switch_without_matrix_fit_is_refused() {
         let style = Style { matrix_r: Some(true), ..Default::default() };
         let mut p = matrix_project();

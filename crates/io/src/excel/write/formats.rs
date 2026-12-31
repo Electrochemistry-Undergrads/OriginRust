@@ -48,12 +48,12 @@ impl<'a> Formats<'a> {
         if self.sheet.font_defaults.has_data_fonts() || !self.sheet.data_color_defaults().is_empty() {
             return (limit > 0).then_some(0..limit).into_iter().collect();
         }
-        let mut ranges: Vec<_> = self
-            .spans
-            .get(&column)
-            .into_iter()
-            .flatten()
-            .filter_map(|&(first, last)| {
+        // Conditional colours count too: a rule such as Color Whole Row colours blank cells.
+        let manual = self.spans.get(&column).into_iter().flatten().copied();
+        let conditional = self.conditional.styled_rows(column).map(|row| (row, Some(row)));
+        let mut ranges: Vec<_> = manual
+            .chain(conditional)
+            .filter_map(|(first, last)| {
                 let end = last.map_or(limit, |n| n.saturating_add(1).min(limit));
                 (first < end).then_some(first..end)
             })

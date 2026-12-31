@@ -223,6 +223,14 @@ impl CellStyles {
         let slot = *self.columns.get(&column)?.get(row)?;
         (slot != 0).then(|| self.palette[usize::from(slot)])
     }
+
+    /// The rows of a column that a rule styles, in order (blank cells too).
+    pub fn styled_rows(&self, column: ColumnId) -> impl Iterator<Item = usize> + '_ {
+        self.columns
+            .get(&column)
+            .into_iter()
+            .flat_map(|slots| slots.iter().enumerate().filter(|(_, slot)| **slot != 0).map(|(row, _)| row))
+    }
 }
 
 struct Painter<'a> {
@@ -275,7 +283,9 @@ pub fn item_count(n: f64, percent: bool, count: usize) -> usize {
 /// masked cells are ignored (a masked cell takes no part in ranking and is never coloured).
 /// Every cell equal to an extreme is highlighted (ties); where a row or column has one number it
 /// is both its maximum and minimum and counts as the maximum. Where rules overlap the earlier
-/// rule in the list wins the whole cell.
+/// rule in the list wins the whole cell. A Highlight rule with `extend` (Color Whole Row) colours
+/// every column of a matching row, text, empty and masked cells too, except cells an earlier rule
+/// already coloured; its matching still ignores masked cells.
 pub fn evaluate(sheet: &Worksheet, rules: &[CondFormat]) -> CellStyles {
     let mut styles = CellStyles::default();
     if rules.is_empty() {

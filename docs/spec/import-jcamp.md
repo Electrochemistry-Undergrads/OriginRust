@@ -37,25 +37,29 @@ that ends inside a block is read with a warning.
   come from `##SYMBOL=` (the table's letters are looked up there, ignoring case), `##VAR_NAME=`, `##UNITS=`,
   `##FACTOR=` (multiplies the page's values; a factor of 0 or a non-number gives a warning and 1), `##FIRST=`,
   `##LAST=` (the X range of an `(X++...)` table; without them the lines' X values are used) and `##VAR_DIM=` (the
-  point count, checked against the data). A list after a `##PAGE=` and before its table holds for that page only.
-  A page whose X values equal those of the page before adds only its Y column (the real and imaginary parts of an
-  FID). A page with an unknown form or symbol, or a value that is not a number, is skipped with a warning naming the
-  block and the page; a block with no table warns. At most 10 000 pages per block, and at most 50 million points for
-  all the pages of the file (the page that would pass it, and the pages after it, are not read, with a warning). The
-  NTUPLES columns are added after the columns of the file's other blocks, so a book read before the block was
-  understood keeps its columns in place on Re-Import. A book records whether each column is an X or a Y; a file whose
-  pages now give the columns in other places (a page's X values changed, or a page was skipped) is refused on
-  Re-Import with a message, as an EDF book with other gaps is (`reimport.rs`, `same_columns`). A book saved before this
-  was recorded is read as before. Not measured in Origin; the column layout is Argos's own.
+  number of points or pairs, its entry for the X variable: another number in the data gives a warning). A list after a
+  `##PAGE=` and before its table holds for that page only. A page whose X values equal those of the page before adds
+  only its Y column (the real and imaginary parts of an FID). A page with an unknown form or symbol, or a value that is
+  not a number, is skipped with a warning naming the block and the page; a block with no table warns.
+  Limits: 10 000 pages and 50 million points for all the NTUPLES blocks of the file (the page that would pass one, and
+  all pages after it, also those of later blocks, are not read, with a warning), and 1000 entries in a list and 1000
+  characters in an entry or a `##PAGE=` value (the rest is cut off with a warning).
+  The NTUPLES columns are added after the columns of the file's other blocks, so a book read before the block was
+  understood keeps its columns in place on Re-Import. A book records whether each column is an X or a Y, where an
+  NTUPLES block starts and which pages were skipped. Re-Import refuses, with a message, a file that no longer has the
+  same up to the book's last column (a page's X values changed, a page or a block is gone, or a page is skipped that
+  was not, or the reverse), as it refuses an EDF book with other gaps (`reimport.rs`, `same_columns`); what a file has
+  beyond the book's last column is not read. A book saved before this was recorded is read as before. Not measured in
+  Origin; the columns, the limits and the refusal are Argos's own.
 
 ## 3. Workbook (as Origin 2016)
 
 | | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Sheets | one, named after the file without its extension | the same (31 characters at most) |
-| Columns | X and Y for each data block, side by side (a two-block file gave X Y X Y); the columns of an NTUPLES block come after those of the other blocks, one X and one Y per page, or only a Y when the page's X values equal the page before (Argos's choice, see section 2) | the same for the data blocks; the NTUPLES columns are Argos's own |
-| Units | `##XUNITS=` on X, `##YUNITS=` on Y; an NTUPLES page's X and Y columns take the `##UNITS=` entry of their symbol | the same for the data blocks; the NTUPLES units are Argos's own |
-| Long names, comments | none; a peak table's third column is named Width or Multiplicity. An NTUPLES page's X and Y columns both take the `##VAR_NAME=` entry of their symbol as long name; only the Y column takes the `##PAGE=` value as its comment | none for the data blocks; the NTUPLES names and comments are Argos's choice, not measured |
+| Columns | X and Y for each data block, side by side (a two-block file gave X Y X Y) | the same; the columns of the NTUPLES blocks come after those of the other blocks, one X and one Y per page, or only a Y when the page's X values equal the page before (not measured, see section 2) |
+| Units | `##XUNITS=` on X, `##YUNITS=` on Y | the same; an NTUPLES page's X and Y columns take the `##UNITS=` entry of their symbol (not measured) |
+| Long names, comments | none | none, but a peak table's third column is named Width or Multiplicity, and an NTUPLES page's X and Y columns take the `##VAR_NAME=` entry of their symbol as long name and its Y column the `##PAGE=` value as comment (not measured) |
 | Values | the compressed test file (SQZ, DIF with Y checks, `##YFACTOR= 0.5`) gave X 1..6, Y 0, 0.5 ... 2.5 | the same |
 | Book | long name the file name | the same |
 
@@ -72,5 +76,6 @@ facts.
 
 - `crates/io/src/jcamp.rs`: plain data with factors and units, the ASDF forms and the Y check, X from the lines,
   peak tables and XYPOINTS, a compound file, NTUPLES pages (FID with real and imaginary pages, MS scans, page-level
-  lists, an unknown symbol, damaged blocks that warn and do not panic, the column order), files that cannot be read.
+  lists, an unknown symbol, damaged blocks that warn and do not panic, the limits, the column order),
+  Re-Import of files whose pages changed, files that cannot be read.
 - `crates/cli/tests/it/import_jcamp.rs`: `argos import` of the compressed file Origin was given, with Origin's values.

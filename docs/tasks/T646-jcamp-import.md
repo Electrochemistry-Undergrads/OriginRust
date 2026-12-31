@@ -25,11 +25,17 @@ chooser lists the extensions, drag and drop).
 
 ## Tests
 
-- `crates/io/src/jcamp.rs` (13 tests: the NTUPLES ones are `nmr_fid_pages_become_columns_sharing_the_time_axis`,
+- `crates/io/src/jcamp.rs` (the NTUPLES ones are `nmr_fid_pages_become_columns_sharing_the_time_axis`,
   `ms_scans_read_as_pairs_each_with_its_own_x`, `a_list_after_a_page_overrides_the_block_s_for_that_page`,
   `a_page_with_an_unknown_symbol_is_skipped_with_a_warning`, `damaged_ntuples_blocks_warn_and_never_panic`,
   `ntuples_columns_come_after_the_other_blocks_columns`, and from the review of the NTUPLES work:
   `a_damaged_ntuples_page_warns_and_the_other_blocks_and_pages_stay`,
   `a_page_with_an_unreadable_peak_value_is_skipped_and_the_xydata_block_stays`,
   `the_points_of_all_pages_share_one_limit_so_short_repeats_cannot_use_up_memory`,
-  `a_book_is_not_filled_from_a_file_whose_pages_have_other_columns`), `crates/cli/tests/import_jcamp.rs`.
+  `a_book_is_not_filled_from_a_file_whose_pages_have_other_columns`,
+  `a_page_that_is_skipped_does_not_move_the_pages_after_it_on_reimport`,
+  `a_data_block_that_is_added_does_not_take_the_columns_of_the_pages`,
+  `a_book_from_before_the_pages_were_read_keeps_to_its_columns`,
+  `long_texts_and_lists_are_cut_so_that_many_pages_cannot_use_up_memory`,
+  `the_pages_of_all_blocks_share_one_limit`, `a_var_dim_that_is_not_the_number_of_pairs_warns`),
+  `crates/cli/tests/it/import_jcamp.rs`.

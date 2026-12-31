@@ -35,8 +35,14 @@ use std::collections::HashMap;
 /// The most points read per block.
 const MAX_POINTS: usize = 50_000_000;
 
-/// The most pages read per `##NTUPLES=` block.
+/// The most pages read from the `##NTUPLES=` blocks of a file.
 const MAX_PAGES: usize = 10_000;
+
+/// The most characters kept of a name, a unit or a page's comment: each is copied into the columns of every page.
+const MAX_TEXT: usize = 1000;
+
+/// The most entries read of an `##NTUPLES=` list: `##SYMBOL=` is searched for every page.
+const MAX_ITEMS: usize = 1000;
 
 /// The error of a table with more points than the room left for it (the file's limit, less the points read).
 const TOO_MANY: &str = "the data has more points than Argos reads";
@@ -487,29 +493,74 @@ pub fn read_jcamp(text: &str, file_name: &str) -> Result<JcampImport, IoError> {
             }
         }
     }
-    // The points of all the file's ##NTUPLES= pages share one limit, so that many small pages cannot use up memory.
-    let mut room = MAX_POINTS;
+    // The kind of each column the import made, for Re-Import (`ImportSource::layout`); the pages add theirs.
+    let layout = sheet.columns.iter().map(|c| if c.designation == Designation::X { 'X' } else { 'Y' }).collect();
+    let mut pages = Pages { room: MAX_POINTS, read: 0, layout };
     for block in tables {
-        ntuples(block, &mut sheet, &mut warnings, &mut room);
+        if !ntuples(block, &mut sheet, &mut warnings, &mut pages) {
+            break;
+        }
     }
     if sheet.columns.is_empty() {
         return Err(fail(
             "no block holds ##XYDATA=, ##XYPOINTS=, ##PEAK TABLE= or ##NTUPLES= data that can be read".into(),
         ));
     }
-    // The kind of each column the import made, for Re-Import (`ImportSource::layout`).
-    let layout: String =
-        sheet.columns.iter().map(|c| if c.designation == Designation::X { 'X' } else { 'Y' }).collect();
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.to_string();
     workbook.sheets = vec![sheet];
-    workbook.source = Some(ImportSource { layout: vec![layout], ..ImportSource::new(file_name, "jcamp") });
+    workbook.source = Some(ImportSource { layout: vec![pages.layout], ..ImportSource::new(file_name, "jcamp") });
     Ok(JcampImport { workbook, header, warnings })
 }
 
-/// A list of an `##NTUPLES=` block (`##SYMBOL=`, `##UNITS=` ...): its entries, split at the commas and trimmed.
-fn items(text: Option<&String>) -> Vec<String> {
-    text.map_or_else(Vec::new, |t| t.split(',').map(|s| s.trim().to_string()).collect())
+/// What the `##NTUPLES=` blocks of a file share. One limit for all their pages, so that many small pages cannot use
+/// up memory.
+struct Pages {
+    /// The points the file may still give.
+    room: usize,
+    /// The pages seen.
+    read: usize,
+    /// The letters of [`ImportSource::layout`]: `X` or `Y` for each column, `|` where a block starts and `-` for a
+    /// page that was skipped, so that a page read now and skipped later does not go unseen on Re-Import.
+    layout: String,
+}
+
+/// `text` without what is beyond [`MAX_TEXT`] characters, and whether that cut something off.
+fn cut(text: &str) -> (String, bool) {
+    match text.char_indices().nth(MAX_TEXT) {
+        Some((end, _)) => (text[..end].to_string(), true),
+        None => (text.to_string(), false),
+    }
+}
+
+/// A list of an `##NTUPLES=` block (`##SYMBOL=`, `##UNITS=` ...): its entries, split at the commas and trimmed, with a
+/// warning when there are more than [`MAX_ITEMS`] or one is longer than [`MAX_TEXT`].
+fn items(record: &Record, title: &str, warnings: &mut Vec<String>) -> Vec<String> {
+    let text = record.text();
+    let mut entries = text.split(',');
+    let mut long = false;
+    let list = entries
+        .by_ref()
+        .take(MAX_ITEMS)
+        .map(|entry| {
+            let (entry, was_cut) = cut(entry.trim());
+            long |= was_cut;
+            entry
+        })
+        .collect();
+    if long {
+        warnings.push(format!(
+            "block {title:?}: an entry of ##{}= is cut to its first {MAX_TEXT} characters",
+            record.label
+        ));
+    }
+    if entries.next().is_some() {
+        warnings.push(format!(
+            "block {title:?}: ##{}= has more than {MAX_ITEMS} entries; the rest are not read",
+            record.label
+        ));
+    }
+    list
 }
 
 /// The number at `i` of a list, when it is a finite number.
@@ -557,40 +608,52 @@ fn same_values(a: &[f64], b: &[f64]) -> bool {
 /// (`##SYMBOL=`, `##VAR_NAME=`, `##UNITS=`, `##FACTOR=`, `##FIRST=`, `##LAST=`, `##VAR_DIM=`) give each variable's
 /// name, units, factor and X range; a list between a `##PAGE=` and its table overrides the block's for that page.
 /// A page whose X values equal those of the column before it (the real and imaginary parts) shares that X column.
-/// A page that cannot be read is skipped with a warning. `room` is the points the file has left for its pages; when
-/// a page needs more, it and the pages after it are not read.
-fn ntuples(block: &Block, sheet: &mut Worksheet, warnings: &mut Vec<String>, room: &mut usize) {
-    let title = block.text("TITLE").unwrap_or_default();
-    let mut base: HashMap<&str, String> = HashMap::new();
-    let mut page: HashMap<&str, String> = HashMap::new();
+/// A page that cannot be read is skipped with a warning. False when the file has more points or pages than `file`
+/// allows: that page and all after it, also those of the blocks after this one, are not to be read.
+fn ntuples(block: &Block, sheet: &mut Worksheet, warnings: &mut Vec<String>, file: &mut Pages) -> bool {
+    // The texts the warnings and the columns of every page repeat are cut.
+    let title = cut(&block.text("TITLE").unwrap_or_default()).0;
+    let mut base: HashMap<&str, Vec<String>> = HashMap::new();
+    let mut page: HashMap<&str, Vec<String>> = HashMap::new();
     let mut in_page = false;
     let mut comment = String::new();
-    let mut pages = 0usize;
+    let mut tables = 0usize;
     let mut last_x: Option<usize> = None;
     let mut ended = false;
+    file.layout.push('|');
     for r in &block.records {
         match r.label.as_str() {
             "PAGE" => {
                 in_page = true;
                 page.clear();
-                comment = r.value.clone();
+                let (text, long) = cut(&r.value);
+                if long {
+                    warnings
+                        .push(format!("block {title:?}: a ##PAGE= value is cut to its first {MAX_TEXT} characters"));
+                }
+                comment = text;
             }
             "SYMBOL" | "VARNAME" | "VARDIM" | "UNITS" | "FACTOR" | "FIRST" | "LAST" => {
                 let lists = if in_page { &mut page } else { &mut base };
-                lists.insert(r.label.as_str(), r.text());
+                lists.insert(r.label.as_str(), items(r, &title, warnings));
             }
             "ENDNTUPLES" => ended = true,
             "DATATABLE" => {
                 in_page = false;
-                pages += 1;
-                if pages > MAX_PAGES {
-                    warnings.push(format!("block {title:?} has more than {MAX_PAGES} pages; the rest are not read"));
-                    break;
+                tables += 1;
+                if file.read == MAX_PAGES {
+                    warnings.push(format!(
+                        "block {title:?}, page {comment:?}: the file has more than {MAX_PAGES} pages; this page and the \
+                         pages after it are not read"
+                    ));
+                    return false;
                 }
-                let list = |label: &str| items(page.get(label).or_else(|| base.get(label)));
+                file.read += 1;
+                let list = |label: &str| page.get(label).or_else(|| base.get(label)).map_or(&[][..], Vec::as_slice);
                 let symbols = list("SYMBOL");
                 let Some((x_name, y_name, pairs)) = table_form(&r.value) else {
                     warnings.push(format!("block {title:?}, page {comment:?}: ##DATA TABLE={} is not read", r.value));
+                    file.layout.push('-');
                     continue;
                 };
                 let find = |name: &str| symbols.iter().position(|s| s.eq_ignore_ascii_case(name));
@@ -598,71 +661,82 @@ fn ntuples(block: &Block, sheet: &mut Worksheet, warnings: &mut Vec<String>, roo
                     warnings.push(format!(
                         "block {title:?}, page {comment:?}: {x_name} and {y_name} are not both in ##SYMBOL=; the page is not read"
                     ));
+                    file.layout.push('-');
                     continue;
                 };
                 let (varname, units, vardim) = (list("VARNAME"), list("UNITS"), list("VARDIM"));
                 let (firsts, lasts, factors) = (list("FIRST"), list("LAST"), list("FACTOR"));
-                let xf = factor_at(&factors, a, &x_name, warnings);
-                let yf = factor_at(&factors, b, &y_name, warnings);
+                let xf = factor_at(factors, a, &x_name, warnings);
+                let yf = factor_at(factors, b, &y_name, warnings);
                 let text_at = |l: &[String], i: usize| l.get(i).cloned().unwrap_or_default();
+                let npoints = number_at(vardim, a);
                 let read = if pairs {
-                    groups(&r.lines, 2, *room, warnings).map(|cols| {
+                    groups(&r.lines, 2, file.room, warnings).map(|cols| {
                         let mut cols = cols.into_iter();
                         let xs: Vec<f64> = cols.next().unwrap_or_default().into_iter().map(|x| x * xf).collect();
                         let ys: Vec<f64> = cols.next().unwrap_or_default().into_iter().map(|y| y * yf).collect();
+                        if let Some(expected) = npoints
+                            && expected as usize != xs.len()
+                        {
+                            warnings.push(format!("##VAR_DIM= says {expected} points but {} were read", xs.len()));
+                        }
                         (xs, ys)
                     })
                 } else {
                     let axis = Axis {
-                        npoints: number_at(&vardim, a),
+                        npoints,
                         points_label: "##VAR_DIM=",
-                        firstx: number_at(&firsts, a),
-                        lastx: number_at(&lasts, a),
+                        firstx: number_at(firsts, a),
+                        lastx: number_at(lasts, a),
                         deltax: None,
                         xfactor: xf,
                         yfactor: yf,
                     };
-                    xydata(&axis, &r.lines, *room, warnings)
+                    xydata(&axis, &r.lines, file.room, warnings)
                 };
                 let (xs, ys) = match read {
                     Ok(values) => values,
                     Err(e) if e == TOO_MANY => {
                         warnings.push(format!(
                             "block {title:?}, page {comment:?}: the pages need more than the {MAX_POINTS} points the file \
-                             may hold; the pages after it are not read"
+                             may hold; this page and the pages after it are not read"
                         ));
-                        break;
+                        return false;
                     }
                     Err(e) => {
                         warnings.push(format!("block {title:?}, page {comment:?}: {e}; the page is not read"));
+                        file.layout.push('-');
                         continue;
                     }
                 };
-                *room -= ys.len();
+                file.room -= ys.len();
                 let same_x = last_x
                     .and_then(|k| sheet.columns.get(k))
                     .and_then(Column::numeric)
                     .is_some_and(|old| same_values(old, &xs));
                 if !same_x {
-                    let mut x = column(sheet.columns.len(), Designation::X, xs, &text_at(&units, a));
-                    x.long_name = text_at(&varname, a);
+                    let mut x = column(sheet.columns.len(), Designation::X, xs, &text_at(units, a));
+                    x.long_name = text_at(varname, a);
                     last_x = Some(sheet.columns.len());
                     sheet.columns.push(x);
+                    file.layout.push('X');
                 }
-                let mut y = column(sheet.columns.len(), Designation::Y, ys, &text_at(&units, b));
-                y.long_name = text_at(&varname, b);
+                let mut y = column(sheet.columns.len(), Designation::Y, ys, &text_at(units, b));
+                y.long_name = text_at(varname, b);
                 y.comments = comment.clone();
                 sheet.columns.push(y);
+                file.layout.push('Y');
             }
             _ => {}
         }
     }
-    if pages == 0 {
+    if tables == 0 {
         warnings.push(format!("block {title:?} holds ##NTUPLES= without a data table"));
     }
     if !ended {
         warnings.push(format!("block {title:?} has no ##END NTUPLES= record"));
     }
+    true
 }
 
 #[cfg(test)]
@@ -704,6 +778,9 @@ mod tests {
         assert_eq!(decode_line("5A1U", None, MAX_POINTS).unwrap(), (vec![5.0, 11.0, 11.0, 11.0], false));
         assert_eq!(decode_line("7 1.5E+03,-2;?", None, MAX_POINTS).unwrap().0[1..3], [1500.0, -2.0]);
         assert!(decode_line("7 ?", None, MAX_POINTS).unwrap().0[1].is_nan());
+        // A repeat is refused before its values are made, also when each alone would fit.
+        assert_eq!(decode_line("0 1s", None, 5), Err(TOO_MANY.to_string()));
+        assert_eq!(decode_line("0 1s2s", None, 12), Err(TOO_MANY.to_string()));
         assert_eq!(decode_line("9j", Some(4.0), MAX_POINTS).unwrap(), (vec![9.0, 3.0], true));
         // The second line's check value 60 is not the 40 the first ended at: a warning, and it is dropped.
         let text = "##TITLE=dif\n##JCAMP-DX=5.01\n##FIRSTX=0\n##LASTX=3\n##NPOINTS=6\n##XYDATA=(X++(Y..Y))\n\
@@ -779,11 +856,12 @@ mod tests {
     #[test]
     fn nmr_fid_pages_become_columns_sharing_the_time_axis() {
         // The real and imaginary pages have the same X values, so the imaginary page adds only its Y column.
+        // The imaginary page is in DIF form: 1 2, then the check value 2 and 3 4.
         let text = "##TITLE=fid\n##JCAMP-DX=5.01\n##NTUPLES=NMR FID\n##VAR_NAME=TIME,FID/REAL,FID/IMAG,PAGE NUMBER\n\
                     ##SYMBOL=X,R,I,N\n##UNITS=SECONDS,ARBITRARY UNITS,ARBITRARY UNITS,\n##FACTOR=0.5,2,3,1\n\
                     ##FIRST=0,0,0,1\n##LAST=1.5,0,0,1\n##VAR_DIM=4,4,4,2\n\
                     ##PAGE=N=1\n##DATA TABLE=(X++(R..R)), XYDATA\n0 1 2\n1 3 4\n\
-                    ##PAGE=N=2\n##DATA TABLE=(X++(I..I)), XYDATA\n0 1 2\n1 3 4\n\
+                    ##PAGE=N=2\n##DATA TABLE=(X++(I..I)), XYDATA\n0AJ\n1BJJ\n\
                     ##END NTUPLES=NMR FID\n##END=";
         let r = read(text);
         let s = &r.workbook.sheets[0];
@@ -938,11 +1016,13 @@ mod tests {
         let mut warnings = Vec::new();
         let all = blocks(records(&text), &mut warnings);
         let mut sheet = Worksheet::new("t");
-        let mut room = 20;
-        ntuples(&all[0], &mut sheet, &mut warnings, &mut room);
+        let mut left = Pages { room: 20, read: 0, layout: String::new() };
+        // The blocks after this one are not read either, and that this one has its ##END NTUPLES= is not doubted.
+        assert!(!ntuples(&all[0], &mut sheet, &mut warnings, &mut left));
+        assert!(!warnings.iter().any(|w| w.contains("END NTUPLES")), "{warnings:?}");
         let designations: Vec<Designation> = sheet.columns.iter().map(|c| c.designation).collect();
         assert_eq!(designations, [Designation::X, Designation::Y, Designation::Y]);
-        assert_eq!(room, 2);
+        assert_eq!(left.room, 2);
         assert!(warnings.iter().any(|w| w.contains("are not read")), "{warnings:?}");
     }
 
@@ -962,6 +1042,7 @@ mod tests {
             let sheet = &p.workbook(book).unwrap().sheets[0];
             sheet.columns.iter().map(|c| (c.designation, c.numeric().map(<[f64]>::to_vec))).collect()
         };
+        let refused = |r: Result<_, _>| matches!(r, Err(argos_core::project::ProjectError::ReimportLayoutChanged(_)));
         let mut project = argos_core::Project::new();
         let book = project.adopt_workbook(read(&scans("100,7 101,8")));
         let before = shape(&project, book);
@@ -973,8 +1054,132 @@ mod tests {
         let same = read(&scans("100,9 101,10"));
         assert!(project.replace_book_data(book, &same).is_ok());
         assert_eq!(col_of(&project, book, 2), [9.0, 10.0]);
-        // A book saved before the layout was recorded is read as before.
+        // A file with only T=1 has no data for the third column. It is refused, so that the layout stays the one the
+        // columns were made for, and T=2 with other masses is refused after it too.
+        let whole = scans("100,7 101,8");
+        let at = whole.find("##PAGE=T=2").unwrap();
+        let shorter = read(&format!("{}##END NTUPLES=\n##END=", &whole[..at]));
+        for other in [&shorter, &moved] {
+            assert!(refused(project.replace_book_data(book, other)));
+            assert_eq!(col_of(&project, book, 2), [9.0, 10.0]);
+        }
+        // A file with one page more is read, and the file as it was before is after it.
+        let longer = whole.replace("##END NTUPLES", "##PAGE=T=3\n##DATA TABLE=(XY..XY)\n100,1 101,2\n##END NTUPLES");
+        assert!(project.replace_book_data(book, &read(&longer)).is_ok());
+        assert!(project.replace_book_data(book, &same).is_ok());
+        // A book saved before the layout was recorded is read as before; the pages its columns were not made for are
+        // not recorded, so the file may lose them again.
+        project.workbook_mut(book).unwrap().source.as_mut().unwrap().layout.clear();
+        assert!(project.replace_book_data(book, &read(&longer)).is_ok());
+        assert_eq!(project.workbook(book).unwrap().source.as_ref().unwrap().layout, ["|XYY"]);
+        assert!(project.replace_book_data(book, &same).is_ok());
         project.workbook_mut(book).unwrap().source.as_mut().unwrap().layout.clear();
         assert!(project.replace_book_data(book, &moved).is_ok());
+    }
+
+    #[test]
+    fn a_page_that_is_skipped_does_not_move_the_pages_after_it_on_reimport() {
+        let refused = |r: Result<_, _>| matches!(r, Err(argos_core::project::ProjectError::ReimportLayoutChanged(_)));
+        let file = |form: &str, pages: &[&str]| {
+            let mut text = "##TITLE=t\n##JCAMP-DX=5.01\n##NTUPLES=MS\n##SYMBOL=X,Y\n".to_string();
+            for (n, data) in pages.iter().enumerate() {
+                text += &format!("##PAGE=T={}\n##DATA TABLE={form}\n{data}\n", n + 1);
+            }
+            read_jcamp(&(text + "##END NTUPLES=\n##END="), "t.jdx").unwrap().workbook
+        };
+        let (pairs, xpp) = ("(XY..XY)", "(X++(Y..Y))");
+        for (form, good, damaged) in [
+            // Scans with masses of their own, and with the same masses.
+            (pairs, ["1,5 2,6", "3,7 4,8", "5,9 6,10"], ["1,5 2,6", "3,n/a", "5,9 6,10"]),
+            (pairs, ["1,5 2,6", "1,7 2,8", "1,9 2,10"], ["1,5 2,6", "1,n/a", "1,9 2,10"]),
+            // The parts of an FID, the first and the last unreadable.
+            (xpp, ["0 5\n1 6", "0 7\n1 8", "0 9\n1 10"], ["0 5\n1 #", "0 7\n1 8", "0 9\n1 10"]),
+            (xpp, ["0 5\n1 6", "0 7\n1 8", "0 9\n1 10"], ["0 5\n1 6", "0 7\n1 8", "0 9\n1 #"]),
+        ] {
+            let mut project = argos_core::Project::new();
+            let book = project.adopt_workbook(file(form, &good));
+            let before = project.workbook(book).unwrap().clone();
+            assert!(refused(project.replace_book_data(book, &file(form, &damaged))), "{damaged:?}");
+            assert_eq!(project.workbook(book).unwrap(), &before);
+            assert!(project.replace_book_data(book, &file(form, &good)).is_ok());
+            // Nor does a page that can be read again go into the columns of the one after it.
+            let book = project.adopt_workbook(file(form, &damaged));
+            assert!(refused(project.replace_book_data(book, &file(form, &good))), "{damaged:?}");
+            assert!(project.replace_book_data(book, &file(form, &damaged)).is_ok());
+        }
+    }
+
+    #[test]
+    fn a_data_block_that_is_added_does_not_take_the_columns_of_the_pages() {
+        let pages = "##TITLE=t\n##JCAMP-DX=5.01\n##NTUPLES=MS\n##SYMBOL=X,Y\n##PAGE=T=1\n##DATA TABLE=(XY..XY)\n\
+                     1,5 2,6\n##END NTUPLES=\n##END=\n";
+        let mut project = argos_core::Project::new();
+        let book = project.adopt_workbook(read(pages).workbook);
+        let more = format!("{pages}##TITLE=u\n##XYPOINTS=(XY..XY)\n7,8\n##END=");
+        assert!(project.replace_book_data(book, &read(&more).workbook).is_err());
+        assert_eq!(col_of(&project, book, 1), [5.0, 6.0]);
+    }
+
+    #[test]
+    fn a_book_from_before_the_pages_were_read_keeps_to_its_columns() {
+        // The book holds only the XYDATA block; the file's pages were not read then. It takes the block's data, now
+        // and when the file has lost its pages.
+        let plain = "##TITLE=p\n##JCAMP-DX=5.01\n##FIRSTX=0\n##LASTX=1\n##XYDATA=(X++(Y..Y))\n0 7 8\n##END=\n";
+        let pages = "##TITLE=t\n##NTUPLES=MS\n##SYMBOL=X,Y\n##PAGE=T=1\n##DATA TABLE=(XY..XY)\n1,5 2,6\n\
+                     ##END NTUPLES=\n##END=\n";
+        let mut project = argos_core::Project::new();
+        let book = project.adopt_workbook(read(plain).workbook);
+        project.workbook_mut(book).unwrap().source.as_mut().unwrap().layout.clear();
+        assert!(project.replace_book_data(book, &read(&format!("{plain}{pages}")).workbook).is_ok());
+        assert_eq!(project.workbook(book).unwrap().sheets[0].columns.len(), 2);
+        assert_eq!(col_of(&project, book, 1), [7.0, 8.0]);
+        assert!(project.replace_book_data(book, &read(plain).workbook).is_ok());
+    }
+
+    #[test]
+    fn long_texts_and_lists_are_cut_so_that_many_pages_cannot_use_up_memory() {
+        let long = "\u{e9}".repeat(MAX_TEXT + 1);
+        let many = ",Q".repeat(MAX_ITEMS);
+        let text = format!(
+            "##TITLE={long}\n##JCAMP-DX=5.01\n##NTUPLES=MS\n##SYMBOL=X,Y{many}\n##VAR_NAME=MASS,{long}\n\
+             ##UNITS={long},COUNTS\n##PAGE={long}\n##DATA TABLE=(XY..XY)\n1 1\n\
+             ##PAGE=T=2\n##DATA TABLE=(XY..XY)\n1 n/a\n##END NTUPLES=\n##END="
+        );
+        let r = read(&text);
+        let columns = &r.workbook.sheets[0].columns;
+        let cut = &long[..MAX_TEXT * 2];
+        assert_eq!((columns[0].units.as_str(), columns[1].long_name.as_str()), (cut, cut));
+        assert_eq!((columns[1].comments.as_str(), columns[1].units.as_str()), (cut, "COUNTS"));
+        for expected in ["##VARNAME= is cut", "##UNITS= is cut", "##PAGE= value is cut", "##SYMBOL= has more than"] {
+            assert!(r.warnings.iter().any(|w| w.contains(expected)), "{expected}: {:?}", r.warnings);
+        }
+        assert!(r.warnings.iter().all(|w| w.chars().count() < 2 * MAX_TEXT + 200));
+    }
+
+    #[test]
+    fn the_pages_of_all_blocks_share_one_limit() {
+        let head = "##TITLE=t\n##JCAMP-DX=5.01\n##NTUPLES=MS\n##SYMBOL=X,Y\n";
+        let table = "##DATA TABLE=(XY..XY)\n1 1\n";
+        let end = "##END NTUPLES=\n##END=\n";
+        let text = format!("{head}{}{end}{head}{table}{table}{end}{head}{table}{end}", table.repeat(MAX_PAGES - 1));
+        let r = read(&text);
+        // The pages of a block share their X column; the first page of the second block is the last one read.
+        assert_eq!(r.workbook.sheets[0].columns.len(), MAX_PAGES + 2);
+        assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+        assert!(r.warnings[0].contains("more than 10000 pages"), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn a_var_dim_that_is_not_the_number_of_pairs_warns() {
+        let text = |dim: &str| {
+            format!(
+                "##TITLE=t\n##JCAMP-DX=5.01\n##NTUPLES=MS\n##SYMBOL=X,Y\n##VAR_DIM={dim}\n##PAGE=T=1\n\
+                 ##DATA TABLE=(XY..XY), PEAKS\n1,5 2,6\n##END NTUPLES=\n##END="
+            )
+        };
+        assert_eq!(read(&text("5,5")).warnings, ["##VAR_DIM= says 5 points but 2 were read"]);
+        for good in ["2,2", ","] {
+            assert!(read(&text(good)).warnings.is_empty());
+        }
     }
 }

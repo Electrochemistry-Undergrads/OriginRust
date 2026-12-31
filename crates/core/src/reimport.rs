@@ -251,8 +251,9 @@ impl Project {
         // laid out otherwise would fill the book's columns by position with the wrong data, so it is refused first.
         // Compared is what the importer made: the user may have changed the designations since, and the unticked
         // columns are saved as places in the importer's sheets.
-        // A JCAMP-DX book records a letter (X or Y) for each column the import made: its NTUPLES pages decide the
-        // columns, and their X values can change with the data. A book saved before that was recorded is read as before.
+        // A JCAMP-DX book records a letter (X or Y) for each column the import made and marks the pages it skipped:
+        // its NTUPLES pages decide the columns, and their X values can change with the data. A book saved before that
+        // was recorded is read as before.
         if (edf || jcamp) && !legacy {
             let new_layout = fresh.source.as_ref().map_or(&[][..], |s| &s.layout);
             for k in (0..imported.len()).filter(|k| !imported[*k].skipped) {
@@ -405,6 +406,16 @@ impl Project {
                         .map(|sheet| sheet.cloned().unwrap_or_default())
                         .collect();
                 }
+                // The columns are still those of the first import. What a longer file has beyond them was not read,
+                // so it is not recorded: the file may lose it again.
+                if jcamp {
+                    for (k, layout) in source.layout.iter_mut().enumerate() {
+                        match old_layout.get(k).filter(|old| !old.is_empty()) {
+                            Some(old) => layout.clone_from(old),
+                            None => layout.truncate(end_of_columns(layout, imported[k].columns)),
+                        }
+                    }
+                }
             }
             source.imported = now;
         }
@@ -423,14 +434,17 @@ fn same_layout(old: Option<&String>, new: Option<&String>) -> bool {
     }
 }
 
-/// Whether a sheet of a JCAMP-DX book and the file's (see [`ImportSource::layout`]) have an X or a Y column in each
-/// place both have. A book's sheet without a layout was saved before it was recorded, and is read as before.
+/// Whether the file of a JCAMP-DX book has all the columns of the book's sheet in the same places (see
+/// [`ImportSource::layout`]); it may have more after them. One with fewer is another file too: a page taken out of the
+/// middle moves those after it. A book's sheet without a layout was saved before it was recorded, and is read as before.
 fn same_columns(old: Option<&String>, new: Option<&String>) -> bool {
-    let Some(new) = new else { return false };
-    match old.filter(|old| !old.is_empty()) {
-        Some(old) => old.chars().zip(new.chars()).all(|(old, new)| old == new),
-        None => true,
-    }
+    new.is_some_and(|new| new.starts_with(old.map_or("", String::as_str)))
+}
+
+/// Where the first `columns` columns of a JCAMP-DX `layout` end.
+fn end_of_columns(layout: &str, columns: usize) -> usize {
+    let Some(last) = columns.checked_sub(1) else { return 0 };
+    layout.match_indices(['X', 'Y']).nth(last).map_or(layout.len(), |(at, _)| at + 1)
 }
 
 /// The excluded columns are kept by the place of their sheet among those read; the next re-import reads the

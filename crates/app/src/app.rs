@@ -8724,8 +8724,6 @@ impl ArgosApp {
         self.focus(id);
     }
 
-    /// File > Import > Re-Import Directly and Re-Import... (T98): reads the book's source file (or, for
-    /// Re-Import..., a file picked starting from it) again and replaces the data, one undo step.
     /// Copies the selected cells of a matrix window as tab-separated text (T192), as the worksheet's Copy does:
     /// the lossless text goes to the private copy, the displayed text to other programs. Paste is not here.
     fn matrix_copy(&mut self, ctx: &egui::Context, id: WindowId) {
@@ -8968,6 +8966,8 @@ impl ArgosApp {
         self.matrix_dialog = MatrixOpDialog::new(&self.doc, id, Form::Image(form));
     }
 
+    /// File > Import > Re-Import Directly and Re-Import... (T98): reads the book's source file (or, for
+    /// Re-Import..., a file picked starting from it) again and replaces the data, one undo step.
     fn reimport(&mut self, book: WindowId, choose: bool) {
         let Some(b) = self.doc.project().workbook(book) else { return };
         let Some((source, kind)) = b.source.clone().zip(reimport_kind(b)) else {

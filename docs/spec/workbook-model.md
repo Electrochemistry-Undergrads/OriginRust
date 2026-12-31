@@ -1186,7 +1186,9 @@ as the plots and statistics above do.
 - **Multiple regression, best subsets, surface, implicit and compare-datasets fits**: each column's values outside
   its own range are missing, in their original row positions; the engines leave missing rows out.
 - **Gadgets** (the Y column's range of the plot, as the plot draws it): the points a gadget measures are the rows
-  inside that range. The X column's range does not restrict the gadgets.
+  inside that range, also for Cluster (its counts and copied points). The X column's range does not restrict the
+  gadgets. New Output of Integrate integrates the rows of its X interval inside that range (the same area as the
+  gadget shows), and Quick Peaks writes each peak's worksheet row, not its place among the rows it measured.
 - **Not changed**: the shared loader of the other analysis tools (a range on one column would misalign tools that
   pair columns) and find-X/find-Y input; the saved-range support of those tools remains open.
 

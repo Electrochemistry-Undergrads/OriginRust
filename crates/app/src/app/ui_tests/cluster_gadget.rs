@@ -130,3 +130,23 @@ fn the_report_is_appended_to_the_cluster_region_stats_sheet() {
     assert!((sheet.columns[4].numeric().unwrap()[0] - 7.402642382877183).abs() < 1e-9);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_data_range_leaves_out_the_points_outside_it() {
+    // T87: a point outside Set As Begin / Set As End is not drawn, so the gadget neither counts nor copies it.
+    let (mut h, graph, dir) = open_parabola("range");
+    set_rect(&mut h, graph, [6.1297901459854, 19.9276916058394, 2.19852941176471, 17.8014705882353]);
+    let y = project(&h).graph(graph).unwrap().layers[0].plots[0].y;
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    let before: Vec<usize> = g.cluster_hits(project(&h), graph, false, false)[0].hits.iter().map(|h| h.row).collect();
+    let expected: Vec<usize> = before.iter().copied().filter(|r| (9..=15).contains(r)).collect();
+    assert!(!expected.is_empty() && expected.len() < before.len(), "{before:?}");
+    h.state_mut().doc.apply("Set As Begin and End", |p| {
+        p.set_data_range_end(&[y], argos_core::data_range::RangeEnd::Begin, 9).unwrap();
+        p.set_data_range_end(&[y], argos_core::data_range::RangeEnd::End, 15).unwrap();
+    });
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    let inside: Vec<usize> = g.cluster_hits(project(&h), graph, false, false)[0].hits.iter().map(|h| h.row).collect();
+    assert_eq!(inside, expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}

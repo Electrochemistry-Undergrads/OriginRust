@@ -80,7 +80,7 @@ pub fn table(found: &[PlotHits]) -> Vec<(String, Stats)> {
 
 impl Integrator {
     /// The points of every visible plot of the gadget's layer that the rectangle takes (its edges included):
-    /// those inside, or with `outer` the others. Rows that are masked or filtered out are not seen, except with
+    /// those inside, or with `outer` the others. Rows outside the Y column's data range, masked or filtered out are not seen, except with
     /// `masked`, which looks at the masked rows only (what Unmask Data Points works on).
     pub fn cluster_hits(&self, project: &Project, graph: WindowId, outer: bool, masked: bool) -> Vec<PlotHits> {
         let Some(layer) = project.graph(graph).and_then(|g| g.layers.get(self.layer)) else { return Vec::new() };
@@ -92,6 +92,8 @@ impl Integrator {
             let Some(col) = project.column(p.y) else { continue };
             let filters = project.plot_row_filters(p);
             let (start, end) = argos_core::stack::row_range(p, x.len().min(y.len()));
+            // Set As Begin / Set As End of the Y column (T87): the rows outside it are not drawn, so not counted.
+            let (start, end) = col.data_range.map_or((start, end), |r| r.clip(start, end));
             let masked_in = |id: Option<ColumnId>, r: usize| {
                 id.and_then(|id| project.column(id)).and_then(|c| c.active_mask()).is_some_and(|m| m.contains(&r))
             };

@@ -230,3 +230,54 @@ fn a_gadget_leaves_out_the_rows_outside_the_y_data_range() {
     assert_eq!(x2, x[1..=2]);
     assert_eq!(y2, y[1..=2]);
 }
+
+#[test]
+fn integrate_new_output_integrates_the_rows_the_gadget_measures() {
+    // T87: the gadget measures the rows of the Y column's data range (rows 2 to 5: area 24); New Output
+    // integrates the same rows, not the whole X interval (which would give 57).
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-integrate-range-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("range.csv");
+    std::fs::write(&path, "X,Y\n1,100\n2,5\n3,7\n4,9\n5,11\n6,-50\n").unwrap();
+    let mut h = start(vec![path]);
+    let id = graph(&h).id;
+    let y = graph(&h).layers[0].plots[0].y;
+    h.state_mut().doc.apply("Set As Begin and End", |p| {
+        p.set_data_range_end(&[y], argos_core::data_range::RangeEnd::Begin, 1).unwrap();
+        p.set_data_range_end(&[y], argos_core::data_range::RangeEnd::End, 4).unwrap();
+    });
+    let gadget = Integrator {
+        kind: GadgetKind::Integrate,
+        layer: 0,
+        plot: 0,
+        x0: 0.0,
+        x1: 7.0,
+        y0: 0.0,
+        y1: 0.0,
+        end_point_baseline: false,
+        circle: false,
+        absolute: false,
+        snap: false,
+        di: Default::default(),
+        rise: Default::default(),
+    };
+    let (x, values) = gadget_xy(project(&h), id, 0, 0).unwrap();
+    let screen = gadget.result(&x, &values).unwrap().area;
+    assert!((screen - 24.0).abs() < 1e-9, "{screen}");
+    let rows = h.state().integrate_rows(id, gadget).unwrap();
+    let request = argos_core::analysis::Request {
+        columns: vec![y],
+        rows,
+        tool: argos_core::analysis::Tool::Integrate(argos_core::analysis::IntegrateSpec {
+            area_type: argos_core::analysis::AreaType::Mathematical,
+            end_point_baseline: false,
+            cumulative: false,
+        }),
+    };
+    let report = h.state_mut().doc.edit("Integrate", |p| p.analyze(&request)).unwrap();
+    let table = report.table.unwrap();
+    let area = table.rows[0].1[table.headers.iter().position(|h| h == "Area").unwrap()];
+    assert!((area - screen).abs() < 1e-9, "sheet {area}, screen {screen}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -699,7 +699,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T660](T660-famos-import.md) | Import imc FAMOS files (Origin's layout) | S | done 2026-12-08 (import-famos.md) |
 | [T659](T659-spss-import.md) | Import SPSS system files (Origin's layout) | S | done 2026-12-08 (import-spss.md) |
 | [T657](T657-opus-import.md) | Import Bruker OPUS spectra (Origin's layout) | S | done 2026-12-07 (import-opus.md) |
-| [T656](T656-tdms-import.md) | Import National Instruments TDMS files (Origin's layout) | S | done 2026-12-07 (import-tdms.md) |
+| [T656](T656-tdms-import.md) | Import National Instruments TDMS files (Origin's layout) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: time stamp channels). done 2026-12-07 (import-tdms.md) |
 | [T655](T655-mzxml-import.md) | Import mzXML, mzML and mzData mass spectra (Origin's layout) | S | done 2026-12-07 (import-mzxml.md) |
 | [T654](T654-spe-import.md) | Import Princeton Instruments / WinView SPE files (Origin's layout) | S | done 2026-12-07 (import-spe.md) |
 | [T653](T653-matlab-import.md) | Import MATLAB MAT-files (level 5, plain or compressed; Origin's layout) | S | done 2026-12-04 (import-matlab.md) |

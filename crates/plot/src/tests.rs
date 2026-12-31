@@ -3288,6 +3288,91 @@ fn a_histogram_counts_into_origins_automatic_bins() {
     assert!(t.iter().any(|s| s == "Count"));
 }
 
+/// Exponential values with mean 1 (the quantiles of 100 values), a bin of 1 from 0: the bars reach about 63 while the
+/// curve reaches 100 at zero, so the Y range must reach the curve (T806).
+fn exponential_probe() -> Vec<f64> {
+    (0..100).map(|i| -(1.0 - (f64::from(i) + 0.5) / 100.0).ln()).collect()
+}
+
+fn exponential_histogram(curve: bool) -> (Project, WindowId) {
+    let (mut p, g) = single_column_project(Template::Histogram, exponential_probe());
+    let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];
+    plot.hist = argos_core::graph::HistogramStyle {
+        bin_size: Some(1.0),
+        begin: Some(0.0),
+        end: Some(6.0),
+        ..Default::default()
+    };
+    if curve {
+        plot.decor.distribution_curve = Some(argos_core::distribution_look::DistributionCurve::Exponential.into());
+    }
+    (p, g)
+}
+
+#[test]
+fn the_y_range_of_a_histogram_reaches_its_curve_above_the_bars() {
+    let (with, g) = exponential_histogram(true);
+    let (_, top) = y_range(&with, g).unwrap();
+    assert!(top >= 99.0, "the curve reaches about 100 at zero, the range stops at {top}");
+    let (without, g) = exponential_histogram(false);
+    let (_, bars_top) = y_range(&without, g).unwrap();
+    assert!(bars_top < 90.0, "without a curve the range follows the bars, which reach about 63 ({bars_top})");
+}
+
+#[test]
+fn a_hidden_bin_leaves_only_the_curve_in_the_picture() {
+    use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
+    let green = argos_core::Color::rgba(0, 255, 0, 255);
+    let (mut p, g) = single_column_project(Template::Histogram, HIST_PROBE.to_vec());
+    let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];
+    plot.decor.distribution_curve = Some(HistogramCurve { color: Some(green), ..DistributionCurve::Normal.into() });
+    let curve_only = |p: &Project| {
+        let svg = svg_of(p, g);
+        let d = doc(&svg);
+        // The bars are paths or rectangles, the curve a path.
+        with_class(&d, "plots")[0]
+            .descendants()
+            .filter(|n| matches!(n.tag_name().name(), "path" | "rect"))
+            .map(|n| n.attribute("stroke").map(str::to_string))
+            .collect::<Vec<_>>()
+    };
+    let shown = curve_only(&p);
+    assert!(shown.len() > 1 && shown.iter().any(|s| s.as_deref() != Some("#00FF00")), "{shown:?}");
+    p.graph_mut(g).unwrap().layers[0].plots[0].decor.distribution_curve.as_mut().unwrap().hide_bins = true;
+    let hidden = curve_only(&p);
+    assert_eq!(hidden, vec![Some("#00FF00".to_string())], "the curve alone");
+}
+
+#[test]
+fn the_curves_line_takes_its_width_and_dash_and_stays_solid_by_default() {
+    use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
+    let red = argos_core::Color::rgba(255, 0, 0, 255);
+    let (mut p, g) = single_column_project(Template::Histogram, HIST_PROBE.to_vec());
+    let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];
+    plot.decor.distribution_curve = Some(HistogramCurve::from(DistributionCurve::Normal));
+    let curve_path = |p: &Project| {
+        let svg = svg_of(p, g);
+        let d = doc(&svg);
+        paths_in(with_class(&d, "plots")[0]).last().copied().map(|n| {
+            (n.attribute("stroke-dasharray").map(str::to_string), n.attribute("stroke-width").map(str::to_string))
+        })
+    };
+    assert_eq!(curve_path(&p), Some((None, Some("0.5".to_string()))), "the default draws as before");
+    {
+        let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];
+        let c = plot.decor.distribution_curve.as_mut().unwrap();
+        c.color = Some(red);
+        c.width_pt = Some(2.0);
+        c.dash = argos_core::graph::Dash::Dash;
+    }
+    let svg = svg_of(&p, g);
+    let d = doc(&svg);
+    let path = *paths_in(with_class(&d, "plots")[0]).last().unwrap();
+    assert_eq!(path.attribute("stroke"), Some("#FF0000"));
+    assert_eq!(path.attribute("stroke-width"), Some("2"));
+    assert_eq!(path.attribute("stroke-dasharray"), Some("8.2 11.8"));
+}
+
 #[test]
 fn histogram_bins_can_be_chosen() {
     let (mut p, g) = single_column_project(Template::Histogram, HIST_PROBE.to_vec());

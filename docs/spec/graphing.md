@@ -4551,7 +4551,7 @@ chart with the defaults draws as before, on a logarithmic axis too. Sources: [W:
   own, a legend of the parts of a box, the interval plot themes. An imported `.opj` box chart keeps the defaults: the
   places of these settings in the file are not known.
 
-### 14.37 Histogram: Data and Distribution tabs (T806, 2026-12-25; from OriginLab's help, not measured)
+### 14.37 Histogram: Data and Distribution tabs (T806, 2026-12-25 and 2026-12-31; from OriginLab's help, not measured)
 
 Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribution-tab],
 [W: quick-help/histogram-relative-frequency]. The bins of a new histogram are still those of 14.15. Code:
@@ -4592,6 +4592,21 @@ Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribu
 - **Fill to Base**: the area under the curve in its colour, 70 % transparent. **Show Parameter Table**: one line per
   histogram at the top left of the layer, in the curve's colour (Origin puts a table at the top right, where Argos
   has the legend).
+- **Y range with a curve** (Argos's choice; Origin's rule not measured): a histogram with a curve reaches the highest
+  sampled point of the curve inside the span of its bars (first to last edge), so a curve higher than the tallest bar
+  is not cut at the frame. The sampled points are those the drawing uses (200 steps for a parametric curve, the kernel
+  grid for Kernel Smooth), and the reach is capped at three times the tallest bar: a density that goes to infinity at
+  an edge (Weibull or Gamma below shape 1, an exponential has a finite value at zero) does not stretch the axis.
+  Without a curve the range is that of the bars, as before. The reach of the curve does not depend on Hide Bins.
+- **Hide Bins** (`HistogramCurve::hide_bins`; `--hist-hide-bins`, MCP `hist_hide_bins`; Origin's option of the same
+  name, not measured): the curve is drawn without the bars. Off by default. On the Distribution tab the tick exists only
+  when a curve is chosen; the CLI and MCP refuse `--hist-hide-bins` without `--hist-curve` (the message names it). Only
+  the bars go: the axis still follows the bars as before, so turning the tick on does not rescale the frame. The legend
+  shows, for a histogram with hidden bins, a line in the curve's colour, width and dash instead of the bar.
+- **The curve's line** (Distribution tab, UI only): Own Color (automatic: the plot's line colour), Curve Width
+  (automatic: the outline width of the bars) and Curve Dash (Solid by default, the same choices as the other line
+  settings). Stored in `HistogramCurve` (`color`, `width_pt`, `dash`); these fields and `hide_bins` are skipped when they
+  have their default, so files and pictures of older projects do not change.
 - CLI and MCP: `--hist-height`, `--hist-bins`, `--hist-bin-size`, `--hist-begin`, `--hist-end`, `--hist-scale`,
   `--hist-curve`, `--hist-params`, `--hist-bandwidth`, `--hist-extend`, `--hist-fill`, `--hist-table`. Settings that
   give no bins or no curve are refused with the reason. `--hist-params` may give the first value of a curve with two;

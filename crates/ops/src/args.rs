@@ -1057,6 +1057,9 @@ pub struct StyleArgs {
     /// Write the curve's parameters at the top left of the layer.
     #[arg(long)]
     pub hist_table: bool,
+    /// Draw the curve without the bars (needs --hist-curve).
+    #[arg(long)]
+    pub hist_hide_bins: bool,
     /// Violins: the kernel bandwidth: scott (default), silverman, sd:K (K standard deviations) or a number.
     #[arg(long, value_name = "RULE", allow_hyphen_values = true)]
     pub violin_bandwidth: Option<String>,

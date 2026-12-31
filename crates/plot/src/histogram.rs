@@ -7,7 +7,7 @@ use argos_calc::kde;
 use argos_core::Color;
 use argos_core::distribution_look::{DistributionCurve, HistHeight, HistogramCurve};
 use argos_core::format::format_general;
-use argos_core::graph::{FillStyle, HistogramStyle};
+use argos_core::graph::{FillStyle, HistogramStyle, Plot, PlotKind};
 
 use crate::LayerGeometry;
 use crate::data::PlotData;
@@ -97,6 +97,31 @@ pub(crate) fn cumulative(values: &[f64], style: &HistogramStyle) -> Option<(Vec<
 pub(crate) struct CurveData {
     pub points: Vec<(f64, f64)>,
     pub parameters: String,
+    /// The first and last edge of the bars: the curve is drawn over this span only (the kernel curve reaches past it).
+    pub span: (f64, f64),
+}
+
+/// A curve may rise above the tallest bar by this factor at most in the Y range: a density that goes to infinity
+/// at an edge (Weibull or Gamma below shape 1) is cut here rather than stretching the axis.
+const RANGE_CAP: f64 = 3.0;
+
+/// The height the Y range must reach for a curve: the highest sampled point of the curve inside the span of the bars,
+/// but no more than `RANGE_CAP` times the tallest bar (T806). `None` without a usable curve.
+pub(crate) fn range_top(curve: &CurveData, bar_heights: &[f64]) -> Option<f64> {
+    let tallest = bar_heights.iter().copied().filter(|v| v.is_finite()).fold(0.0f64, f64::max);
+    let (lo, hi) = curve.span;
+    let top = curve
+        .points
+        .iter()
+        .filter(|&&(x, y)| y.is_finite() && x >= lo && x <= hi)
+        .map(|&(_, y)| y)
+        .fold(None, |best: Option<f64>, y| Some(best.map_or(y, |b| b.max(y))))?;
+    (tallest > 0.0).then(|| top.min(RANGE_CAP * tallest))
+}
+
+/// Hide Bins applies to a histogram with a distribution curve chosen: its bars are not drawn (T806).
+pub(crate) fn hides_bars(plot: &Plot) -> bool {
+    plot.kind == PlotKind::Histogram && plot.decor.distribution_curve.as_ref().is_some_and(|c| c.hide_bins)
 }
 
 fn number(v: f64) -> String {
@@ -159,7 +184,7 @@ pub(crate) fn curve(curve: &HistogramCurve, values: &[f64], style: &HistogramSty
             None => kde::refined_grid(&sorted, w, (lo, hi), STEPS + 1),
         };
         let points = grid.into_iter().map(|x| (x, kde::density_at(&sorted, w, x) * factor(x))).collect();
-        return Some(CurveData { points, parameters: format!("Bandwidth = {}", number(w)) });
+        return Some(CurveData { points, parameters: format!("Bandwidth = {}", number(w)), span: (first, last) });
     };
     let params = kind.params(&values, [curve.p1, curve.p2])?;
     let parameters = kind
@@ -188,11 +213,27 @@ pub(crate) fn curve(curve: &HistogramCurve, values: &[f64], style: &HistogramSty
         }
     };
     let points = xs.into_iter().map(|x| (x, kind.density(&params, x) * factor(x))).collect::<Vec<_>>();
-    Some(CurveData { points, parameters })
+    Some(CurveData { points, parameters, span: (first, last) })
 }
 
 fn curve_color(pd: &PlotData) -> Color {
     pd.plot.decor.distribution_curve.as_ref().and_then(|c| c.color).unwrap_or(pd.plot.line.color)
+}
+
+/// The legend's sample of a histogram whose bars are hidden: a line in the curve's colour, width and dash.
+pub(crate) fn legend_sample(out: &mut Vec<Item>, plot: &Plot, x0: f64, x1: f64, y: f64) {
+    let look = plot.decor.distribution_curve.as_ref();
+    let color = look.and_then(|c| c.color).unwrap_or(plot.line.color);
+    let width = look.and_then(|c| c.width_pt).unwrap_or(plot.line.width_pt).max(0.5);
+    let dash = look.map_or(argos_core::graph::Dash::Solid, |c| c.dash);
+    let mut d = String::new();
+    crate::plots::polyline_path(&mut d, &[(x0, y), (x1, y)], argos_core::graph::Connect::Straight);
+    let dash = crate::dash::round_lengths(dash, width);
+    out.push(Item::Path {
+        d,
+        fill: None,
+        stroke: Some(crate::scene::Stroke { dash, ..crate::scene::Stroke::solid(color, width) }),
+    });
 }
 
 /// The fitted distribution over the bars, in the line style of the plot.
@@ -220,8 +261,10 @@ pub(crate) fn draw_curve(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
     let mut d = String::new();
     let points: Vec<(f64, f64)> = placed.iter().map(|p| p.0).collect();
     crate::plots::polyline_path(&mut d, &points, argos_core::graph::Connect::Straight);
-    let width = look.and_then(|c| c.width_pt).unwrap_or(pd.plot.line.width_pt);
-    out.push(Item::Path { d, fill: None, stroke: Some(crate::scene::Stroke::solid(color, width.max(0.5))) });
+    let width = look.and_then(|c| c.width_pt).unwrap_or(pd.plot.line.width_pt).max(0.5);
+    let dash = crate::dash::round_lengths(look.map_or(argos_core::graph::Dash::Solid, |c| c.dash), width);
+    let stroke = crate::scene::Stroke { dash, ..crate::scene::Stroke::solid(color, width) };
+    out.push(Item::Path { d, fill: None, stroke: Some(stroke) });
 }
 
 /// The parameter table: one line for each histogram of the layer that asks for it, at the top left in the

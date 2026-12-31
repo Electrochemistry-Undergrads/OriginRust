@@ -8,12 +8,12 @@ use argos_core::distribution_look::{
     DistributionCurve, HistHeight, HistScale, HistogramCurve, share_histogram_axes, share_histogram_scale,
 };
 use argos_core::format::format_general;
-use argos_core::graph::{Graph, HistogramStyle, Layer, Plot, StatPlot};
+use argos_core::graph::{Dash, Graph, HistogramStyle, Layer, Plot, StatPlot};
 use argos_core::graph_style::RidgeBandwidth;
 use eframe::egui::{self, DragValue};
 
 use super::details_look::optional_color;
-use super::graph_props::grid;
+use super::graph_props::{dash_name, grid};
 
 /// A combo box named by the label before it.
 fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, title: &str, value: &mut T, all: &[T], name: impl Fn(T) -> String) {
@@ -211,6 +211,7 @@ pub fn distribution_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, project:
     }
     ui.checkbox(&mut c.show_table, "Show Parameter Table");
     ui.checkbox(&mut c.fill_to_base, "Fill to Base");
+    ui.checkbox(&mut c.hide_bins, "Hide Bins");
     optional_color(ui, &mut c.color, "Own Color", color);
     ui.horizontal(|ui| {
         ui.label("Curve Width");
@@ -218,6 +219,9 @@ pub fn distribution_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, project:
         if ui.add(DragValue::new(&mut w).range(0.1..=20.0).speed(0.05).suffix(" pt")).changed() {
             c.width_pt = Some(w);
         }
+    });
+    grid(ui, "hist_curve_line", |ui| {
+        choice(ui, "Curve Dash", &mut c.dash, &Dash::ALL, |d| dash_name(d).to_string());
     });
 }
 

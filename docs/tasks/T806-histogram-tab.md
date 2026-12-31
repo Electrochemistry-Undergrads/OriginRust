@@ -1,6 +1,6 @@
 # T806: the Data and Distribution tabs of a histogram
 
-**Status:** done 2026-12-25 (not compared with Origin)
+**Status:** done 2026-12-25 (not compared with Origin); the curve's Y range, Hide Bins and the curve's line done 2026-12-31 (not compared with Origin)
 **Size:** M
 
 ## Goal
@@ -44,10 +44,8 @@ A column without numbers is now refused as such, not as a case of the logarithmi
 
 - A plain `argos plot -t histogram` of a column without numbers writes an empty plot and exits 0, as the scatter,
   line, box and violin templates do; only the `--hist-*` options are refused there.
-- Scale to Maximum, the curve's line style and fill colour, Bin Worksheet, Hide Bins.
+- Scale to Maximum, the curve's fill colour, Bin Worksheet.
 - Data height and curves in the Grouped Histogram window (they are set afterwards in Plot Details).
 - The estimates of the dialog and the CLI do not follow a Graph Slicer or Browser Graph.
-- The Y range follows the bars, so a curve higher than the highest bar is cut at the frame (an exponential near
-  zero, for example).
-- Not measured: the estimators, the automatic bins on a log scale, the range with a number of bins, the look of
+- Not measured: the Y range with a curve (the cap of three bars is Argos's choice), Hide Bins, the estimators, the automatic bins on a log scale, the range with a number of bins, the look of
   the table and fill, the default Extend.

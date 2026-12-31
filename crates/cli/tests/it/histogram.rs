@@ -137,3 +137,46 @@ fn a_column_without_numbers_is_refused_without_blaming_a_logarithmic_scale() {
         assert!(!ok && e.contains("has no numbers") && !e.contains("logarithmic"), "{more:?}: {e}");
     }
 }
+
+#[test]
+fn hide_bins_needs_a_curve_and_then_keeps_the_bars_out() {
+    let dir = scratch("hide");
+    let data = csv(&dir);
+    let svg = dir.join("o.svg");
+    let saved = dir.join("p.argos");
+    let (ok, e) =
+        argos(&["plot", &data, "-t", "histogram", "--y", "A", "--hist-hide-bins", "-o", svg.to_str().unwrap()]);
+    assert!(!ok && e.contains("need a --hist-curve"), "{e}");
+    let (ok, e) = argos(&[
+        "plot",
+        &data,
+        "-t",
+        "histogram",
+        "--y",
+        "A",
+        "--hist-curve",
+        "exponential",
+        "--hist-hide-bins",
+        "-o",
+        svg.to_str().unwrap(),
+        "--save",
+        saved.to_str().unwrap(),
+    ]);
+    assert!(ok, "{e}");
+    let project = argos_io::project_file::load(&saved).unwrap();
+    let plot = &project.graphs().next().unwrap().layers[0].plots[0];
+    assert!(plot.decor.distribution_curve.as_ref().unwrap().hide_bins);
+    let (ok, e) = argos(&[
+        "plot",
+        &data,
+        "-t",
+        "histogram",
+        "--y",
+        "A",
+        "--hist-curve",
+        "exponential",
+        "-o",
+        svg.to_str().unwrap(),
+    ]);
+    assert!(ok, "{e}");
+}

@@ -111,6 +111,8 @@ pub struct Style {
     pub hist_fill: bool,
     /// Write the curve's parameters in the layer.
     pub hist_table: bool,
+    /// Draw the curve without the bars.
+    pub hist_hide_bins: bool,
     /// Violins (Distribution tab, graphing spec 14.22): the bandwidth rule, the extension in percent, the scale,
     /// the amplitude in percent, the split column and whether the halves are scaled between themselves.
     pub violin_bandwidth: Option<String>,

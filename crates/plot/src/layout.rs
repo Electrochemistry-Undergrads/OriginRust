@@ -2951,7 +2951,9 @@ fn draw_legend(
                         }
                     }
                     out.extend(front_line);
-                    if plot.kind == PlotKind::Histogram && !plot.decor.fill.is_plain() {
+                    if crate::histogram::hides_bars(plot) {
+                        crate::histogram::legend_sample(out, plot, sx0, sx0 + sample, cy);
+                    } else if plot.kind == PlotKind::Histogram && !plot.decor.fill.is_plain() {
                         fill::fill_rect(
                             out,
                             Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },

@@ -142,6 +142,7 @@ fn style_schema() -> Value {
             ("hist_extend", n("Kernel curve: reach past the values in percent of the bandwidth (default 200).")),
             ("hist_fill", t("boolean", "Fill the area under the histogram's curve.")),
             ("hist_table", t("boolean", "Write the curve's parameters in the layer.")),
+            ("hist_hide_bins", t("boolean", "Draw the curve without the bars (needs hist_curve).")),
             (
                 "violin_bandwidth",
                 t("string", "Violins: the kernel bandwidth, scott (default), silverman, sd:K or a number above zero."),

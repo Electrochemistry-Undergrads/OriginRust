@@ -161,7 +161,11 @@ pub fn fit(a: FitArgs) -> Result<()> {
         p.adopt_workbook(read_data_file(input, &read_settings(&a.read)?)?.workbook);
         p
     };
+    let before = project.clone();
     let result = argos_ops::fit::run(&mut project, &spec, &prepared)?;
+    // A mask of --mask-outliers changes an input column: formulas, mirrors and linked cells follow it, as after an
+    // edit in the window (T535).
+    project.follow_edit(&before);
     let book = result.book;
     match &result.run {
         FitRun::Regression(out) => {

@@ -275,6 +275,8 @@ pub struct FitDialog {
     /// Robust fit with ROUT outlier removal (T535) and its Q in percent.
     rout: bool,
     rout_q: f64,
+    /// Mask the outliers that ROUT leaves out in the Y column (T535); only with ROUT on.
+    rout_mask: bool,
     /// The tolerance is 10^-digits (Origin's default 1e-9 is 9 digits).
     tolerance_digits: u32,
     row_mode: RowMode,
@@ -455,6 +457,7 @@ impl FitDialog {
             auto_init: true,
             rout: false,
             rout_q: 1.0,
+            rout_mask: false,
             tolerance_digits: 9,
             row_mode: RowMode::All,
             rows_in_sheet,
@@ -914,6 +917,7 @@ impl FitDialog {
         }
         r.auto_init = self.auto_init;
         r.rout = self.rout.then_some(self.rout_q / 100.0);
+        r.mask_outliers = self.can_mask_outliers() && self.rout_mask;
         r.curve_points = self.curve_points;
         r.curve_range = self.curve_custom.then_some((self.curve_from, self.curve_to));
         r.add_to_graphs = self.plot_on_graph;
@@ -1004,6 +1008,12 @@ impl FitDialog {
     /// Whether a global fit was asked for (and the function allows it).
     fn global(&self) -> bool {
         self.multi() && self.multi_mode == MultiMode::Global
+    }
+
+    /// Whether the fit runs ROUT and so has outliers to mask (T535): a global or surface fit takes no notice of ROUT
+    /// and a concatenated fit refuses it.
+    fn can_mask_outliers(&self) -> bool {
+        self.rout && !self.global() && !self.surface() && !self.concatenated()
     }
 
     /// One request per fitted column (the chosen column first) and, for a global fit, the names
@@ -1647,6 +1657,13 @@ impl FitDialog {
                     "A Cauchy-weighted robust fit finds outliers at the false discovery rate Q; the least-squares fit leaves them out.",
                 );
                 ui.add_enabled(self.rout, egui::DragValue::new(&mut self.rout_q).speed(0.1).range(0.01..=50.0).prefix("Q ").suffix(" %"));
+                ui.add_enabled(self.can_mask_outliers(), egui::Checkbox::new(&mut self.rout_mask, "Mask the outliers"))
+                    .on_hover_text(
+                        "The outliers that ROUT leaves out are masked in the Y column: graphs draw them in the mask colour and later analyses leave them out.",
+                    )
+                    .on_disabled_hover_text(
+                        "Only a nonlinear fit of one column at a time with ROUT masks outliers; a global, concatenated or surface fit does not.",
+                    );
             });
         }
         let global = self.global();

@@ -901,6 +901,12 @@ fn build_defs() -> Vec<Def> {
                         n("Robust fit with ROUT outlier removal at this false discovery rate Q in percent (e.g. 1)."),
                     ),
                     (
+                        "mask_outliers",
+                        b(
+                            "Mask the outliers that rout leaves out, in the Y column: graphs draw them in the mask colour (default false; needs rout).",
+                        ),
+                    ),
+                    (
                         "scale_errors",
                         b(
                             "Scale parameter errors with the reduced chi-square (default true). false is refused for linearx.",

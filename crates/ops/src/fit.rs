@@ -108,6 +108,8 @@ pub struct FitSpec {
     pub no_auto_init: bool,
     /// ROUT at this Q in percent (T535).
     pub rout: Option<f64>,
+    /// Mask the outliers that ROUT leaves out, in the Y column (T535; needs `rout`).
+    pub mask_outliers: bool,
     /// Y values to find X for on the fitted curve, and X values to find Y for (T779).
     pub find_x: Option<Vec<f64>>,
     pub find_y: Option<Vec<f64>>,
@@ -163,6 +165,7 @@ impl Default for FitSpec {
             tolerance: 1e-9,
             no_auto_init: false,
             rout: None,
+            mask_outliers: false,
             find_x: None,
             find_y: None,
             find_x_columns: 1,
@@ -360,6 +363,24 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
         (a.z.is_some(), "a surface fit (--z)"),
     ];
     a.residuals.check(no_single_fit.iter().find(|(on, _)| *on).map(|(_, name)| *name))?;
+    // Only one nonlinear fit runs ROUT, so only it leaves outliers out to mask; any other request would be taken
+    // and nothing masked, without a word (T535). MCP and the CLI both come here.
+    if a.mask_outliers {
+        if a.rout.is_none() {
+            bail!("--mask-outliers needs --rout: the outliers are those that ROUT leaves out");
+        }
+        let no_rout = [
+            (a.global, "--global"),
+            (!a.regress.is_empty(), "--regress"),
+            (a.best_subsets, "--best-subsets"),
+            (a.compare.is_some(), "--compare"),
+            (!a.rank.is_empty(), "--rank"),
+            (a.z.is_some(), "a surface fit (--z)"),
+        ];
+        if let Some((_, name)) = no_rout.iter().find(|(on, _)| *on) {
+            bail!("--mask-outliers does not work with {name}; it masks the outliers of one nonlinear fit");
+        }
+    }
     let model = match (&a.formula, &a.fdf) {
         (Some(f), _) => {
             FitModel::Formula { formula: f.clone(), params: a.params.iter().map(|p| p.trim().to_string()).collect() }
@@ -505,6 +526,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         request.tolerance = a.tolerance;
         request.auto_init = !a.no_auto_init;
         request.rout = a.rout.map(|q| q / 100.0);
+        request.mask_outliers = a.mask_outliers;
         request.scale_errors = !a.no_scale_errors;
         request.covariance_matrix = a.covariance_matrix;
         request.correlation_matrix = a.correlation_matrix;
@@ -724,5 +746,29 @@ mod tests {
         let a = FitSpec::default();
         assert_eq!((a.model.as_str(), a.max_iterations, a.confidence, a.level), ("linear", None, 0.95, 95.0));
         assert!(prepare(&a).is_ok());
+    }
+
+    #[test]
+    fn mask_outliers_is_refused_where_no_outlier_is_left_out() {
+        // T535: the request is taken only for one nonlinear fit with ROUT; every other kind says so, not silently.
+        let refused = |edit: &dyn Fn(&mut FitSpec)| {
+            let mut a = FitSpec { mask_outliers: true, rout: Some(1.0), model: "ExpDec1".into(), ..FitSpec::default() };
+            edit(&mut a);
+            match prepare(&a) {
+                Ok(_) => panic!("accepted"),
+                Err(e) => format!("{e:#}"),
+            }
+        };
+        assert!(prepare(&FitSpec { mask_outliers: true, rout: Some(1.0), ..FitSpec::default() }).is_ok());
+        assert!(refused(&|a| a.rout = None).contains("needs --rout"));
+        assert!(refused(&|a| a.global = true).contains("--global"));
+        assert!(refused(&|a| a.regress = vec!["a".into()]).contains("--regress"));
+        assert!(refused(&|a| a.best_subsets = true).contains("--best-subsets"));
+        assert!(refused(&|a| a.compare = Some("ExpDec2".into())).contains("--compare"));
+        assert!(refused(&|a| a.rank = vec!["ExpDec2".into()]).contains("--rank"));
+        assert!(refused(&|a| a.z = Some("z".into())).contains("surface fit"));
+        // Without the flag, the same requests are accepted and nothing is said.
+        let plain = FitSpec { rout: Some(1.0), global: true, ..FitSpec::default() };
+        assert!(prepare(&plain).is_ok());
     }
 }

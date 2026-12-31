@@ -891,6 +891,28 @@ is refused with a message to use the Line function; weighted fits are refused).
    fit: point(s) 7, 18" (points counted from 1 in the chosen rows) or "no outliers". The outliers keep a fitted value
    and residual from the final curve in the Fitted and Residual columns (their distance from it), though the fit and
    its statistics (points, degrees of freedom, sums of squares) leave them out.
+5. **Masks (T535; `FitRequest::mask_outliers`, the Fit window's "Mask the outliers" under ROUT, `argos fit --mask-outliers`
+   which needs `--rout`, MCP `mask_outliers`):** the Y cells of the outliers are masked at their sheet rows (`FitOutcome::outlier_rows`
+   lists them, 0-based, also when nothing is masked), so graphs draw them in the mask colour and later analyses leave them out.
+   The masks come after the fit: the parameters, statistics, curve and the Fitted and Residual columns are those of the
+   unmasked column. The masks are part of the same undo step as the fit ("Fit"). Argos's choices: only the Y column is masked
+   (X cells stay); a rerun on a masked column fits its unmasked rows (every fit does that with masks), finds outliers among
+   those, adds its masks, and the earlier masks stay; the report's message ends "; N outlier(s) masked". Nothing is masked
+   without the option or without ROUT, and when ROUT finds no outlier. The trial runs of the Fit window ("1 Iteration",
+   "Fit until converged") work on a copy and mask nothing; the presses that write the result (Fit, Done) do mask. In the
+   window "Mask the outliers" is grey without ROUT and for a global, concatenated or surface fit. The command line and MCP refuse `--mask-outliers` without ROUT, and
+   with `--global`, `--regress`, `--best-subsets`, `--compare`, `--rank` or `--z` (their fits run no ROUT, so would mask
+   nothing: a message says so; Argos's choice, not measured in Origin). A global fit still ignores ROUT and reports no
+   outliers; a concatenated fit refuses ROUT. A mask written by the command line or MCP is followed as an edit in the window
+   is: formulas that read the Y column, mirrors and linked cells are recalculated before the project is saved. Not measured in
+   Origin: whether Origin masks the outliers of its own robust fit.
+   Tests: `rout_masks_the_outliers_it_leaves_out` (core: the sheet rows 20 and 80 with a plain fit's numbers, with a row range,
+   a range that starts after the first outlier (row 80 only), a rerun, without the option, without ROUT and on clean data),
+   `mask_outliers_is_refused_where_no_outlier_is_left_out` (ops), `the_fit_window_masks_the_rout_outliers_and_one_undo_takes_them_back`
+   (window: a trial masks nothing; one Undo takes the fit and the mask back),
+   `mask_the_outliers_is_grey_where_no_rout_runs` (window), `the_fit_tool_masks_the_rout_outliers_also_with_options` (MCP), `rout_leaves_an_outlier_out_of_the_fit` (CLI:
+   `--mask-outliers --save`, the saved mask, and the refusal without `--rout`), `a_mask_from_the_command_line_is_followed_by_formulas`
+   (CLI: a formula on the Y column is missing in the outlier row of the saved project).
 
 Checked against numpy and scipy (`tools/rout-ref.py`, `crates/fit/tests/it/rout_reference.rs`: a dose-response curve
 with two planted outliers and a line with one, at Q 1 % and 10 %; the robust fit there alternates

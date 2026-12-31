@@ -51,6 +51,7 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
         tolerance: a.tolerance,
         no_auto_init: a.no_auto_init,
         rout: a.rout,
+        mask_outliers: a.mask_outliers,
         find_x: (!a.find_x.is_empty()).then(|| a.find_x.clone()),
         find_y: (!a.find_y.is_empty()).then(|| a.find_y.clone()),
         find_x_columns: a.find_x_columns,

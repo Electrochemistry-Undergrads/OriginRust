@@ -300,6 +300,36 @@ fn a_fit_whose_plot_cannot_be_written_leaves_no_fit_behind() {
     assert_ne!(ok(&headless(&mut s, "list_contents", json!({}))), before);
 }
 
+/// T535: with `options` the structured `rout` and `mask_outliers` still count: the outlier is left out and masked.
+#[test]
+fn the_fit_tool_masks_the_rout_outliers_also_with_options() {
+    let d = Dirs::new("fit-rout");
+    let rows: String = (0..30)
+        .map(|i| {
+            let x = f64::from(i) * 0.5;
+            let off = if i == 9 { 1.5 } else { 0.0 };
+            format!("{x},{}\n", 2.0 + 3.0 * (-x / 4.0).exp() + 0.01 * (5.0 * x).sin() + off)
+        })
+        .collect();
+    std::fs::write(d.root.join("a.csv"), format!("x,y\n{rows}")).unwrap();
+    let fit = |mut args: Value| {
+        args["model"] = json!("ExpDec1");
+        args["y"] = json!(["B"]);
+        let mut c = Caller::with_history(&d);
+        ok(&c.call("import_files", json!({"files": ["a.csv"]})));
+        let points = ok(&c.call("fit", args))["outcomes"][0]["statistics"]["n"].clone();
+        let ws = &c.doc.project().workbooks().next().unwrap().sheets[0];
+        let column = ws.columns.iter().find(|c| c.short_name == "B").unwrap();
+        (points, column.mask.iter().copied().collect::<Vec<usize>>())
+    };
+    let masked = (json!(29), vec![9]);
+    assert_eq!(fit(json!({"rout": 1, "mask_outliers": true})), masked);
+    assert_eq!(fit(json!({"mask_outliers": true, "options": {"rout": 1}})), masked);
+    assert_eq!(fit(json!({"rout": 1, "mask_outliers": true, "options": {"no_auto_init": true}})), masked);
+    // Not asked for: the outlier is left out of the fit, but not masked.
+    assert_eq!(fit(json!({"rout": 1, "mask_outliers": false, "options": {"no_auto_init": true}})), (json!(29), vec![]));
+}
+
 #[test]
 fn the_fit_tool_adds_the_covariance_and_correlation_matrices_on_request() {
     let d = Dirs::new("covar");

@@ -238,6 +238,13 @@ without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
   - Whether Origin scales X and Y for Kriging and Weighted Average. The published formula has a plain d.
   - How equally distant neighbours count for the radii of Shepard and Renka-Cline, and which diagonal Renka-Cline
     takes on a lattice (the Shepard and Renka-Cline cases use scattered sets only).
+
+**Interpolate Z from XY** (Analysis > Mathematics, T789, Origin's `interp2`) reads the same surfaces at the places of
+two more columns, X and Y: one value per row of the places, empty where the place has no X or Y. Rows of the points
+with a missing X, Y or Z are left out; duplicates are merged as in the gridding, and the smoothing thin plate spline
+takes the points as they are. Automatic, Regular and Sparse are refused (no value between their nodes); the window
+starts with Renka-Cline, the command line too (`argos analyze interpolate-z FILE --y X,Y,Z,XN,YN [--method ...]`). It is not measured: its numbers were not compared with Origin's
+`interp2`, and its Spline method (a smoothing bicubic spline on scattered data) is not in Argos.
   - OriginLab's other weighted-average page gives weights 1/r with a growing radius (not followed).
   - The tolerances of the duplicate and even-step tests in Origin's window; data with a missing X or Y.
 - Limits: 20 000 points (thin plate spline and Kriging 3 000), and very large jobs are refused (for Kriging counted
@@ -929,7 +936,7 @@ spline details, and the exported file's XY layout. Which tolerance `<=` and `>=`
 - Not run in Origin: Origin's minor-tick, line-label and
   colour-scale-title details; the picture of a contour plot with missing values (only its level range was
   measured, section 6); reversed-axis matrices in plots (their numbers were measured, not their graphs).
-- Gridding: what was not compared is listed in section 5b. XYZ Log Gridding and Interpolate Z from XY are not built.
+- Gridding: what was not compared is listed in section 5b. XYZ Log Gridding is not built.
 - Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix
   windows (Matrix, Plot > Contour, Image), dialogs (Set Values, Dimensions, Convert, Plot Details levels tab),
   New > Matrix, explorer type "Matrix", copy and paste of cells.

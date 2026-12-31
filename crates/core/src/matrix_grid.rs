@@ -186,24 +186,12 @@ pub fn xyz_gridding(
     if points.is_empty() {
         return Err(invalid("the XYZ columns hold no points"));
     }
-    let column = |k: usize| -> Vec<f64> { points.iter().map(|p| [p.0, p.1, p.2][k]).collect() };
     let method = match opts.method {
         GridMethod::Auto if regular_grid_of(x, y, z, opts.x_range, opts.y_range).is_some() => GridMethod::Regular,
         GridMethod::Auto => GridMethod::RenkaCline,
         m => m,
     };
     let min = |v: &[f64]| v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &v| (a.min(v), b.max(v)));
-    let merged = |tolerance: bool| {
-        // The tolerance of Origin's rule is relative to the size of the values, which for large offsets would
-        // join different places, so it never joins values further apart than a millionth of their range.
-        let cap = |k: usize, tol: f64| {
-            let (a, b) = min(&column(k));
-            let largest = a.abs().max(b.abs()) * 2.0;
-            if largest > 0.0 { tol.min((b - a) * 1e-6 / largest) } else { tol }
-        };
-        let (tx, ty) = if tolerance { (cap(0, opts.tolerance_x), cap(1, opts.tolerance_y)) } else { (0.0, 0.0) };
-        merge_duplicates(&points, tx, ty, opts.duplicates)
-    };
     let columns_of = |p: &[(f64, f64, f64)]| -> [Vec<f64>; 3] {
         [p.iter().map(|p| p.0).collect(), p.iter().map(|p| p.1).collect(), p.iter().map(|p| p.2).collect()]
     };
@@ -222,7 +210,7 @@ pub fn xyz_gridding(
         return Err(MatrixError::TooLarge { rows, cols });
     }
     // The smoothing spline takes the points as they are; through the points it needs them at distinct places.
-    let points_in = if tps && opts.tps_smoothing != 0.0 { points.clone() } else { merged(true) };
+    let points_in = if tps && opts.tps_smoothing != 0.0 { points.clone() } else { merged_points(&points, opts) };
     let span = |range: Option<(f64, f64)>, k: usize| range.unwrap_or_else(|| min(&columns_of(&points_in)[k]));
     let (x1, x2) = span(opts.x_range, 0);
     let (y1, y2) = span(opts.y_range, 1);
@@ -264,19 +252,7 @@ pub fn xyz_gridding(
                     .into()
             }));
         }
-        let surface_method = match method {
-            GridMethod::RenkaCline => Method::RENKA_CLINE,
-            GridMethod::Shepard => Method::Shepard { q: opts.q, w: opts.w },
-            GridMethod::ThinPlateSpline => Method::ThinPlateSpline { smoothing: opts.tps_smoothing },
-            GridMethod::Kriging => Method::Kriging {
-                lambda: opts.lambda,
-                radius: opts.radius,
-                min_points: opts.min_points,
-                max_points: KRIGING_MAX_POINTS.max(opts.min_points),
-            },
-            GridMethod::WeightedAverage => Method::WeightedAverage { radius: opts.radius },
-            _ => Method::Nearest,
-        };
+        let surface_method = surface_method(&GridOptions { method, ..*opts }).unwrap_or(Method::Nearest);
         let mut surface = Surface::new(&points_in, surface_method, rows * cols).map_err(|e| invalid(e.to_string()))?;
         let boundary = if opts.no_extrapolation {
             Some(Boundary::new(&points_in).map_err(|e| invalid(e.to_string()))?)
@@ -299,6 +275,83 @@ pub fn xyz_gridding(
         }
     }
     Ok((MatrixSheet::from_values(name, 0, rows, cols, values, (x1, x2), (y1, y2))?, method))
+}
+
+/// The surface of a scattered-points method with its settings; `None` for Automatic, Regular and Sparse, which
+/// are not surfaces.
+fn surface_method(opts: &GridOptions) -> Option<Method> {
+    Some(match opts.method {
+        GridMethod::RenkaCline => Method::RENKA_CLINE,
+        GridMethod::Shepard => Method::Shepard { q: opts.q, w: opts.w },
+        GridMethod::ThinPlateSpline => Method::ThinPlateSpline { smoothing: opts.tps_smoothing },
+        GridMethod::Kriging => Method::Kriging {
+            lambda: opts.lambda,
+            radius: opts.radius,
+            min_points: opts.min_points,
+            max_points: KRIGING_MAX_POINTS.max(opts.min_points),
+        },
+        GridMethod::WeightedAverage => Method::WeightedAverage { radius: opts.radius },
+        GridMethod::Nearest => Method::Nearest,
+        GridMethod::Auto | GridMethod::Regular | GridMethod::Sparse => return None,
+    })
+}
+
+/// The points with the duplicates of their places replaced, as `opts` says. The tolerance of Origin's rule is
+/// relative to the size of the values, which for large offsets would join different places, so it never joins
+/// values further apart than a millionth of their range.
+fn merged_points(points: &[(f64, f64, f64)], opts: &GridOptions) -> Vec<(f64, f64, f64)> {
+    let cap = |k: usize, tol: f64| {
+        let (a, b) = points
+            .iter()
+            .map(|p| [p.0, p.1, p.2][k])
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+        let largest = a.abs().max(b.abs()) * 2.0;
+        if largest > 0.0 { tol.min((b - a) * 1e-6 / largest) } else { tol }
+    };
+    merge_duplicates(points, cap(0, opts.tolerance_x), cap(1, opts.tolerance_y), opts.duplicates)
+}
+
+/// Interpolate Z from XY (Analysis > Mathematics, Origin's `interp2`, T789): the Z of the surface through the
+/// scattered points `known` = (X, Y, Z) at each place `at` = (X, Y). Rows with a missing X, Y or Z are left out of
+/// the points. The result has one value per place, NaN where the place has no value (a missing or non-finite X or
+/// Y, or outside the boundary with `no_extrapolation`), so that the rows stay aligned. Automatic, Regular and Sparse
+/// are refused: they have no value between their nodes.
+pub fn interpolate_z(known: [&[f64]; 3], at: [&[f64]; 2], opts: &GridOptions) -> Result<Vec<f64>, MatrixError> {
+    let Some(method) = surface_method(opts) else {
+        return Err(invalid(format!(
+            "{} cannot be read between the points; choose another method",
+            opts.method.label()
+        )));
+    };
+    let n = known.iter().map(|k| k.len()).min().unwrap_or(0);
+    let scattered: Vec<(f64, f64, f64)> = (0..n)
+        .filter(|&i| known.iter().all(|k| k[i].is_finite()))
+        .map(|i| (known[0][i], known[1][i], known[2][i]))
+        .collect();
+    // The smoothing spline takes the points as they are (as in the window).
+    let smoothing = opts.method == GridMethod::ThinPlateSpline && opts.tps_smoothing != 0.0;
+    let points = if smoothing { scattered } else { merged_points(&scattered, opts) };
+    if points.len() < 2 {
+        return Err(invalid(format!("the XYZ columns hold {} usable point(s); more are needed", points.len())));
+    }
+    let m = at[0].len().max(at[1].len());
+    let place = |i: usize| (at[0].get(i).copied().unwrap_or(f64::NAN), at[1].get(i).copied().unwrap_or(f64::NAN));
+    let queries: Vec<(f64, f64)> = (0..m).map(place).filter(|(x, y)| x.is_finite() && y.is_finite()).collect();
+    let mut surface = Surface::new(&points, method, queries.len())
+        .map_err(|e| invalid(format!("the data has {} usable points: {e}", points.len())))?;
+    surface.check_work(queries.iter().copied()).map_err(|e| invalid(e.to_string()))?;
+    let boundary =
+        if opts.no_extrapolation { Some(Boundary::new(&points).map_err(|e| invalid(e.to_string()))?) } else { None };
+    Ok((0..m)
+        .map(|i| {
+            let (x, y) = place(i);
+            if !(x.is_finite() && y.is_finite()) || boundary.as_ref().is_some_and(|b| !b.holds(x, y)) {
+                f64::NAN
+            } else {
+                surface.at(x, y)
+            }
+        })
+        .collect())
 }
 
 /// Origin's `xyz_tps`: a smoothing thin plate spline through the points, read off a `cols` x `rows` grid over the

@@ -353,7 +353,7 @@ How to read the table: Origin groups the folders as Data Exploration, Data Manip
 | interp1q | Mathematics | Fast linear interpolation at supplied X values | P1 |
 | interp1trace | Mathematics | Interpolate a curve that doubles back (non-monotonic X) by following its trace | P1 |
 | interp1xy | Mathematics | Resample an XY curve onto an evenly spaced X grid by interpolation/extrapolation | P0 |
-| interp2 | Mathematics | Fitting or interpolation helper | P2 |
+| interp2 | Mathematics | Surface value at new XY places from scattered XYZ data (Argos: Interpolate Z from XY, `matrices.md` 5b) | P2 |
 | interp3 | Mathematics | Fitting or interpolation helper | P2 |
 | interpxyz | Mathematics | Trace interpolation of XYZ data (Argos: XYZ Trace Interpolation, `analysis-tools.md` 16.1) | P2 |
 | intersect | Mathematics | Intersections of two curves (Argos: Intersect, measured 2026-11-13, T322 and T722, `analysis-curve-math.md` section 4) | P1 |

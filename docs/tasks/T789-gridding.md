@@ -1,6 +1,6 @@
 # T789: XYZ gridding of scattered points
 
-Status: gridding built (window, command line). Interpolate Z from XY and XYZ Log Gridding are not built.
+Status: gridding built (window, command line). Interpolate Z from XY built (window, command line; not measured against Origin). XYZ Log Gridding is not built.
 Size: L
 
 ## Goal
@@ -32,6 +32,9 @@ It now takes scattered points.
   planes and quadratics, limits.
 - `crates/core/src/matrix_grid.rs` tests: Automatic, duplicates, ranges, large offsets.
 - `crates/cli/tests/it/matrix.rs`, `crates/app/src/app/ui_tests/xyz_gridding.rs`.
+- Interpolate Z from XY: `crates/core/src/analysis/interp_z.rs` (a plane reproduced by thin plate spline at new
+  places and at a data point, alignment of rows with missing values, refusals, the new sheet),
+  `crates/cli/tests/it/curves.rs` (`interpolate-z`), `crates/app/src/app/ui_tests/interp_z.rs` (the menu, OK, undo).
 
 ## What it does now
 
@@ -43,9 +46,8 @@ scattered points. MCP has no matrix conversion tool, so nothing changed there.
 
 ## Left
 
-- Analysis > Mathematics > Interpolate Z from XY (`interp2`). The surfaces of `argos_calc::gridding` can be read at
-  any (x, y), so it needs a window, a command and the output column. Origin's Spline method of that tool (a
-  smoothing bicubic spline on scattered data) is not in Argos.
+- Interpolate Z from XY: Origin's Spline method of that tool (a smoothing bicubic spline on scattered data) is not
+  in Argos; its numbers are not compared with Origin's `interp2`. Not in MCP (the XYZ trace tool is not there either).
 - XYZ Log Gridding.
 - The window's preview panel, virtual-matrix output, several Z columns at once.
 - Automatic never chooses Sparse (Origin's window is documented to).

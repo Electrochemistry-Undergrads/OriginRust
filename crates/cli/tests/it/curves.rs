@@ -198,6 +198,64 @@ fn merge_custom_trace_and_b_spline_averages() {
 }
 
 #[test]
+fn interpolate_z_from_xy_reads_the_surface_at_the_places() {
+    let dir = scratch("interpz");
+    // Four points of the plane z = 2x + 3y + 1; the places (0.5, 0.5), (2, 1) and (3, 0) give 3.5, 8 and 7; the
+    // third place has no X, so its row is empty.
+    let data = file(&dir, "x,y,z,px,py\n,,,,\n0,0,1,0.5,0.5\n0,1,4,2,1\n1,0,3,,\n1,1,6,3,0\n");
+    let project = dir.join("p.argos");
+    let export = dir.join("i.csv");
+    let (ok, _, stderr) = argos(&[
+        "analyze",
+        "interpolate-z",
+        data.to_str().unwrap(),
+        "-y",
+        "x,y,z,px,py",
+        "--method",
+        "tps",
+        "--smoothing",
+        "0",
+        "--save",
+        project.to_str().unwrap(),
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{stderr}");
+    let text = std::fs::read_to_string(&export).unwrap();
+    let header: Vec<&str> = text.lines().find(|l| l.contains("InterpolatedZ1")).unwrap().split(',').collect();
+    let k = header.iter().position(|h| *h == "InterpolatedZ1").unwrap();
+    // The line after the header is the comment row; then one row per place.
+    let values: Vec<String> = text
+        .lines()
+        .skip_while(|l| !l.contains("InterpolatedZ1"))
+        .skip(2)
+        .take(4)
+        .map(|l| l.split(',').nth(k).unwrap_or("").to_string())
+        .collect();
+    assert!((values[0].parse::<f64>().unwrap() - 3.5).abs() < 1e-9, "{values:?}");
+    assert!((values[1].parse::<f64>().unwrap() - 8.0).abs() < 1e-9, "{values:?}");
+    assert_eq!(values[2], "--", "a place without an X gives an empty cell: {values:?}");
+    assert!((values[3].parse::<f64>().unwrap() - 7.0).abs() < 1e-9, "{values:?}");
+    let (ok, _, stderr) = argos(&["analyze", "interpolate-z", data.to_str().unwrap(), "-y", "x,y,z"]);
+    assert!(!ok && stderr.contains("five columns"), "{stderr}");
+    let (ok, _, stderr) = argos(&[
+        "analyze",
+        "interpolate-z",
+        data.to_str().unwrap(),
+        "-y",
+        "x,y,z,px,py",
+        "--method",
+        "tps",
+        "--radius",
+        "2",
+    ]);
+    assert!(!ok && stderr.contains("does not use --radius"), "{stderr}");
+    let (ok, _, stderr) =
+        argos(&["analyze", "interpolate-z", data.to_str().unwrap(), "-y", "x,y,z,px,py", "--method", "regular"]);
+    assert!(!ok && stderr.contains("cannot be read between the points"), "{stderr}");
+}
+
+#[test]
 fn xyz_trace_interpolation_and_crossing_deadtime() {
     let dir = scratch("xyztrace");
     let data = file(&dir, "x,y,z\n,,\n0,0,0\n1,2,2\n3,6,6\n");

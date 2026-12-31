@@ -1469,6 +1469,10 @@ pub enum Tool {
     XyzArea,
     /// XYZ Trace Interpolation of three columns (X, Y, Z), Origin's `interpxyz`.
     XyzTraceInterp(TraceInterpSpec),
+    /// Analysis > Mathematics > Interpolate Z from XY (T789, Origin's `interp2`): the Z of the surface through XYZ
+    /// points, read at the places of two more columns (X, Y); the method and its settings are the gridding's
+    /// (`docs/spec/matrices.md`, section 5b). The result is one column beside the places' Y, or a new sheet.
+    InterpolateZ(crate::matrix_grid::GridOptions),
     /// Analysis > Fitting > Simulate Surface (T91, `docs/spec/fitting.md` section 16): XYZ data of a surface fit function
     /// on a grid, with noise, as X, Y and Z columns on a new sheet. Reads no data.
     SimulateSurface(SimulateSurfaceSpec),
@@ -1640,6 +1644,7 @@ impl Tool {
             Tool::SimulateCurve(_) => "Simulate curve",
             Tool::XyzArea => "XYZ surface area",
             Tool::XyzTraceInterp(_) => "XYZ trace interpolation",
+            Tool::InterpolateZ(_) => "Interpolate Z from XY",
             Tool::SimulateSurface(_) => "Simulate surface",
         }
     }
@@ -1755,6 +1760,7 @@ impl Tool {
             Tool::SimulateCurve(_) => "Simulate",
             Tool::XyzArea => "XYZArea",
             Tool::XyzTraceInterp(_) => "XYZTraceInterp",
+            Tool::InterpolateZ(_) => "InterpolateZ",
             Tool::SimulateSurface(_) => "SimulateSurface",
             _ => "Result",
         }
@@ -3533,6 +3539,7 @@ mod fft;
 mod filters;
 mod forest;
 mod gage;
+mod interp_z;
 mod lifedist;
 mod manhattan;
 mod manip;
@@ -3782,6 +3789,7 @@ impl Project {
                 | Tool::SimulateCurve(_)
                 | Tool::XyzArea
                 | Tool::XyzTraceInterp(_)
+                | Tool::InterpolateZ(_)
                 | Tool::SimulateSurface(_)
         );
         // T587: Process Capability's subgroup ID column (the last chosen) is read on its own, as text or numbers.
@@ -3974,6 +3982,29 @@ impl Project {
                 let out = xyzarea::xyz_area(sheet, &request.columns, request.rows)?;
                 table = out.table;
                 notes = out.notes;
+            }
+            Tool::InterpolateZ(options) => {
+                let made = interp_z::run(options, sheet, &request.columns, request.rows)?;
+                let long_name = format!("InterpolatedZ{}", next_label_index(sheet, "InterpolatedZ"));
+                if *output == OutputTarget::NextToInput {
+                    // Beside the places' Y, the last column of the request: the rows of the places.
+                    beside.push(NewColumn {
+                        after: request.columns[4],
+                        long_name,
+                        units: made.units,
+                        comments: made.comments,
+                        data: made.data,
+                    });
+                    at_end.push((Designation::Z, None));
+                } else {
+                    on_sheet.push(SheetColumn {
+                        designation: Designation::Z,
+                        long_name,
+                        units: made.units,
+                        comments: made.comments,
+                        data: ColumnData::numeric(made.data),
+                    });
+                }
             }
             Tool::XyzTraceInterp(spec) => {
                 let made = xyz_trace::run(spec, sheet, &request.columns, request.rows)?;

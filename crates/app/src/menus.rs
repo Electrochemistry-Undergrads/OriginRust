@@ -644,6 +644,8 @@ pub enum Cmd {
     InterpolateWith(argos_core::analysis::InterpMethod),
     /// Mathematics > Interpolate/Extrapolate Y from X: Interpolate at the X values of a column.
     InterpolateFromColumn,
+    /// Analysis > Mathematics > Interpolate Z from XY (T789): its window for the selected columns.
+    InterpolateZ,
     Fit(FitKind),
     FitMore(FitMoreKind),
     /// Analysis > Fitting > Simulate Curve...
@@ -2226,6 +2228,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Interpolate/Extrapolate Y from X...", Cmd::InterpolateFromColumn),
                 item("Trace Interpolation...", Cmd::Analyze(AnalysisKind::TraceInterp)),
                 item("XYZ Trace Interpolation...", Cmd::Analyze(AnalysisKind::XyzTrace)),
+                item("Interpolate Z from XY...", Cmd::InterpolateZ),
                 item("Linear Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::Linear)),
                 item("Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::CubicSpline)),
                 item("B-Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::BSpline)),
@@ -4668,6 +4671,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             (None, _) if c.kind == WindowKind::Graph => return Err(ANALYSIS_ON_BOOK),
             (None, _) => return Err(NEED_BOOK),
         },
+        Cmd::InterpolateZ => Action::InterpolateZ { book: c.book.ok_or(NEED_BOOK)?, columns: c.selected.to_vec() },
         Cmd::InterpolateFromColumn => match (c.book, c.curve) {
             (Some(book), _) => Action::InterpolateFromColumn { book, columns: c.selected.to_vec() },
             (None, Some((book, y))) if c.kind == WindowKind::Graph => {

@@ -511,6 +511,11 @@ pub enum Action {
         book: WindowId,
         columns: Vec<argos_core::ColumnId>,
     },
+    /// Analysis > Mathematics > Interpolate Z from XY: opens its window for `columns` (T789).
+    InterpolateZ {
+        book: WindowId,
+        columns: Vec<argos_core::ColumnId>,
+    },
     /// Worksheet > Convert to Matrix > Expand...: opens its window for `columns` (all of the active sheet when
     /// empty), T818.
     ExpandToMatrix {

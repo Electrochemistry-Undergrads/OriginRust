@@ -623,7 +623,16 @@ column formulas. A repeated run never takes its own result as the X of its input
 column Trace Interpolation goes on with the row numbers although its InterpolatedX1 is an X column.
 Apply with another output in the same window leaves existing columns of the user in place.
 An even-grid Interpolate takes over the new interval of its grid when the X range of the data changes.
-A tool that reads another linked result follows that result in the same undo step. Tools whose number of
+A tool that reads another linked result follows that result in the same undo step.
+
+Order after an edit: a linked run comes after every linked run that writes a column it reads (input,
+reference or X), whichever was made first, and runs at most once; runs that do not depend on each other keep
+the order in which they were made. A Manual run that waits also makes the Manual runs that read its results
+wait. An Auto run that reads them does nothing yet, since those values are still the old ones; it follows when
+the Manual run is recalculated. Projects saved earlier can hold runs that read one another in a circle: each
+runs at most once for an edit, and none writes over a column that the edit itself changed.
+
+Tools whose number of
 result columns depends on the data (statistics, wavelets, STFT, convolution) still run once.
 
 ## 10. Integrating several ranges at once (`integ1` per range)
@@ -2718,7 +2727,7 @@ describe Origin's settings, so this follows the method of Kauppinen, Moffatt, Ma
 
 Origin 2027 groups a workbook's analysis operations with their result sheets in Object Manager. Origin 2016 has no
 operation tree. In Argos the operations are the analyses that follow their input (Recalculate Auto or Manual, the
-analysis links of the tools listed at the top of `analysis_link.rs`).
+analysis links of the tools in `LinkTool`, `crates/core/src/analysis_link.rs`).
 
 - **Where:** View > Object Manager with a workbook active (with a graph active it is the layers and plots, as
   before). The book's name, then each sheet that holds results, then its operations in the order they were made: an

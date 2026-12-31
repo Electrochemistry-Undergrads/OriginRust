@@ -87,6 +87,8 @@ impl Project {
         };
         // The project when its columns were last calculated.
         let mut seen: Option<Project> = None;
+        // What links that read one another in a circle wrote then.
+        let mut circular: HashSet<ColumnId> = HashSet::new();
         let mut circles = CellSet::new();
         for round in 1.. {
             let mut changed = self.refresh_links_except(still);
@@ -101,14 +103,14 @@ impl Project {
                 }
                 break;
             }
-            self.calculate(before, &mut seen);
+            self.calculate(before, &mut seen, &mut circular);
             // Two rounds between, for what is not worked out there: a column that becomes one of texts, an analysis.
             if round >= first && (round - first) % 3 == 0 {
                 let way = crate::solve::solve(self, start, still, moment, true);
                 if way.circles.is_empty() {
                     // The columns take these values before a link reads them again, or it would copy an old one back.
                     self.write_cells(way.values);
-                    self.calculate(before, &mut seen);
+                    self.calculate(before, &mut seen, &mut circular);
                 } else if way.sure {
                     return way.circles;
                 }
@@ -176,11 +178,11 @@ impl Project {
     }
 
     /// Calculated columns and analyses take what changed since the last time (`seen`), at first since `before`.
-    fn calculate(&mut self, before: &Project, seen: &mut Option<Project>) {
+    fn calculate(&mut self, before: &Project, seen: &mut Option<Project>, circular: &mut HashSet<ColumnId>) {
         let since = seen.as_ref().unwrap_or(before);
         self.recalculate_since(since);
         let now = self.clone();
-        self.update_analysis_links(since);
+        self.update_links_again(since, circular);
         *seen = Some(now);
     }
 }

@@ -212,6 +212,10 @@ const EXPLORER_STEP_SECS: f64 = 1.0;
 
 #[derive(Default)]
 pub struct GraphUi {
+    /// R is held over a turnable 3D layer (T172): a drag turns its view.
+    pub rotate_key: bool,
+    /// The drag that turns a 3D layer's view, from its press to the pointer (T172).
+    pub rotate_drag: Option<crate::graph_rotate::Drag>,
     pub texture: Option<GraphTexture>,
     pub error: Option<String>,
     /// The active layer: menu commands such as Rescale and Plot Setup act on it.
@@ -460,6 +464,15 @@ struct TrendlineLabelDrag {
 }
 
 impl GraphUi {
+    /// The screen rectangle of a layer's frame in the last drawn picture (for the tests of the mouse turn, T172).
+    #[cfg(test)]
+    pub fn layer_screen_rect(&self, layer: usize) -> Option<Rect> {
+        let (image, fit) = self.view?;
+        let f = self.texture.as_ref()?.geometry.get(layer)?.frame;
+        let min = image.min + Vec2::new(f.x as f32 * fit, f.y as f32 * fit);
+        Some(Rect::from_min_size(min, Vec2::new(f.w as f32 * fit, f.h as f32 * fit)))
+    }
+
     /// Whether a Data menu tool has a drag in progress.
     #[cfg(test)]
     pub fn data_dragging(&self) -> bool {
@@ -478,7 +491,9 @@ impl GraphUi {
 
     /// The tool in use.
     pub fn tool(&self) -> GraphTool {
-        if self.reader {
+        if self.rotate_key || self.rotate_drag.is_some() {
+            GraphTool::Rotate3d
+        } else if self.reader {
             GraphTool::Reader
         } else if self.slope_tool {
             GraphTool::Slope
@@ -1005,6 +1020,17 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     let to_page = |p: Pos2| (f64::from((p.x - image_rect.left()) / fit), f64::from((p.y - image_rect.top()) / fit));
     // (a straight line that is not Selectable has no hit object, so clicks pass through it)
     let pick_raw = |p: Pos2| hit_test(&t.scene, to_page(p), f64::from(PICK_TOLERANCE / fit));
+    // Turn with R (T172): a drag over a 3D layer turns its view while R is held.
+    let menus_open = state.gadget.is_some() || state.menu_on.is_some();
+    let turn = crate::graph_rotate::View {
+        doc,
+        graph: graph_id,
+        geometry: &t.geometry,
+        fit,
+        to_page: &to_page,
+        to_screen: &to_screen,
+    };
+    state.rotate_key = crate::graph_rotate::update(ui, &response, &turn, menus_open, &mut state.rotate_drag, actions);
     // A computed label belongs to its plot for the existing selection and context-menu commands.
     let pick = |p: Pos2| match pick_raw(p) {
         Hit::Object {

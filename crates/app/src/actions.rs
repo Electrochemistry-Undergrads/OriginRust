@@ -232,6 +232,8 @@ pub enum GraphTool {
     ScaleIn,
     /// The Tools-bar Scale Out: a click or drag steps back to the previous scale (T69).
     ScaleOut,
+    /// Held R over a 3D layer: a drag turns its view (T172); no other tool works meanwhile.
+    Rotate3d,
 }
 
 /// A change of a graph window's view (screen-only; the graph is not changed).
@@ -1266,6 +1268,13 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
         dim: usize,
+    },
+    /// A mouse turn of a 3D layer's view finished (T172): its turn and tilt, one undo step ("Rotate 3D view").
+    Rotate3d {
+        graph: WindowId,
+        layer: usize,
+        azimuth: f64,
+        elevation: f64,
     },
     /// Format > Fit Page To Printer: the page takes the default printer's printable size at once.
     FitPageToPrinter {

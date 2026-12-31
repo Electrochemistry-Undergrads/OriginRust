@@ -100,6 +100,34 @@ pub fn set_axes(
     })
 }
 
+/// Sets only the turn and tilt of a 3D layer's view, as one undo step "Rotate 3D view" (T172, the mouse drag). Nothing
+/// is changed, and no step is made, when the view already has these angles.
+pub fn set_view(
+    doc: &mut Document,
+    graph: WindowId,
+    layer: usize,
+    (azimuth, elevation): (f64, f64),
+) -> Result<(), String> {
+    if !AZIMUTH.contains(&azimuth) || !ELEVATION.contains(&elevation) {
+        return Err("Turn must be from -180 to 180 and Tilt from 0 to 90 degrees".to_string());
+    }
+    let now = doc.project().graph(graph).and_then(|g| g.layers.get(layer)).and_then(|l| l.coords.space3d());
+    if now.is_some_and(|c| (c.azimuth_deg, c.elevation_deg) == (azimuth, elevation)) {
+        return Ok(());
+    }
+    doc.edit("Rotate 3D view", |p| {
+        let l = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)).ok_or("the layer is gone")?;
+        match &mut l.coords {
+            argos_core::graph::Coords::Space3d(c) => {
+                c.azimuth_deg = azimuth;
+                c.elevation_deg = elevation;
+                Ok(())
+            }
+            _ => Err("the layer is not a 3D layer".to_string()),
+        }
+    })
+}
+
 impl Axis3dDialog {
     /// The window on axis `dim` of a 3D layer; `None` when the layer is not 3D.
     pub fn new(project: &Project, graph: WindowId, layer: usize, dim: usize) -> Option<Self> {
@@ -192,6 +220,7 @@ impl Axis3dDialog {
                         .labelled_by(label.id);
                     ui.end_row();
                 });
+                ui.weak("Or hold R and drag on the graph.");
                 if let Some(e) = &self.problem {
                     ui.colored_label(ui.visuals().error_fg_color, e);
                 }

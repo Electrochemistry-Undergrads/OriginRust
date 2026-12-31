@@ -1,0 +1,184 @@
+//! Turning a 3D graph with the mouse (T172): hold R over a 3D layer and drag. Left and right turn the
+//! view about Z (Turn), up and down tilt it (Tilt), inside the ranges of the 3D Axis window. A frame's
+//! width is 180 degrees (Argos's speed, not measured). While the button is down only the outline of the
+//! box follows the pointer; the picture is drawn again when it is let go, as one undo step ("Rotate 3D
+//! view"). Escape, or a change of the project during the drag, gives the drag up with no step.
+//!
+//! Only a layer that is 3D and has no imported camera turns; other layers keep their gestures.
+
+use crate::actions::Action;
+use crate::dialogs::axis3d::ELEVATION;
+use argos_core::graph::Space3dCoords;
+use argos_core::{Document, Project, WindowId};
+use argos_plot::LayerGeometry;
+use eframe::egui::{self, Color32, Pos2, Stroke};
+
+/// The key that turns a 3D layer while it is held.
+pub const KEY: egui::Key = egui::Key::R;
+
+/// A drag that turns a 3D layer's view: where it began and the angles it shows now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drag {
+    pub layer: usize,
+    /// The document revision when the drag began; a change of the project gives the drag up.
+    pub revision: u64,
+    /// Where the button went down, in UI points.
+    pub press: Pos2,
+    /// The layer's turn and tilt when the drag began.
+    pub start: (f64, f64),
+    /// The turn and tilt the outline shows now.
+    pub angles: (f64, f64),
+}
+
+/// What `update` needs of the graph window it turns.
+pub struct View<'a> {
+    pub doc: &'a Document,
+    pub graph: WindowId,
+    pub geometry: &'a [LayerGeometry],
+    /// UI points per page point.
+    pub fit: f32,
+    pub to_page: &'a dyn Fn(Pos2) -> (f64, f64),
+    pub to_screen: &'a dyn Fn((f64, f64)) -> Pos2,
+}
+
+/// The view of the layer `project` shows at `page` if R turns it: the top visible layer under the point, when it is
+/// 3D and has no imported camera. Its coordinates are returned too.
+pub fn turnable(
+    project: &Project,
+    graph: WindowId,
+    geometry: &[LayerGeometry],
+    (px, py): (f64, f64),
+) -> Option<(usize, Space3dCoords)> {
+    let g = project.graph(graph)?;
+    let (layer, _) = geometry.iter().enumerate().rev().find(|(i, geo)| {
+        let f = &geo.frame;
+        g.layers.get(*i).is_some_and(|l| !l.display.hidden)
+            && px >= f.x
+            && px <= f.x + f.w
+            && py >= f.y
+            && py <= f.y + f.h
+    })?;
+    let c = *g.layers.get(layer)?.coords.space3d()?;
+    c.camera.is_none().then_some((layer, c))
+}
+
+/// The turn (degrees, kept inside -180..=180) and tilt (kept inside 0..=90) after a drag of `delta` page points
+/// from `start`, with a frame `width` page points wide as 180 degrees: right turns the near side to the right, down
+/// tilts the view towards the top.
+pub fn turned(start: (f64, f64), (dx, dy): (f64, f64), width: f64) -> (f64, f64) {
+    let k = 180.0 / width.max(1e-9);
+    let azimuth = wrap_turn(start.0 + dx * k);
+    let elevation = (start.1 + dy * k).clamp(*ELEVATION.start(), *ELEVATION.end());
+    (azimuth, elevation)
+}
+
+/// `a` brought into -180..=180 degrees.
+fn wrap_turn(a: f64) -> f64 {
+    let r = (a + 180.0).rem_euclid(360.0) - 180.0;
+    if a > 0.0 && r == -180.0 { 180.0 } else { r }
+}
+
+/// The angles as the undo step keeps them: to a tenth of a degree, as the 3D Axis window shows them.
+pub fn rounded((azimuth, elevation): (f64, f64)) -> (f64, f64) {
+    ((azimuth * 10.0).round() / 10.0, (elevation * 10.0).round() / 10.0)
+}
+
+/// Handles the R key and the drag of one frame. Returns whether R turns the view now (the graph then takes no other
+/// gesture). `menus_open` is true while a gadget or a menu of the graph is open.
+pub fn update(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    view: &View,
+    menus_open: bool,
+    drag: &mut Option<Drag>,
+    actions: &mut Vec<Action>,
+) -> bool {
+    let doc = view.doc;
+    let project = doc.project();
+    let turn = response.hover_pos().and_then(|p| turnable(project, view.graph, view.geometry, (view.to_page)(p)));
+    // A text field or a dialog cannot be under a pointer that hovers the graph, and the graph's own text editor is a
+    // gadget (menus_open). Keyboard focus is not used: a widget that merely has it (a click target out of view) is
+    // not typing, so R still turns the graph.
+    let key = turn.is_some() && !menus_open && ui.input(|i| i.key_down(KEY) && i.modifiers.is_none());
+    if key || drag.is_some() {
+        ui.ctx().set_cursor_icon(if drag.is_some() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+    }
+    if let Some(d) = *drag {
+        let still = turnable_layer(project, view.graph, d.layer);
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) || doc.revision() != d.revision || still.is_none() {
+            *drag = None;
+            return key;
+        }
+        let Some(geo) = view.geometry.get(d.layer) else {
+            *drag = None;
+            return key;
+        };
+        let angles = match response.interact_pointer_pos() {
+            Some(pos) => {
+                let delta = (pos - d.press) / view.fit;
+                turned(d.start, (f64::from(delta.x), f64::from(delta.y)), geo.frame.w)
+            }
+            None => d.angles,
+        };
+        if let Some(c) = still {
+            paint(ui.painter(), geo, &c, angles, view.to_screen);
+        }
+        *drag = Some(Drag { angles, ..d });
+        if response.drag_stopped_by(egui::PointerButton::Primary) {
+            let (now, was) = (rounded(angles), rounded(d.start));
+            if now != was {
+                actions.push(Action::Rotate3d { graph: view.graph, layer: d.layer, azimuth: now.0, elevation: now.1 });
+            }
+            *drag = None;
+        }
+    } else if !menus_open
+        && ui.input(|i| i.key_down(KEY) && i.modifiers.is_none())
+        && response.drag_started_by(egui::PointerButton::Primary)
+    {
+        // The drag is judged by where the button went down: the pointer may have left the layer by the time the drag
+        // is recognised.
+        let press = ui.input(|i| i.pointer.press_origin());
+        let start = press.and_then(|p| turnable(project, view.graph, view.geometry, (view.to_page)(p)));
+        if let (Some(p), Some((layer, c))) = (press, start) {
+            let angles = (c.azimuth_deg, c.elevation_deg);
+            *drag = Some(Drag { layer, revision: doc.revision(), press: p, start: angles, angles });
+        }
+    }
+    key
+}
+
+/// The coordinates of layer `layer` when it is a visible 3D layer without an imported camera.
+fn turnable_layer(project: &Project, graph: WindowId, layer: usize) -> Option<Space3dCoords> {
+    let l = project.graph(graph)?.layers.get(layer)?;
+    let c = *l.coords.space3d()?;
+    (!l.display.hidden && c.camera.is_none()).then_some(c)
+}
+
+/// The outline of the box at `angles`, over the picture.
+fn paint(
+    painter: &egui::Painter,
+    geo: &LayerGeometry,
+    c: &Space3dCoords,
+    angles: (f64, f64),
+    to_screen: &dyn Fn((f64, f64)) -> Pos2,
+) {
+    let turned = Space3dCoords { azimuth_deg: angles.0, elevation_deg: angles.1, ..*c };
+    let stroke = Stroke::new(1.0_f32, Color32::from_rgb(0, 90, 200));
+    for [a, b] in argos_plot::space3d_box_edges(geo, &turned) {
+        painter.line_segment([to_screen(a), to_screen(b)], stroke);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drag_turns_by_the_frame_width_and_stays_in_range() {
+        assert_eq!(turned((40.0, 25.0), (50.0, 10.0), 200.0), (40.0 + 45.0, 25.0 + 9.0));
+        assert_eq!(turned((170.0, 25.0), (20.0, 0.0), 200.0).0, -172.0, "170 + 18 wraps past 180");
+        assert_eq!(turned((40.0, 25.0), (0.0, 1000.0), 200.0).1, 90.0, "stops at the top");
+        assert_eq!(turned((40.0, 25.0), (0.0, -1000.0), 200.0).1, 0.0, "stops at the side");
+        assert_eq!(rounded((40.04, 24.96)), (40.0, 25.0));
+    }
+}

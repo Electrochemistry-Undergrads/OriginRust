@@ -48,6 +48,7 @@ mod formula_bar;
 mod gadget;
 mod gadget_cluster;
 mod gadget_rise;
+mod graph_rotate;
 mod graph_scale;
 mod graph_view;
 mod graph_zoom;

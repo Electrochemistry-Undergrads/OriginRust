@@ -10469,6 +10469,13 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
     seen from the side to 90 seen from above, default 25) turn the box about Z and tilt it towards
     the viewer, in the same undo step as the scales. The labelled edges and the back planes follow
     the turn. Tools > 3D OpenGL Settings... stays grey: Argos draws 3D without OpenGL.
+  - **Mouse turn (T172):** hold R and drag over a 3D layer (the layer under the pointer turns, the
+    others keep their gestures). Right and left turn it, up and down tilt it, and a drag of one frame
+    width is 180 degrees (Argos's speed, not measured); the Turn and Tilt limits hold. While the button
+    is down only the outline of the box follows the pointer (the picture is not drawn again); letting go
+    makes one undo step, "Rotate 3D view", to a tenth of a degree. No step when nothing changed, and
+    Escape during the drag gives it up. R over a 2D layer, or over an imported 3D graph with its own
+    camera, does nothing. The 3D Axis window says so under Tilt. Not measured against Origin.
 - **3D Surface from XYZ columns (T166, not measured):** Color Map Surface (`3d-colormap-surface`),
   Color Fill Surface (`3d-color-fill-surface`), Wire Frame (`3d-wire-frame`) and Wire Surface
   (`3d-wire-surface`) set `Space3dCoords::surface`. They read X, Y and Z columns as 3D Scatter does

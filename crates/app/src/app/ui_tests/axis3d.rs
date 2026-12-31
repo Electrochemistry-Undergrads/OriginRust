@@ -91,3 +91,89 @@ fn x_and_y_axis_on_a_3d_layer_open_the_3d_axis_window() {
     menu_path(&mut h, &["Format", "Axes", "X Axis..."]);
     assert_eq!(h.state().axis3d.as_ref().map(|d| d.dim), Some(0));
 }
+
+/// Presses Escape with the button still down, then lets go: the drag is given up.
+fn drag_then_escape(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    h.event(egui::Event::PointerMoved(from));
+    h.step();
+    h.event(button(from, true));
+    h.step();
+    h.event(egui::Event::PointerMoved(to));
+    h.step();
+    h.key_press(egui::Key::Escape);
+    h.event(egui::Event::PointerMoved(from.lerp(to, 0.5)));
+    h.step();
+    h.event(button(to, false));
+    h.step();
+    settle(h);
+}
+
+#[test]
+fn held_r_and_a_drag_turn_the_3d_view_in_one_undo_step() {
+    // T172: hold R over a 3D layer and drag: right turns, down tilts; one undo step, "Rotate 3D view".
+    let mut h = start(vec![data_file("axis3d")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    apply_cmd(&mut h, menus::Cmd::Plot(Template::Scatter3d));
+    let g = project(&h).graphs().last().unwrap().id;
+    let view = |h: &Harness<'static, ArgosApp>| {
+        let c = *project(h).graph(g).unwrap().layers[0].coords.space3d().unwrap();
+        (c.azimuth_deg, c.elevation_deg)
+    };
+    assert_eq!(view(&h), (40.0, 25.0));
+    let frame = h.state().graphs[&g].layer_screen_rect(0).expect("the layer is drawn");
+    let (w, centre) = (frame.width(), frame.center());
+    // A quarter of the frame's width to the right and a tenth of it down: 45 and 18 degrees.
+    h.key_down(egui::Key::R);
+    h.step();
+    drag(&mut h, centre, centre + egui::vec2(w * 0.25, w * 0.1));
+    h.key_up(egui::Key::R);
+    h.step();
+    let (az, el) = view(&h);
+    assert!((az - 85.0).abs() < 0.5 && (el - 43.0).abs() < 0.5, "({az}, {el})");
+    assert_eq!(h.state().doc.undo_label(), Some("Rotate 3D view"));
+    menu(&mut h, "Edit", "Undo Rotate 3D view");
+    assert_eq!(view(&h), (40.0, 25.0));
+    // A drag far down stops at the top: Tilt 90.
+    h.key_down(egui::Key::R);
+    h.step();
+    drag(&mut h, centre, centre + egui::vec2(0.0, w * 5.0));
+    h.key_up(egui::Key::R);
+    assert_eq!(view(&h), (40.0, 90.0));
+    menu(&mut h, "Edit", "Undo Rotate 3D view");
+    // Without R the same drag changes nothing.
+    let revision = h.state().doc.revision();
+    drag(&mut h, centre, centre + egui::vec2(w * 0.25, w * 0.1));
+    assert_eq!(view(&h), (40.0, 25.0));
+    assert_eq!(h.state().doc.revision(), revision);
+    // Escape while the button is down gives the drag up, with no step.
+    h.key_down(egui::Key::R);
+    h.step();
+    drag_then_escape(&mut h, centre, centre + egui::vec2(w * 0.25, w * 0.1));
+    h.key_up(egui::Key::R);
+    assert_eq!(view(&h), (40.0, 25.0));
+    assert_eq!(h.state().doc.revision(), revision);
+}
+
+#[test]
+fn held_r_on_a_2d_graph_changes_nothing() {
+    let mut h = start(vec![data_file("axis3d")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    apply_cmd(&mut h, menus::Cmd::Plot(Template::Line));
+    let g = project(&h).graphs().last().unwrap().id;
+    let frame = h.state().graphs[&g].layer_screen_rect(0).expect("the layer is drawn");
+    let revision = h.state().doc.revision();
+    h.key_down(egui::Key::R);
+    h.step();
+    drag(&mut h, frame.center(), frame.center() + egui::vec2(frame.width() * 0.25, 10.0));
+    h.key_up(egui::Key::R);
+    assert!(project(&h).graph(g).unwrap().layers[0].coords.space3d().is_none());
+    assert_eq!(h.state().doc.revision(), revision);
+}

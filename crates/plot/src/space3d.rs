@@ -571,6 +571,23 @@ fn page(geom: &LayerGeometry, (x, y): (f64, f64)) -> (f64, f64) {
     geom.data_to_page(x, y)
 }
 
+/// The twelve edges of the box, -1..1 on each axis, in page points of the layer's geometry, with the view's turn
+/// and tilt (T172). The mouse turn draws only these while the drag lasts, not the whole picture.
+pub fn space3d_box_edges(geom: &LayerGeometry, c: &Space3dCoords) -> [[(f64, f64); 2]; 12] {
+    let corner = |k: usize| [0, 1, 2].map(|i| if k >> i & 1 == 1 { 1.0 } else { -1.0 });
+    let mut out = [[(0.0, 0.0); 2]; 12];
+    let mut n = 0;
+    for k in 0..8 {
+        for axis in 0..3 {
+            if k >> axis & 1 == 0 {
+                out[n] = [page(geom, view(c, corner(k))), page(geom, view(c, corner(k | 1 << axis)))];
+                n += 1;
+            }
+        }
+    }
+    out
+}
+
 fn line(out: &mut Vec<Item>, geom: &LayerGeometry, c: &Space3dCoords, a: [f64; 3], b: [f64; 3], stroke: &Stroke) {
     let mut d = String::new();
     let (p, q) = (page(geom, view(c, a)), page(geom, view(c, b)));
@@ -1907,6 +1924,36 @@ mod tests {
         assert!(top.0.iter().all(|p| p[2] == 0.0) && bottom.0.iter().all(|p| p[2] == -0.5));
         assert_eq!(wall_parts((0.0, 1.0), (1.0, -1.0), 0.0), [((0.0, 1.0), (0.5, 0.0)), ((0.5, 0.0), (1.0, -1.0))]);
         assert_eq!(wall_parts((1.0, 2.0), (0.0, 1.0), 0.0), [((0.0, 1.0), (1.0, 2.0))]);
+    }
+
+    #[test]
+    fn box_edges_turn_with_the_view_and_stay_in_the_frame() {
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
+        let mut p = Project::new();
+        let b = p.add_workbook("Book1");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
+        p.add_column(b, 0, Designation::Z, ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
+        let g = p.plot_columns(Template::Scatter3d, &[y]).unwrap();
+        let geom = &crate::layout_geometry(&p, g).unwrap()[0];
+        let c = *p.graph(g).unwrap().layers[0].coords.space3d().unwrap();
+        let edges =
+            |azimuth_deg, elevation_deg| space3d_box_edges(geom, &Space3dCoords { azimuth_deg, elevation_deg, ..c });
+        let f = geom.frame;
+        let inside = |q: &(f64, f64)| {
+            q.0 >= f.x - 1e-9 && q.0 <= f.x + f.w + 1e-9 && q.1 >= f.y - 1e-9 && q.1 <= f.y + f.h + 1e-9
+        };
+        // Seen from the front and level, the box is a square: the edges along Y collapse to points.
+        let flat = edges(0.0, 0.0);
+        assert!(flat.iter().flatten().all(inside));
+        let points = flat.iter().filter(|e| (e[0].0 - e[1].0).abs() < 1e-9 && (e[0].1 - e[1].1).abs() < 1e-9);
+        assert_eq!(points.count(), 4, "the four edges along Y");
+        // Turned and tilted, no edge is a point, and the edges are other points.
+        let turned = edges(40.0, 25.0);
+        assert!(turned.iter().flatten().all(inside));
+        assert!(turned.iter().all(|e| (e[0].0 - e[1].0).abs() > 1e-9 || (e[0].1 - e[1].1).abs() > 1e-9));
+        assert_ne!(flat, turned);
     }
 
     #[test]

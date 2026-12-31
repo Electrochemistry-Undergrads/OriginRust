@@ -486,7 +486,7 @@ pub fn dialog_body(
                         super::details_hist::data_tab(ui, graph, l, p, project);
                     }
                     Node::Plot(l, p) if *tab == DetailTab::HistogramCurve => {
-                        super::details_hist::distribution_tab(ui, &mut graph.layers[l], p, project);
+                        super::details_hist::distribution_tab(ui, graph, l, p, project);
                     }
                     Node::Plot(l, p) if *tab == DetailTab::ViolinDistribution => {
                         super::details_violin::distribution_tab(ui, &mut graph.layers[l], p, project);
@@ -2521,11 +2521,11 @@ fn pie_geometry_tab(ui: &mut egui::Ui, kind: PlotKind, s: &mut PieStyle) {
 }
 
 /// The Wedges tab (T837): one row per slice with its Explode check box, name, value and percentage, and the
-/// Exploded Displacement below. The slices are the rows a pie draws ([`Project::pie_rows`]).
+/// Exploded Displacement below. The slices are the rows a pie draws ([`Project::pie_rows_sliced`]).
 fn pie_wedges_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, project: &Project) {
     let Some(plot) = graph.layers.get(l).and_then(|layer| layer.plots.get(p)) else { return };
     let values = project.numeric(plot.y).unwrap_or(&[]);
-    let rows = project.pie_rows(plot);
+    let rows = project.pie_rows_sliced(plot, graph.slicer_filter_in(project, l, p, plot.y));
     let names = plot.x.and_then(|x| project.column(x));
     let total: f64 = rows.iter().map(|&r| values[r]).sum();
     let mut style = plot.pie.clone();

@@ -602,7 +602,7 @@ pub fn axis_title(project: &Project, graph: WindowId, layer: usize, vertical: bo
     let l = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
     let axis = if vertical { &l.y_axis } else { &l.x_axis };
     Ok(axis.title.clone().unwrap_or_else(|| {
-        let plots = data::collect(project, l);
+        let plots = data::collect_layer(project, g, layer);
         layout::first_title(project, axis, &plots.plots, vertical)
     }))
 }
@@ -623,7 +623,7 @@ pub fn legend_automatic_text(project: &Project, graph: WindowId, layer: usize) -
     let plots = std::cell::RefCell::new(Vec::new());
     let ids = g.legend_ids_by_slot(layer, |j| {
         let member = &g.layers[j];
-        let data = data::collect(project, member);
+        let data = data::collect_layer(project, g, j);
         plots.borrow_mut().extend(data.plots.iter().map(|p| p.plot));
         legend::plot_slots(member, &data.plots, l.legend.stock_multi_y)
     });

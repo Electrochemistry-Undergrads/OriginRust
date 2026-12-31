@@ -113,7 +113,7 @@ impl Project {
         let sheet_index = book.sheets.iter().position(|s| s.column(id).is_some()).expect("located here");
         // Masked cells and filter-hidden rows are missing values, in Y and in every X (T256).
         let y_all =
-            sheet.values_of(column).ok_or_else(|| AnalysisError::NotNumeric(column.short_name.clone()))?.to_vec();
+            sheet.values_in_range(column).ok_or_else(|| AnalysisError::NotNumeric(column.short_name.clone()))?.to_vec();
         if y_all.is_empty() {
             return Err(AnalysisError::Empty(column.short_name.clone()).into());
         }
@@ -126,7 +126,7 @@ impl Project {
         let mut units: Vec<String> = Vec::new();
         for &xid in &request.x {
             let (_, x_sheet, c) = self.locate(xid).ok_or(AnalysisError::NoSuchColumn(xid))?;
-            let v = x_sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
+            let v = x_sheet.values_in_range(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
             xs_all.push((0..n_rows).map(|i| v.get(i).copied().unwrap_or(f64::NAN)).collect());
             names.push(c.display_name().to_string());
             units.push(c.units.clone());
@@ -558,7 +558,7 @@ impl Project {
         let (book, sheet, column) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
         let book_id = book.id;
         let y_all =
-            sheet.values_of(column).ok_or_else(|| AnalysisError::NotNumeric(column.short_name.clone()))?.to_vec();
+            sheet.values_in_range(column).ok_or_else(|| AnalysisError::NotNumeric(column.short_name.clone()))?.to_vec();
         if y_all.is_empty() {
             return Err(AnalysisError::Empty(column.short_name.clone()).into());
         }
@@ -569,7 +569,7 @@ impl Project {
         let mut names: Vec<String> = Vec::new();
         for &xid in &request.x {
             let (_, x_sheet, c) = self.locate(xid).ok_or(AnalysisError::NoSuchColumn(xid))?;
-            let v = x_sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
+            let v = x_sheet.values_in_range(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
             xs_all.push((0..n_rows).map(|i| v.get(i).copied().unwrap_or(f64::NAN)).collect());
             names.push(c.display_name().to_string());
         }

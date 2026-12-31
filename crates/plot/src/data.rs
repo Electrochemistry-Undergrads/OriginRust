@@ -277,8 +277,16 @@ pub(crate) fn box_stats_with(values: &[f64], pos: f64, label: String, form: &Box
 /// value so that all subgroup plots share the positions) and, when the plot has a subset, by a level of the second
 /// group column. A column plot gets the mean of each category (a category without rows in its subset has no bar)
 /// and error values; a box plot gets the boxes of the categories of its subset, dodged next to those of the other
-/// subgroup plots (`slot` of `slots`). Returns false when nothing can be drawn.
-fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize) -> bool {
+/// subgroup plots (`slot` of `slots`). `sliced` is the filter of a Graph Slicer that reaches this plot but not every
+/// subgroup plot (T467): it leaves out values, while the levels keep the positions of the other plots. Returns false
+/// when nothing can be drawn.
+fn indexed_data(
+    project: &Project,
+    pd: &mut PlotData,
+    slot: usize,
+    slots: usize,
+    sliced: Option<&argos_core::rowfilter::RowFilter>,
+) -> bool {
     use argos_core::indexed::{level_text, sort_levels};
     let Some(ix) = pd.plot.indexed.as_ref() else { return false };
     let Some(group) = project.column(ix.group) else { return false };
@@ -292,7 +300,8 @@ fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize)
         .filter_map(|r| {
             let v = pd.y.get(r).copied().filter(|v| v.is_finite())?;
             let level = level_text(group, r)?;
-            let inside = subset.is_none_or(|(c, l)| level_text(c, r).as_deref() == Some(l));
+            let inside = subset.is_none_or(|(c, l)| level_text(c, r).as_deref() == Some(l))
+                && sliced.is_none_or(|f| f.passes(r));
             Some((level, v, inside))
         })
         .collect();
@@ -303,7 +312,7 @@ fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize)
         }
     }
     sort_levels(&mut names);
-    if names.is_empty() {
+    if names.is_empty() || (sliced.is_some() && !rows.iter().any(|(_, _, inside)| *inside)) {
         return false;
     }
     let values_of = |k: usize| -> Vec<f64> {
@@ -614,20 +623,9 @@ pub(crate) struct LayerData<'a> {
 pub(crate) use argos_core::stack::row_range;
 
 /// [`collect`] for every layer of a graph, with the hexbin plots binned for the nominal frame of their layer.
+/// Graph Slicer (T406, T444): each layer's plots are computed from the rows the slicer shows.
 pub(crate) fn collect_graph<'a>(project: &'a Project, g: &'a argos_core::graph::Graph) -> Vec<LayerData<'a>> {
-    let mut all: Vec<LayerData> = g.layers.iter().map(|layer| collect(project, layer)).collect();
-    // Graph Slicer (T406): the plots from the slicer's sheet show only its rows.
-    if g.slicer.is_some() {
-        for (li, d) in all.iter_mut().enumerate() {
-            for pd in &mut d.plots {
-                // The plot's index in its layer (hidden plots count), for a plot scope (T467).
-                let index = g.layers[li].plots.iter().position(|p| std::ptr::eq(p, pd.plot)).unwrap_or(usize::MAX);
-                if let Some(f) = g.slicer_filter_in(project, li, index, pd.plot.y) {
-                    pd.filters.push(f);
-                }
-            }
-        }
-    }
+    let mut all: Vec<LayerData> = (0..g.layers.len()).map(|li| collect_layer(project, g, li)).collect();
     for (layer, d) in g.layers.iter().zip(&mut all) {
         let aspect = crate::hexbin::nominal_aspect(layer, g.page.width_pt, g.page.height_pt);
         for pd in &mut d.plots {
@@ -686,6 +684,22 @@ fn column_jitter(g: usize, k: usize) -> f64 {
 /// or whose Y column is missing or not numeric is skipped (a hidden plot still keeps its place in
 /// the stack).
 pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'a> {
+    collect_with(project, layer, &|_, _| None)
+}
+
+/// Layer `li` of graph `g` as [`collect_graph`] makes it: its plots read the rows the Graph Slicer shows (T444).
+pub(crate) fn collect_layer<'a>(project: &'a Project, g: &'a argos_core::graph::Graph, li: usize) -> LayerData<'a> {
+    collect_with(project, &g.layers[li], &|index, y| g.slicer_filter_in(project, li, index, y))
+}
+
+/// [`collect`] with the Graph Slicer's filter of a plot (its index in the layer, hidden plots counted, and its Y
+/// column) added to the plot's filters from the start (T444): the histogram, box, statistics and other computed
+/// plots are made from the rows the slicer shows, as the line and symbol plots are drawn.
+pub(crate) fn collect_with<'a>(
+    project: &'a Project,
+    layer: &'a Layer,
+    slicer: &dyn Fn(usize, argos_core::ColumnId) -> Option<&'a argos_core::rowfilter::RowFilter>,
+) -> LayerData<'a> {
     let (places, members) = stack::places(project, layer);
     let mut cumulative = argos_core::stack::cumulative_add(project, layer);
     let piled = argos_core::stack::cumulative_piles(project, layer);
@@ -749,6 +763,22 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             Some(add) => Cow::Owned(y_plot.iter().zip(&add).map(|(v, a)| v + a).collect()),
             None => y_plot,
         };
+        let mut filters = project.plot_row_filters(plot);
+        let slicer_filter = slicer(index, plot.y);
+        // A slicer on some of the subgroup plots of indexed data only (T467) leaves their shared positions alone.
+        let from_levels = |p: &argos_core::graph::Plot| {
+            let made = p.visible && p.stat.is_none() && matches!(p.kind, PlotKind::Column | PlotKind::Box);
+            p.indexed.as_ref().filter(|_| made).map(|ix| ix.group)
+        };
+        let sliced_alone = slicer_filter.filter(|_| {
+            from_levels(plot).is_some_and(|group| {
+                let mut others = layer.plots.iter().enumerate().filter(|(_, p)| from_levels(p) == Some(group));
+                others.any(|(i, p)| slicer(i, p.y).is_none())
+            })
+        });
+        if sliced_alone.is_none() {
+            filters.extend(slicer_filter);
+        }
         let mut pd = PlotData {
             plot,
             x,
@@ -757,7 +787,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             stacked_raw,
             mask,
             mask_color: project.mask_color_rgb(),
-            filters: project.plot_row_filters(plot),
+            filters,
             err: err.map(Cow::Borrowed),
             xerr,
             err_minus: plot.error.minus_column.and_then(|id| project.numeric(id)),
@@ -825,7 +855,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             }
             PlotKind::Column | PlotKind::Box if plot.indexed.is_some() => {
                 let slot = indexed_boxes.iter().position(|&i| i == index).unwrap_or(0);
-                if !indexed_data(project, &mut pd, slot, indexed_boxes.len().max(1)) {
+                if !indexed_data(project, &mut pd, slot, indexed_boxes.len().max(1), sliced_alone) {
                     continue;
                 }
             }
@@ -1076,7 +1106,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
         if let Some(c) = layer.coords.space3d()
             && let Some(b) = crate::space3d::data_box(project, layer)
         {
-            crate::space3d::columns(&mut pd, project, layer, c, &b);
+            crate::space3d::columns(&mut pd, project, layer, c, &b, slicer_filter);
         }
         pd.marker_display = layer.markers;
         plots.push(pd);

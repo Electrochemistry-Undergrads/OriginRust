@@ -598,6 +598,49 @@ fn joined_rows_note(parts: &[FitPart]) -> String {
     parts.iter().map(|p| format!("{} {} to {}", p.source_name, p.first + 1, p.last + 1)).collect::<Vec<_>>().join("; ")
 }
 
+/// The rows `first..=last` inside the data range (Set As Begin / Set As End, T87) of `column`. A column without a range
+/// keeps them; a range that holds none of them is refused, as a fit without rows would be.
+fn inside_data_range(column: &Column, first: usize, last: usize) -> Result<(usize, usize), FitRequestError> {
+    let Some(range) = column.data_range else { return Ok((first, last)) };
+    let (start, end) = range.clip(first, last + 1);
+    if start >= end {
+        return Err(FitRequestError::BadOption(format!(
+            "the data range of column {} (Set As Begin / Set As End) has no row among the chosen rows",
+            column.short_name
+        )));
+    }
+    Ok((start, end - 1))
+}
+
+/// The first and last row a fit of `column` reads: the rows setting inside the data ranges of `column` and of its X
+/// column (T87). `x` holds one X value for each row of `column`. An X interval is looked for among the rows inside the
+/// ranges only: where X repeats, its first run on the whole column may lie outside them.
+fn chosen_rows(
+    rows: RowRange,
+    column: &Column,
+    x_col: Option<&Column>,
+    x: &[f64],
+) -> Result<(usize, usize), FitRequestError> {
+    let n = x.len();
+    let narrowed = |(first, last): (usize, usize)| -> Result<(usize, usize), FitRequestError> {
+        let (first, last) = inside_data_range(column, first, last)?;
+        x_col.map_or(Ok((first, last)), |c| inside_data_range(c, first, last))
+    };
+    if !matches!(rows, RowRange::XBetween(..)) {
+        return narrowed(resolve_rows(rows, &column.short_name, x, n)?);
+    }
+    let (start, end) = narrowed((0, n - 1))?;
+    match resolve_rows(rows, &column.short_name, &x[start..=end], end + 1 - start) {
+        Ok((first, last)) => Ok((start + first, start + last)),
+        // The interval has rows, but only outside the ranges: the message names the range.
+        Err(_) if resolve_rows(rows, &column.short_name, x, n).is_ok() => Err(FitRequestError::BadOption(format!(
+            "the data range of column {} (Set As Begin / Set As End) has no row among the chosen rows",
+            column.short_name
+        ))),
+        Err(e) => Err(e.into()),
+    }
+}
+
 /// Joins one optional value list per column: all of them present, or none; a mix is an error (T836).
 fn join_optional(values: Vec<Option<&[f64]>>, what: &str) -> Result<Option<Vec<f64>>, FitRequestError> {
     if values.iter().all(Option::is_none) {
@@ -651,16 +694,27 @@ impl Project {
         let book_id = book.id;
         let sheet_index = book.sheets.iter().position(|s| s.column(id).is_some()).expect("located here");
         let index = sheet.column_index(id).expect("located here");
-        let y_all = sheet.values_of(column).ok_or_else(|| AnalysisError::NotNumeric(column.short_name.clone()))?;
+        let y_all =
+            sheet.values_in_range(column).ok_or_else(|| AnalysisError::NotNumeric(column.short_name.clone()))?;
         if y_all.is_empty() {
             return Err(AnalysisError::Empty(column.short_name.clone()).into());
         }
         let x_col = sheet.x_for(index).filter(|x| x.id != id && x.data.is_numeric());
-        let x_all: Vec<f64> = match x_col.and_then(Column::numeric) {
+        let mut x_all: Vec<f64> = match x_col.and_then(Column::numeric) {
             Some(v) => (0..y_all.len()).map(|i| v.get(i).copied().unwrap_or(f64::NAN)).collect(),
             None => (1..=y_all.len()).map(|i| i as f64).collect(),
         };
-        let (first, last) = resolve_rows(request.rows, &column.short_name, &x_all, y_all.len())?;
+        // Set As Begin / Set As End of the X column: its rows outside the range are missing (T87).
+        if let Some(range) = x_col.and_then(|c| c.data_range) {
+            for (i, v) in x_all.iter_mut().enumerate() {
+                if !range.contains(i) {
+                    *v = f64::NAN;
+                }
+            }
+        }
+        // The chosen rows are narrowed to the data ranges of Y and of X (T87): the fit, its notes and its fitted and
+        // residual columns use only those rows.
+        let (first, last) = chosen_rows(request.rows, column, x_col, &x_all)?;
         let y_error = match request.weighting {
             FitWeighting::Instrumental | FitWeighting::Direct => {
                 let err_col = match request.y_error {
@@ -1238,16 +1292,27 @@ impl Project {
         let (_, sheet, column) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
         let index = sheet.column_index(id).expect("located here");
         // Masked cells and filter-hidden rows are missing values, as in fit_with (T256).
-        let y_all = sheet.values_of(column).ok_or_else(|| AnalysisError::NotNumeric(column.short_name.clone()))?;
+        let y_all =
+            sheet.values_in_range(column).ok_or_else(|| AnalysisError::NotNumeric(column.short_name.clone()))?;
         if y_all.is_empty() {
             return Err(AnalysisError::Empty(column.short_name.clone()).into());
         }
         let x_col = sheet.x_for(index).filter(|x| x.id != id && x.data.is_numeric());
-        let x_all: Vec<f64> = match x_col.and_then(Column::numeric) {
+        let mut x_all: Vec<f64> = match x_col.and_then(Column::numeric) {
             Some(v) => (0..y_all.len()).map(|i| v.get(i).copied().unwrap_or(f64::NAN)).collect(),
             None => (1..=y_all.len()).map(|i| i as f64).collect(),
         };
-        let (first, last) = resolve_rows(request.rows, &column.short_name, &x_all, y_all.len())?;
+        // Set As Begin / Set As End of the X column: its rows outside the range are missing (T87).
+        if let Some(range) = x_col.and_then(|c| c.data_range) {
+            for (i, v) in x_all.iter_mut().enumerate() {
+                if !range.contains(i) {
+                    *v = f64::NAN;
+                }
+            }
+        }
+        // The chosen rows are narrowed to the data ranges of Y and of X (T87): the fit, its notes and its fitted and
+        // residual columns use only those rows.
+        let (first, last) = chosen_rows(request.rows, column, x_col, &x_all)?;
         let y_error = match request.weighting {
             FitWeighting::Instrumental | FitWeighting::Direct => {
                 let err_col = match request.y_error {

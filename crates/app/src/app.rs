@@ -2099,10 +2099,7 @@ impl ArgosApp {
                     .and_then(|p| project.column(p.y))
                     .map(|c| if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() })
                     .unwrap_or_default();
-                let found = crate::gadget::gadget_xy(project, graph, g.layer, g.plot)
-                    .and_then(|(x, y)| g.quick_peaks(&x, &y))
-                    .map(|f| f.peaks)
-                    .unwrap_or_default();
+                let found = g.quick_peaks_in_sheet(project, graph).unwrap_or_default();
                 if found.is_empty() {
                     self.warn("No peak in the range".to_string());
                     return;
@@ -2145,17 +2142,25 @@ impl ArgosApp {
             }
             GadgetOp::NewOutput => {
                 let g = *g;
-                let column = self
+                let plot = self
                     .doc
                     .project()
                     .graph(graph)
                     .and_then(|gr| gr.layers.get(g.layer))
-                    .and_then(|l| l.plots.get(g.plot))
-                    .map(|p| p.y);
-                let Some(column) = column else { return };
+                    .and_then(|l| l.plots.get(g.plot));
+                let Some(column) = plot.map(|p| p.y) else { return };
+                // The gadget measures the rows of the X interval inside the Y column's data range (T87, 13f.3):
+                // the analysis tool does not read that range, so its rows are given by number here.
+                let rows = match self.integrate_rows(graph, g) {
+                    Ok(rows) => rows,
+                    Err(message) => {
+                        self.warn(format!("Could not integrate: {message}"));
+                        return;
+                    }
+                };
                 let request = argos_core::analysis::Request {
                     columns: vec![column],
-                    rows: argos_core::analysis::RowRange::XBetween(g.x0, g.x1),
+                    rows,
                     tool: argos_core::analysis::Tool::Integrate(argos_core::analysis::IntegrateSpec {
                         area_type: if g.absolute {
                             argos_core::analysis::AreaType::Absolute
@@ -2172,6 +2177,37 @@ impl ArgosApp {
                 }
             }
         }
+    }
+
+    /// The rows the Integrate gadget's New Output integrates: the X interval's run of rows as the analysis tools take
+    /// it, looked for inside the Y column's data range (Set As Begin / Set As End, T87). Without a range, the X interval itself.
+    fn integrate_rows(
+        &self,
+        graph: WindowId,
+        g: crate::gadget::Integrator,
+    ) -> Result<argos_core::analysis::RowRange, String> {
+        use argos_core::analysis::{RowRange, resolve_rows};
+        let project = self.doc.project();
+        let plot = project.graph(graph).and_then(|gr| gr.layers.get(g.layer)).and_then(|l| l.plots.get(g.plot));
+        let Some(column) = plot.and_then(|p| project.column(p.y)) else { return Err("no plot".to_string()) };
+        let Some(range) = column.data_range else { return Ok(RowRange::XBetween(g.x0, g.x1)) };
+        let n = column.numeric().map_or(0, <[f64]>::len);
+        let x: Vec<f64> = match plot.and_then(|p| p.x).and_then(|x| project.column(x)).and_then(|c| c.numeric()) {
+            Some(v) => v.to_vec(),
+            None => (1..=n).map(|i| i as f64).collect(),
+        };
+        // The run is looked for inside the data range only, as the gadget does: where X repeats, the interval's first
+        // run on the whole column may lie outside the range.
+        let (start, end) = range.clip(0, n.min(x.len()));
+        let run = if start < end {
+            resolve_rows(RowRange::XBetween(g.x0, g.x1), &column.short_name, &x[start..end], end - start).ok()
+        } else {
+            None
+        };
+        let Some((first, last)) = run else {
+            return Err("the data range (Set As Begin / Set As End) has no row in the X interval".to_string());
+        };
+        Ok(RowRange::Rows(start + first + 1, start + last + 1))
     }
 
     /// Graph > New Layer(Axes): add one layer in a single undo step.

@@ -411,3 +411,145 @@ fn a_graph_slicer_leaves_out_the_rows_of_unticked_values() {
     p.clear_graph_slicer(g);
     assert_eq!(rows(&p), [0, 1, 2, 3, 4]);
 }
+
+// ---- Graph Slicer on the computed plots (T444) ----
+
+/// Groups a, b, a, c, b with the values 1, 2, 3, 4, 100 in one sheet: the text column is the slicer's column.
+fn sliced_groups() -> (Project, ColumnId, ColumnId) {
+    let mut p = Project::new();
+    let b = p.add_workbook("sliced");
+    let groups = ["a", "b", "a", "c", "b"].iter().map(|s| s.to_string()).collect();
+    let g_col = p.add_column(b, 0, Designation::Y, ColumnData::text(groups)).unwrap();
+    let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 100.0])).unwrap();
+    (p, g_col, y)
+}
+
+fn layers_of(p: &Project, g: WindowId) -> Vec<data::LayerData<'_>> {
+    data::collect_graph(p, p.graph(g).unwrap())
+}
+
+#[test]
+fn the_slicer_reaches_histograms_and_boxes() {
+    let (mut p, groups, y) = sliced_groups();
+    let boxes = p.plot_columns(Template::BoxChart, &[y]).unwrap();
+    let histogram = p.plot_columns(Template::Histogram, &[y]).unwrap();
+    let shown = vec!["a".to_string(), "c".to_string()];
+    p.set_graph_slicer(boxes, groups, shown.clone()).unwrap();
+    p.set_graph_slicer(histogram, groups, shown).unwrap();
+    let box_values = |p: &Project| layers_of(p, boxes)[0].plots[0].boxed.as_ref().unwrap().values.clone();
+    assert_eq!(box_values(&p), [1.0, 3.0, 4.0]);
+    {
+        let layers = layers_of(&p, histogram);
+        let pd = &layers[0].plots[0];
+        assert_eq!(pd.hist_raw.as_deref(), Some(&[1.0, 3.0, 4.0][..]));
+        // Every bin stays in the plot; the bins count the three rows shown.
+        assert_eq!(pd.rows().count(), pd.y.len());
+        assert_eq!(pd.y.iter().sum::<f64>(), 3.0);
+    }
+    p.clear_graph_slicer(boxes);
+    p.clear_graph_slicer(histogram);
+    assert_eq!(box_values(&p), [1.0, 2.0, 3.0, 4.0, 100.0]);
+    let layers = layers_of(&p, histogram);
+    assert_eq!(layers[0].plots[0].hist_raw.as_deref(), Some(&[1.0, 2.0, 3.0, 4.0, 100.0][..]));
+}
+
+#[test]
+fn the_slicer_reaches_grouped_box_charts_of_indexed_data() {
+    let (mut p, groups, y) = sliced_groups();
+    let g = p.plot_indexed(Template::GroupedBox, &[groups], y).unwrap();
+    let all_values = |p: &Project| {
+        let layers = layers_of(p, g);
+        let pd = &layers[0].plots[0];
+        let mut values: Vec<f64> = pd.boxed.iter().chain(&pd.gboxes).flat_map(|b| b.values.clone()).collect();
+        values.sort_by(f64::total_cmp);
+        values
+    };
+    p.set_graph_slicer(g, groups, vec!["a".into(), "c".into()]).unwrap();
+    assert_eq!(all_values(&p), [1.0, 3.0, 4.0]);
+    p.clear_graph_slicer(g);
+    assert_eq!(all_values(&p), [1.0, 2.0, 3.0, 4.0, 100.0]);
+}
+
+#[test]
+fn a_slicer_on_one_subgroup_plot_keeps_the_positions_of_the_levels() {
+    // T467, T444: the slicer leaves only level b in the plot of subgroup u; its box or bar stays at the place of b, where
+    // the plot of subgroup v has it.
+    let mut p = Project::new();
+    let b = p.add_workbook("sliced");
+    let text = |s: &str| ColumnData::text(s.chars().map(|c| c.to_string()).collect());
+    let level = p.add_column(b, 0, Designation::X, text("aabbaabb")).unwrap();
+    let sub = p.add_column(b, 0, Designation::X, text("uvuvuvuv")).unwrap();
+    let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric((1..=8).map(f64::from).collect())).unwrap();
+    for template in [Template::GroupedBox, Template::GroupedColumns] {
+        let g = p.plot_indexed(template, &[level, sub], y).unwrap();
+        // The place, value and level names of each plot (a bar without rows has no value).
+        type Drawn = (Vec<(f64, f64)>, Vec<String>);
+        let drawn = |p: &Project| -> Vec<Drawn> {
+            let layers = layers_of(p, g);
+            let of = |pd: &data::PlotData| {
+                let x = pd.x.as_deref().unwrap();
+                let at = pd.rows().map(|r| (x[r], pd.y[r])).filter(|v| v.1.is_finite()).collect();
+                (at, pd.categories.clone().unwrap())
+            };
+            layers[0].plots.iter().map(of).collect()
+        };
+        let before = drawn(&p);
+        assert_eq!((before.len(), before[0].0.len()), (2, 2));
+        p.set_graph_slicer(g, level, vec!["b".into()]).unwrap();
+        p.set_graph_slicer_layer(g, Some(0)).unwrap();
+        p.set_graph_slicer_plot(g, Some(0)).unwrap();
+        let after = drawn(&p);
+        assert_eq!(after[0].0, before[0].0[1..], "b keeps its place");
+        assert_eq!(after[0].1, ["a", "b"]);
+        assert_eq!(after[1], before[1], "the other subgroup is whole");
+        // A slicer on every plot of the layer leaves the level out of all of them alike.
+        p.set_graph_slicer_plot(g, None).unwrap();
+        assert!(drawn(&p).iter().all(|d| d.0.len() == 1 && d.1 == ["b"]));
+    }
+}
+
+#[test]
+fn a_layer_scoped_slicer_leaves_the_other_layers_computed_plots_whole() {
+    let (mut p, groups, y) = sliced_groups();
+    let g = p.plot_columns(Template::BoxChart, &[y]).unwrap();
+    let layer = p.graph(g).unwrap().layers[0].clone();
+    p.graph_mut(g).unwrap().layers.push(layer);
+    p.set_graph_slicer(g, groups, vec!["a".into(), "c".into()]).unwrap();
+    p.set_graph_slicer_layer(g, Some(0)).unwrap();
+    let layers = layers_of(&p, g);
+    assert_eq!(layers[0].plots[0].boxed.as_ref().unwrap().values, [1.0, 3.0, 4.0]);
+    assert_eq!(layers[1].plots[0].boxed.as_ref().unwrap().values, [1.0, 2.0, 3.0, 4.0, 100.0]);
+}
+
+#[test]
+fn the_automatic_legend_lists_only_the_boxes_the_slicer_shows() {
+    // T444: a box whose values the slicer leaves out is in neither the drawn plots nor the automatic legend's list.
+    let mut p = Project::new();
+    let b = p.add_workbook("legend");
+    let groups = ["a", "b", "a", "b"].iter().map(|s| s.to_string()).collect();
+    let g_col = p.add_column(b, 0, Designation::Y, ColumnData::text(groups)).unwrap();
+    let first = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+    let second = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![f64::NAN, 5.0, f64::NAN, 6.0])).unwrap();
+    let g = p.plot_columns(Template::BoxChart, &[first, second]).unwrap();
+    p.set_graph_slicer(g, g_col, vec!["a".into()]).unwrap();
+    assert_eq!(layers_of(&p, g)[0].plots.len(), 1, "the box of the column without shown values is not drawn");
+    let text = crate::legend_automatic_text(&p, g, 0).unwrap();
+    assert_eq!(text.matches("\\l(").count(), 1, "{text}");
+}
+
+#[test]
+fn the_axis_title_comes_from_a_box_the_slicer_shows() {
+    // T444: the first box has no shown value, so the vertical title is that of the second box, which is drawn.
+    let mut p = Project::new();
+    let b = p.add_workbook("axis");
+    let groups = ["a", "b", "a", "b"].iter().map(|s| s.to_string()).collect();
+    let g_col = p.add_column(b, 0, Designation::Y, ColumnData::text(groups)).unwrap();
+    let first = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![f64::NAN, 2.0, f64::NAN, 4.0])).unwrap();
+    let second = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+    p.column_mut(first).unwrap().long_name = "Alpha".to_string();
+    p.column_mut(second).unwrap().long_name = "Beta".to_string();
+    let g = p.plot_columns(Template::BoxChart, &[first, second]).unwrap();
+    p.set_graph_slicer(g, g_col, vec!["a".into()]).unwrap();
+    let title = crate::axis_title(&p, g, 0, true).unwrap();
+    assert!(title.contains("Beta") && !title.contains("Alpha"), "{title}");
+}

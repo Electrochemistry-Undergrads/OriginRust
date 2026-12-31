@@ -95,7 +95,8 @@ impl<'a> LegendPlots<'a> {
         let mut plots = Vec::new();
         let mut slots = Vec::new();
         for (j, layer) in g.layers.iter().enumerate() {
-            let data = crate::data::collect(project, layer).plots;
+            // The plots of the Graph Slicer's rows: a plot without any of them is in neither list (T444).
+            let data = crate::data::collect_layer(project, g, j).plots;
             let of_layer = plot_slots(layer, &data, stock);
             plots.extend(of_layer.iter().map(|slot| format!("{}.{}", j + 1, slot + 1)).zip(data));
             slots.push(of_layer);

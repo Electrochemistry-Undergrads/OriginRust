@@ -96,3 +96,30 @@ fn the_wedges_tab_finds_a_slice_by_its_name_and_types_the_displacement() {
     menu(&mut h, "Edit", "Undo Change graph settings");
     assert!(pie(&h).is_default());
 }
+
+#[test]
+fn the_wedges_tab_of_a_sliced_pie_lists_the_slices_drawn() {
+    let mut h = start(vec![pie_file("pie-wedges-sliced")]);
+    let id = make_pie(&mut h);
+    h.state_mut().doc.apply("Slicer", |p| {
+        use argos_core::column::{ColumnData, Designation};
+        let y = p.graph(id).unwrap().layers[0].plots[0].y;
+        p.column_mut(y).unwrap().data = ColumnData::numeric(vec![10.0, 20.0, 30.0, 40.0]);
+        let book = p.workbooks().next().unwrap().id;
+        let groups = ["a", "b", "a", "b"].map(String::from).to_vec();
+        let group = p.add_column(book, 0, Designation::Y, ColumnData::text(groups)).unwrap();
+        p.set_graph_slicer(id, group, vec!["a".into()]).unwrap();
+    });
+    settle(&mut h);
+    open_tab(&mut h, id, "Wedges");
+    assert!(has_label(&h, "25.00 %") && has_label(&h, "75.00 %"));
+    assert_eq!(h.query_all_by_label_contains(".00 %").count(), 2, "two wedges only");
+    for hidden in ["B", "D"] {
+        assert!(h.query(By::new().role(egui::accesskit::Role::CheckBox).label(hidden)).is_none(), "{hidden}");
+    }
+    // C is the second slice, but the third row of the worksheet.
+    h.get(By::new().role(egui::accesskit::Role::CheckBox).label("C")).click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!(project(&h).graph(id).unwrap().layers[0].plots[0].pie.explode, vec![2]);
+}

@@ -691,7 +691,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T668](T668-jnb-import.md) | Import SigmaPlot notebook worksheets (Origin's reader, not measured) | S | done 2026-12-08 (import-jnb.md) |
 | [T667](T667-matlab73-import.md) | Import MATLAB 7.3 MAT-files through the HDF5 reader (T653's layout) | S | done 2026-12-08 (import-matlab.md 4) |
 | [T666](T666-netcdf4-import.md) | Import NetCDF-4 files through the HDF5 reader (classic layout; dense links) | S | done 2026-12-08 (import-netcdf.md 4) |
-| [T665](T665-hdf5-import.md) | Import HDF5 files (a sheet per dataset; Origin's order and names, not measured) | M | done 2026-12-08 (import-hdf5.md) |
+| [T665](T665-hdf5-import.md) | Import HDF5 files (a sheet per dataset; Origin's order and names, not measured) | M | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: enum and boolean data sets). done 2026-12-08 (import-hdf5.md) |
 | [T664](T664-heka-import.md) | Import HEKA PatchMaster bundle files (Origin's names) | S | done 2026-12-08 (import-heka.md) |
 | [T663](T663-abf-import.md) | Import Axon ABF files from pCLAMP (Origin's layout) | M | done 2026-12-08 (import-abf.md) |
 | [T662](T662-mdf-import.md) | Import ETAS INCA / ASAM MDF 3 measurement files (Origin's layout) | M | done 2026-12-08 (import-mdf.md) |
@@ -705,7 +705,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T653](T653-matlab-import.md) | Import MATLAB MAT-files (level 5, plain or compressed; Origin's layout) | S | done 2026-12-04 (import-matlab.md) |
 | [T652](T652-igor-import.md) | Import Igor Pro binary waves and packed experiments (Origin's layout) | S | done 2026-12-04 (import-igor.md) |
 | [T651](T651-isf-import.md) | Import Tektronix ISF waveforms (Origin's layout, the preamble's values) | S | done 2026-12-04 (import-isf.md) |
-| [T650](T650-edf-import.md) | Import EDF and BDF recordings (Origin's layout and scaling) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: EDF+ annotations and gaps). done 2026-12-04 (import-edf.md) |
+| [T650](T650-edf-import.md) | Import EDF and BDF recordings (Origin's layout and scaling) | S | done 2026-12-04 (import-edf.md); EDF+ and BDF+ annotations and gaps 2026-12-31 |
 | [T649](T649-netcdf-import.md) | Import classic NetCDF files (Origin's layout of the 1-D variables) | S | done 2026-12-04 (import-netcdf.md) |
 | [T648](T648-spc-import.md) | Import Thermo Galactic SPC spectra (Origin's layout and type names) | S | done 2026-12-04 (import-spc.md) |
 | [T647](T647-wav-import.md) | Import WAV sound files (Origin's layout: a column per channel, sampling interval 1/rate) | S | done 2026-12-04 (import-wav.md) |

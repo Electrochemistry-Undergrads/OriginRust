@@ -13,6 +13,7 @@ use argos_core::color::Color;
 use argos_core::condformat::heatmap::{self, Heatmap, LevelScale, LevelStep, MiddlePosition, Mixing, Target};
 use argos_core::condformat::highlight::{self, Cond, Join};
 use argos_core::condformat::{self, Colours, CondFormat, CondRange, Direction, OutlierMethod, Rule};
+use argos_core::datetime::{DateOrder, DatePattern, TimePattern};
 use argos_core::format::NumberFormat;
 use argos_core::graph::{Palette, PaletteMode};
 use argos_core::template::{ORIGIN_COLOR_LISTS, color_list};
@@ -500,17 +501,45 @@ pub fn date_format(sheet: &argos_core::Worksheet, range: &CondRange) -> Option<N
     columns.iter().all(|c| c.format.is_date_time()).then_some(first)
 }
 
-/// The number a date column's typed text stands for. Text left as it was shown keeps the stored
-/// number; a number is itself; anything else is read as a date, as cell entry reads it.
-fn date_value(text: &str, shown: &str, value: f64) -> Option<f64> {
+/// The number a date column's typed text stands for, read in the column's own layout: day first
+/// for the day-first formats, the six digits of yymmdd, and mm:ss with the hour the value had.
+/// Text left as it was shown keeps the stored number. Otherwise a number is itself, and anything
+/// else is read as a date.
+fn date_value(text: &str, shown: &str, value: f64, format: NumberFormat) -> Option<f64> {
     if text == shown {
         return Some(value);
     }
     let t = text.trim();
-    t.parse::<f64>()
-        .ok()
-        .filter(|v| v.is_finite())
-        .or_else(|| argos_core::datetime::parse(t, Default::default()).map(|p| p.value))
+    match format {
+        NumberFormat::Date(DatePattern::Yymmdd) if t.len() == 6 && t.bytes().all(|b| b.is_ascii_digit()) => {
+            // Two-digit years as the date reader has them: 00 to 29 are 2000 to 2029, the rest 19xx.
+            let yy: i64 = t[..2].parse().ok()?;
+            let year = if yy <= 29 { 2000 + yy } else { 1900 + yy };
+            return argos_core::datetime::date_value(year, t[2..4].parse().ok()?, t[4..].parse().ok()?);
+        }
+        NumberFormat::Time(TimePattern::Ms | TimePattern::MsCs) => {
+            if let Some(v) = minutes_seconds(t, value) {
+                return Some(v);
+            }
+        }
+        _ => {}
+    }
+    t.parse::<f64>().ok().filter(|v| v.is_finite()).or_else(|| {
+        let order = match format {
+            NumberFormat::Date(DatePattern::Dmy | DatePattern::DmyDash | DatePattern::DmyDot) => DateOrder::Dmy,
+            _ => DateOrder::Mdy,
+        };
+        argos_core::datetime::parse(t, order).map(|p| p.value)
+    })
+}
+
+/// `mm:ss` (or `mm:ss.cs`) typed in an mm:ss column: the minutes and seconds of the value's hour.
+fn minutes_seconds(t: &str, value: f64) -> Option<f64> {
+    let (mm, ss) = t.split_once(':')?;
+    let minutes: u32 = mm.parse().ok().filter(|m| mm.len() <= 2 && *m < 60)?;
+    let seconds: f64 = ss.parse().ok().filter(|s: &f64| (0.0..60.0).contains(s))?;
+    let hour = if value.is_finite() { (value * 24.0).floor() / 24.0 } else { 0.0 };
+    Some(hour + (f64::from(minutes) * 60.0 + seconds) / 86_400.0)
 }
 
 /// One condition of Conditional Highlight being edited.
@@ -530,11 +559,14 @@ struct CondEdit {
 }
 
 impl CondEdit {
-    fn new() -> Self {
+    /// A new condition: Origin's 0 and 1, or on a date range (`seed`) the range's earliest and
+    /// latest dates, since 0 is no useful date.
+    fn new(seed: Option<(f64, f64)>) -> Self {
+        let (a, b) = seed.unwrap_or((0.0, 1.0));
         CondEdit {
             kind: 0,
-            a: 0.0,
-            b: 1.0,
+            a,
+            b,
             a_text: String::new(),
             b_text: String::new(),
             a_shown: String::new(),
@@ -555,8 +587,8 @@ impl CondEdit {
         self
     }
 
-    fn of(c: &Cond) -> Self {
-        let mut e = CondEdit::new();
+    fn of(c: &Cond, seed: Option<(f64, f64)>) -> Self {
+        let mut e = CondEdit::new(seed);
         (e.kind, e.a) = match c {
             Cond::Equal(v) => (0, *v),
             Cond::NotEqual(v) => (1, *v),
@@ -581,17 +613,20 @@ impl CondEdit {
     }
 
     /// The values of a value condition: on a Date/Time range the typed dates, else the numbers.
-    fn values(&self, dates: bool) -> Result<(f64, f64), String> {
-        if !dates || !(0..=6).contains(&self.kind) {
+    fn values(&self, dates: Option<NumberFormat>) -> Result<(f64, f64), String> {
+        let Some(format) = dates.filter(|_| (0..=6).contains(&self.kind)) else {
             return Ok((self.a, self.b));
-        }
-        let a = date_value(&self.a_text, &self.a_shown, self.a).ok_or(DATE_PROBLEM)?;
-        let b =
-            if self.kind == 6 { date_value(&self.b_text, &self.b_shown, self.b).ok_or(DATE_PROBLEM)? } else { self.b };
+        };
+        let a = date_value(&self.a_text, &self.a_shown, self.a, format).ok_or(DATE_PROBLEM)?;
+        let b = if self.kind == 6 {
+            date_value(&self.b_text, &self.b_shown, self.b, format).ok_or(DATE_PROBLEM)?
+        } else {
+            self.b
+        };
         Ok((a, b))
     }
 
-    fn cond(&self, dates: bool) -> Cond {
+    fn cond(&self, dates: Option<NumberFormat>) -> Cond {
         // OK builds the rule only once problem() found the values usable.
         let (a, b) = self.values(dates).unwrap_or((self.a, self.b));
         match self.kind {
@@ -642,7 +677,7 @@ impl CondEdit {
     }
 
     /// Why the condition cannot be used, if it cannot.
-    fn problem(&self, dates: bool) -> Option<String> {
+    fn problem(&self, dates: Option<NumberFormat>) -> Option<String> {
         match self.kind {
             7 if self.text.is_empty() => Some("Type the text the cells contain".into()),
             8 => highlight::check_custom(self.custom.trim()).err().map(|e| format!("Custom: {e}")),
@@ -656,7 +691,7 @@ const DATE_PROBLEM: &str = "Type a date such as 2024-01-31";
 
 /// A condition in a few words (`greater than 1`, `between 0 and 1`; `after 2024-01-05` on dates).
 fn cond_text(c: &Cond, dates: Option<NumberFormat>) -> String {
-    let e = CondEdit::of(c);
+    let e = CondEdit::of(c, None);
     let name = cond_names(dates.is_some())[e.kind].to_lowercase();
     let value = |v: f64| match dates {
         Some(f) => f.format(v),
@@ -730,11 +765,8 @@ impl CondFormatDialog {
         let name = condformat::default_name(&b.sheets[sheet], &range);
         let extent = range_extent(doc, book, sheet, &range);
         let dates = date_format(&b.sheets[sheet], &range);
-        // A new date condition starts at the earliest date of the range (0 is no useful date).
-        let mut first = CondEdit::new();
-        if let (Some((lo, _)), Some(_)) = (extent, dates) {
-            first.a = lo;
-        }
+        // A new date condition starts from the range's earliest and latest dates.
+        let seed = if dates.is_some() { extent } else { None };
         Some(CondFormatDialog {
             book,
             sheet,
@@ -752,9 +784,9 @@ impl CondFormatDialog {
             method: OutlierMethod::Iqr,
             coef: condformat::rank::DEFAULT_COEF,
             editing: None,
-            first: first.dated(dates),
+            first: CondEdit::new(seed).dated(dates),
             join: None,
-            second: CondEdit::new().dated(dates),
+            second: CondEdit::new(seed).dated(dates),
             problem: None,
             extend: false,
             dates,
@@ -793,10 +825,11 @@ impl CondFormatDialog {
             Rule::Heatmap(heat) => d.heat = HeatEdit::of(heat, d.extent),
             Rule::Highlight { first, second, colours, extend } => {
                 d.extend = *extend;
-                d.first = CondEdit::of(first).dated(d.dates);
+                let seed = if d.dates.is_some() { d.extent } else { None };
+                d.first = CondEdit::of(first, seed).dated(d.dates);
                 if let Some((join, c)) = second {
                     d.join = Some(*join);
-                    d.second = CondEdit::of(c).dated(d.dates);
+                    d.second = CondEdit::of(c, seed).dated(d.dates);
                 }
                 d.hit = ClassEdit::of(*colours, top);
             }
@@ -811,7 +844,7 @@ impl CondFormatDialog {
     }
 
     fn rule(&self) -> Rule {
-        let dates = self.dates.is_some();
+        let dates = self.dates;
         match self.kind {
             CondKind::MinMax => Rule::MinMax { dir: self.dir, max: self.max.colours(), min: self.min.colours() },
             CondKind::TopBottom => {
@@ -855,7 +888,7 @@ impl CondFormatDialog {
 
     /// Why the conditions of Conditional Highlight cannot be used, if they cannot.
     fn highlight_problem(&self) -> Option<String> {
-        let dates = self.dates.is_some();
+        let dates = self.dates;
         self.first.problem(dates).or_else(|| self.join.and_then(|_| self.second.problem(dates)))
     }
 
@@ -1054,5 +1087,45 @@ impl CondFormatDialog {
             _ => {}
         }
         open
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use argos_core::datetime::{DatePattern, TimePattern, date_value as day};
+
+    fn typed(text: &str, shown: &str, value: f64, format: NumberFormat) -> Option<f64> {
+        date_value(text, shown, value, format)
+    }
+
+    #[test]
+    fn a_day_first_column_reads_the_typed_day_first() {
+        let jan3 = day(2024, 1, 3).unwrap();
+        let dmy = NumberFormat::Date(DatePattern::Dmy);
+        assert_eq!(typed("03/01/2024", "05/01/2024", day(2024, 1, 5).unwrap(), dmy), Some(jan3));
+        // A month-first column reads the same text as 1 March.
+        let mdy = NumberFormat::Date(DatePattern::Mdy);
+        assert_eq!(typed("03/01/2024", "01/05/2024", 0.0, mdy), day(2024, 3, 1));
+        // Text left as it was shown keeps the stored number.
+        assert_eq!(typed("05/01/2024", "05/01/2024", 45_299.0, dmy), Some(45_299.0));
+    }
+
+    #[test]
+    fn a_yymmdd_column_reads_its_six_digits_as_a_date() {
+        let yymmdd = NumberFormat::Date(DatePattern::Yymmdd);
+        assert_eq!(typed("240103", "240101", day(2024, 1, 1).unwrap(), yymmdd), day(2024, 1, 3));
+        assert_eq!(typed("241340", "240101", 0.0, yymmdd), None, "month 13 is no date");
+    }
+
+    #[test]
+    fn an_mm_ss_column_keeps_the_hour_of_the_value() {
+        let ms = NumberFormat::Time(TimePattern::Ms);
+        assert_eq!(typed("05:10", "12:00", 0.5, ms), Some(0.5 + 310.0 / 86_400.0));
+    }
+
+    #[test]
+    fn text_that_is_no_date_gives_none() {
+        assert_eq!(typed("abc", "05/01/2024", 0.0, NumberFormat::Date(DatePattern::Dmy)), None);
     }
 }

@@ -533,6 +533,71 @@ fn choosing_a_column_or_a_cell_while_setting_values_inserts_its_reference() {
 }
 
 #[test]
+fn a_reference_picked_while_the_scripts_box_is_edited_goes_into_the_scripts() {
+    // T423: the box edited last gets the reference, at its cursor; the formula box gets it once it is edited again.
+    let mut h = start(vec![data_file("pick")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    right_click_text(&mut h, "C(Y1)");
+    click_containing(&mut h, "Set Column Values...");
+    settle(&mut h);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheet = project(&h).workbook(book).unwrap().sheet().clone();
+    let b = sheet.column_by_name("B").unwrap().id;
+    click(&mut h, "Before Formula Scripts box");
+    h.event(egui::Event::Text("m = mean(".to_string()));
+    settle(&mut h);
+    {
+        let ui = h.state_mut().books.get_mut(&book).unwrap();
+        (ui.sel, ui.selected) = (Sel::Columns, vec![b]);
+    }
+    settle(&mut h);
+    let set = h.state().set_values.as_ref().unwrap();
+    assert_eq!(set.scripts(), "m = mean(col(B)", "the column goes into the scripts, at the cursor");
+    assert_eq!(set.formula(), "", "the formula is not touched");
+    // The formula box is edited again: a cell of B goes there.
+    h.get(By::new().role(egui::accesskit::Role::MultilineTextInput).value("")).click();
+    settle(&mut h);
+    h.state_mut().books.get_mut(&book).unwrap().select_cells(&sheet, (1, 1), (1, 1));
+    settle(&mut h);
+    let set = h.state().set_values.as_ref().unwrap();
+    assert_eq!(set.formula(), "col(B)[2]");
+    assert_eq!(set.scripts(), "m = mean(col(B)");
+}
+
+#[test]
+fn a_function_picked_from_the_search_while_the_scripts_box_is_edited_goes_into_the_scripts() {
+    // T423: the search closes, the box edited last keeps the focus, and the column that follows goes there too.
+    let mut h = start(vec![data_file("pick_search")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    right_click_text(&mut h, "C(Y1)");
+    click_containing(&mut h, "Set Column Values...");
+    settle(&mut h);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheet = project(&h).workbook(book).unwrap().sheet().clone();
+    let b = sheet.column_by_name("B").unwrap().id;
+    click(&mut h, "Before Formula Scripts box");
+    h.event(egui::Event::Text("m = ".to_string()));
+    settle(&mut h);
+    click(&mut h, "Find...");
+    h.get_by_label("Search functions").type_text("mean");
+    settle(&mut h);
+    click(&mut h, "Add Function");
+    // The cursor is after the inserted "mean()": step back into its brackets.
+    h.key_press(egui::Key::ArrowLeft);
+    settle(&mut h);
+    {
+        let ui = h.state_mut().books.get_mut(&book).unwrap();
+        (ui.sel, ui.selected) = (Sel::Columns, vec![b]);
+    }
+    settle(&mut h);
+    let set = h.state().set_values.as_ref().unwrap();
+    // The first function the search finds is inserted (its name is not asserted here).
+    let name = set.scripts().strip_prefix("m = ").and_then(|t| t.strip_suffix("(col(B))")).unwrap_or_default();
+    assert!(!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric()), "{}", set.scripts());
+    assert_eq!(set.formula(), "", "the formula box is not touched");
+}
+
+#[test]
 fn an_auto_column_follows_an_edited_source_cell_and_a_manual_one_waits_to_be_recalculated() {
     let mut h = start(vec![data_file("recalc")]);
     show_window(&mut h, "Book1 - sample.csv");
@@ -2380,9 +2445,23 @@ fn ifft_opens_from_signal_processing_and_takes_the_next_column_as_the_imaginary_
     click(&mut h, "OK");
     let b = project(&h).workbooks().next().unwrap();
     let sheet = b.sheets.iter().find(|s| s.name.starts_with("IFFT")).expect("a result sheet");
-    assert_eq!(sheet.columns.len(), 10, "five columns for each of the two inputs");
+    // T765: the imaginary part is not a signal of its own, as in the FFT window.
+    assert_eq!(sheet.columns.len(), 5, "the imaginary part is not a signal of its own");
     // The column right after the first input is the imaginary part.
     assert_eq!(sheet.columns[1].comments, "IFFT of B + i C");
+}
+
+/// T765: without the imaginary part from the other column, both columns are signals of their own.
+#[test]
+fn ifft_without_an_imaginary_part_inverts_both_columns() {
+    let mut h = start(vec![data_file("ifft")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "IFFT..."]);
+    click(&mut h, "The input is the real part; imaginary part from");
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("IFFT")).expect("a result sheet");
+    assert_eq!(sheet.columns.len(), 10, "five columns for each of the two inputs");
 }
 
 /// T765: the imaginary part of the signal, a graph on request, and an inverse that undoes the window of the FFT.

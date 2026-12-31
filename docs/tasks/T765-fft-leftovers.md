@@ -63,7 +63,5 @@ From the public pages of `fft1` and `ifft1` (the dialog, X-Function and algorith
 - Not built: the Gaussian and Kaiser windows, one complex column as input or output, normalized dB, RMS and squared
   amplitudes, the graph sheet in the result book.
 - A one-sided spectrum cannot be inverted. As in Origin, the inverse FFT does not notice it.
-- The inverse FFT still takes every selected column as a real part, also the one chosen as the imaginary part. The FFT
-  leaves that one out. Select the real part alone.
 - A signal more than 14 orders of magnitude below the level it lies on counts as noise in the phase column. The other
   columns show it.

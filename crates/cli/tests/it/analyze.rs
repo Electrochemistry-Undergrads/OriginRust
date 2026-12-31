@@ -501,6 +501,31 @@ fn ifft_of_two_columns() {
     assert!(row0.starts_with("0,5,2,"), "{row0}");
 }
 
+#[test]
+fn ifft_without_y_leaves_the_imaginary_column_out() {
+    let dir = scratch("ifft_default");
+    let data = data_file(&dir);
+    let out = dir.join("ifft_default.csv");
+    // No --y: the default columns are flat and ramp; flat is the imaginary part, so only ramp is a signal.
+    let (ok, stdout, stderr) = argos(&[
+        "analyze",
+        "ifft",
+        data.to_str().unwrap(),
+        "--imaginary",
+        "flat",
+        "--no-shift",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    // One signal: the imaginary part is not inverted as a signal of its own (T765).
+    assert!(!stdout.contains("IFFT of flat"), "{stdout}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.starts_with("Time,Real,Imaginary,Amplitude,Phase"), "{text}");
+    let row0 = text.lines().find(|l| l.starts_with("0,")).unwrap();
+    assert!(row0.starts_with("0,5,2,"), "{row0}");
+}
+
 /// T765: a complex signal, the graphs, and an inverse that undoes the window.
 #[test]
 fn a_complex_signal_through_fft_and_back() {

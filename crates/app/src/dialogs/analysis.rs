@@ -2960,11 +2960,15 @@ impl AnalysisDialog {
             if self.kind == AnalysisKind::ControlChart {
                 columns = self.control.columns(&columns);
             }
-            // The imaginary part belongs to the other input; it is not a signal of its own.
-            if let Tool::Fft(FftSpec { imaginary: Some(im), .. }) = &tool
-                && columns.iter().any(|c| c != im)
+            // The imaginary part belongs to the other input; it is not a signal of its own (FFT and IFFT alike).
+            let imaginary = match &tool {
+                Tool::Fft(FftSpec { imaginary, .. }) | Tool::Ifft(IfftSpec { imaginary, .. }) => *imaginary,
+                _ => None,
+            };
+            if let Some(im) = imaginary
+                && columns.iter().any(|c| *c != im)
             {
-                columns.retain(|c| c != im);
+                columns.retain(|c| *c != im);
             }
             columns
         };

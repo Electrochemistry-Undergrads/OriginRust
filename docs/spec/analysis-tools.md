@@ -2653,7 +2653,9 @@ below are Argos's choices, checked against numpy, not against Origin.
   matrix book per run with one sheet per input (`MSheet1`, ...). Its cells are the sheet's numbers: rows
   the frequencies 0 to the Nyquist frequency from the lowest, columns the segment centres, X from the
   first to the last centre, Y from 0 to the Nyquist frequency, and "Frequency" as the Y long name. Its
-  heat map is one new graph per sheet (the first is the new graph). Not written: a matrix with fewer
+  heat map is one new graph per sheet (the first is the new graph). The book's Long Name is "STFT of
+  <input shorts>" (as Continuous Wavelet's), and each heat map's is "STFT of <its input>" (Argos's choice,
+  not measured). Not written: a matrix with fewer
   than two segments (a note says so), and one with more cells than a matrix book holds (a note says so;
   the worksheet is still written).
   - The X column is "Frequency", 0 to the Nyquist frequency in `fft_len / 2 + 1` rows.

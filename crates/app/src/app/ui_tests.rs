@@ -2212,6 +2212,56 @@ fn deconvolution_and_stft_open_from_signal_processing_and_write_a_new_sheet() {
     assert!(project(&h).workbooks().next().unwrap().sheets.iter().all(|s| !s.name.starts_with("STFT")));
 }
 
+/// A 600-sample sine in its own folder, long enough for STFT's default 256-point window (T292).
+fn long_sine_file(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("long.csv");
+    let mut text = String::from("t,y\n");
+    for i in 0..600 {
+        text.push_str(&format!("{i},{}\n", (0.4 * f64::from(i)).sin()));
+    }
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+#[test]
+fn auto_apply_is_not_offered_while_stft_makes_a_matrix() {
+    // T292: with the matrix and heat map ticked each run adds a matrix book and a graph, so an option change must
+    // not run it; unticked, it is offered again.
+    let mut h = start(vec![long_sine_file("stft-auto")]);
+    show_window(&mut h, "Book1 - long.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "STFT..."]);
+    assert!(h.state().analysis.is_some(), "the STFT window is open");
+    assert!(is_disabled(&h, "Auto Apply"), "the matrix is ticked by default, so Auto Apply is not offered");
+    click(&mut h, "Matrix and heat map (as Origin)");
+    settle(&mut h);
+    assert!(!is_disabled(&h, "Auto Apply"), "offered again once the matrix is unticked");
+    click(&mut h, "Matrix and heat map (as Origin)");
+    settle(&mut h);
+    assert!(is_disabled(&h, "Auto Apply"), "not offered once it is ticked again");
+}
+
+#[test]
+fn stft_apply_then_ok_writes_one_matrix_book_and_one_heat_map() {
+    // T292: OK straight after Apply with nothing changed reuses the Apply run; it must not write the matrix again.
+    let mut h = start(vec![long_sine_file("stft-apply")]);
+    show_window(&mut h, "Book1 - long.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "STFT..."]);
+    let graphs_before = project(&h).graphs().count();
+    click(&mut h, "Apply");
+    settle(&mut h);
+    assert_eq!(project(&h).matrix_books().count(), 1, "Apply writes the matrix book");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1, "and its heat map");
+    click(&mut h, "OK");
+    settle(&mut h);
+    assert_eq!(project(&h).matrix_books().count(), 1, "OK after Apply adds no second matrix book");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1, "nor a second heat map");
+    let sheets = project(&h).workbooks().next().unwrap().sheets.iter().filter(|s| s.name.starts_with("STFT")).count();
+    assert_eq!(sheets, 1, "nor a second STFT sheet");
+}
+
 #[test]
 fn convolution_and_correlation_open_from_signal_processing_and_write_a_new_sheet() {
     for (item, prefix, rows) in [("Convolution...", "Convolution", 7), ("Correlation...", "Correlation", 7)] {

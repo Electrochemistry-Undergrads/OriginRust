@@ -372,7 +372,7 @@ pub struct DeconvolutionSpec {
     pub interval: Option<f64>,
 }
 
-/// What [`Tool::Stft`] does (Origin's Signal Processing > STFT, `stft`, documented, not measured;
+/// What [`Tool::Stft`] does (Origin's Signal Processing > STFT, `stft`, measured in Origin 2016 (T292);
 /// analysis-tools.md 20.2): a frequency column and one spectrum column per segment.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StftSpec {
@@ -3959,7 +3959,8 @@ impl Project {
         // Continuous Wavelet's scales and the rows of each signal it used (T803: its pseudo-frequency and matrix).
         let mut cwt_runs: Option<wavelet::CwtRuns> = None;
         // STFT's matrix sheets, one per input (T292), and their heat maps once the book exists.
-        let mut stft_sheets: Vec<MatrixSheet> = Vec::new();
+        // Each with its input's short name, for the book's and the heat maps' long names.
+        let mut stft_sheets: Vec<(String, MatrixSheet)> = Vec::new();
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
@@ -4834,7 +4835,7 @@ impl Project {
                         inp.xs().iter().copied().find(|v| v.is_finite()).filter(|_| spec.auto_interval).unwrap_or(0.0);
                     if spec.matrix {
                         match stft_matrix(inp, x0, &r, o.output) {
-                            Ok(Some(m)) => stft_sheets.push(m),
+                            Ok(Some(m)) => stft_sheets.push((inp.short.clone(), m)),
                             Ok(None) => notes.push(format!("{}: one segment only, so there is no matrix", inp.short)),
                             Err(e) => notes.push(format!("{}: no matrix ({e})", inp.short)),
                         }
@@ -5778,19 +5779,25 @@ impl Project {
         }
         let mut stft_heat: Vec<WindowId> = Vec::new();
         if !stft_sheets.is_empty() {
-            // The sheets of one book are named MSheet1, MSheet2, ... as Origin names them.
-            for (i, sheet) in stft_sheets.iter_mut().enumerate() {
+            // The book is named after the inputs, as Continuous Wavelet's is. Its sheets are named MSheet1,
+            // MSheet2, ... as Origin names them, and each heat map is titled with its own input.
+            let names: Vec<String> = stft_sheets.iter().map(|(short, _)| short.clone()).collect();
+            let mut sheets: Vec<MatrixSheet> = stft_sheets.into_iter().map(|(_, m)| m).collect();
+            for (i, sheet) in sheets.iter_mut().enumerate() {
                 sheet.name = format!("MSheet{}", i + 1);
             }
-            let names: Vec<&str> = stft_sheets.iter().map(|s| s.name.as_str()).collect();
             let label = format!("STFT of {}", names.join(", "));
-            let count = stft_sheets.len();
-            let book = self.adopt_matrix_book(&label, stft_sheets);
+            let book = self.adopt_matrix_book(&label, sheets);
             let book_name = self.matrix_book(book).map_or(String::new(), |b| b.name.clone());
             notes.push(format!("STFT matrix in book {book_name}"));
-            for sheet in 0..count {
+            for (sheet, short) in names.iter().enumerate() {
                 let id = self
-                    .plot_matrix(crate::template::FieldTemplate::HeatMap, book, sheet)
+                    .plot_matrix_titled(
+                        crate::template::FieldTemplate::HeatMap,
+                        book,
+                        sheet,
+                        &format!("STFT of {short}"),
+                    )
                     .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
                 stft_heat.push(id);
             }
@@ -7407,8 +7414,9 @@ mod tests {
         assert!((m.y_from - 0.0).abs() < 1e-9 && (m.y_to - 0.5).abs() < 1e-9, "{} to {}", m.y_from, m.y_to);
         assert_eq!(m.y.long_name, "Frequency");
         assert_eq!(m.z.long_name, "Amplitude");
+        assert_eq!(books[0].long_name, "STFT of C", "the book is named after its input, not its sheet");
         let graph = r.new_graph.expect("the heat map is the new graph");
-        assert!(p.graph(graph).is_some());
+        assert_eq!(p.graph(graph).unwrap().long_name, "STFT of C");
         assert!(r.notes.iter().any(|n| n.starts_with("STFT matrix in book")), "{:?}", r.notes);
     }
 
@@ -7470,8 +7478,14 @@ mod tests {
         let books: Vec<_> = p.matrix_books().collect();
         assert_eq!(books.len(), 1);
         assert_eq!(books[0].sheets.len(), 2, "one matrix sheet per input");
-        assert!(r.new_graph.is_some());
+        assert_eq!(books[0].long_name, "STFT of B, C", "named after both inputs");
+        assert_eq!(books[0].sheets[0].name, "MSheet1");
+        assert_eq!(books[0].sheets[1].name, "MSheet2");
+        let first = r.new_graph.expect("a heat map");
+        assert_eq!(p.graph(first).unwrap().long_name, "STFT of B", "each heat map names its own input");
         assert_eq!(r.more_graphs.len(), 1, "two heat maps");
+        let second = r.more_graphs[0];
+        assert_eq!(p.graph(second).unwrap().long_name, "STFT of C");
     }
 
     #[test]

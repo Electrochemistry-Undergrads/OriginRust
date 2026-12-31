@@ -8,14 +8,17 @@
 //! new object list keeps the previous one; an index of 0 repeats the channel's previous index.
 //!
 //! As Origin: one sheet per group named after the group, a column per channel with the channel's name as long name,
-//! `unit_string` as units and `description` as comment, a string channel as a text column; the first column of each
-//! sheet is X, the others Y; the book's long name is the file's `name` property, else the file's name without its
-//! extension. Segments add to the channels' values, which are the stored ones (`wf_increment` and `wf_start_offset`
-//! are not applied).
+//! `unit_string` as units and `description` as comment, a string channel as a text column, a LabVIEW time stamp
+//! channel (type 0x44, UTC, no zone shift) as a date-time column; the first column of each sheet is X, the others Y;
+//! the book's long name is the file's `name` property, else the file's name without its extension. Segments add to
+//! the channels' values, which are the stored ones (`wf_increment` and `wf_start_offset` are not applied). Complex
+//! channels are left out with a warning and their bytes are stepped over, so the channels after them read right.
 
 use crate::error::IoError;
 use argos_core::ColumnId;
 use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::datetime::{DatePattern, TimePattern};
+use argos_core::format::NumberFormat;
 use argos_core::worksheet::ImportSource;
 use argos_core::{WindowId, Workbook, Worksheet};
 use std::collections::HashMap;
@@ -86,9 +89,23 @@ fn width(kind: u32) -> Option<usize> {
         2 | 6 => Some(2),
         3 | 7 | 9 => Some(4),
         4 | 8 | 10 => Some(8),
+        0x44 => Some(16),
         _ => None,
     }
 }
+
+/// The byte size of a channel's value, also for the types that are not read (complex numbers): their bytes are
+/// stepped over so the channels after them read right. `None` when the size is not known.
+fn stored_width(kind: u32) -> Option<usize> {
+    width(kind).or(match kind {
+        0x08_000C => Some(8),
+        0x10_000D => Some(16),
+        _ => None,
+    })
+}
+
+/// Origin's date number of 1904-01-01 00:00 (TDMS time stamps count from there, in UTC).
+const TDMS_EPOCH: f64 = 2_416_480.0;
 
 struct Cursor<'a> {
     b: &'a [u8],
@@ -138,6 +155,17 @@ impl<'a> Cursor<'a> {
             8 => u64::from_le_bytes(self.array()?) as f64,
             9 => f64::from(f32::from_le_bytes(self.array()?)),
             10 => f64::from_le_bytes(self.array()?),
+            0x44 => {
+                // Little endian: the 2^-64 s fraction, then whole seconds; a big endian file keeps the seconds first.
+                let (fraction, seconds) = if self.big {
+                    let seconds = i64::from_le_bytes(self.array()?);
+                    (u64::from_le_bytes(self.array()?), seconds)
+                } else {
+                    let fraction = u64::from_le_bytes(self.array()?);
+                    (fraction, i64::from_le_bytes(self.array()?))
+                };
+                TDMS_EPOCH + (seconds as f64 + fraction as f64 / 2f64.powi(64)) / 86_400.0
+            }
             _ => return None,
         })
     }
@@ -146,11 +174,11 @@ impl<'a> Cursor<'a> {
     fn value(&mut self, kind: u32) -> Option<Value> {
         Some(match kind {
             0x20 => Value::Text(self.string()?),
-            k if width(k).is_some() => Value::Number(self.number(k)?),
             0x44 => {
                 self.take(16)?;
                 Value::Other
             }
+            k if width(k).is_some() => Value::Number(self.number(k)?),
             0x19 => {
                 self.take(8)?;
                 Value::Other
@@ -266,15 +294,26 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
         if toc & TOC_RAW != 0 {
             let raw_start = usize::try_from(raw_offset).ok().and_then(|r| start.checked_add(r)).unwrap_or(end).min(end);
             // Checked: a damaged count wrapped the chunk size and the loops below then ran for ever (T693).
-            let chunk = active
+            let indexed: Vec<(usize, Index)> =
+                active.iter().filter_map(|&i| objects[i].index.map(|x| (i, x))).collect();
+            // A channel of unknown size cannot be stepped over: the channels after it (or all, interleaved) would read
+            // wrong bytes. Only a last channel of a contiguous segment keeps the warning.
+            let unknown = indexed.iter().position(|(_, x)| x.kind != 0x20 && stored_width(x.kind).is_none());
+            if let Some(p) = unknown.filter(|&p| toc & TOC_INTERLEAVED != 0 || p + 1 < indexed.len()) {
+                let (i, x) = indexed[p];
+                return Err(fail(format!(
+                    "channel {} has data type {:#x}, whose size is not known",
+                    objects[i].path, x.kind
+                )));
+            }
+            let chunk = indexed
                 .iter()
-                .filter_map(|&i| objects[i].index)
-                .map(|x| {
+                .map(|&(_, x)| {
                     if x.kind == 0x20 {
                         // Each string has a 4-byte end offset within the bytes the index gives.
                         x.count.checked_mul(4).filter(|&o| o <= x.bytes).map(|_| x.bytes)
                     } else {
-                        x.count.checked_mul(width(x.kind).unwrap_or(0) as u64)
+                        x.count.checked_mul(stored_width(x.kind).unwrap_or(0) as u64)
                     }
                 })
                 .try_fold(0u64, |a, b| b.and_then(|b| a.checked_add(b)))
@@ -292,8 +331,13 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
                         for _ in 0..rows {
                             for &i in &active {
                                 let Some(x) = objects[i].index else { continue };
-                                if let Some(v) = c.number(x.kind) {
-                                    objects[i].numbers.push(v);
+                                match c.number(x.kind) {
+                                    Some(v) => objects[i].numbers.push(v),
+                                    None => {
+                                        if let Some(w) = stored_width(x.kind) {
+                                            c.take(w);
+                                        }
+                                    }
                                 }
                             }
                             if c.at >= c.b.len() {
@@ -318,6 +362,11 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
                                 for _ in 0..x.count {
                                     let Some(v) = c.number(x.kind) else { break };
                                     objects[i].numbers.push(v);
+                                }
+                            } else if let Some(w) = stored_width(x.kind) {
+                                let n = usize::try_from(x.count).ok().and_then(|n| n.checked_mul(w));
+                                if let Some(n) = n {
+                                    c.take(n);
                                 }
                             }
                         }
@@ -378,6 +427,9 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
             let at = sheet.columns.len();
             let designation = if at == 0 { Designation::X } else { Designation::Y };
             let mut col = Column::new(ColumnId(at as u64 + 1), default_short_name(at), designation, data);
+            if index.kind == 0x44 {
+                col.format = NumberFormat::DateTime(DatePattern::default(), TimePattern::HmsMs);
+            }
             col.long_name = path_parts(&o.path).pop().unwrap_or_default();
             col.units = o.text("unit_string").unwrap_or_default().to_string();
             col.comments = o.text("description").unwrap_or_default().to_string();
@@ -598,5 +650,100 @@ mod tests {
         let mut cut = segment(ALL, &[obj("/'G'/'a'", Some((10, 2)), &[])], &doubles(&[1.0, 2.0]));
         cut.truncate(40);
         assert!(read_tdms(&cut, "z.tdms").is_err());
+    }
+
+    /// A LabVIEW time stamp: the fraction in 2^-64 s, then whole seconds since 1904-01-01 UTC (little endian).
+    fn stamp(seconds: i64, fraction: u64) -> Vec<u8> {
+        [fraction.to_le_bytes().to_vec(), seconds.to_le_bytes().to_vec()].concat()
+    }
+
+    /// The same time stamp in a big endian file: the seconds come first.
+    fn big_stamp(seconds: i64, fraction: u64) -> Vec<u8> {
+        [seconds.to_be_bytes().to_vec(), fraction.to_be_bytes().to_vec()].concat()
+    }
+
+    /// Channel t holds 0 s and 43200.5 s after 1904-01-01 UTC (Origin's date number 2416480 is that day), v 1.5 and 2.5.
+    fn stamps_and_values(r: &TdmsImport) {
+        let sh = &r.workbook.sheets[0];
+        let (t, v) = (&sh.columns[0], &sh.columns[1]);
+        assert!(matches!(t.format, NumberFormat::DateTime(..)), "{:?}", t.format);
+        let (got, want) = (numbers(t), [2_416_480.0, 2_416_480.0 + 43_200.5 / 86_400.0]);
+        assert!(got.len() == 2 && got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-9), "{got:?}");
+        assert_eq!(numbers(v), [1.5, 2.5]);
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn time_stamps_are_date_times_and_do_not_shift_the_next_channel() {
+        let objects = [obj("/'G'/'t'", Some((0x44, 2)), &[]), obj("/'G'/'v'", Some((10, 2)), &[])];
+        let raw = [stamp(0, 0), stamp(43_200, 1 << 63), doubles(&[1.5, 2.5])].concat();
+        stamps_and_values(&read_tdms(&segment(ALL, &objects, &raw), "t.tdms").unwrap());
+    }
+
+    #[test]
+    fn time_stamps_interleaved() {
+        let objects = [obj("/'G'/'t'", Some((0x44, 2)), &[]), obj("/'G'/'v'", Some((10, 2)), &[])];
+        let raw = [stamp(0, 0), doubles(&[1.5]), stamp(43_200, 1 << 63), doubles(&[2.5])].concat();
+        stamps_and_values(&read_tdms(&segment(ALL | TOC_INTERLEAVED, &objects, &raw), "u.tdms").unwrap());
+    }
+
+    #[test]
+    fn big_endian_time_stamps_have_seconds_first() {
+        let mut meta = 2u32.to_be_bytes().to_vec();
+        for (path, kind) in [("/'G'/'t'", 0x44u32), ("/'G'/'v'", 10)] {
+            meta.extend((path.len() as u32).to_be_bytes());
+            meta.extend(path.as_bytes());
+            meta.extend(20u32.to_be_bytes());
+            meta.extend(kind.to_be_bytes());
+            meta.extend(1u32.to_be_bytes());
+            meta.extend(2u64.to_be_bytes());
+            meta.extend(0u32.to_be_bytes());
+        }
+        let raw =
+            [big_stamp(0, 0), big_stamp(43_200, 1 << 63), 1.5f64.to_be_bytes().to_vec(), 2.5f64.to_be_bytes().to_vec()]
+                .concat();
+        let mut file = b"TDSm".to_vec();
+        file.extend((ALL | TOC_BIG_ENDIAN).to_le_bytes());
+        file.extend(4713u32.to_be_bytes());
+        file.extend(((meta.len() + raw.len()) as u64).to_be_bytes());
+        file.extend((meta.len() as u64).to_be_bytes());
+        file.extend(meta);
+        file.extend(raw);
+        stamps_and_values(&read_tdms(&file, "w.tdms").unwrap());
+    }
+
+    #[test]
+    fn complex_channels_are_stepped_over_with_a_warning() {
+        // c: two complex singles (8 bytes each) and d: one complex double (16 bytes), both before v (two doubles).
+        let objects = [
+            obj("/'G'/'c'", Some((0x08000C, 2)), &[]),
+            obj("/'G'/'d'", Some((0x10000D, 1)), &[]),
+            obj("/'G'/'v'", Some((10, 2)), &[]),
+        ];
+        let raw = [vec![7u8; 32], doubles(&[1.5, 2.5])].concat();
+        let r = read_tdms(&segment(ALL, &objects, &raw), "x.tdms").unwrap();
+        let sh = &r.workbook.sheets[0];
+        assert_eq!(sh.columns.len(), 1);
+        assert_eq!(numbers(&sh.columns[0]), [1.5, 2.5]);
+        assert_eq!(r.warnings.len(), 2, "{:?}", r.warnings);
+        assert!(r.warnings.iter().all(|w| w.contains("not read")));
+    }
+
+    #[test]
+    fn a_time_stamp_property_is_ignored() {
+        let when = [s("when"), 0x44u32.to_le_bytes().to_vec(), stamp(0, 0)].concat();
+        let objects = [obj("/'G'/'a'", Some((10, 2)), &[when, text_prop("unit_string", "s")])];
+        let r = read_tdms(&segment(ALL, &objects, &doubles(&[1.0, 2.0])), "p.tdms").unwrap();
+        let a = &r.workbook.sheets[0].columns[0];
+        assert_eq!((a.units.as_str(), numbers(a)), ("s", vec![1.0, 2.0]));
+        assert!(r.warnings.is_empty());
+    }
+
+    #[test]
+    fn a_channel_of_unknown_size_before_others_is_an_error() {
+        // x has a data type whose size is not known: the bytes of v after it cannot be found.
+        let objects = [obj("/'G'/'x'", Some((0x0B, 1)), &[]), obj("/'G'/'v'", Some((10, 1)), &[])];
+        let err = read_tdms(&segment(ALL, &objects, &[0u8; 24]), "q.tdms").unwrap_err();
+        assert!(err.to_string().contains("size is not known"), "{err}");
     }
 }

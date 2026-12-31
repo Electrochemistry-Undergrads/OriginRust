@@ -656,7 +656,8 @@ Argos's choices, all **unmeasured**:
   as cell entry reads it (for example 2024-01-31). Any other number is the stored number, also in a
   format that shows only a part of the date, such as the year: type the whole date there. Text left
   as it was shown keeps the stored number, so a format that hides seconds does not change the rule. Text
-  that is no date keeps the window open with "Type a date such as 2024-01-31". The saved rule is
+  that is no date keeps the window open with "Type a date such as 2024-01-31". In an hh AM/PM column and in
+  the elapsed DDD:HH formats a changed time is typed as HH:mm. The saved rule is
   still a number, so the file and the condition's evaluation are unchanged; the Manager reads
   "Highlight after 2024-01-05". A range with a number column keeps the number boxes. A new
   condition starts at the range's earliest date, and Between's upper box at its latest; the second

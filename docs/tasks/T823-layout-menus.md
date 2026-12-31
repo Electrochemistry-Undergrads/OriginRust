@@ -9,7 +9,9 @@ something, and is Argos's choice elsewhere. Their names, places and keys were me
 
 - Copy Page [Ctrl+J], and Ctrl+C with nothing selected: the page as a picture, 40 % size, 300 dpi.
 - Insert Images From Files...: PNG, JPEG, GIF and BMP as a new kind of layout item, the file's own bytes in the
-  project, drawn on screen, in print and in every export.
+  project, drawn on screen, in print and in every export. Several files at once (2026-12-31): one undo step,
+  stepped from the clicked point; a file that cannot be read is named in one message, the others are inserted.
+  The graph page and the data cell use the same file filter and reading (`argos_io::image_import::read_files`).
 - Paste [Ctrl+V]: a text, copied cells as a table, a picture, or an object copied on a layout page (Ctrl+C and
   Ctrl+X on the selected object).
 - Paste Link [Ctrl+Alt+V] and Paste Link Transpose: a copied graph page as a live picture; copied worksheet cells
@@ -17,8 +19,8 @@ something, and is Argos's choice elsewhere. Their names, places and keys were me
 - New Table...: tables on layout pages, edited cell by cell with a double-click.
 - Set and Clear Picture Holder: a frame in place of a graph, worksheet or picture on the screen only.
 - Tests: `layout_page::tests`, `label_links::tests` (core); `image_import::tests`, `project_file::tests`,
-  `feature_tests` of the `.opj` writer (io); `layout_render::tests` (plot); `layout_clip::tests` and
-  `ui_tests::layout_paste` (app).
+  `feature_tests` of the `.opj` writer (io); `layout_render::tests` (plot); `layout_clip::tests`,
+  `ui_tests::layout_paste` and `ui_tests::notes_window` (app).
 
 ## Stays grey
 
@@ -29,7 +31,7 @@ something, and is Argos's choice elsewhere. Their names, places and keys were me
 
 - Measure in Origin: the size and place of an inserted or pasted picture, what Paste makes of a copied graph page,
   the letters of a table, Ctrl+C with an object selected.
-- Several files at once, SVG and TIF files, linked files (Origin links files over 800 KB by default), an Object
+- SVG and TIF files, linked files (Origin links files over 800 KB by default), an Object
   Properties window for pictures.
 - Reading pictures from the real clipboard was compiled for Linux only; it was not tried on Windows or macOS.
 - A picture pasted again and again after a click near the diagonal to the lower right corner ((0.93, 0.93) of the page)

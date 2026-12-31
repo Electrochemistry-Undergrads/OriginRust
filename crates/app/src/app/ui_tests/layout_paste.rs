@@ -109,7 +109,10 @@ fn an_inserted_picture_is_kept_moved_resized_and_undone() {
     let action = menus::resolve(&menus::Cmd::LayoutInsertImage, &h.state().menu_context()).unwrap();
     assert!(matches!(action, Action::LayoutPickImage { layout, at: None } if layout == id), "{action:?}");
     let file = picture_file(400, 200, image::ImageFormat::Jpeg);
-    h.state_mut().apply(Action::LayoutInsertImage { layout: id, at: Some((0.2, 0.3)), file: file.clone() }, &ctx);
+    h.state_mut().apply(
+        Action::LayoutInsertImage { layout: id, at: Some((0.2, 0.3)), pictures: vec![page_pic(file.clone())] },
+        &ctx,
+    );
     settle(&mut h);
     let l = layout(&h, id);
     assert_eq!((l.items[0].x, l.items[0].y), (0.2, 0.3));
@@ -134,7 +137,7 @@ fn an_inserted_picture_is_kept_moved_resized_and_undone() {
     assert!(layout(&h, id).items.is_empty(), "one step each");
     // From the ground's menu it waits for a click; a very large one is made two thirds of the page wide.
     let file = picture_file(3000, 300, image::ImageFormat::Png);
-    h.state_mut().apply(Action::LayoutInsertImage { layout: id, at: None, file }, &ctx);
+    h.state_mut().apply(Action::LayoutInsertImage { layout: id, at: None, pictures: vec![page_pic(file)] }, &ctx);
     settle(&mut h);
     assert!(layout(&h, id).items.is_empty());
     let point = at(&h, id, 0.1, 0.5);
@@ -145,6 +148,26 @@ fn an_inserted_picture_is_kept_moved_resized_and_undone() {
     settle(&mut h);
 }
 
+/// The page picture of a picture file's bytes, as the file window's choice makes it.
+fn page_pic(file: Vec<u8>) -> argos_core::layout_page::LayoutPicture {
+    argos_io::image_import::page_picture(file).unwrap()
+}
+
+/// Writes `files` (name, bytes) into a folder of this test and returns their paths.
+fn picture_files(tag: &str, files: &[(&str, Vec<u8>)]) -> Vec<std::path::PathBuf> {
+    let dir = std::env::temp_dir().join(format!("argos-app-layout-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    files
+        .iter()
+        .map(|(name, bytes)| {
+            let path = dir.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            path
+        })
+        .collect()
+}
+
 #[test]
 fn a_broken_picture_file_is_refused_with_a_message() {
     let mut h = start(vec![]);
@@ -152,12 +175,30 @@ fn a_broken_picture_file_is_refused_with_a_message() {
     let ctx = h.ctx.clone();
     let before = undo_label(&h);
     let file = picture_file(40, 20, image::ImageFormat::Png);
-    for file in [vec![1, 2, 3], Vec::new(), file[..file.len() / 2].to_vec()] {
-        h.state_mut().apply(Action::LayoutInsertImage { layout: id, at: Some((0.2, 0.2)), file }, &ctx);
-        assert!(h.state().status.contains("The picture was not inserted"), "{}", h.state().status);
+    let broken = [vec![1, 2, 3], Vec::new(), file[..file.len() / 2].to_vec()];
+    for (k, bytes) in broken.into_iter().enumerate() {
+        let name = format!("broken{k}.png");
+        let paths = picture_files(&format!("broken{k}"), &[(name.as_str(), bytes)]);
+        h.state_mut().layout_insert_images_from(id, Some((0.2, 0.2)), &paths, &ctx);
+        assert!(h.state().status.contains(&format!("{name}: ")), "{}", h.state().status);
+        assert!(h.state().status.contains("not a picture Argos can read"), "{}", h.state().status);
         assert!(layout(&h, id).items.is_empty());
         assert_eq!(undo_label(&h), before);
     }
+    // One broken file among good ones: the good ones are put on the page, the broken one is named.
+    let good = picture_file(40, 20, image::ImageFormat::Png);
+    let paths = picture_files("mixed", &[("a.png", good.clone()), ("b.png", vec![7, 7]), ("c.png", good)]);
+    h.state_mut().layout_insert_images_from(id, Some((0.2, 0.2)), &paths, &ctx);
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items.len(), 2, "the two good files are on the page");
+    assert!(h.state().status.contains("b.png"), "{}", h.state().status);
+    assert!(!h.state().status.contains("a.png") && !h.state().status.contains("c.png"), "{}", h.state().status);
+    h.state_mut().apply(Action::Undo, &ctx);
+    assert!(layout(&h, id).items.is_empty(), "one undo step takes both");
+    h.state_mut().apply(Action::Redo, &ctx);
+    assert_eq!(layout(&h, id).items.len(), 2);
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
     // A picture damaged in the project file is drawn as a frame that says so.
     let picture = argos_core::layout_page::LayoutPicture {
         file: std::sync::Arc::new(vec![0xff, 0xd8, 1]),

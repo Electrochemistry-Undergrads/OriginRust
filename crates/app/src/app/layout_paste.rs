@@ -10,11 +10,14 @@ use argos_core::WindowId;
 use argos_core::graph::table_text;
 use argos_core::layout_page::{LayoutContent, LayoutPicture};
 use eframe::egui;
+use std::path::PathBuf;
 
 /// The letters of a pasted or new table, in points (Argos's choice; Origin's were not measured).
 pub(super) const TABLE_SIZE: u16 = 12;
 /// The resolution of the pictures that are copied.
 const COPY_DPI: f64 = 300.0;
+/// The distance between two pictures put on a page by one choice, as a fraction of the page's width and height.
+const LAYOUT_STEP: f64 = 0.03;
 
 impl ArgosApp {
     /// What the menus of the active layout page can work on. Only the right-click menu reads the clipboard.
@@ -188,31 +191,93 @@ impl ArgosApp {
         }
     }
 
+    /// Insert Images From Files... on a layout page: the file picker, several files at once (T823).
     pub(super) fn layout_pick_image(&mut self, layout: WindowId, at: Option<(f64, f64)>, ctx: &egui::Context) {
-        let picked = crate::file_dialog::FileDialog::new()
-            .set_title("Insert Images From Files")
-            .add_filter("Pictures", &argos_io::image_import::EXTENSIONS)
-            .pick_file();
-        let Some(path) = picked else { return };
-        match std::fs::read(&path) {
-            Ok(file) => self.apply(Action::LayoutInsertImage { layout, at, file }, ctx),
-            Err(e) => self.warn(format!("{}: {e}", path.display())),
+        let picked = crate::file_dialog::pictures().set_title("Insert Images From Files").pick_files();
+        if let Some(paths) = picked {
+            self.layout_insert_images_from(layout, at, &paths, ctx);
         }
     }
 
-    /// Puts a picture file on the page with its top left corner at `at`; without a point it waits for a click.
-    pub(super) fn layout_insert_image(&mut self, layout: WindowId, at: Option<(f64, f64)>, file: Vec<u8>) {
-        let picture: LayoutPicture = match argos_io::image_import::page_picture(file) {
-            Ok(picture) => picture,
-            Err(e) => return self.warn(format!("The picture was not inserted: {e}")),
-        };
-        let content = LayoutContent::Image { picture };
-        if at.is_some() {
-            self.put_on_page(layout, at, content, None, "Insert Image");
-        } else {
-            self.layouts.entry(layout).or_default().placing = Some(content);
-            self.say("Click on the page where the picture's top left corner goes, or drag its width");
+    /// Reads the chosen picture files as they are (see `page_picture`). A file that cannot be read or is no picture is
+    /// named in one message; the others are still put on the page.
+    pub(super) fn layout_insert_images_from(
+        &mut self,
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+        paths: &[PathBuf],
+        ctx: &egui::Context,
+    ) {
+        let (pictures, failed) = argos_io::image_import::read_files(paths, argos_io::image_import::page_picture);
+        if let Some(message) = failed {
+            self.warn(message);
         }
+        if !pictures.is_empty() {
+            self.apply(Action::LayoutInsertImage { layout, at, pictures }, ctx);
+        }
+    }
+
+    /// Puts the picture files on the page. One picture with no point waits for a click; with a point it goes there.
+    /// Several go in one undo step, the first at the point, the others stepped from it.
+    pub(super) fn layout_insert_image(
+        &mut self,
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+        pictures: Vec<LayoutPicture>,
+    ) {
+        if let [picture] = pictures.as_slice() {
+            let content = LayoutContent::Image { picture: picture.clone() };
+            if at.is_some() {
+                self.put_on_page(layout, at, content, None, "Insert Image");
+            } else {
+                self.layouts.entry(layout).or_default().placing = Some(content);
+                self.say("Click on the page where the picture's top left corner goes, or drag its width");
+            }
+            return;
+        }
+        let contents = pictures.into_iter().map(|picture| LayoutContent::Image { picture }).collect();
+        self.put_all_on_page(layout, at, contents, "Insert Images");
+    }
+
+    /// Several items at once: each as large as it is by itself, the first with its top left corner at `at` (or where
+    /// the page was clicked last, or in the middle), each next one `LAYOUT_STEP` further right and down. One undo
+    /// step; the last item is selected.
+    fn put_all_on_page(&mut self, layout: WindowId, at: Option<(f64, f64)>, contents: Vec<LayoutContent>, label: &str) {
+        let clicked = at.or_else(|| self.layouts.get(&layout)?.last_click);
+        let rects: Option<Vec<(f64, f64, f64, f64)>> = {
+            let project = self.doc.project();
+            project.layout(layout).and_then(|page| {
+                let sizes: Vec<(f64, f64)> = contents
+                    .iter()
+                    .map(|c| {
+                        let (_, _, w, h) = crate::layout_view::natural_rect(project, page, c, (0.0, 0.0));
+                        (w, h)
+                    })
+                    .collect();
+                let &(w0, h0) = sizes.first()?;
+                let (x0, y0) = clicked.unwrap_or((0.5 - w0 / 2.0, 0.5 - h0 / 2.0));
+                Some(
+                    sizes
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &(w, h))| {
+                            let k = i as f64 * LAYOUT_STEP;
+                            (x0 + k, y0 + k, w, h)
+                        })
+                        .collect(),
+                )
+            })
+        };
+        let Some(rects) = rects else { return };
+        let mut last = None;
+        self.doc.apply(label, |p| {
+            if let Some(l) = p.layout_mut(layout) {
+                for (content, rect) in contents.into_iter().zip(rects) {
+                    last = Some(l.add_at(content, rect));
+                }
+            }
+        });
+        self.layouts.entry(layout).or_default().selected = last;
     }
 
     /// Puts `content` on the page with its top left corner (of a text, the left end of its first line) at `at`,

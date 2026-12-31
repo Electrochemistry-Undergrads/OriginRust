@@ -408,12 +408,12 @@ pub enum Action {
         layout: WindowId,
         at: Option<(f64, f64)>,
     },
-    /// Puts the bytes of a picture file on a layout page with its top left corner at `at`; without a point it
-    /// waits for a click (T823).
+    /// Puts the chosen picture files on a layout page, the first with its top left corner at `at`; without a point
+    /// one picture waits for a click (T823).
     LayoutInsertImage {
         layout: WindowId,
         at: Option<(f64, f64)>,
-        file: Vec<u8>,
+        pictures: Vec<argos_core::layout_page::LayoutPicture>,
     },
     /// New Table... on a layout page (T823), or a double-click on table `index` there.
     LayoutTable {
@@ -580,12 +580,13 @@ pub enum Action {
         layer: usize,
         page: (f64, f64),
     },
-    /// Put a PNG picture on a graph layer with its top left corner at the page point (T216).
+    /// Puts PNG pictures on a graph layer, the first with its top left corner at the page point, each next one
+    /// stepped right and down from the one before; one undo step (T216, T823).
     InsertGraphImage {
         graph: WindowId,
         layer: usize,
         page: (f64, f64),
-        png: std::sync::Arc<Vec<u8>>,
+        pictures: Vec<argos_core::shape::Picture>,
     },
     /// Worksheet > Name Manager... of this workbook (T434).
     NameManager(WindowId),

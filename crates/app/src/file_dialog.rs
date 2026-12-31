@@ -13,6 +13,12 @@
 #[cfg(not(target_os = "linux"))]
 pub use rfd::FileDialog;
 
+/// The file window of every Insert Images From Files... (T202, T216, T823): the picture formats that
+/// `argos_io::image_import` reads, one filter for all of them.
+pub fn pictures() -> FileDialog {
+    FileDialog::new().add_filter("Pictures", &argos_io::image_import::EXTENSIONS)
+}
+
 #[cfg(target_os = "linux")]
 pub use linux::{FileDialog, take_problem, watch_log};
 

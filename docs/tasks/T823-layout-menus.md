@@ -35,8 +35,7 @@ something, and is Argos's choice elsewhere. Their names, places and keys were me
 - SVG and TIF files, linked files (Origin links files over 800 KB by default), an Object
   Properties window for pictures.
 - Reading pictures from the real clipboard was compiled for Linux only; it was not tried on Windows or macOS.
-- A picture pasted again and again after a click near the diagonal to the lower right corner ((0.93, 0.93) of the page)
-  can land exactly on an older copy after five or more pastes: both steps turn back at once (`put_on_page` in
-  `crates/app/src/app/layout_paste.rs`).
+- Copies put at one point of the page's diagonal have about 33 (inserted) or 50 (pasted) places; when all are taken, the
+  next copy lands exactly on an older one (`free_corner` in `crates/app/src/app/layout_paste.rs`).
 - A very long table or text widened to a large part of the page is refused as too large by the picture formats at
   300 dpi; PDF and SVG work. `render_layout_item` should draw only what lies on the page.

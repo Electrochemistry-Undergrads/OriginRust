@@ -32,15 +32,17 @@ pub(super) fn step_corner(corner: (f64, f64), step: &mut (f64, f64), bounds: (f6
     (corner.0 + step.0, corner.1 + step.1)
 }
 
-/// `corner`, or the first corner after it, step by step, on which no item of `taken` stands (within 1e-6). After as
-/// many steps as there are taken corners the place is taken as it is.
+/// `corner`, or the first corner after it, step by step, on which no item of `taken` stands (within 1e-6). When
+/// both directions turn at once the path runs back over itself, and it can cross itself too: one place comes up to four
+/// times, once for each pair of directions. So the search takes four steps for each taken corner, which passes them all
+/// unless the whole path is taken; then the last place is used as it is.
 pub(super) fn free_corner(
     taken: &[(f64, f64)],
     mut corner: (f64, f64),
     step: &mut (f64, f64),
     bounds: (f64, f64),
 ) -> (f64, f64) {
-    for _ in 0..taken.len() {
+    for _ in 0..4 * taken.len() {
         if !taken.iter().any(|t| (t.0 - corner.0).abs() < 1e-6 && (t.1 - corner.1).abs() < 1e-6) {
             break;
         }

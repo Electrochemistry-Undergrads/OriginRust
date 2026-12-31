@@ -264,6 +264,31 @@ fn several_pictures_keep_on_the_page_and_apart_from_each_other() {
     assert_eq!(layout(&h, id).items.len(), 7, "one undo step takes all six");
 }
 
+/// Where both steps turn back at once the path runs back over the corners already taken: it goes on past them.
+#[test]
+fn pictures_put_twice_near_the_lower_right_corner_do_not_hide_each_other() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    for (at, n) in [((0.95, 0.95), 2), ((0.95, 0.96), 2), ((0.91, 0.92), 3), ((0.9, 0.9), 4), ((0.93, 0.93), 6)] {
+        h.state_mut().doc.apply("Clear", |p| p.layout_mut(id).unwrap().items.clear());
+        let files = good_pictures("back", n);
+        for _ in 0..3 {
+            h.state_mut().layout_insert_images_from(id, Some(at), &files, &ctx);
+        }
+        assert_eq!(layout(&h, id).items.len(), 3 * n, "{at:?}");
+        corners_on_page_and_apart(&layout(&h, id));
+    }
+    // One picture at a time, as a paste puts it.
+    h.state_mut().doc.apply("Clear", |p| p.layout_mut(id).unwrap().items.clear());
+    let file = good_pictures("back-one", 1);
+    for _ in 0..12 {
+        h.state_mut().layout_insert_images_from(id, Some((0.93, 0.93)), &file, &ctx);
+    }
+    assert_eq!(layout(&h, id).items.len(), 12);
+    corners_on_page_and_apart(&layout(&h, id));
+}
+
 #[test]
 fn a_broken_file_is_named_when_one_picture_waits_for_a_click() {
     let mut h = start(vec![]);

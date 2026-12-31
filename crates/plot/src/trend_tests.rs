@@ -373,3 +373,57 @@ fn upper_layer_data_keeps_priority_over_a_lower_fitted_curve() {
     let at = curves(&s)[0][100];
     assert_eq!(hit::hit_test(&s, at, 2.0), hit::Hit::Object { layer: 1, kind: ObjectKind::Plot(0) });
 }
+
+#[test]
+fn pearson_r_of_a_line_is_negative_for_a_falling_slope() {
+    let ys: Vec<f64> = XS.iter().map(|x| 10.0 - 2.0 * x).collect();
+    let (mut p, g) = project(&XS, &ys, Template::Scatter);
+    let t = add(&mut p, g, TrendKind::Linear);
+    (t.show_equation, t.show_r2, t.show_r) = (false, false, true);
+    let t = texts(&scene(&p, g));
+    assert_eq!(t.len(), 1);
+    assert_eq!(t[0].0, crate::markup::plain("Pearson's r = -1"));
+}
+
+#[test]
+fn adjusted_r_square_and_pearson_r_are_hand_computed_for_a_noisy_line() {
+    // x 1..5, y 1 3 2 5 4: Sxy = 8, Sxx = Syy = 10, so r = 0.8, R-square 0.64 and adjusted
+    // R-square 1 - 0.36 * 4 / 3 = 0.52 with n = 5.
+    let (xs, ys) = ([1.0, 2.0, 3.0, 4.0, 5.0], [1.0, 3.0, 2.0, 5.0, 4.0]);
+    let (mut p, g) = project(&xs, &ys, Template::Scatter);
+    let t = add(&mut p, g, TrendKind::Linear);
+    (t.show_equation, t.show_r2, t.show_r, t.show_adj_r2) = (false, false, true, true);
+    let t = texts(&scene(&p, g));
+    assert_eq!(t.len(), 1);
+    assert_eq!(t[0].0, crate::markup::plain("Pearson's r = 0.8, Adj. R\\+(2) = 0.52"));
+}
+
+#[test]
+fn two_points_give_pearson_r_but_no_adjusted_r_square() {
+    let (mut p, g) = project(&[1.0, 2.0], &[1.0, 3.0], Template::Scatter);
+    let t = add(&mut p, g, TrendKind::Linear);
+    (t.show_equation, t.show_r2, t.show_r, t.show_adj_r2) = (false, false, true, true);
+    let t = texts(&scene(&p, g));
+    assert_eq!(t.len(), 1);
+    assert_eq!(t[0].0, crate::markup::plain("Pearson's r = 1"));
+}
+
+#[test]
+fn a_constant_y_writes_neither_r_nor_adjusted_r_square() {
+    let (mut p, g) = project(&XS, &[4.0; 6], Template::Scatter);
+    let t = add(&mut p, g, TrendKind::Linear);
+    (t.show_equation, t.show_r2, t.show_r, t.show_adj_r2) = (false, false, true, true);
+    assert!(texts(&scene(&p, g)).is_empty());
+}
+
+#[test]
+fn r_switches_are_off_by_default_and_old_trendlines_load_with_them_off() {
+    let json = serde_json::to_string(&Trendline::new(TrendKind::Linear)).unwrap();
+    assert!(!json.contains("\"show_r\":") && !json.contains("show_adj_r2"), "a default saves as before: {json}");
+    let old: Trendline = serde_json::from_str(&json).unwrap();
+    assert!(!old.show_r && !old.show_adj_r2);
+    let mut on = Trendline::new(TrendKind::Linear);
+    on.show_r = true;
+    let back: Trendline = serde_json::from_str(&serde_json::to_string(&on).unwrap()).unwrap();
+    assert!(back.show_r && !back.show_adj_r2);
+}

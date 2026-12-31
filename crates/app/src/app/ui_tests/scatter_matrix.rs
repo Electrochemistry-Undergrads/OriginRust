@@ -76,3 +76,30 @@ fn the_scatter_matrix_refuses_a_selection_with_a_text_column() {
     settle(&mut h);
     assert!(h.state().scatter_matrix.is_none(), "no options window for a selection with text");
 }
+
+#[test]
+fn linear_fit_with_r_draws_a_line_in_each_off_diagonal_cell_and_one_undo_removes_the_graph() {
+    let mut h = start(vec![data_file("scatter-matrix")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = h.state().books.keys().next().copied().unwrap();
+    let ctx = h.ctx.clone();
+    let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
+    let graphs = project(&h).graphs().count();
+    h.state_mut().apply(Action::PlotColumns { book, columns: cols.clone(), template: Template::ScatterMatrix }, &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label_contains("Adj. R-Square").is_some(), "the dialog has the new switches");
+    let d = h.state_mut().scatter_matrix.as_mut().unwrap();
+    d.options.linear_fit = true;
+    d.options.pearson_r = true;
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let n = cols.len();
+    let g = project(&h).graphs().last().unwrap();
+    let with_line = g.layers.iter().filter(|l| l.plots.iter().any(|p| !p.decor.trendlines.is_empty())).count();
+    assert_eq!(with_line, n * n - n, "one line in every off-diagonal cell");
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs);
+}

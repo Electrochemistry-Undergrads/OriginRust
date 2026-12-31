@@ -202,6 +202,12 @@ pub struct Style {
     pub matrix_gap: Option<f64>,
     /// Scatter matrices: false leaves the column names out of the diagonal cells (default true).
     pub matrix_names: Option<bool>,
+    /// Scatter matrices: true draws a least-squares line in every off-diagonal cell (T313).
+    pub matrix_fit: Option<bool>,
+    /// Scatter matrices: true writes Pearson's r of those lines (needs matrix_fit).
+    pub matrix_r: Option<bool>,
+    /// Scatter matrices: true writes the adjusted R-square of those lines (needs matrix_fit).
+    pub matrix_adj_r2: Option<bool>,
     /// Sunburst plots: the start angle in degrees counter-clockwise from 3 o'clock (default 90).
     pub sunburst_start: Option<f64>,
     /// Sunburst plots: the hole as a percentage of the radius, 0 to 90 (default 30).
@@ -428,7 +434,10 @@ impl PlotSpec {
         let matrix_option = st.matrix_display.is_some()
             || st.matrix_diagonal.is_some()
             || st.matrix_gap.is_some()
-            || st.matrix_names.is_some();
+            || st.matrix_names.is_some()
+            || st.matrix_fit.is_some()
+            || st.matrix_r.is_some()
+            || st.matrix_adj_r2.is_some();
         if special == Some(Template::ScatterMatrix) {
             if !self.y2.is_empty() {
                 bail!("a scatter matrix cannot have a --y2 axis; leave it out");
@@ -918,6 +927,13 @@ fn scatter_matrix_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -
         options.gap_pct = g;
     }
     options.names = style.matrix_names.unwrap_or(true);
+    let fit = style.matrix_fit.unwrap_or(false);
+    if !fit && (style.matrix_r.is_some() || style.matrix_adj_r2.is_some()) {
+        bail!("--matrix-r and --matrix-adj-r2 need --matrix-fit");
+    }
+    options.linear_fit = fit;
+    options.pearson_r = style.matrix_r.unwrap_or(false);
+    options.adj_r2 = style.matrix_adj_r2.unwrap_or(false);
     Ok(project.plot_scatter_matrix(ys, &options)?)
 }
 

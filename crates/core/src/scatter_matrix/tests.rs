@@ -211,3 +211,47 @@ fn an_upper_matrix_mirrors_the_margins_and_names_fit_their_cells() {
     let short = name_label(d, "A", page_w, MatrixDiagonal::None);
     assert!(close(short.font.size_pt, 1.25 * 9.0));
 }
+
+#[test]
+fn linear_fit_puts_a_line_with_r_in_every_off_diagonal_cell_and_none_on_the_diagonal() {
+    use crate::graph::TrendKind;
+    let (mut p, cols) = project(3);
+    let options = ScatterMatrixOptions { linear_fit: true, pearson_r: true, ..Default::default() };
+    let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let graph = p.graph(g).unwrap();
+    for r in 0..3 {
+        for c in 0..3 {
+            let layer = &graph.layers[r * 3 + c];
+            let lines: Vec<_> = layer.plots.iter().flat_map(|pl| pl.decor.trendlines.iter()).collect();
+            if r == c {
+                assert!(lines.is_empty(), "diagonal cell {r},{c} has a line");
+                continue;
+            }
+            assert_eq!(lines.len(), 1, "cell {r},{c}");
+            let t = lines[0];
+            assert_eq!(t.kind, TrendKind::Linear);
+            assert!(t.show_r && !t.show_adj_r2, "only Pearson's r is switched on");
+            assert!(!t.show_equation && !t.show_r2, "the cell writes no equation and no R-square");
+            assert_eq!(layer.legend.font.size_pt, layer.x_axis.tick_font.size_pt, "the label follows the tick labels");
+        }
+    }
+}
+
+#[test]
+fn the_adjusted_r_square_switch_is_carried_on_its_own() {
+    let (mut p, cols) = project(3);
+    let options = ScatterMatrixOptions { linear_fit: true, adj_r2: true, ..Default::default() };
+    let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let t = &p.graph(g).unwrap().layers[1].plots[0].decor.trendlines[0];
+    assert!(t.show_adj_r2 && !t.show_r);
+}
+
+#[test]
+fn the_default_matrix_has_no_fit_line_and_the_r_switches_need_the_fit() {
+    let (mut p, cols) = project(3);
+    let g = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    let graph = p.graph(g).unwrap();
+    assert!(graph.layers.iter().all(|l| l.plots.iter().all(|pl| pl.decor.trendlines.is_empty())));
+    let o = ScatterMatrixOptions::default();
+    assert!(!o.linear_fit && !o.pearson_r && !o.adj_r2);
+}

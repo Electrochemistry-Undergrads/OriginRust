@@ -18,7 +18,7 @@
 //! shrinking with the number of variables.
 
 use crate::autorange::linear_range;
-use crate::graph::{AxisSide, Frame, HistogramStyle, PlotKind, TextLabel, TickDirection};
+use crate::graph::{AxisSide, Frame, HistogramStyle, PlotKind, TextLabel, TickDirection, TrendKind, Trendline};
 use crate::ids::{ColumnId, WindowId};
 use crate::panels::{PanelLayout, PanelOrder, PanelPage};
 use crate::project::{Project, ProjectError, Window};
@@ -116,6 +116,12 @@ pub struct ScatterMatrixOptions {
     pub names: bool,
     /// Space between neighbouring cells, in percent of the page (0 to 10).
     pub gap_pct: f64,
+    /// Draw a least-squares line in every off-diagonal cell (T313; Origin's Linear Fit).
+    pub linear_fit: bool,
+    /// Write Pearson's r of that line in its cell (needs `linear_fit`).
+    pub pearson_r: bool,
+    /// Write the adjusted R-square of that line in its cell (needs `linear_fit`).
+    pub adj_r2: bool,
 }
 
 impl Default for ScatterMatrixOptions {
@@ -125,6 +131,9 @@ impl Default for ScatterMatrixOptions {
             diagonal: MatrixDiagonal::None,
             names: true,
             gap_pct: 0.0,
+            linear_fit: false,
+            pearson_r: false,
+            adj_r2: false,
         }
     }
 }
@@ -262,6 +271,23 @@ impl Project {
                 }
             } else {
                 self.add_plot_xy(graph, k, Some(columns[c]), columns[r], None)?;
+                if options.linear_fit {
+                    let line = Trendline {
+                        show_equation: false,
+                        show_r2: false,
+                        show_r: options.pearson_r,
+                        show_adj_r2: options.adj_r2,
+                        color: Some(crate::Color::rgb(255, 0, 0)),
+                        ..Trendline::new(TrendKind::Linear)
+                    };
+                    let layer = self.graph_mut(graph).map(|g| &mut g.layers[k]).expect("just added");
+                    // The label is written in the layer's legend font, and the legend is hidden: its size
+                    // follows the tick labels so the text fits a small cell.
+                    layer.legend.font.size_pt = layer.x_axis.tick_font.size_pt;
+                    if let Some(plot) = layer.plots.last_mut() {
+                        plot.decor.trendlines.push(line);
+                    }
+                }
             }
         }
         if let Some(g) = self.graph_mut(graph) {

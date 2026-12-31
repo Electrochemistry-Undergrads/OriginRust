@@ -11,6 +11,7 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject, line_to, move_to};
+use argos_calc::correlation::{CorrKind, correlation};
 use argos_calc::trend::{self, TrendKind};
 use argos_core::Color;
 use argos_core::graph::{Font, Layer, LineStyle, Trendline};
@@ -65,6 +66,22 @@ pub(crate) fn curve(t: &Trendline, xs: &[f64], ys: &[f64], geom: &LayerGeometry)
         && let Some(r2) = fit.r2
     {
         parts.push(format!("R\\+(2) = {}", trend::sig_str(r2, 4)));
+    }
+    // Pearson's r and the adjusted R-square of a straight line (T313). Pearson's r is the correlation code's
+    // (its sign is the slope's); the adjusted R-square uses the fit's R-square and its points.
+    if t.kind == TrendKind::Linear
+        && let Some(r2) = fit.r2
+    {
+        if t.show_r {
+            let r = correlation(xs, ys, CorrKind::Pearson).r;
+            if r.is_finite() {
+                parts.push(format!("Pearson's r = {}", trend::sig_str(r, 4)));
+            }
+        }
+        if t.show_adj_r2 && fit.n > 2 {
+            let adj = 1.0 - (1.0 - r2) * (fit.n - 1) as f64 / (fit.n - 2) as f64;
+            parts.push(format!("Adj. R\\+(2) = {}", trend::sig_str(adj, 4)));
+        }
     }
     Some((pts, parts.join(", ")))
 }

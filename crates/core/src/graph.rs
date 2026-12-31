@@ -2975,6 +2975,12 @@ pub struct Trendline {
     /// Write R-squared (not for a moving average).
     #[serde(default = "yes")]
     pub show_r2: bool,
+    /// Write Pearson's r of a linear fit (T313; the Scatter Matrix's switch). Not for other kinds.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_r: bool,
+    /// Write the adjusted R-square of a linear fit (T313). Not for other kinds.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_adj_r2: bool,
     /// `None` is Auto: the plot's colour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
@@ -3065,6 +3071,8 @@ impl Trendline {
             kind,
             show_equation: true,
             show_r2: true,
+            show_r: false,
+            show_adj_r2: false,
             color: None,
             width_pt: Self::default_width(),
             dash: Dash::Solid,

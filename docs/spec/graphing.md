@@ -6756,7 +6756,9 @@ Argos's choices (all unmeasured):
 - Model: `PlotDecor::trendlines: Vec<Trendline>` (so on each plot; empty by default and not written, which
   keeps graphs without trendlines identical in files and exports). A `Trendline` is the kind (`TrendKind`:
   Linear, Polynomial{order 2..=10}, Power, Logarithmic, Exponential, MovingAverage{window 2..=10}), Show
-  Equation, Show R-squared (both on), colour (`None` = Auto, the plot's colour: line colour for line and area
+  Equation, Show R-squared (both on), Show Pearson's r and Show Adj. R-square (both off; T313, Linear only:
+  r is the correlation code's, the adjusted R-square 1 - (1 - R²)(n - 1)/(n - 2) for n > 2; no label when the
+  Y values are constant), colour (`None` = Auto, the plot's colour: line colour for line and area
   kinds, else symbol colour), width (1.5 pt), dash (solid) and a label offset in points. Computed when drawn,
   so a trendline follows the data and its edits; it makes no worksheet output. Dependent plot groups do not
   copy trendlines.
@@ -9164,9 +9166,20 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
     diagonal cell, in the middle, or near the top above a histogram.
   - **Gap:** 0 to 10 % of the page between neighbouring cells, 0 by default.
   - Origin's Mixed display, box chart and distribution curves on the diagonal, Show Tick and Label modes,
-    confidence ellipse, linear fit with Pearson's r / adjusted R² / equation labels, significance marks,
-    grouping and listwise missing values are not built. The dialog shows the ellipse, the fit and the
-    listwise switch disabled.
+    confidence ellipse, significance marks, grouping and listwise missing values are not built. The dialog
+    shows the ellipse and the listwise switch disabled.
+  - **Linear Fit (T313):** a switch on the options window (`ScatterMatrixOptions::linear_fit`, CLI `--matrix-fit`,
+    MCP `matrix_fit`). Every off-diagonal cell gets a least-squares line in red, a plot trendline of its pair
+    (the cell's X column on X, its Y column on Y), with no equation. Pearson's r (`--matrix-r`, `matrix_r`) and
+    the adjusted R-square (`--matrix-adj-r2`, `matrix_adj_r2`) are separate switches that write their values
+    in the cell; both need the line. Diagonal cells get no line. The values come from the Linear Fit trendline
+    (graphing 18.11): Pearson's r is the correlation code's coefficient, with the sign of the slope; the adjusted
+    R-square is 1 - (1 - R²)(n - 1)/(n - 2), n being the points the fit used, and is written only for n > 2.
+    A pair counts when both values are finite and the row is not masked, as in every trendline, so each cell
+    uses its complete pairs. A constant Y writes neither r nor adjusted R-square; a constant X, or fewer than
+    two points, draws no line. The text is computed when the graph is drawn, so it follows the data as the line
+    does (the axis limits stay fixed, above). Not measured in Origin: the label's size (it follows the tick
+    labels), its place (top left of the cell, stacked) and its colour (the line's red).
 - Argos's own choices (unmeasured):
   - **Triangular matrices:** the margins above; an upper matrix mirrors them (5 % left, 8 % right, 8 % top, 5 %
     bottom). Only the outer cells carry tick labels: the bottom row (X) and the left column (Y) of a lower matrix,
@@ -9191,10 +9204,11 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
     template `scatter-matrix`. Plot > Statistics > Scatter Matrix opens the options window. OK makes the graph
     in one undo step.
   - CLI: `argos plot -t scatter-matrix [--matrix-display square|upper|lower] [--matrix-diagonal
-    none|histogram] [--matrix-gap PCT] [--matrix-no-names]`.
+    none|histogram] [--matrix-gap PCT] [--matrix-no-names] [--matrix-fit [--matrix-r] [--matrix-adj-r2]]`.
   - MCP: the `plot` tool's `matrix_*` options.
   - The graph is ordinary scatter, histogram and empty layers with text labels, so `.argos` and `.opj` save it
-    with no new fields.
+    with no new fields. The fit lines are ordinary trendlines; the new `show_r` and `show_adj_r2` flags are written
+    only when on, so a matrix without them saves as before, and older files load with both off (T313).
 
 ## 36. Wind rose: Plot > Specialized > Wind Rose - Binned Data, Wind Rose - Raw Data (T113, 2026-11-16; Raw Data measured by T324, 2026-11-21)
 

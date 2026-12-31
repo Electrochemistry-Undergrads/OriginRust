@@ -70,8 +70,17 @@ impl ScatterMatrixDialog {
                     ui.label("Gap (% of page)");
                     ui.add(egui::DragValue::new(&mut o.gap_pct).range(0.0..=MAX_GAP_PCT).speed(0.1));
                     ui.end_row();
+                    ui.label("Linear Fit");
+                    ui.checkbox(&mut o.linear_fit, "");
+                    ui.end_row();
+                    ui.add_enabled_ui(o.linear_fit, |ui| ui.label("Pearson's r"));
+                    ui.add_enabled(o.linear_fit, egui::Checkbox::new(&mut o.pearson_r, ""));
+                    ui.end_row();
+                    ui.add_enabled_ui(o.linear_fit, |ui| ui.label("Adj. R-Square"));
+                    ui.add_enabled(o.linear_fit, egui::Checkbox::new(&mut o.adj_r2, ""));
+                    ui.end_row();
                     // Origin's further options, not in Argos yet.
-                    for label in ["Confidence Ellipse", "Linear Fit", "Exclude Missing Values Listwise"] {
+                    for label in ["Confidence Ellipse", "Exclude Missing Values Listwise"] {
                         ui.add_enabled_ui(false, |ui| ui.label(label))
                             .response
                             .on_disabled_hover_text(crate::menus::NOT_YET);

@@ -97,3 +97,40 @@ fn bad_selections_and_options_are_refused() {
     refused(&["-t", "scatter-matrix", "--matrix-diagonal", "x"], "choose none or histogram");
     refused(&["--matrix-diagonal", "histogram"], "need -t scatter-matrix");
 }
+
+#[test]
+fn matrix_fit_with_r_writes_pearsons_r_into_the_svg() {
+    let dir = scratch("fitr");
+    let csv = csv(&dir);
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let args = [
+        "plot",
+        csv.to_str().unwrap(),
+        "-t",
+        "scatter-matrix",
+        "--matrix-fit",
+        "--matrix-r",
+        "-o",
+        svg.to_str().unwrap(),
+        "--save",
+        saved.to_str().unwrap(),
+    ];
+    let (ok, e) = argos(&args);
+    assert!(ok, "{e}");
+    let text = std::fs::read_to_string(&svg).unwrap();
+    assert!(
+        text.contains("Pearson's r") || text.contains("Pearson&apos;s r") || text.contains("Pearson&#39;s r"),
+        "no r in the svg"
+    );
+}
+
+#[test]
+fn matrix_r_without_matrix_fit_is_refused() {
+    let dir = scratch("rnofit");
+    let csv = csv(&dir);
+    let svg = dir.join("o.svg");
+    let args = ["plot", csv.to_str().unwrap(), "-t", "scatter-matrix", "--matrix-r", "-o", svg.to_str().unwrap()];
+    let (ok, e) = argos(&args);
+    assert!(!ok);
+    assert!(e.contains("need --matrix-fit"), "{e}");
+}

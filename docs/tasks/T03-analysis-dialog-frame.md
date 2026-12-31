@@ -42,4 +42,11 @@ The Peak Analyzer wizard is T04, not here.
   was due: that run keeps its result until its input changes again. It needs a result column whose designation was changed by hand.
 - Refresh and Recalculate of several waiting Manual runs, and filling a workbook template, go in the order in which the runs were
   made: a chain may need a second press.
-- A calculated column that reads the result of a linked analysis can stay old after one edit of the analysis input.
+
+Done (2026-12-31): a calculated column that reads the result of a linked analysis is right after one edit of the
+analysis input, also through chains (input, run, formula, run, formula) and with Manual runs, in one undo step; a run
+behind another run runs once per edit; a run in a circle through other runs or column formulas runs once per edit,
+after the values that reach it from outside the circle are there, and does not write over a column the edit changed; a
+column formula that reads the header of a run's result follows it (`crates/core/src/settle.rs`,
+`crates/core/src/analysis_link.rs`, spec analysis-tools.md section 9). The values of such a circle are not Origin's
+(not measured); the limit on turns is a guard, not measured.

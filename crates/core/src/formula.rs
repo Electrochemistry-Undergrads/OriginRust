@@ -690,11 +690,19 @@ pub(crate) fn column_expr(c: &Column) -> Result<Expr, argos_expr::ExprError> {
 impl Project {
     /// The columns whose values a column's formula reads; empty without a formula that can be read.
     pub(crate) fn formula_sources(&self, column: ColumnId) -> Vec<ColumnId> {
-        let deps = self.column(column).filter(|c| c.formula.is_some()).and_then(|c| {
+        self.formula_deps(column).map(|d| d.data).unwrap_or_default()
+    }
+
+    /// The columns whose headers a column's formula reads; empty without a formula that can be read (T03).
+    pub(crate) fn formula_header_sources(&self, column: ColumnId) -> Vec<ColumnId> {
+        self.formula_deps(column).map(|d| d.labels).unwrap_or_default()
+    }
+
+    fn formula_deps(&self, column: ColumnId) -> Option<FormulaDeps> {
+        self.column(column).filter(|c| c.formula.is_some()).and_then(|c| {
             let host = SheetHost::at(self, column)?;
             resolve_deps(&column_expr(c).ok()?, &host, column).ok()
-        });
-        deps.map(|d| d.data).unwrap_or_default()
+        })
     }
 
     /// The columns that a cell formula of `column` reads, its own among them.

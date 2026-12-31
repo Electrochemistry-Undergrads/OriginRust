@@ -22,6 +22,7 @@ use crate::analysis::{
     NormalizeRef, OutputTarget, ReduceByGroupSpec, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec,
     SimulateX, SubtractLineSpec, Tool, TraceInterpSpec, TranslateSpec,
 };
+use crate::cell_links::CellSet;
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
 use crate::fitting::find_xy::FindTable;
 use crate::{ColumnId, Designation, Project};
@@ -290,14 +291,34 @@ fn input_changed(before: &Project, sheet: &crate::Worksheet, column: &crate::Col
     })
 }
 
-/// What one round of [`Project::update_links_again`] leaves for the next one after the same edit, so that links
-/// that read one another in a circle do not go round again for values that they have already taken.
+#[cfg(test)]
+thread_local! {
+    /// The links that were run, by their index, in order (tests only).
+    pub(crate) static RUNS: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// What the links of the turns after one edit have taken, so that they do not run again for values they have
+/// already read (T03). Each turn is one call of [`Project::update_links_again`].
 #[derive(Default)]
 pub(crate) struct LastRound {
-    /// The columns that links in circles wrote.
-    circular: HashSet<ColumnId>,
-    /// The project after the last round that reached a circle.
-    after: Option<Project>,
+    /// The columns that the links of the last turn ran and wrote.
+    pub(crate) wrote: HashSet<ColumnId>,
+    /// The columns the edit changed, taken in the first turn: a link in a circle does not write over them.
+    edited: Option<HashSet<ColumnId>>,
+    /// The links in a circle that ran after the edit: they run once at most.
+    ran: HashSet<usize>,
+    /// Whether another turn can follow, so that a link in a circle can wait for it.
+    more: bool,
+    /// The links in a circle that wait for the next turn, because a new value is still on its way to them through a
+    /// formula or a cell.
+    pub(crate) put_off: HashSet<usize>,
+}
+
+impl LastRound {
+    /// For a caller that takes another turn while [`LastRound::put_off`] holds a link.
+    pub(crate) fn with_turns() -> Self {
+        LastRound { more: true, ..Self::default() }
+    }
 }
 
 impl Project {
@@ -721,6 +742,8 @@ impl Project {
 
     /// Runs the link `index` again now (Manual links wait for this) and marks its columns current.
     pub fn recalculate_analysis(&mut self, index: usize) -> Result<(), AnalysisError> {
+        #[cfg(test)]
+        RUNS.with(|r| r.borrow_mut().push(index));
         let link = self.analysis_links.get(index).cloned().ok_or(AnalysisError::NoSuchSheet)?;
         let done = match (&link.tool, link.request()) {
             (LinkTool::FindXY(table), _) => {
@@ -786,9 +809,13 @@ impl Project {
         self.update_links_again(before, &mut LastRound::default())
     }
 
-    /// [`Project::update_analysis_links`] as one of several rounds after the same edit. What the links of the round
-    /// before wrote does not start a link in a circle again, unless something changed it since.
+    /// [`Project::update_analysis_links`] as one of several turns after the same edit. `before` is the project
+    /// after the links of the turn before ran (or the project before the edit): a run takes what changed since.
+    /// A link in a circle runs at most once after the edit and does not write over what the edit changed. It waits
+    /// for a later turn until the values on their way to it from outside the circle are there ([`LastRound::put_off`]).
     pub(crate) fn update_links_again(&mut self, before: &Project, last: &mut LastRound) -> Vec<String> {
+        last.wrote.clear();
+        let due = std::mem::take(&mut last.put_off);
         if self.analysis_links.is_empty() {
             return Vec::new();
         }
@@ -798,28 +825,21 @@ impl Project {
                 changed.extend(s.columns.iter().filter(|c| input_changed(before, s, c)).map(|c| c.id));
             }
         }
-        let mut earlier = std::mem::take(&mut last.circular);
-        if changed.is_empty() {
+        if changed.is_empty() && due.is_empty() {
             return Vec::new();
         }
-        // Whether a column still has the value that the circles found in the round before.
-        let same = |p: &Project, c: ColumnId, last: &LastRound| {
-            let after = last.after.as_ref().filter(|a| a.column(c).is_some());
-            after.is_some_and(|a| p.locate(c).is_some_and(|(_, s, c)| !input_changed(a, s, c)))
-        };
-        earlier.extend(changed.iter().copied().filter(|c| same(self, *c, last)));
-        let edited: HashSet<ColumnId> = changed.difference(&earlier).copied().collect();
+        let edited = last.edited.get_or_insert_with(|| changed.clone()).clone();
         // The results of the Manual links marked here.
         let mut waiting: HashSet<ColumnId> = HashSet::new();
         let mut done = vec![false; self.analysis_links.len()];
         let mut problems = Vec::new();
-        let (mut sources, mut order) = self.links_to_run(&changed, &waiting, &done);
-        let mut circles = order.iter().any(|(_, circle)| *circle);
+        let mut cells = None;
+        let (mut sources, mut order) = self.links_to_run(&changed, &waiting, &due, &done);
         let mut at = 0;
         while let Some(&(i, circle)) = order.get(at) {
             at += 1;
             done[i] = true;
-            let new = sources[i].iter().any(|c| changed.contains(c) && !(circle && earlier.contains(c)));
+            let new = due.contains(&i) || sources[i].iter().any(|c| changed.contains(c));
             if self.analysis_links[i].mode != RecalcMode::Auto {
                 if new || sources[i].iter().any(|c| waiting.contains(c)) {
                     self.mark_link(i, FormulaState::Pending);
@@ -827,44 +847,50 @@ impl Project {
                 }
                 continue;
             }
-            if !new || (circle && self.analysis_links[i].outputs.iter().any(|c| edited.contains(c))) {
+            let blocked =
+                circle && (self.analysis_links[i].outputs.iter().any(|c| edited.contains(c)) || last.ran.contains(&i));
+            if !new || blocked {
                 continue;
+            }
+            if circle && last.more {
+                // What the links wrote in this turn, and what those behind this one can still write.
+                let mut written = last.wrote.clone();
+                let rest = order[at..].iter().map(|(j, _)| &self.analysis_links[*j]);
+                written.extend(rest.filter(|l| l.mode == RecalcMode::Auto).flat_map(|l| &l.outputs));
+                let cells = cells.get_or_insert_with(|| self.cells_read());
+                if self.value_on_its_way(i, &sources, cells, &written, &changed) {
+                    last.put_off.insert(i);
+                    continue;
+                }
             }
             let shape = self.output_shape(i);
             if let Err(e) = self.recalculate_analysis(i) {
                 problems.push(e.to_string());
                 continue;
             }
+            if circle {
+                last.ran.insert(i);
+            }
             for &c in &self.analysis_links[i].outputs {
                 changed.insert(c);
-                if circle {
-                    last.circular.insert(c);
-                }
-                if !circle && same(self, c, last) {
-                    earlier.insert(c);
-                } else {
-                    earlier.remove(&c);
-                }
+                last.wrote.insert(c);
             }
             // With other result columns or X columns, links can read other columns than before.
             if self.output_shape(i) != shape {
-                (sources, order) = self.links_to_run(&changed, &waiting, &done);
-                circles |= order.iter().any(|(_, circle)| *circle);
+                (sources, order) = self.links_to_run(&changed, &waiting, &due, &done);
                 at = 0;
             }
-        }
-        if circles {
-            last.after = Some(self.clone());
         }
         problems
     }
 
-    /// What each link reads, and the [`run_order`] of the links that are not `done` and that a `changed` column or
-    /// the result of a `waiting` link reaches.
+    /// What each link reads, and the [`run_order`] of the links that are not `done` and that are `due` or that a
+    /// `changed` column or the result of a `waiting` link reaches.
     fn links_to_run(
         &self,
         changed: &HashSet<ColumnId>,
         waiting: &HashSet<ColumnId>,
+        due: &HashSet<usize>,
         done: &[bool],
     ) -> (Vec<Vec<ColumnId>>, Vec<(usize, bool)>) {
         let sources: Vec<Vec<ColumnId>> = (0..self.analysis_links.len()).map(|i| self.link_sources(i)).collect();
@@ -881,7 +907,8 @@ impl Project {
                 all
             })
             .collect();
-        let reached = |i: &usize| sources[*i].iter().any(|c| changed.contains(c) || waiting.contains(c));
+        let reached =
+            |i: &usize| due.contains(i) || sources[*i].iter().any(|c| changed.contains(c) || waiting.contains(c));
         let mut first: Vec<usize> = (0..sources.len()).filter(reached).collect();
         let mut order = run_order(&first, &readers);
         if done.contains(&true) {
@@ -894,7 +921,123 @@ impl Project {
             order = run_order(&first, &readers);
             order.iter_mut().for_each(|(i, circle)| *circle = circular.contains(i));
         }
+        let cyclic = self.cyclic_links(&sources);
+        order.iter_mut().for_each(|(i, circle)| *circle |= cyclic[*i]);
         (sources, order)
+    }
+
+    /// Whether each link is in a circle: its inputs are worked out from its own results through other linked runs and
+    /// through column formulas. [`run_order`] sees the runs alone (T03).
+    fn cyclic_links(&self, sources: &[Vec<ColumnId>]) -> Vec<bool> {
+        let mut writers: HashMap<ColumnId, Vec<usize>> = HashMap::new();
+        for (j, l) in self.analysis_links.iter().enumerate() {
+            l.outputs.iter().for_each(|c| writers.entry(*c).or_default().push(j));
+        }
+        let mut formula_reads: HashMap<ColumnId, Vec<ColumnId>> = HashMap::new();
+        (0..self.analysis_links.len())
+            .map(|i| {
+                let own = &self.analysis_links[i].outputs;
+                let mut seen: HashSet<ColumnId> = HashSet::new();
+                let mut next: Vec<ColumnId> = sources[i].clone();
+                while let Some(c) = next.pop() {
+                    if own.contains(&c) {
+                        return true;
+                    }
+                    if !seen.insert(c) {
+                        continue;
+                    }
+                    for &j in writers.get(&c).into_iter().flatten() {
+                        next.extend(sources[j].iter().copied());
+                    }
+                    if self.column(c).is_some_and(|col| col.is_locked()) {
+                        let reads = formula_reads.entry(c).or_insert_with(|| self.formula_sources(c));
+                        next.extend(reads.iter().copied());
+                    }
+                }
+                false
+            })
+            .collect()
+    }
+
+    /// The columns that the linked cells and the cell formulas of each column read.
+    fn cells_read(&self) -> HashMap<ColumnId, HashSet<ColumnId>> {
+        let mut reads: HashMap<ColumnId, HashSet<ColumnId>> = HashMap::new();
+        for l in self.sheets().flat_map(|s| &s.cell_links) {
+            reads.entry(l.column).or_default().insert(l.source);
+        }
+        for (column, _, expr) in self.readable_formulas(&CellSet::new()) {
+            let sources = expr.map(|e| self.columns_read(column, &e)).unwrap_or_default();
+            reads.entry(column).or_default().extend(sources);
+        }
+        reads
+    }
+
+    /// Whether the link `index`, which is in a circle, would run with a value that is about to change: a formula or
+    /// a cell on the way to it takes one only in the next turn. `written` are the results of the links of this turn,
+    /// `cells` is [`Project::cells_read`]. There are two such cases:
+    ///
+    /// - a formula or a cell reads one of `written` that does not depend on the link. For one that does, the link
+    ///   would wait for itself; of the circle it takes what is there.
+    /// - a cell reads a column that changed in this turn and is worked out after the linked cells: one with cell
+    ///   formulas, or a calculated one. A cell formula mostly has such a value already, but not always (a long chain
+    ///   is worked out in several turns), and one turn more does no harm.
+    ///
+    /// The second ends when the cells come to rest. A link of a circle runs once, so no run keeps them moving; for
+    /// cells that never rest the number of turns is limited.
+    fn value_on_its_way(
+        &self,
+        index: usize,
+        sources: &[Vec<ColumnId>],
+        cells: &HashMap<ColumnId, HashSet<ColumnId>>,
+        written: &HashSet<ColumnId>,
+        changed: &HashSet<ColumnId>,
+    ) -> bool {
+        let mut writers: HashMap<ColumnId, Vec<usize>> = HashMap::new();
+        for (j, l) in self.analysis_links.iter().enumerate() {
+            l.outputs.iter().for_each(|c| writers.entry(*c).or_default().push(j));
+        }
+        let own = &self.analysis_links[index].outputs;
+        let locked = |c: ColumnId| self.column(c).is_some_and(|c| c.is_locked());
+        let with_formulas: HashSet<ColumnId> = self.sheets().flat_map(|s| &s.cell_formulas).map(|f| f.column).collect();
+        // Back from the link: who reads each column on the way, and the results that it takes late.
+        let mut readers: HashMap<ColumnId, Vec<ColumnId>> = HashMap::new();
+        let mut late = Vec::new();
+        let mut seen: HashSet<ColumnId> = HashSet::new();
+        let mut next = sources[index].clone();
+        while let Some(c) = next.pop() {
+            if own.contains(&c) || !seen.insert(c) {
+                continue;
+            }
+            let mut reads: Vec<ColumnId> = Vec::new();
+            if locked(c) {
+                reads.extend(self.formula_sources(c));
+                reads.extend(self.formula_header_sources(c));
+                late.extend(reads.iter().copied().filter(|s| written.contains(s)));
+            }
+            for &s in cells.get(&c).into_iter().flatten() {
+                if changed.contains(&s) && (locked(s) || with_formulas.contains(&s)) {
+                    return true;
+                }
+                reads.push(s);
+                if written.contains(&s) {
+                    late.push(s);
+                }
+            }
+            writers.get(&c).into_iter().flatten().for_each(|&j| reads.extend(&sources[j]));
+            for s in reads {
+                readers.entry(s).or_default().push(c);
+                next.push(s);
+            }
+        }
+        // Forward from the results of the link: what depends on them is in the circle.
+        let mut inside: HashSet<ColumnId> = HashSet::new();
+        let mut next = own.clone();
+        while let Some(c) = next.pop() {
+            if inside.insert(c) {
+                next.extend(readers.get(&c).into_iter().flatten());
+            }
+        }
+        late.iter().any(|c| !inside.contains(c))
     }
 
     /// The result columns of a link with their designations.

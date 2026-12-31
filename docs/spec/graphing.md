@@ -4398,7 +4398,9 @@ the sheet's first two text columns; in the app the selected text columns, else t
   line from the edge of the source's circle to 1 pt short of the target's, 0.5 to 4 pt wide by its weight among the
   arcs, with a filled head at the target `4 pt + width` long and 0.6 of that wide on each side; a pair joined both
   ways gets its two arcs 2.5 pt to either side of the line between the centres.
-- Not done: node grouping colours, other layouts, label collision avoidance, Origin's Plot Details.
+- Plot Details of a network plot has a Network tab (T510, Argos's own) with the switch "Directed (arrows)", which sets
+  `SankeyStyle::directed` in the dialog's own undo step (Change graph settings). Not measured in Origin.
+- Not done: node grouping colours, other layouts, label collision avoidance, Origin's own Plot Details tab.
 
 ### 14.34 Chord diagram (T402, Origin 2021 feature, Argos's look, not measured)
 

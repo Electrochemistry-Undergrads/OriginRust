@@ -14,7 +14,8 @@ plot as `SankeyStyle::directed`); pairs linked both ways get two arrows side by 
 - `crates/calc/src/network.rs`: `edges_are_undirected_and_summed_and_bad_rows_left_out` (the arcs).
 - `crates/plot/src/network.rs`: `the_svg_has_an_edge_per_pair_a_node_per_name_and_the_names` (shafts and heads).
 - `crates/cli/tests/sankey.rs`: the network test (`--directed` saved).
+- `crates/app/src/app/ui_tests.rs`: `network_plot_details_has_a_directed_switch_with_undo` (the Network tab, OK, one undo).
 
 ## Left
 
-- A Plot Details switch for it; colouring by group, other layouts, label collision avoidance.
+- Colouring by group, other layouts, label collision avoidance.

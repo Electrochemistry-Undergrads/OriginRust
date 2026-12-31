@@ -9283,6 +9283,33 @@ fn plot_categorical_network_joins_the_sheets_first_two_text_columns() {
 }
 
 #[test]
+fn network_plot_details_has_a_directed_switch_with_undo() {
+    // T510: Plot Details has a Network tab whose "Directed (arrows)" switch sets the plot's arrows, in one undo step.
+    let mut h = start(vec![data_file("network-directed")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+    h.state_mut().doc.apply("text", |p| {
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["a", "a", "b", "c"])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
+    });
+    menu_path(&mut h, &["Plot", "Categorical", "Network Plot"]);
+    let id = project(&h).graphs().last().unwrap().id;
+    let directed = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.directed;
+    assert!(!directed(&h));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
+    settle(&mut h);
+    h.query_all_by_label("Network").last().expect("the Network tab").click();
+    settle(&mut h);
+    click(&mut h, "Directed (arrows)");
+    click(&mut h, "OK");
+    assert!(directed(&h));
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(!directed(&h));
+}
+
+#[test]
 fn plot_categorical_upset_plot_uses_the_selected_columns_or_the_flag_columns() {
     // T403: with nothing selected, the sheet's columns of only 0 and 1 are the sets.
     let mut h = start(vec![data_file("upset")]);

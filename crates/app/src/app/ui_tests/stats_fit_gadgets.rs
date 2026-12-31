@@ -3,6 +3,19 @@
 use super::*;
 use crate::gadget::GadgetKind;
 
+/// The Quick Fit line of a gadget's range (order 1): intercept, slope and R-squared.
+struct Line {
+    intercept: f64,
+    slope: f64,
+    r2: f64,
+}
+
+fn line_of(g: &crate::gadget::Integrator, x: &[f64], y: &[f64]) -> Option<Line> {
+    let g = crate::gadget::Integrator { y0: 0.0, ..*g };
+    let f = g.quick_fit(x, y)?;
+    Some(Line { intercept: f.coeffs[0], slope: f.coeffs[1], r2: f.r2.unwrap_or(1.0) })
+}
+
 #[test]
 fn statistics_and_quick_fit_work_on_the_rows_inside_the_range() {
     // The sample's "up" column: 2.5, 4.5, 6.5, 8.5 at t = 1..4 (y = 2t + 0.5).
@@ -23,10 +36,10 @@ fn statistics_and_quick_fit_work_on_the_rows_inside_the_range() {
     let mut f = h.state().graphs[&graph].gadget.unwrap();
     assert_eq!(f.kind, GadgetKind::QuickFit);
     (f.x0, f.x1) = (0.5, 4.5);
-    let l = f.line_fit(&x, &y).unwrap();
+    let l = line_of(&f, &x, &y).unwrap();
     assert!((l.slope - 2.0).abs() < 1e-12 && (l.intercept - 0.5).abs() < 1e-12 && (l.r2 - 1.0).abs() < 1e-12);
     (f.x0, f.x1) = (0.5, 1.5);
-    assert!(f.line_fit(&x, &y).is_none(), "one point");
+    assert!(line_of(&f, &x, &y).is_none(), "one point");
 }
 
 #[test]
@@ -90,15 +103,219 @@ fn quick_fit_of_a_line_gives_intercept_slope_and_x_intercept_as_measured() {
         rise: Default::default(),
     };
     let line: Vec<f64> = x.iter().map(|v| 2.0 + 3.0 * v).collect();
-    let l = g.line_fit(&x, &line).unwrap();
+    let l = line_of(&g, &x, &line).unwrap();
     assert!((l.intercept - 2.0).abs() < 1e-9 && (l.slope - 3.0).abs() < 1e-9);
     assert!((-l.intercept / l.slope + 0.666_667).abs() < 1e-6);
     let sq: Vec<f64> = x.iter().map(|v| v * v).collect();
     g.x1 = 8.05;
-    let p = g.line_fit(&x, &sq).unwrap();
+    let p = line_of(&g, &x, &sq).unwrap();
     assert!((p.slope - 8.5).abs() < 1e-9 && (p.intercept + 13.25).abs() < 1e-9);
     // T762: a constant has no slope and no scatter, not those of the rounding of its sum.
     let flat = vec![0.1; x.len()];
-    let (l, s) = (g.line_fit(&x, &flat).unwrap(), g.stats(&x, &flat).unwrap());
+    let (l, s) = (line_of(&g, &x, &flat).unwrap(), g.stats(&x, &flat).unwrap());
     assert_eq!((l.intercept, l.slope, l.r2, s.mean, s.sd), (0.1, 0.0, 1.0, 0.1, 0.0));
+}
+
+/// The sample's gadget of `kind` on graph `graph`, with the range set to `(x0, x1)`.
+fn open_with_range(h: &mut Harness<'static, ArgosApp>, graph: WindowId, kind: GadgetKind, range: (f64, f64)) {
+    let ctx = h.ctx.clone();
+    let action = match kind {
+        GadgetKind::Statistics => Action::StartStatisticsGadget { graph },
+        _ => Action::StartQuickFit { graph },
+    };
+    h.state_mut().apply(action, &ctx);
+    settle(h);
+    let g = h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap();
+    (g.x0, g.x1) = range;
+}
+
+fn last_result(h: &Harness<'static, ArgosApp>) -> Vec<String> {
+    h.state().logs.results.last().expect("a Results Log block").lines.clone()
+}
+
+#[test]
+fn new_output_of_statistics_prints_the_rows_on_screen_to_the_results_log() {
+    let mut h = start(vec![data_file("stats-fit-gadgets")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::Statistics, (0.5, 3.5));
+    let revision = h.state().doc.revision();
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::NewOutput }, &ctx);
+    settle(&mut h);
+    // Rows 1 to 3 (x = 1, 2, 3) hold 2.5, 4.5, 6.5; the table has no sheet, so the document does not change.
+    let lines = last_result(&h);
+    let want = [
+        "Input Range Index\t[1:3]",
+        "N\t3",
+        "Sum\t13.5",
+        "Mean\t4.5",
+        "Median\t4.5",
+        "SD\t2",
+        "Minimum\t2.5",
+        "Maximum\t6.5",
+    ];
+    assert_eq!(lines.len(), 9, "{lines:?}");
+    assert!(lines[0].starts_with("Dataset Identifier\t"), "{lines:?}");
+    assert_eq!(&lines[1..], &want, "{lines:?}");
+    assert_eq!(h.state().doc.revision(), revision, "no sheet, no undo step");
+    assert_eq!(h.state().logs.results.last().unwrap().title, "Statistics");
+}
+
+#[test]
+fn fix_roi_position_toggles_and_expand_takes_every_row_into_new_output() {
+    let mut h = start(vec![data_file("stats-fit-gadgets")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::Statistics, (0.5, 3.5));
+    for on in [true, false] {
+        h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::ToggleFixed }, &ctx);
+        settle(&mut h);
+        assert_eq!(h.state().graphs[&graph].gadget.unwrap().rise.fixed, on);
+    }
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::ExpandRange }, &ctx);
+    settle(&mut h);
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::NewOutput }, &ctx);
+    settle(&mut h);
+    assert_eq!(last_result(&h)[2], "N\t4");
+    assert_eq!(last_result(&h)[1], "Input Range Index\t[1:4]");
+}
+
+#[test]
+fn statistics_rows_start_at_the_first_row_the_plot_draws() {
+    // Set As Begin on worksheet row 2 (0-based 1; the gadget measures only the rows the plot draws, T87).
+    let mut h = start(vec![data_file("stats-fit-gadgets")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    let y = project(&h).graph(graph).unwrap().layers[0].plots[0].y;
+    h.state_mut().doc.apply("Set As Begin", |p| {
+        p.set_data_range_end(&[y], argos_core::data_range::RangeEnd::Begin, 1).unwrap();
+    });
+    open_with_range(&mut h, graph, GadgetKind::Statistics, (0.5, 3.5));
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::NewOutput }, &ctx);
+    settle(&mut h);
+    let lines = last_result(&h);
+    assert_eq!(lines[1], "Input Range Index\t[2:3]", "{lines:?}");
+    assert_eq!(lines[2], "N\t2", "{lines:?}");
+}
+
+#[test]
+fn change_data_switches_the_measured_plot_and_fit_order_is_kept() {
+    let mut h = start(vec![data_file("stats-fit-gadgets")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    // Only one plot: Change Data to a plot the layer does not have is refused.
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::ChangeData(5) }, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().graphs[&graph].gadget.unwrap().plot, 0);
+    // Quick Fit started: the Linear order, which keeps the measured label.
+    assert_eq!(h.state().graphs[&graph].gadget.unwrap().fit_order(), 1);
+    let revision = h.state().doc.revision();
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FitOrder(3) }, &ctx);
+    settle(&mut h);
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    assert_eq!(g.fit_order(), 3);
+    assert_eq!(h.state().doc.revision(), revision, "a fit changes no document");
+}
+
+#[test]
+fn quick_fit_orders_give_the_polynomial_and_its_label() {
+    let mut h = start(vec![data_file("stats-fit-gadgets")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (-1.0, 11.0));
+    let x: Vec<f64> = (0..=100).map(|i| f64::from(i) * 0.1).collect();
+    let y: Vec<f64> = x.iter().map(|v| 1.0 + 2.0 * v + 3.0 * v * v).collect();
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FitOrder(2) }, &ctx);
+    settle(&mut h);
+    let mut g = h.state().graphs[&graph].gadget.unwrap();
+    let f = g.quick_fit(&x, &y).expect("a quadratic fits");
+    for (c, want) in f.coeffs.iter().zip([1.0, 2.0, 3.0]) {
+        assert!((c - want).abs() < 1e-9, "{:?}", f.coeffs);
+    }
+    // Order 1 keeps the measured line: the same numbers as the straight-line fit.
+    g.y0 = 0.0;
+    let line: Vec<f64> = x.iter().map(|v| 2.0 + 3.0 * v).collect();
+    let (l, p) = (line_of(&g, &x, &line).unwrap(), g.quick_fit(&x, &line).unwrap());
+    assert!((p.coeffs[0] - l.intercept).abs() < 1e-12 && (p.coeffs[1] - l.slope).abs() < 1e-12);
+    // Too few points for the order, and a repeated X: refused, not a made-up fit.
+    g.y0 = 7.0;
+    (g.x0, g.x1) = (-1.0, 5.0);
+    let five: Vec<f64> = (0..5).map(f64::from).collect();
+    assert!(g.quick_fit(&five, &five).is_none(), "five points cannot give a seventh order");
+    g.y0 = 2.0;
+    (g.x0, g.x1) = (-1.0, 1.0);
+    assert!(g.quick_fit(&[0.0, 0.0, 0.0, 0.0, 1.0, 1.0], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).is_none());
+}
+
+#[test]
+fn a_badly_scaled_x_is_fitted_right_or_refused() {
+    // Years 1990 to 2020 at seventh order: the powers of x cancel, so the coefficients printed would be wrong.
+    let years: Vec<f64> = (1990..=2020).map(f64::from).collect();
+    let y: Vec<f64> = years
+        .iter()
+        .map(|x| {
+            let t = (x - 2005.0) / 15.0;
+            1.0 + 0.5 * t + 0.2 * t * t
+        })
+        .collect();
+    let mut h = start(vec![data_file("stats-fit-gadgets")]);
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (1980.0, 2030.0));
+    let mut g = h.state().graphs[&graph].gadget.unwrap();
+    for order in [2, 7] {
+        g.y0 = f64::from(order);
+        if let Some(f) = g.quick_fit(&years, &y) {
+            // Accepted: the powers of x must reproduce the data to six digits.
+            for (x, v) in years.iter().zip(&y) {
+                let p: f64 = f.coeffs.iter().enumerate().map(|(k, c)| c * x.powi(k as i32)).sum();
+                assert!((p - v).abs() < 1e-6, "order {order} at {x}: {p} against {v}");
+            }
+        } else {
+            assert_eq!(order, 7, "the quadratic is well scaled enough to fit");
+        }
+    }
+}
+
+#[test]
+fn quick_fit_menu_offers_the_seven_functions_with_a_tick_and_fix_roi() {
+    let plots = vec![(0usize, "up".to_string()), (1, "down".to_string())];
+    let menu = crate::menus::quick_fit_gadget_menu(&plots, 0, 2, false);
+    let functions = menu
+        .iter()
+        .find_map(|e| match e {
+            crate::menus::Entry::Submenu(s) if s.label == "Change Function" => Some(&s.entries),
+            _ => None,
+        })
+        .expect("a Change Function submenu");
+    assert_eq!(functions.len(), 7);
+    let names: Vec<String> = functions
+        .iter()
+        .map(|e| match e {
+            crate::menus::Entry::Item(i) => {
+                assert!(i.cmd.is_some(), "{} is working", i.label);
+                i.label.clone()
+            }
+            _ => panic!("a function is an item"),
+        })
+        .collect();
+    assert_eq!(names[1], "\u{2713} Quadratic");
+    assert_eq!(names[6], "7th Order");
+    assert!(menu.iter().any(|e| matches!(e, crate::menus::Entry::Item(i)
+        if i.label == "Fix ROI Position" && i.cmd == Some(crate::menus::Cmd::Gadget(crate::gadget::GadgetOp::ToggleFixed)))));
+}
+
+#[test]
+fn statistics_menu_offers_new_output_expand_and_fix_roi() {
+    let plots = vec![(0usize, "up".to_string())];
+    let menu = crate::menus::statistics_gadget_menu(&plots, 0, true);
+    let item = |label: &str| {
+        menu.iter().find_map(|e| match e {
+            crate::menus::Entry::Item(i) if i.label.ends_with(label) => Some(i.cmd.clone()),
+            _ => None,
+        })
+    };
+    assert_eq!(item("New Output (O)"), Some(Some(crate::menus::Cmd::Gadget(crate::gadget::GadgetOp::NewOutput))));
+    assert!(item("Expand to Full Plot(s) Range").is_some_and(|c| c.is_some()));
+    assert_eq!(item("Fix ROI Position"), Some(Some(crate::menus::Cmd::Gadget(crate::gadget::GadgetOp::ToggleFixed))));
 }

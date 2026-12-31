@@ -9931,13 +9931,25 @@ Integrate gadget's range, drawn in yellow over the full height of the layer, and
     Report Worksheet (grey at first), Change Data, Change Function, Expand to Full Plot(s) Range, Fix ROI Position,
     Switch to Linear Fit... (shown for a nonlinear function), Find X/Y..., Save Theme..., Save as <default>, Load Theme,
     Preferences....
-- **In Argos:** the Statistics gadget shows the two label lines and the blue mean line with its label; Quick Fit fits the
-  straight line only and shows Intercept, Slope and X Intercept, with the blue line over the rows used. Argos's label
-  reads "No points in the range" or "Quick Fit: too few points in the range" when there is nothing to show. Right-click menu:
-  Delete (Esc).
-- **Not done / not measured:** the settings dialogs, the other Quick Fit functions, the menus above, New Output and the
-  Results Log text for Quick Fit (the run that was to read it hung and was stopped), Quick Fit's end-row rule, the
-  standard deviation lines and the other label positions.
+- **In Argos:** the Statistics gadget shows the two label lines and the blue mean line with its label. New Output prints
+  a table to the Results Log (title "Statistics"; the title and layout are Argos's choice, not measured in Origin): Dataset
+  Identifier, Input Range Index (the first and last worksheet row of the range, 1-based), N, Sum, Mean, Median, SD, Minimum
+  and Maximum, from the same rows the plot draws (so Set As Begin/End and the worksheet filters count). It adds no sheet, so
+  it is no undo step. Quick Fit's Change Function (not measured in Origin, Argos's choice of label) fits the polynomial of
+  the chosen order through the rows of the range: Linear keeps Intercept, Slope and X Intercept as above; Quadratic to 7th
+  Order show "Function = Quadratic" and then Intercept, B1, B2 ... two to a line, with the blue curve over the rows used
+  (201 points). When X is so far from zero for the order that the printed coefficients would not be right to six digits
+  (years 1990 to 2020 at seventh order), the label reads "Quick Fit: cannot be fitted accurately in the range" and no curve
+  is drawn. Argos's labels read "No points in the range", "Quick Fit: too few points in the range" when there is nothing
+  to show. Gadgets are not saved in a project, so a project from an earlier version opens with no gadget, and a Quick Fit
+  started new is the straight line.
+  **Menus:** Statistics has New Output (O), Change Data, Expand to Full Plot(s) Range and Fix ROI Position working; Go to
+  Report Worksheet, Tag Lines, the themes and Preferences are grey. Quick Fit has Change Data, Change Function, Expand to
+  Full Plot(s) Range and Fix ROI Position working; its New Output items, Find X/Y, the themes and Preferences are grey.
+  Delete (Esc) closes either gadget.
+- **Not done / not measured:** the settings dialogs, the nonlinear Quick Fit functions (Nonlinear Curve Fit), Quick Fit's
+  New Output and Results Log text (not measured: the run that was to read it hung and was stopped), Quick Fit's end-row rule,
+  the standard deviation lines and the other label positions, Tag Lines, the themes and the Preferences of both gadgets.
 
 ## Vertical Cursor gadget: Gadgets > Vertical Cursor... (T144, 2026-11-18; measured 2026-12-11)
 

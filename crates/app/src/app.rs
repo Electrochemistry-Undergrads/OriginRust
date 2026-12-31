@@ -1964,8 +1964,8 @@ impl ArgosApp {
             let v = g.snapped(self.doc.project(), graph, g.x0);
             (g.x0, g.x1) = (v, v);
         }
-        // Quick Sigmoidal Fit keeps its function choice in `y0` (0 = Boltzmann).
-        if kind == crate::gadget::GadgetKind::Sigmoid
+        // Quick Sigmoidal Fit keeps its function choice in `y0` (0 = Boltzmann); Quick Fit its order (0 = Linear).
+        if matches!(kind, crate::gadget::GadgetKind::Sigmoid | crate::gadget::GadgetKind::QuickFit)
             && let Some(g) = &mut state.gadget
         {
             g.y0 = 0.0;
@@ -2036,12 +2036,26 @@ impl ArgosApp {
                 }
             }
             GadgetOp::DerivOrder(n) => g.di.order = n.clamp(1, 9),
+            // Fix ROI Position (Statistics and Quick Fit; Rise Time is served by `rise_command`).
+            GadgetOp::ToggleFixed => g.rise.fixed = !g.rise.fixed,
+            // Change Data: another visible plot of the gadget's layer, measured instead.
+            GadgetOp::ChangeData(plot) => {
+                let layer = g.layer;
+                let visible = self
+                    .doc
+                    .project()
+                    .graph(graph)
+                    .and_then(|gr| gr.layers.get(layer))
+                    .and_then(|l| l.plots.get(plot))
+                    .is_some_and(|p| p.visible);
+                if visible {
+                    g.plot = plot;
+                }
+            }
+            // Quick Fit: Change Function. Its order is kept in `y0` (see `Integrator::fit_order`).
+            GadgetOp::FitOrder(n) => g.y0 = f64::from(n.clamp(1, 7)),
             // Rise Time only (`rise_command`).
-            GadgetOp::NewOutputLayer
-            | GadgetOp::NewOutputGraph
-            | GadgetOp::GoToReport
-            | GadgetOp::ChangeData(_)
-            | GadgetOp::ToggleFixed => {}
+            GadgetOp::NewOutputLayer | GadgetOp::NewOutputGraph | GadgetOp::GoToReport => {}
             GadgetOp::Close => state.gadget = None,
             // Interpolate (T145, measured): the curve goes to the Result sheet of the workbook Interpolate.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Interpolate => {
@@ -2089,6 +2103,17 @@ impl ArgosApp {
                     crate::gadget_cluster::CLUSTER_BOOK,
                     crate::gadget_cluster::CLUSTER_SHEET
                 ));
+            }
+            // Statistics (T143): the table goes to the Results Log; no sheet, so no undo step.
+            GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Statistics => {
+                let g = *g;
+                match g.stats_report(self.doc.project(), graph) {
+                    Some(lines) => {
+                        self.logs.result("Statistics", lines);
+                        self.say("The statistics were added to the Results Log");
+                    }
+                    None => self.warn("No points in the range".to_string()),
+                }
             }
             // Quick Peaks (T140): the peaks of the range are appended to the QkPeak Result sheet.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::QuickPeaks => {

@@ -140,6 +140,31 @@ impl TrendFit {
         self.ucoeffs.iter().rev().fold(0.0, |acc, c| acc * u + c)
     }
 
+    /// Relative rounding error bound of `coeffs` (linear and polynomial fits): the fit is solved about the mean
+    /// of x in units of its spread, and converting to powers of x adds cancellation that grows with |mean| / spread
+    /// and the order. The bound is `eps` times the sum of the absolute terms of each power's coefficient, divided
+    /// by the larger of 1 and the largest coefficient. NaN for the other kinds.
+    pub fn coefficient_error(&self) -> f64 {
+        if !matches!(self.kind, TrendKind::Linear | TrendKind::Polynomial { .. }) {
+            return f64::NAN;
+        }
+        let n = self.ucoeffs.len();
+        let scale = self.scale.abs();
+        // Binomial coefficients C(k, j), exact in f64 for the few orders a fit has.
+        let binom = |k: usize, j: usize| (0..j).fold(1.0, |acc, i| acc * (k - i) as f64 / (i + 1) as f64);
+        let mut worst = 0.0_f64;
+        for j in 0..n {
+            let bound: f64 = (j..n)
+                .map(|k| {
+                    self.ucoeffs[k].abs() * binom(k, j) * self.x0.abs().powi((k - j) as i32) / scale.powi(k as i32)
+                })
+                .sum();
+            worst = worst.max(bound);
+        }
+        let largest = self.coeffs.iter().fold(1.0_f64, |m, c| m.max(c.abs()));
+        f64::EPSILON * worst / largest
+    }
+
     /// The equation in the label markup (`\+(..)` superscript), numbers to `sig` significant digits.
     pub fn equation(&self, sig: usize) -> String {
         let c = &self.coeffs;

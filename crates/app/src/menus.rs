@@ -2685,13 +2685,7 @@ pub fn plain_gadget_menu() -> Vec<Entry> {
 /// `plots` are the visible plots of the layer, `report` whether there is a report worksheet.
 pub fn rise_time_gadget_menu(plots: &[(usize, String)], current: usize, fixed: bool, report: bool) -> Vec<Entry> {
     let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };
-    let data = plots
-        .iter()
-        .map(|(i, name)| {
-            let label = format!("Plot({}): {}", i + 1, name.replace('&', "&&"));
-            item(&tick(*i == current, &label), Cmd::Gadget(GadgetOp::ChangeData(*i)))
-        })
-        .collect();
+    let data = change_data_entries(plots, current);
     vec![
         item("New Output", Cmd::Gadget(GadgetOp::NewOutput)),
         item("New Output for All Curves (N)", Cmd::Gadget(GadgetOp::NewOutputLayer)),
@@ -2711,6 +2705,77 @@ pub fn rise_time_gadget_menu(plots: &[(usize, String)], current: usize, fixed: b
         grey("Save as <default>"),
         sub("Load Theme", vec![grey("Factory defaults")]),
         item("Preferences...", Cmd::Gadget(GadgetOp::Preferences)),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
+}
+
+/// Change Data's list: each visible plot of the layer as `Plot(n): name`, the current one ticked.
+fn change_data_entries(plots: &[(usize, String)], current: usize) -> Vec<Entry> {
+    plots
+        .iter()
+        .map(|(i, name)| {
+            let label = format!("Plot({}): {}", i + 1, name.replace('&', "&&"));
+            let label = if *i == current { format!("\u{2713} {label}") } else { label };
+            item(&label, Cmd::Gadget(GadgetOp::ChangeData(*i)))
+        })
+        .collect()
+}
+
+/// The Statistics gadget's menu (T143, Origin's list): New Output and Expand, Fix ROI Position and Change Data
+/// work; the themes, Tag Lines, Go to Report Worksheet and Preferences are not done yet.
+/// `plots` are the visible plots of the layer.
+pub fn statistics_gadget_menu(plots: &[(usize, String)], current: usize, fixed: bool) -> Vec<Entry> {
+    let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };
+    vec![
+        item("New Output (O)", Cmd::Gadget(GadgetOp::NewOutput)),
+        grey("Go to Report Worksheet"),
+        sep(),
+        grey("Tag Lines"),
+        sub("Change Data", change_data_entries(plots, current)),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        item(&tick(fixed, "Fix ROI Position"), Cmd::Gadget(GadgetOp::ToggleFixed)),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("Factory defaults")]),
+        grey("Preferences..."),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
+}
+
+/// The Quick Fit gadget's menu (T143, Origin's list): Change Data, Change Function, Expand and Fix ROI Position
+/// work; the New Output items and the themes are not done yet (Origin's Quick Fit output text was not measured).
+/// `plots` are the visible plots of the layer; `order` is the polynomial order (1 Linear to 7 7th Order).
+pub fn quick_fit_gadget_menu(plots: &[(usize, String)], current: usize, order: u8, fixed: bool) -> Vec<Entry> {
+    let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };
+    const ORDERS: [&str; 7] = ["Linear", "Quadratic", "Cubic", "4th Order", "5th Order", "6th Order", "7th Order"];
+    let functions = ORDERS
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let n = u8::try_from(i + 1).unwrap_or(1);
+            item(&tick(n == order, name), Cmd::Gadget(GadgetOp::FitOrder(n)))
+        })
+        .collect();
+    vec![
+        grey("New Output (O)"),
+        grey("New Output for All Curves (N)"),
+        grey("New Output for All Layers (L)"),
+        grey("Update Last Output"),
+        grey("Go to Report Worksheet"),
+        sep(),
+        sub("Change Data", change_data_entries(plots, current)),
+        sub("Change Function", functions),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        item(&tick(fixed, "Fix ROI Position"), Cmd::Gadget(GadgetOp::ToggleFixed)),
+        sep(),
+        grey("Find X/Y..."),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("Factory defaults")]),
+        grey("Preferences..."),
         sep(),
         keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
     ]

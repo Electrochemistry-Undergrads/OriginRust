@@ -101,7 +101,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T109](T109-stock-volume-line.md) | Plot > Stock: OHLC-Volume, Line | M | done 2026-11-16 (graphing 31); left: exact X range, volume label format |
 | [T110](T110-marginal-plots.md) | Plot > Statistics: Marginal Histograms, Marginal Box Charts | M | done 2026-11-16 (graphing 32); left: Min-Max whiskers, count-axis rounding |
 | [T111](T111-qc-chart.md) | Plot > Statistics: QC (X bar R) Chart | M | done 2026-11-16 (graphing 33); left: hatched band, statistics table, Num Sigma |
-| [T112](T112-zoom-plot.md) | Plot > Specialized > Zoom | M | done 2026-11-16 (graphing 34); left: curve over the region |
+| [T112](T112-zoom-plot.md) | Plot > Specialized > Zoom | M | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: zoom graph draws the curve over the region). done 2026-11-16 (graphing 34); left: curve over the region |
 | [T113](T113-wind-rose.md) | Plot > Specialized > Wind Rose (Binned Data, Raw Data) | M | done 2026-11-16 (graphing 36), not measured (Origin COM unregistered); left: measure and match |
 | [T114](T114-scatter-matrix.md) | Plot > Statistics > Scatter Matrix (B4 slice) | M | done 2026-11-16 (`scatter-matrix`, graphing 35, measured by T313); left: Mixed display, box/distribution diagonals, tick modes, ellipse, grouping, listwise missing |
 | [T115](T115-smith-chart.md) | Plot > Specialized > Smith Chart | M | done 2026-11-16 (graphing 37), measured by T385 (Origin COM unregistered); left: measure and match |
@@ -142,7 +142,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T154](T154-notes-window.md) | Notes windows: File > New > Notes, New Notes (B14 slice) | M | done 2026-11-19 (notes-window spec), not measured; left: Add Notes as Sheet, .opj |
 | [T237](T237-layout-page.md) | Layout pages: File > New > Layout, New Layout, Add Graph (B14 slice 1) | L | slices 1-12 done 2026-11-20; placement, worksheet look, menus and Layout Page window measured and done 2026-12-23 (layout-page spec); left: themes, greyed page properties, dashes, text toolbar, .opj |
 | [T234](T234-matrix-profiles.md) | Plot > Profile: Contour and Image Profiles as row/column cuts (B14 slice) | S | done 2026-11-20 (matrices 7l), not measured |
-| [T226](T226-ternary-contour.md) | Plot > Contour/Heat Map > Ternary Contour (B14 slice) | S | done 2026-11-20 (matrices 7k), measured by T401 |
+| [T226](T226-ternary-contour.md) | Plot > Contour/Heat Map > Ternary Contour (B14 slice) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: ternary contour titles and percent scale, with T401). done 2026-11-20 (matrices 7k), measured by T401 |
 | [T225](T225-polar-contour.md) | Plot > Contour/Heat Map > Polar Contour theta(X) r(Y), r(X) theta(Y) (B14 slice) | S | done 2026-11-20 (matrices 7k), measured by T399 |
 | [T221](T221-matrix-surface-fit.md) | Nonlinear Surface Fit on a matrix through XYZ columns | S | done 2026-11-20 (matrices 7j), not measured |
 | [T218](T218-image-rgb.md) | Colour pictures as RGB sheets; Image > Color to Gray, RGB Split (B14 slice) | S | done 2026-11-20 (matrices 7h/7i), not measured |
@@ -585,7 +585,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T390](T390-markers-measure.md) | Measure graph Data > Mark Data Range against Origin (red lines across the layer) | S | done 2026-11-23 (graphing 40) |
 | [T395](T395-table-measure.md) | Measure Graph > New Table against Origin (5 x 8 default, up to 9) | S | done 2026-11-23 (graphing Tables) |
 | [T399](T399-polar-contour-measure.md) | Measure Polar Contour against Origin (north clockwise, no lines, reversed rainbow, closed circle) | S | done 2026-11-23 (matrices 7k) |
-| [T401](T401-ternary-contour-measure.md) | Measure Ternary Contour against Origin (colour-fill look, gray top box) | S | done 2026-11-23 (matrices 7k) |
+| [T401](T401-ternary-contour-measure.md) | Measure Ternary Contour against Origin (colour-fill look, gray top box) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: ternary contour titles and percent scale). done 2026-11-23 (matrices 7k) |
 | [T40](T40-graphical-summary.md) | Graphical Summary: statistics, CIs, Anderson-Darling and charts per variable/group | L | done 2026-11-15 (statistics.md 22); left: three other arrangements, Origin layout unmeasured |
 | [T406](T406-graph-slicer.md) | Graph > Graph Slicer (Origin 2025, page scope: tick the values of a category column) | S | done 2026-11-23 (graphing "Graph Slicer") |
 | [T41](T41-rug-plot.md) | Rug plots: Axis dialog Rug tab and Scatter + Rug template | M | done 2026-11-15 (graphing 18.10); left: Origin defaults unmeasured, rug hit-testing |

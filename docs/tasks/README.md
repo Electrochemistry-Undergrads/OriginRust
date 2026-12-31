@@ -234,7 +234,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T418](T418-across-pick.md) | Add Column to All Sheets: only the ticked sheets | S | done 2026-11-24 (workbook-model 13q), not measured |
 | [T420](T420-pivot-by.md) | Time Series Pivot: a second grouping (hour, weekday, month) | S | done 2026-11-24 (statistics 32), not measured |
 | [T422](T422-all-regions.md) | Extract / Mask / Unmask Data in All Regions of a layer | S | done 2026-11-24 (graphing 17.12), not measured |
-| [T423](T423-formula-pick.md) | Set Column Values: pick column, cell or range references in the sheet | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: column clicks in Before Formula Scripts). done 2026-11-24 (gui-look), not measured |
+| [T423](T423-formula-pick.md) | Set Column Values: pick column, cell or range references in the sheet | S | done 2026-11-24 (gui-look), not measured; also into Before Formula Scripts 2026-12-31 |
 | [T432](T432-named-blocks.md) | Named blocks of several columns in statistics (mean(Name)) | S | done 2026-11-24 (expression-language), not measured |
 | [T434](T434-name-manager.md) | Worksheet > Name Manager...: the names, what they stand for, Delete | S | done 2026-11-24 (expression-language), not measured |
 | [T441](T441-find-files-background.md) | Find in Project Files searches in the background with progress and Stop | S | done 2026-11-25 (gui-look), not measured |
@@ -259,7 +259,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T257](T257-arrange-icons.md) | Window > Arrange Icons (minimised windows lined up in window order) | S | done 2026-11-20 |
 | [T258](T258-operand-masks.md) | Bug: masked reference/operand cells in Simple Curve Math and Simple Column Math | S | done 2026-11-20 |
 | [T259](T259-mask-docs.md) | Parity 'Masking' row corrected (.opj masks are read and written since T10) | S | done 2026-11-20, docs only |
-| [T260](T260-normalize-ref.md) | Normalize: match a statistic of a reference column, divide by a reference cell (Origin's ref, cell), window and CLI | M | done 2026-11-20, not measured |
+| [T260](T260-normalize-ref.md) | Normalize: match a statistic of a reference column, divide by a reference cell (Origin's ref, cell), window and CLI | M | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: reference column and cell for AI assistants). done 2026-11-20, not measured |
 | [T261](T261-tukey-tail.md) | Tukey p-values computed directly in the far tail (~1e-9 relative); Origin 2016 found less accurate (HANDOFF A1) | S | done 2026-11-20, measured |
 | [T262](T262-date-parts.md) | year/month/day/weekday/hour/minute/second as Origin: -1 without a date or for an empty cell, Origin's date range and time rules (measured) | S | done 2026-11-20 |
 | [T263](T263-probit-inc.md) | Probit axis: increment 3 as Origin stores it, ticks at every whole probit whatever it is (HANDOFF A4) | S | done 2026-11-20, measured |
@@ -330,7 +330,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T316](T316-interval-pareto-measure.md) | Copy Origin 2016's measured Pareto chart and interval plot title | S | done 2026-11-21 (graphing 14.29) |
 | [T318](T318-baseline-als-dataset.md) | Peak Analyzer baselines Use Existing Dataset and Asymmetric Least Squares Smoothing (window, CLI) | M | done 2026-11-21; ALS not measured (Pro) |
 | [T319](T319-pareto-binned.md) | Pareto Chart - Binned Data as Origin 2016 (ParetoBin sheet, sort, same chart) | S | done 2026-11-21 (graphing 14.29) |
-| [T398](T398-ec50-marks.md) | Opt-in EC50 marks on dose-response fit graphs (Origin 2027) | S | done 2026-11-23 (fitting "EC50 marks") |
+| [T398](T398-ec50-marks.md) | Opt-in EC50 marks on dose-response fit graphs (Origin 2027) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: EC50 marks of several data sets). done 2026-11-23 (fitting "EC50 marks") |
 | [T397](T397-qpcr.md) | qPCR relative quantification (ddCt, Pfaffl) and standard-curve efficiency (Origin 2027 assay apps) | S | done 2026-11-23 (statistics 50) |
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
 | [T408](T408-cox.md) | Cox proportional hazards regression with Breslow ties, hazard ratios and tests (Origin 2026b) | S | done 2026-11-23 (statistics 52) |
@@ -369,7 +369,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T762](T762-spread-that-is-rounding.md) | No F, t, p or R-square made of rounding: western blot, k-means, tests, effects, linear and nonlinear fits | M | done 2026-12-23, not measured (statistics 54, fitting-linear) |
 | [T763](T763-column-statistics.md) | Statistics on Columns: every documented quantity, weights and the variance divisor; the same quantities per row | M | done 2026-12-23; measured 2026-12-24 against Origin's statistics functions, not the dialog (analysis-tools 8) |
 | [T764](T764-odr-fit.md) | Nonlinear curve fit with errors in X and Y (orthogonal distance regression) | L | done 2026-12-24, documented, not measured (fitting 19) |
-| [T765](T765-fft-leftovers.md) | FFT of a complex signal, windows of the inverse FFT and undoing that of the FFT, result graphs, recalculation | M | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: inverse FFT, imaginary column). done 2026-12-23, documented, not measured (analysis-tools 15, 15.1) |
+| [T765](T765-fft-leftovers.md) | FFT of a complex signal, windows of the inverse FFT and undoing that of the FFT, result graphs, recalculation | M | done 2026-12-23, documented, not measured (analysis-tools 15, 15.1); inverse FFT leaves the imaginary column out of the signals 2026-12-31 |
 | [T770](T770-power.md) | Power and sample size: Origin's pooled two-proportion power by default, Levene method for two variances, Poisson rates, sample size for estimation, power curve | M | done 2026-12-23, published formulas for proportion, variance (Levene and F) and Poisson rate powers, actual power, several alternatives, power curve, sample size for estimation; every number printed in OriginLab's tutorial reproduced; large samples right for all tests (ANOVA and t searches included); left: assumptions box beside the curve, sizes or powers from a worksheet column, Origin's report layout, estimation formulas other than the mean not comparable |
 | [T771](T771-rmanova-mixed.md) | Two-way repeated measures ANOVA: means comparisons, multivariate tests, and the mixed design (one between-subjects factor) | L | done 2026-12-25 (docs/tasks/T771-rmanova-mixed.md): means comparisons and multivariate tables for the two-way repeated measures ANOVA, and the mixed design with one between-subjects factor |
 | [T772](T772-crosstab-assoc.md) | Cross tabulation: Measures of Association, one table per layer, Tarone's test, contribution to chi-square | M | done 2026-12-24, measures of association with two standard errors, tables and tests per layer plus total, Tarone's test, contribution to chi-square, contingency table input; left: mosaic plot, graphical summary and diagnostic report, a level order chosen by the user (statistics 15.2a) |
@@ -504,14 +504,14 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T361](T361-find-project-files.md) | File > Find in Project Files: search the saved projects of a folder, open a match (Origin 2026) | S | done 2026-11-22 (gui-look) |
 | [T360](T360-repeat-analysis.md) | Analysis > Repeat Last Analysis: the last tool and options on the new selection (Origin 2026) | S | done 2026-11-22 (gui-look) |
 | [T359](T359-column-across-sheets.md) | Column > Add Column to All Sheets: a matching column and formula in every sheet (Origin 2026b) | S | done 2026-11-22 (workbook-model 13q) |
-| [T358](T358-time-series-pivot.md) | Time Series Pivot (Origin 2025): values per calendar period of their date-time X | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: Period start as a date). done 2026-11-22 (statistics 32) |
+| [T358](T358-time-series-pivot.md) | Time Series Pivot (Origin 2025): values per calendar period of their date-time X | S | done 2026-11-22 (statistics 32); Period start as a date 2026-12-31 |
 | [T357](T357-integrate-gadget-prefs.md) | Integrate gadget Preferences: typed range, baseline, Mathematical/Absolute area | S | done 2026-11-22 (graphing gadgets) |
 | [T356](T356-binned-scatter.md) | Binned scatter (Origin 2027): mean Y per bin of X, equal counts or equal width, sheet and graph | S | done 2026-11-22 (statistics 31) |
 | [T355](T355-region-extract.md) | Extract Data in Region: the data inside a drawn rectangle or ellipse to a new workbook (Origin 2024b) | S | done 2026-11-22 (graphing 17.12) |
-| [T353](T353-integrate-range-pick.md) | Integrate Ranges on a graph: each peak's limits picked with the Data Reader | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: picks drawn on the graph, also T348, T349, T351). done 2026-11-22 (analysis-tools 10) |
-| [T351](T351-pa-anchor-pick.md) | Peak Analyzer: User Defined anchors picked on the graph with the Data Reader | S | done 2026-11-21 (analysis-tools 11.6a) |
-| [T349](T349-cv-feet.md) | CV Charge on a graph: pick the peak's feet with the Data Reader, sloped baseline through them | S | done 2026-11-21 (analysis-tools 21) |
-| [T348](T348-subtract-line-pick.md) | Subtract Straight Line on a graph: pick the two points with the Data Reader, the result drawn | S | done 2026-11-21 (analysis-tools 12) |
+| [T353](T353-integrate-range-pick.md) | Integrate Ranges on a graph: each peak's limits picked with the Data Reader | S | done 2026-11-22 (analysis-tools 10); picks drawn on the graph 2026-12-31 |
+| [T351](T351-pa-anchor-pick.md) | Peak Analyzer: User Defined anchors picked on the graph with the Data Reader | S | done 2026-11-21 (analysis-tools 11.6a); picks drawn on the graph 2026-12-31 (T353) |
+| [T349](T349-cv-feet.md) | CV Charge on a graph: pick the peak's feet with the Data Reader, sloped baseline through them | S | done 2026-11-21 (analysis-tools 21); picks drawn on the graph 2026-12-31 (T353) |
+| [T348](T348-subtract-line-pick.md) | Subtract Straight Line on a graph: pick the two points with the Data Reader, the result drawn | S | done 2026-11-21 (analysis-tools 12); picks drawn on the graph 2026-12-31 (T353) |
 | [T346](T346-change-point.md) | Change point analysis (Origin 2019b app): mean, variance or both by PELT, Statistics menu window, `analyze changepoint` | M | done 2026-11-21 (statistics 30) |
 | [T342](T342-quantile-regression.md) | Linear quantile regression (Origin 2019b app): exact fits, Statistics menu window, `analyze quantreg` | M | done 2026-11-21 (statistics 29) |
 | [T339](T339-legend-options.md) | Legend `%(n, @option)` substitutions as Origin 2016 makes them (21 options measured) | S | done 2026-11-21 (graphing 6.1) |
@@ -745,7 +745,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T507](T507-upset-sort-limit.md) | UpSet plot: order (size, degree, sets) and number of intersections | S | done 2026-11-27 (graphing 14.35) |
 | [T508](T508-marginal-shared-bins.md) | Grouped marginal histograms share their bins | S | done 2026-11-27 (graphing 32) |
 | [T509](T509-lifereg-graph.md) | Life Data Regression graph of percentile lives against a covariate | S | done 2026-11-27 (statistics 48) |
-| [T510](T510-network-directed.md) | Network plot with directed edges (arrows from source to target) | S | done 2026-11-27 (graphing 14.33) |
+| [T510](T510-network-directed.md) | Network plot with directed edges (arrows from source to target) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: Network tab). done 2026-11-27 (graphing 14.33) |
 | [T511](T511-upset-degree-colours.md) | UpSet plot coloured by degree | S | done 2026-11-27 (graphing 14.35) |
 | [T512](T512-upset-set-colours.md) | UpSet plot coloured by set | S | done 2026-11-27 (graphing 14.35) |
 | [T583](T583-batch-reports.md) | Batch Processing writes a linked Notes report for each file (rest of T439) | S | done 2026-11-30 (notes-window.md "Linked reports") |

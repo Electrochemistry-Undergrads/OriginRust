@@ -9,6 +9,7 @@ mod comparison_plot;
 mod contour_border;
 mod cross_sheet_formulas;
 mod data_on_top;
+mod data_range_fit;
 mod data_range_row_statistics;
 mod data_range_statistics;
 mod descriptive_statistics;

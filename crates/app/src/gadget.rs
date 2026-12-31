@@ -1023,6 +1023,11 @@ fn gadget_samples(
     let (x, y) = plot_xy(project, graph, layer, plot)?;
     let filters = project.plot_row_filters(p);
     let (start, end) = argos_core::stack::row_range(p, x.len().min(y.len()));
+    // Set As Begin / Set As End of the Y column (T87): the rows outside its data range are not drawn, so not measured.
+    let (start, end) = match project.column(p.y).and_then(|c| c.data_range) {
+        Some(r) => r.clip(start, end),
+        None => (start, end),
+    };
     let masked = |id: Option<argos_core::ColumnId>, r: usize| {
         id.and_then(|id| project.column(id)).and_then(|c| c.active_mask()).is_some_and(|m| m.contains(&r))
     };

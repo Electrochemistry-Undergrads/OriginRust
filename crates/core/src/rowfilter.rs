@@ -69,6 +69,20 @@ impl Worksheet {
         Some(Cow::Owned(owned))
     }
 
+    /// [`Worksheet::values_of`] with the rows outside the column's data range (Set As Begin / Set As End, T87) also
+    /// missing. Borrowed when the column has no range and nothing else is left out.
+    pub fn values_in_range<'a>(&self, c: &'a Column) -> Option<Cow<'a, [f64]>> {
+        let values = self.values_of(c)?;
+        let Some(range) = c.data_range else { return Some(values) };
+        let mut owned = values.into_owned();
+        for (r, v) in owned.iter_mut().enumerate() {
+            if !range.contains(r) {
+                *v = f64::NAN;
+            }
+        }
+        Some(Cow::Owned(owned))
+    }
+
     /// The rows the grid shows among the first `rows`: all of them without an active filter.
     pub fn shown_rows(&self, rows: usize) -> Option<Vec<usize>> {
         let f = self.filter.as_ref().filter(|f| f.hides_rows())?;

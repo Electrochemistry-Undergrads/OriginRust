@@ -213,3 +213,20 @@ fn gadgets_skip_filtered_and_masked_rows_and_the_reader_keeps_its_rows() {
     };
     assert_eq!(stats.stats(&gx, &gy).unwrap().n, all_x.len() - 2);
 }
+
+#[test]
+fn a_gadget_leaves_out_the_rows_outside_the_y_data_range() {
+    // T87: the gadgets measure the points the plot draws, so the rows outside Set As Begin / Set As End are not read.
+    let mut h = start(vec![data_file("gadget-data-range")]);
+    let id = graph(&h).id;
+    let first = graph(&h).layers[0].plots[0].clone();
+    let (x, y) = gadget_xy(project(&h), id, 0, 0).unwrap();
+    assert_eq!(x.len(), 4, "the sample sheet has four rows");
+    h.state_mut().doc.apply("Set As Begin and End", |p| {
+        p.set_data_range_end(&[first.y], argos_core::data_range::RangeEnd::Begin, 1).unwrap();
+        p.set_data_range_end(&[first.y], argos_core::data_range::RangeEnd::End, 2).unwrap();
+    });
+    let (x2, y2) = gadget_xy(project(&h), id, 0, 0).unwrap();
+    assert_eq!(x2, x[1..=2]);
+    assert_eq!(y2, y[1..=2]);
+}

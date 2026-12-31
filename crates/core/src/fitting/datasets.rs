@@ -92,7 +92,7 @@ impl Project {
     fn numeric_values(&self, id: ColumnId) -> Result<(String, Vec<f64>), FitRequestError> {
         let (_, sheet, c) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
         // Masked cells and filter-hidden rows are missing values (T256).
-        let v = sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
+        let v = sheet.values_in_range(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
         Ok((c.short_name.clone(), v.into_owned()))
     }
 

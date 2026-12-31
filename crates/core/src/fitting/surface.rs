@@ -133,7 +133,7 @@ impl Project {
         let sheet_index = book.sheets.iter().position(|s| s.column(z_id).is_some()).expect("located here");
         let numbers = |id: ColumnId| -> Result<(Vec<f64>, &Column), FitRequestError> {
             let c = sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id))?;
-            let v = sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
+            let v = sheet.values_in_range(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
             Ok((v.into_owned(), c))
         };
         let (z_all, _) = numbers(z_id)?;

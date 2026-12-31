@@ -18,4 +18,4 @@ a file with only annotations opens with that sheet, and EDF+D recordings with ga
 
 ## Tests
 
-- `crates/io/src/edf.rs` (11 tests), `crates/cli/tests/import_edf.rs`.
+- `crates/io/src/edf.rs` (12 tests), `crates/cli/tests/import_edf.rs`.

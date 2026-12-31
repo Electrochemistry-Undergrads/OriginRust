@@ -92,6 +92,8 @@ fn tals(raw: &[u8]) -> (Option<f64>, Vec<Annotation>, usize) {
     let mut out = Vec::new();
     let mut bad = 0;
     for (n, entry) in raw.split(|b| *b == 0).filter(|e| !e.is_empty()).enumerate() {
+        // An entry counts once as damaged, however many of its parts are.
+        let mut damaged = false;
         let mut parts = entry.split(|b| *b == 0x14);
         let stamp = parts.next().unwrap_or_default();
         let mut texts: Vec<String> = parts.map(|t| String::from_utf8_lossy(t).into_owned()).collect();
@@ -99,26 +101,25 @@ fn tals(raw: &[u8]) -> (Option<f64>, Vec<Annotation>, usize) {
         if entry.ends_with(&[0x14]) {
             texts.pop();
         } else {
-            bad += 1;
+            damaged = true;
         }
         let (onset_bytes, duration_bytes) = match stamp.iter().position(|b| *b == 0x15) {
             Some(i) => (&stamp[..i], Some(&stamp[i + 1..])),
             None => (stamp, None),
-        };
-        let Some(onset) = finite(onset_bytes) else {
-            bad += 1;
-            continue;
         };
         let duration = match duration_bytes {
             None => None,
             Some(d) => match finite(d).filter(|v| *v >= 0.0) {
                 Some(v) => Some(v),
                 None => {
-                    bad += 1;
+                    damaged = true;
                     None
                 }
             },
         };
+        let onset = finite(onset_bytes);
+        bad += usize::from(damaged || onset.is_none());
+        let Some(onset) = onset else { continue };
         if n == 0 && texts.first().is_some_and(String::is_empty) {
             start = Some(onset);
         }
@@ -663,6 +664,9 @@ mod tests {
         assert_eq!((found[0].text.as_str(), bad), ("no end", 1));
         assert_eq!(tals(b"+inf\x14A\x14\0").1.len(), 0);
         assert_eq!(tals(b"").1.len(), 0);
+        // An entry with neither an end mark nor a readable time stamp is one damaged entry, not two.
+        assert_eq!(tals(b"junk").2, 1);
+        assert_eq!(tals(b"junk\0+x\x15y\x14Z").2, 2);
     }
 
     #[test]
@@ -762,6 +766,34 @@ mod tests {
         assert!(gapped.warnings.iter().any(|w| w.contains("Time column")), "{:?}", gapped.warnings);
         // Times that go backwards are read as they are.
         assert!(read_edf(&d_file(b"-1\x14\x14\0"), "back.edf").is_ok());
+    }
+
+    #[test]
+    fn a_book_is_not_filled_from_a_file_of_the_other_gap_layout() {
+        // A book read from a recording without gaps has no Time column; from one with a gap it has two. Filled by
+        // position, the other layout would put dates into the signal columns, so the re-import is refused.
+        let shape = |p: &argos_core::Project, book| -> Vec<(String, Option<Vec<f64>>)> {
+            let sheet = &p.workbook(book).unwrap().sheets[0];
+            sheet.columns.iter().map(|c| (c.long_name.clone(), c.numeric().map(<[f64]>::to_vec))).collect()
+        };
+        let mut project = argos_core::Project::new();
+        let book = project.adopt_workbook(read_edf(&d_file(b"+1\x14\x14\0"), "rec.edf").unwrap().workbook);
+        let before = shape(&project, book);
+        assert_eq!(before.iter().map(|c| c.0.as_str()).collect::<Vec<_>>(), ["ECG", "Temp"]);
+        let gapped = read_edf(&d_file(b"+10\x14\x14\0"), "rec.edf").unwrap().workbook;
+        assert!(project.replace_book_data(book, &gapped).is_err());
+        assert_eq!(shape(&project, book), before);
+        // And the other way: a book with its Time columns, read from a recording without gaps.
+        let book = project.adopt_workbook(gapped);
+        let before = shape(&project, book);
+        assert_eq!(before.len(), 4);
+        let plain = read_edf(&d_file(b"+1\x14\x14\0"), "rec.edf").unwrap().workbook;
+        assert!(project.replace_book_data(book, &plain).is_err());
+        assert_eq!(shape(&project, book), before);
+        // A file of the same layout is still read into the book.
+        let later = read_edf(&d_file(b"+12\x14\x14\0"), "rec.edf").unwrap().workbook;
+        assert!(project.replace_book_data(book, &later).is_ok());
+        assert_ne!(shape(&project, book), before);
     }
 
     #[test]

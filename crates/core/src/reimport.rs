@@ -217,6 +217,7 @@ impl Project {
         let picked = reason == Reason::Picked;
         let source = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?.source.clone();
         let excel = source.as_ref().is_some_and(|s| s.importer == "excel");
+        let edf = source.as_ref().is_some_and(|s| s.importer == "edf");
         let mut imported = source.map(|s| s.imported).unwrap_or_default();
         let legacy = imported.is_empty();
         // An id for each column that may be added.
@@ -244,6 +245,19 @@ impl Project {
             .enumerate()
             .map(|(k, e)| if legacy { Some(k) } else { sheet_of_import(&b.sheets, k, e) })
             .collect();
+        // An EDF book has a Time column before its data when its recording has gaps, and none when it has not. A file
+        // of the other layout would fill the book's columns by position with the wrong data, so it is refused first.
+        if edf && !legacy {
+            let time = |cols: &[Column]| cols.iter().any(|c| matches!(c.designation, Designation::X));
+            for (k, entry) in imported.iter().enumerate().filter(|(_, e)| !e.skipped) {
+                let (Some(n), Some(at)) = (pairs[k], places[k]) else { continue };
+                let own = &b.sheets[at].columns;
+                let book_has = time(&own[..entry.columns.min(own.len())]);
+                if book_has != time(&fresh.sheets[n].columns) {
+                    return Err(ProjectError::ReimportGapsChanged(b.sheets[at].name.clone()));
+                }
+            }
+        }
         let mut report = ReimportReport::default();
         let mut now = imported.clone();
         // The fresh sheets read into the book, in the order of the import.

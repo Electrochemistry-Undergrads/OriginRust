@@ -30,7 +30,7 @@ little-endian 16-bit (EDF) or 24-bit (BDF) integers.
 | EDF+ | refused (`impEDF` fails on a reserved field starting `EDF+`) | read; the timed annotations of `EDF Annotations` (BDF+: `BDF Annotations`) become a second sheet `Annotations` (below); EDF+D gaps give a Time column (see below) |
 | Book | long name the file name | the same |
 
-The import's header facts are the patient, recording, start, data records, record duration format and, with annotations, their count.
+The import's header facts are the patient, recording, start, data records, record duration, with annotations their count, and the format.
 
 ### Annotations (EDF+ and BDF+)
 
@@ -41,20 +41,22 @@ the EDF+D gaps. Every non-empty text becomes an annotation, and the sheet `Annot
 signals' sheet has that name) has, sorted by onset: Onset (X, units `s`), Duration (Y, units `s`, missing where the
 entry has none), Text (Y, text). A file with only annotations, such as a hypnogram with a record duration of 0, opens
 with that sheet alone. The header gets an `Annotations` count before `Format`. Damaged entries (a bad time stamp or
-duration, or no end mark) are left out or read as far as they go, with a warning. Origin has no such sheet: the
+duration, or no end mark) are left out or read as far as they go, with a warning; each damaged entry counts once. Origin has no such sheet: the
 layout is Argos's own, not measured in Origin.
 
 
 ### EDF+D gaps
 
 In an EDF+D or BDF+D recording the time of each record is its time-keeping entry (the record's start, from the first
-annotation signal). When a record starts other than one duration after the one before (by more than 1 microsecond),
-the recording has gaps: each signal with a new samples-per-record count gets a Time column before its data (X,
+annotation signal). When a record starts other than the first record's start plus its number times the record duration (by more than
+1 microsecond), the recording has gaps: each signal with a new samples-per-record count gets a Time column before its data (X,
 long name `Time`, date numbers shown as time with milliseconds, `HmsMs`), the value of sample k of record r being the
 start of record r plus k times the duration over the samples per record (the start of the file as a date number, as
 the sampling intervals). The data columns then have no sampling interval, and the import warns that the times are in
-a Time column. A record without its own start continues from the record before. Without any start the gaps cannot be
-seen: the import warns as before. Without gaps nothing changes: the sampling intervals, no warning. Argos's own
+a Time column. A record without its own start continues from the record before. Gaps are found only when the first
+record has a readable start; otherwise the import warns as before, whatever the other records hold. A re-import of a
+book whose recording now has gaps, or no longer has them, is refused with a message, as its Time columns would not
+line up with the file's columns (Argos's choice, not measured in Origin). Without gaps nothing changes: the sampling intervals, no warning. Argos's own
 layout, not measured in Origin.
 
 ## 3. Not done

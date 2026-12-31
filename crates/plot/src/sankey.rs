@@ -30,12 +30,14 @@ pub(crate) struct SankeyData {
     pub sankey: Sankey,
     pub colors: Vec<Color>,
     pub font: Font,
+    /// Each node's total is written after its name (T379).
+    pub values: bool,
 }
 
 impl SankeyData {
     /// The flows of the rows `pd` shows: names from the style's columns, values from the plot's Y.
     pub fn new(project: &Project, layer: &Layer, pd: &PlotData) -> Option<SankeyData> {
-        let SankeyStyle { source, target, stages, .. } = &pd.plot.sankey;
+        let SankeyStyle { source, target, stages, flow_values, .. } = &pd.plot.sankey;
         let visible: Vec<usize> = pd.rows().filter(|r| !pd.mask.is_some_and(|m| m.contains(r))).collect();
         let sankey = if stages.is_empty() {
             let (source, target) = (project.column((*source)?)?, project.column((*target)?)?);
@@ -54,7 +56,7 @@ impl SankeyData {
         let colors = (0..n).map(|i| layer.palette.color(i, n)).collect();
         let mut font = layer.x_axis.tick_font.clone();
         font.size_pt *= LABEL_SCALE;
-        Some(SankeyData { sankey, colors, font })
+        Some(SankeyData { sankey, colors, font, values: *flow_values })
     }
 }
 
@@ -102,6 +104,12 @@ fn darker(c: Color) -> Color {
     Color::rgb((f64::from(c.r) * 0.6) as u8, (f64::from(c.g) * 0.6) as u8, (f64::from(c.b) * 0.6) as u8)
 }
 
+/// A node's name with its total after two spaces (`Power  5`, T379); the name alone when the total is not a number.
+fn with_value(name: &str, value: f64) -> String {
+    let v = crate::treemap::value_text(value);
+    if v.is_empty() { name.to_string() } else { format!("{name}  {v}") }
+}
+
 /// Draws the bands, then the nodes over them, then the names.
 pub(crate) fn draw_sankey(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, m: &dyn TextMeasurer) {
     let Some(sd) = pd.sankey.as_deref() else { return };
@@ -147,12 +155,13 @@ pub(crate) fn draw_sankey(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeomet
             continue;
         }
         let mid = at(0.0, (n.y0 + n.y1) / 2.0).1 + (ASCENT - DESCENT) / 2.0 * size;
+        let label = if sd.values { with_value(&n.name, n.value) } else { n.name.clone() };
         let x = if n.stage == last && last > 0 {
-            at(n.x0, 0.0).0 - LABEL_PAD_PT - text::width(m, &n.name, &sd.font, size)
+            at(n.x0, 0.0).0 - LABEL_PAD_PT - text::width(m, &label, &sd.font, size)
         } else {
             at(n.x1, 0.0).0 + LABEL_PAD_PT
         };
-        text::place_label(out, m, &n.name, &sd.font, (x, mid), 0.0, &|_| None);
+        text::place_label(out, m, &label, &sd.font, (x, mid), 0.0, &|_| None);
     }
 }
 
@@ -178,6 +187,26 @@ mod tests {
         }
         // No axes: no tick labels such as "0".
         assert!(!svg.contains(">0<"));
+    }
+
+    #[test]
+    fn flow_values_writes_each_nodes_total_after_its_name_and_only_when_asked() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        let s = p.add_column(b, 0, Designation::Y, text(&["Coal", "Gas", "Power", "Power"])).unwrap();
+        let t = p.add_column(b, 0, Designation::Y, text(&["Power", "Power", "Homes", "Industry"])).unwrap();
+        let v = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![3.0, 2.0, 2.0, 3.0])).unwrap();
+        let g = p.plot_columns(Template::Sankey, &[s, t, v]).unwrap();
+        let names_only = crate::render_svg(&p, g).unwrap();
+        assert!(names_only.contains(">Coal<") && !names_only.contains("Coal  3"));
+        p.graph_mut(g).unwrap().layers[0].plots[0].sankey.flow_values = true;
+        let svg = crate::render_svg(&p, g).unwrap();
+        // The larger of inflow and outflow: Power has 5 in and 5 out; Coal only outflow 3.
+        for label in ["Coal  3", "Gas  2", "Power  5", "Homes  2", "Industry  3"] {
+            assert!(svg.contains(&format!(">{label}<")), "{label}");
+        }
+        assert_eq!(svg.matches(" C ").count(), 8, "the bands are the same");
     }
 
     #[test]

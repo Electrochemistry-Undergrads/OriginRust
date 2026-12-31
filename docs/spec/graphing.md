@@ -4366,7 +4366,12 @@ column plot of the flow with a warning.
   nodes in the order of the other end, filled with the source node's palette colour at 40 % opacity; nodes are boxes
   in the layer palette's colours with a darker 0.5 pt outline; names are written right of their nodes (left of the
   last stage's) in the X axis tick font at 0.8 of its size. No axes, no legend.
-- Not done: node reordering, value labels, the Plot Details pages of Origin's Sankey plot.
+- **Value labels (T379, not measured in Origin):** Plot Details has a Flow tab (Sankey and alluvial) with "Values of
+  the nodes", and `--flow-values` on the command line; off by default, and then the names are written alone. On,
+  each name is followed by two spaces and the node's total, the larger of its inflow and outflow, in the short form
+  of the other graphs (`Power  57`), for the last stage's names too (written left of their nodes). Saved as
+  `flow_values` in `Plot::sankey` only when on.
+- Not done: node reordering, the other Plot Details pages of Origin's Sankey plot.
 - **Alluvial diagram (T381):** Plot > Categorical > Alluvial Diagram and `argos plot FILE -t alluvial [--group
   A,B,C] [-y WEIGHT]` (`Template::Alluvial`, `Project::plot_alluvial`, `SankeyStyle::stages`): the category columns
   are the stages, left to right (default: every text column of the sheet; in the app the selected text columns,

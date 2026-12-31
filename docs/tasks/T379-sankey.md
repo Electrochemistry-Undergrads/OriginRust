@@ -12,7 +12,11 @@ source's colour; `PlotKind::Sankey`, `SankeyStyle`, `argos_calc::sankey`.
 - `crates/core/src/template.rs`: `a_sankey_plot_takes_two_text_columns_and_the_flow`.
 - `crates/plot/src/sankey.rs`: bands, names, no axes in the SVG.
 - `crates/cli/tests/sankey.rs`; `crates/app/src/app/ui_tests.rs`: `plot_categorical_sankey_uses_the_sheets_text_columns_and_the_flow`.
+- Value labels (T379): `crates/plot/src/sankey.rs` `flow_values_writes_each_nodes_total_after_its_name_and_only_when_asked`;
+  `crates/core/src/graph_style.rs` `a_sankey_style_without_flow_values_is_saved_as_before_and_an_old_file_loads`;
+  `crates/cli/tests/it/sankey.rs` `flow_values_writes_the_node_totals_after_the_names_and_is_saved_with_the_plot`;
+  `crates/app/src/app/ui_tests.rs` `plot_categorical_sankey_uses_the_sheets_text_columns_and_the_flow` (Flow tab, Undo).
 
 ## Left
 
-- Alluvial diagrams, crossing reduction, value labels, Plot Details controls, `.opj` round trip.
+- Crossing reduction, Plot Details pages beyond the Flow tab, `.opj` round trip. Value labels are done (T379, graphing 14.32, Flow tab and `--flow-values`, not measured in Origin).

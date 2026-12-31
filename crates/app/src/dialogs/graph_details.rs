@@ -78,6 +78,8 @@ pub enum DetailTab {
     PieWedges,
     /// A chord diagram's Ring tab: ticks (T598) and names (T599), Argos's own (graphing spec 14.34).
     ChordTicks,
+    /// A Sankey or alluvial diagram's Flow tab: the node totals after the names (T379, graphing spec 14.32).
+    SankeyFlow,
     Vector,
     Display,
     PageDisplay,
@@ -184,6 +186,9 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if plot.kind == PlotKind::Chord {
                 tabs.push((DetailTab::ChordTicks, "Ring", true));
             }
+            if plot.kind == PlotKind::Sankey {
+                tabs.push((DetailTab::SankeyFlow, "Flow", true));
+            }
             let curve = plot.kind.has_line() || plot.kind.has_symbols();
             if curve && !plot.kind.is_bar() && !plot.kind.is_area() {
                 tabs.push((DetailTab::DropLines, "Drop Lines", true));
@@ -220,6 +225,7 @@ fn first_tab(tabs: &[(DetailTab, &str, bool)]) -> DetailTab {
         DetailTab::TreemapLayout,
         DetailTab::SunburstGeometry,
         DetailTab::ChordTicks,
+        DetailTab::SankeyFlow,
         DetailTab::Vector,
         DetailTab::Line,
         DetailTab::Pattern,
@@ -993,6 +999,7 @@ fn plot_tab_body(
         // Drawn by `dialog_body`, which has the project.
         DetailTab::PieWedges => {}
         DetailTab::ChordTicks => chord_tab(ui, &mut graph.layers[l].plots[p].sankey),
+        DetailTab::SankeyFlow => sankey_flow_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::Spacing => {
             let bars = &mut graph.layers[l].bars;
             grid(ui, "plot_spacing", |ui| {
@@ -2432,6 +2439,12 @@ fn treemap_tab(ui: &mut egui::Ui, s: &mut TreemapStyle, columns: &[(ColumnId, St
         });
     }
     ui.weak("Squarified layouts sort the rectangles by size and ignore the Order.");
+}
+
+/// A Sankey or alluvial diagram's Flow tab: each node's total after its name (T379), off by default.
+fn sankey_flow_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
+    ui.checkbox(&mut s.flow_values, "Values of the nodes");
+    ui.weak("Each name is followed by the node's total, the larger of its inflow and its outflow.");
 }
 
 /// A chord diagram's Ring tab: the ticks and values round the ring (T595, T598) on or off, the names along the

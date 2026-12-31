@@ -2,9 +2,11 @@
 
 **Status:** done 2026-11-18 (Claude Windows "t30-origin", graphing "Quick Peaks gadget"); measured and matched
 2026-12-07 (Origin's gadget run through `addtool_quickpeaks`, its menu, Preferences pages and New Output sheet read).
+Change Data, Expand to Full Plot(s) Range and Fix ROI Position
+were done with T142 on 2026-12-31.
 Left: the Preferences window and the menu items that are greyed (Tag Peaks, Fit Peaks, Subtract Baseline, the
-other New Output kinds, Change Data, Fix ROI Position, themes), the 2nd derivative baseline's anchors (they differ a
-little from Origin's near the range ends).
+other New Output kinds, themes), the 2nd derivative baseline's anchors (they differ a little from Origin's near the
+range ends).
 **Size:** S. **Source:** greyed inventory package B9 (Gadgets > Quick Peaks...).
 **Spec:** `docs/spec/graphing.md` ("Quick Peaks gadget").
 

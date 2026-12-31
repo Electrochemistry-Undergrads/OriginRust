@@ -2693,8 +2693,6 @@ pub fn plain_gadget_menu() -> Vec<Entry> {
 /// The Rise Time gadget's menu (T788), Origin's published list; themes and the clipboard switch are not done yet.
 /// `plots` are the visible plots of the layer, `report` whether there is a report worksheet.
 pub fn rise_time_gadget_menu(plots: &[(usize, String)], current: usize, fixed: bool, report: bool) -> Vec<Entry> {
-    let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };
-    let data = change_data_entries(plots, current);
     vec![
         item("New Output", Cmd::Gadget(GadgetOp::NewOutput)),
         item("New Output for All Curves (N)", Cmd::Gadget(GadgetOp::NewOutputLayer)),
@@ -2706,9 +2704,9 @@ pub fn rise_time_gadget_menu(plots: &[(usize, String)], current: usize, fixed: b
         },
         grey("Output to Clipboard"),
         sep(),
-        sub("Change Data", data),
+        change_data_menu(plots, current),
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
-        item(&tick(fixed, "Fix ROI Position"), Cmd::Gadget(GadgetOp::ToggleFixed)),
+        fix_roi_item(fixed),
         sep(),
         grey("Save Theme..."),
         grey("Save as <default>"),
@@ -2731,19 +2729,37 @@ fn change_data_entries(plots: &[(usize, String)], current: usize) -> Vec<Entry> 
         .collect()
 }
 
+/// Change Data as a submenu of the gadget's visible plots.
+fn change_data_menu(plots: &[(usize, String)], current: usize) -> Entry {
+    sub("Change Data", change_data_entries(plots, current))
+}
+
+/// Change Data of the menus that also list "All Plots" and "Select..." (Origin's list; both are not done yet): "All Plots"
+/// follows the plots, "Select..." sits below a separator.
+fn change_data_with_greys(plots: &[(usize, String)], current: usize) -> Entry {
+    let mut entries = change_data_entries(plots, current);
+    entries.extend([grey("All Plots"), sep(), grey("Select...")]);
+    sub("Change Data", entries)
+}
+
+/// Fix ROI Position, ticked while on: the range stops following the mouse (T142, every range gadget).
+fn fix_roi_item(fixed: bool) -> Entry {
+    let label = if fixed { "\u{2713} Fix ROI Position".to_string() } else { "Fix ROI Position".to_string() };
+    item(&label, Cmd::Gadget(GadgetOp::ToggleFixed))
+}
+
 /// The Statistics gadget's menu (T143, Origin's list): New Output and Expand, Fix ROI Position and Change Data
 /// work; the themes, Tag Lines, Go to Report Worksheet and Preferences are not done yet.
 /// `plots` are the visible plots of the layer.
 pub fn statistics_gadget_menu(plots: &[(usize, String)], current: usize, fixed: bool) -> Vec<Entry> {
-    let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };
     vec![
         item("New Output (O)", Cmd::Gadget(GadgetOp::NewOutput)),
         grey("Go to Report Worksheet"),
         sep(),
         grey("Tag Lines"),
-        sub("Change Data", change_data_entries(plots, current)),
+        change_data_menu(plots, current),
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
-        item(&tick(fixed, "Fix ROI Position"), Cmd::Gadget(GadgetOp::ToggleFixed)),
+        fix_roi_item(fixed),
         sep(),
         grey("Save Theme..."),
         grey("Save as <default>"),
@@ -2775,10 +2791,10 @@ pub fn quick_fit_gadget_menu(plots: &[(usize, String)], current: usize, order: u
         grey("Update Last Output"),
         grey("Go to Report Worksheet"),
         sep(),
-        sub("Change Data", change_data_entries(plots, current)),
+        change_data_menu(plots, current),
         sub("Change Function", functions),
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
-        item(&tick(fixed, "Fix ROI Position"), Cmd::Gadget(GadgetOp::ToggleFixed)),
+        fix_roi_item(fixed),
         sep(),
         grey("Find X/Y..."),
         grey("Save Theme..."),
@@ -2790,12 +2806,14 @@ pub fn quick_fit_gadget_menu(plots: &[(usize, String)], current: usize, order: u
     ]
 }
 
-/// The FFT gadget's menu (T142, measured): Origin's list; Expand and Preferences work, the rest is not done yet.
-pub fn fft_gadget_menu() -> Vec<Entry> {
+/// The FFT gadget's menu (T142, measured): Origin's list; Change Data, Fix ROI Position, Expand and Preferences work,
+/// the rest is not done yet.
+/// `plots` are the visible plots of the layer; `plot` is the one measured.
+pub fn fft_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     vec![
-        sub("Change Data", vec![grey("Plot(1)"), grey("All Plots"), sep(), grey("Select...")]),
+        change_data_with_greys(plots, plot),
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
-        grey("Fix ROI Position"),
+        fix_roi_item(fixed),
         sep(),
         grey("Save Theme..."),
         grey("Save as <default>"),
@@ -2806,18 +2824,19 @@ pub fn fft_gadget_menu() -> Vec<Entry> {
     ]
 }
 
-/// The Differentiate gadget's menu (T145, measured): Origin's list; Show 1st and 2nd Derivative, Expand and Preferences
-/// work (the shown order is grey), the rest is not done yet.
-pub fn differentiate_gadget_menu(order: usize) -> Vec<Entry> {
+/// The Differentiate gadget's menu (T145, measured): Origin's list; Show 1st and 2nd Derivative, Change Data, Fix ROI
+/// Position, Expand and Preferences work (the shown order is grey), the rest is not done yet.
+/// `plots` and `plot` are the visible plots of the layer and the one measured; `fixed` is Fix ROI Position.
+pub fn differentiate_gadget_menu(order: usize, plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     let show = |n: usize, label: &str| {
         if order == n { grey(label) } else { item(label, Cmd::Gadget(GadgetOp::DerivOrder(n))) }
     };
     vec![
         grey("Keep Derivative Graph when Close ROI"),
         sep(),
-        sub("Change Data", vec![grey("Plot(1)"), grey("All Plots"), sep(), grey("Select...")]),
+        change_data_with_greys(plots, plot),
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
-        grey("Fix ROI Position"),
+        fix_roi_item(fixed),
         sep(),
         show(1, "Show 1st Derivative"),
         show(2, "Show 2nd Derivative"),
@@ -2831,17 +2850,19 @@ pub fn differentiate_gadget_menu(order: usize) -> Vec<Entry> {
     ]
 }
 
-/// The Interpolate gadget's menu (T145, measured): Origin's list; New Output (O), Expand and Preferences work.
-pub fn interpolate_gadget_menu() -> Vec<Entry> {
+/// The Interpolate gadget's menu (T145, measured): Origin's list; New Output (O), Change Data, Fix ROI Position, Expand
+/// and Preferences work.
+/// `plots` and `plot` are the visible plots of the layer and the one measured; `fixed` is Fix ROI Position.
+pub fn interpolate_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     vec![
         item("New Output (O)", Cmd::Gadget(GadgetOp::NewOutput)),
         grey("New Output for All Curves (N)"),
         grey("New Output for All Layers (L)"),
         grey("Go to Report Worksheet"),
         sep(),
-        sub("Change Data", vec![grey("Plot(1)"), grey("All Plots"), sep(), grey("Select...")]),
+        change_data_with_greys(plots, plot),
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
-        grey("Fix ROI Position"),
+        fix_roi_item(fixed),
         sep(),
         grey("Interpolate X/Y..."),
         sep(),
@@ -2885,8 +2906,10 @@ pub fn integrate_gadget_menu(end_point_baseline: bool) -> Vec<Entry> {
     ]
 }
 
-/// The Quick Peaks gadget's menu (T140): Origin's list; New Output works, the rest is not done yet.
-pub fn quick_peaks_gadget_menu() -> Vec<Entry> {
+/// The Quick Peaks gadget's menu (T140): Origin's list; New Output, Change Data, Fix ROI Position and Expand work, the
+/// rest is not done yet.
+/// `plots` and `plot` are the visible plots of the layer and the one measured; `fixed` is Fix ROI Position.
+pub fn quick_peaks_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     vec![
         item("New Output (O)", Cmd::Gadget(GadgetOp::NewOutput)),
         grey("New Output for Entire Curve"),
@@ -2902,9 +2925,9 @@ pub fn quick_peaks_gadget_menu() -> Vec<Entry> {
         grey("Update Output"),
         grey("Go to Report Worksheet"),
         sep(),
-        sub("Change Data", vec![grey("Pick a plot")]),
-        grey("Expand to Full Plot(s) Range"),
-        grey("Fix ROI Position"),
+        change_data_menu(plots, plot),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        fix_roi_item(fixed),
         sep(),
         grey("Save Theme..."),
         grey("Save as <default>"),
@@ -2914,9 +2937,10 @@ pub fn quick_peaks_gadget_menu() -> Vec<Entry> {
     ]
 }
 
-/// The Quick Sigmoidal Fit gadget's menu (T141, measured): Origin's list; New Output and Change Function work,
-/// the rest is not done yet. `current` is the function in use (ticked).
-pub fn sigmoid_gadget_menu(current: &str) -> Vec<Entry> {
+/// The Quick Sigmoidal Fit gadget's menu (T141, measured): Origin's list; New Output, Change Function, Change Data,
+/// Fix ROI Position and Expand work, the rest is not done yet.
+/// `function` is the fit's function (ticked in Change Function); `plots` and `plot` are the visible plots of the layer and the one measured.
+pub fn sigmoid_gadget_menu(function: &str, plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     let functions = crate::gadget::SIGMOID_FUNCTIONS
         .iter()
         .enumerate()
@@ -2924,7 +2948,7 @@ pub fn sigmoid_gadget_menu(current: &str) -> Vec<Entry> {
             if argos_fit::library::get(name).is_none() {
                 return grey(name);
             }
-            let label = if *name == current { format!("\u{2713} {name}") } else { (*name).to_string() };
+            let label = if *name == function { format!("\u{2713} {name}") } else { (*name).to_string() };
             item(&label, Cmd::Gadget(GadgetOp::SigmoidFunction(i)))
         })
         .collect();
@@ -2933,10 +2957,10 @@ pub fn sigmoid_gadget_menu(current: &str) -> Vec<Entry> {
         grey("Update Last Output"),
         grey("Go to Report Worksheet"),
         sep(),
-        sub("Change Data", vec![grey("Pick a plot")]),
+        change_data_menu(plots, plot),
         sub("Change Function", functions),
-        grey("Expand to Full Plot(s) Range"),
-        grey("Fix ROI Position"),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        fix_roi_item(fixed),
         grey("\u{2713} Show Asymptote"),
         sep(),
         grey("Switch to NLFit..."),

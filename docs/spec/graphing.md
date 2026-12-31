@@ -10412,8 +10412,8 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
     at `u = x cos a - y sin a`, `w = z cos e + (x sin a + y cos a) sin e`.
 - **Box:** the three far planes (the two back walls and the floor) have LT Gray grid lines at the
   major ticks and black outlines.
-  - Tick labels and the column names as titles sit on the near edges: X and Y along the floor, Z up the
-    near-left edge.
+  - Tick labels and the titles (the column names unless a title is set, T164) sit on the near edges: X and Y
+    along the floor, Z up the near-left edge.
   - Where two labelled edges meet, X leaves out its end label and Z its bottom one.
 - **Templates:** `3d-scatter` (symbols) and `3d-trajectory` (line and symbols).
 - **3D Scatter + Error Bar (T156, `3d-scatter-error`):** the numeric column after the Z column holds
@@ -10453,6 +10453,13 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
   Z Axis... is greyed on other layers.
   - X Axis, Y Axis and Z Axis buttons choose the axis; From, To and Increment are each Auto until
     set (`Space3dCoords::scales`). OK and Apply set all three axes as one undo step ("3D Axis").
+  - **Titles (T164):** a Title row per axis with an Auto box, ticked by default: Auto shows the column
+    name, as before (`Layer::z_title` for Z, `Layer::x_axis.title` and `y_axis.title` for X and Y). Untick
+    it to type a title; an empty title draws nothing. Without a camera the X and Y titles are drawn as
+    set; with an imported camera they are drawn as `label_camera_box` has always drawn them (not for the
+    X axis of an XYY layer). The Y row of an XYY layer is not shown, its depth axis names the plots. A
+    project without a set title is saved as before (the field is left out). Titles are not measured
+    against Origin's 3D dialog, which was not probed.
   - From must be less than To and the Increment more than 0, or the window says so and changes
     nothing. Auto shows what the box shows now.
   - A set From or To fixes that end of the box; with Auto Increment the box keeps its about five
@@ -10497,8 +10504,7 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
       name are up the leftmost upright edge.
     - The Color Map surface (T166) is drawn over the triangle.
 - **Not done:**
-  - rotating the view with the mouse or a 3D Rotation toolbar; axis titles, tick label and scale
-    type settings of the 3D axes;
+  - a 3D Rotation toolbar; tick label and scale type settings of the 3D axes;
   - hiding points behind each other (points are drawn in row order);
   - surfaces from matrices, a colour scale for colour map surfaces, and 3D OpenGL settings.
   - The Data Reader shows the view's coordinates, not X, Y and Z.

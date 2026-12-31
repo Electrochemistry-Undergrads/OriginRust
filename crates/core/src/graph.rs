@@ -536,6 +536,10 @@ pub struct Layer {
     pub link_options: LinkOptions,
     pub x_axis: Axis,
     pub y_axis: Axis,
+    /// The title of the Z axis of a 3D layer (T164); `None` shows the name of the Z column. The X and Y titles of a
+    /// 3D layer are `x_axis.title` and `y_axis.title`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_title: Option<String>,
     pub plots: Vec<Plot>,
     pub legend: Legend,
     /// Free text labels placed in the layer.
@@ -4519,6 +4523,21 @@ mod style_tests {
         };
         layer.plots = (1..=n).map(plot).collect();
         layer
+    }
+
+    #[test]
+    fn a_z_title_is_saved_only_when_set_and_survives_a_round_trip() {
+        let mut g = Template::Line.new_graph(WindowId(1), "G");
+        let json = serde_json::to_string(&g).unwrap();
+        assert!(!json.contains("z_title"), "{json}");
+        g.layers[0].z_title = Some("Load".into());
+        let json = serde_json::to_string(&g).unwrap();
+        assert!(json.contains("\"z_title\":\"Load\""), "{json}");
+        let back: Graph = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.layers[0].z_title.as_deref(), Some("Load"));
+        let old: Graph =
+            serde_json::from_str(&serde_json::to_string(&Template::Line.new_graph(WindowId(1), "G")).unwrap()).unwrap();
+        assert_eq!(old.layers[0].z_title, None);
     }
 
     #[test]

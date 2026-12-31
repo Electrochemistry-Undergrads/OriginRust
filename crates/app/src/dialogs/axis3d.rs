@@ -1,5 +1,5 @@
 //! The 3D Axis window (T164): Format > Axes > Z Axis..., and X Axis... or Y Axis... on a 3D layer.
-//! It sets From, To and Increment of the box's X, Y and Z axes (`Space3dCoords::scales`), each
+//! It sets the title (T164), From, To and Increment of the box's X, Y and Z axes (`Space3dCoords::scales`), each
 //! automatic until set, and the view's Turn and Tilt (T172). Origin's 3D axis dialog was not
 //! probed; this is Argos's smaller window.
 
@@ -27,11 +27,27 @@ pub struct Axis3dDialog {
     /// The view (T172): turn about Z (azimuth) and tilt towards the viewer (elevation), in degrees.
     pub azimuth: f64,
     pub elevation: f64,
+    /// The titles of the axes (T164): `None` shows the column name (Auto), `Some` is the title, empty included.
+    pub titles: [Option<String>; 3],
+    /// The names the axes show when their title is Auto.
+    automatic: [String; 3],
     /// What the box shows now on each axis (From, To, Increment), offered next to Auto.
     shown: [(f64, f64, f64); 3],
     /// An XYY layer's Y axis is its depth: one tick per plot, not set here.
     xyy: bool,
+    /// The layer has its own camera (an imported graph): its X and Y titles are the axes' own.
+    camera: bool,
     problem: Option<String>,
+}
+
+/// Whether the title of axis `dim` shows anywhere (T164): an XYY layer's Y axis names its plots, and with a
+/// camera the X axis of an XYY layer takes no title from its axis.
+fn title_applies(dim: usize, xyy: bool, camera: bool) -> bool {
+    match dim {
+        1 => !xyy,
+        0 => !(xyy && camera),
+        _ => true,
+    }
 }
 
 /// Why `scales` cannot be used, if they cannot.
@@ -53,11 +69,12 @@ pub fn check(scales: &[Space3dScale; 3]) -> Result<(), String> {
 pub const AZIMUTH: std::ops::RangeInclusive<f64> = -180.0..=180.0;
 pub const ELEVATION: std::ops::RangeInclusive<f64> = 0.0..=90.0;
 
-/// Sets the scales and the view angles of a 3D layer as one undo step.
-pub fn set_scales(
+/// Sets the titles, scales and the view angles of a 3D layer as one undo step.
+pub fn set_axes(
     doc: &mut Document,
     graph: WindowId,
     layer: usize,
+    titles: [Option<String>; 3],
     scales: [Space3dScale; 3],
     (azimuth, elevation): (f64, f64),
 ) -> Result<(), String> {
@@ -72,6 +89,10 @@ pub fn set_scales(
                 c.scales = scales;
                 c.azimuth_deg = azimuth;
                 c.elevation_deg = elevation;
+                let [x, y, z] = titles;
+                l.x_axis.title = x;
+                l.y_axis.title = y;
+                l.z_title = z;
                 Ok(())
             }
             _ => Err("the layer is not a 3D layer".to_string()),
@@ -92,8 +113,11 @@ impl Axis3dDialog {
             scales: c.scales,
             azimuth: c.azimuth_deg,
             elevation: c.elevation_deg,
+            titles: [l.x_axis.title.clone(), l.y_axis.title.clone(), l.z_title.clone()],
+            automatic: argos_plot::space3d_titles(project, l),
             shown,
             xyy: c.xyy,
+            camera: c.camera.is_some(),
             problem: None,
         })
     }
@@ -118,6 +142,27 @@ impl Axis3dDialog {
                 });
                 ui.separator();
                 let d = self.dim;
+                if title_applies(d, self.xyy, self.camera) {
+                    egui::Grid::new("axis3d_title").num_columns(2).show(ui, |ui| {
+                        let label = ui.label("Title");
+                        ui.horizontal(|ui| {
+                            let mut auto = self.titles[d].is_none();
+                            if ui.checkbox(&mut auto, "Auto").changed() {
+                                self.titles[d] = (!auto).then(|| self.automatic[d].clone());
+                            }
+                            match &mut self.titles[d] {
+                                Some(t) => {
+                                    ui.text_edit_singleline(t).labelled_by(label.id);
+                                }
+                                None => {
+                                    let mut shown = self.automatic[d].clone();
+                                    ui.add_enabled(false, egui::TextEdit::singleline(&mut shown));
+                                }
+                            }
+                        });
+                        ui.end_row();
+                    });
+                }
                 if self.xyy && d == 1 {
                     ui.label("The Y axis of a 3D XYY graph has one tick per plot.");
                 } else {
@@ -153,13 +198,27 @@ impl Axis3dDialog {
                 ui.separator();
                 ui.horizontal(|ui| {
                     if ui.push_button("OK").clicked() {
-                        match set_scales(doc, self.graph, self.layer, self.scales, (self.azimuth, self.elevation)) {
+                        match set_axes(
+                            doc,
+                            self.graph,
+                            self.layer,
+                            self.titles.clone(),
+                            self.scales,
+                            (self.azimuth, self.elevation),
+                        ) {
                             Ok(()) => result = Outcome::Done,
                             Err(e) => self.problem = Some(e),
                         }
                     }
                     if ui.push_button("Apply").clicked() {
-                        match set_scales(doc, self.graph, self.layer, self.scales, (self.azimuth, self.elevation)) {
+                        match set_axes(
+                            doc,
+                            self.graph,
+                            self.layer,
+                            self.titles.clone(),
+                            self.scales,
+                            (self.azimuth, self.elevation),
+                        ) {
                             Ok(()) => {
                                 self.problem = None;
                                 if let Some(l) = doc.project().graph(self.graph).and_then(|g| g.layers.get(self.layer))
@@ -183,6 +242,14 @@ impl Axis3dDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_title_shows_unless_its_axis_names_plots_or_is_the_x_of_an_xyy_with_a_camera() {
+        assert!(title_applies(0, false, false) && title_applies(1, false, true) && title_applies(2, true, true));
+        assert!(title_applies(0, true, false) && title_applies(2, true, false));
+        assert!(!title_applies(1, true, false) && !title_applies(1, true, true));
+        assert!(!title_applies(0, true, true));
+    }
 
     #[test]
     fn from_must_be_below_to_and_the_increment_positive() {

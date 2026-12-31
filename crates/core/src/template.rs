@@ -1327,6 +1327,7 @@ fn general(id: WindowId, name: &str, kind: PlotKind) -> Graph {
             frame: Frame { left: 0.1791, top: 0.1158, width: 0.6816, height: 0.7183 },
             x_axis: axis.clone(),
             y_axis: axis,
+            z_title: None,
             plots: Vec::new(),
             legend: Legend {
                 behind_data: false,

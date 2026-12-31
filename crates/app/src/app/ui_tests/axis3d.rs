@@ -50,6 +50,28 @@ fn z_axis_opens_the_3d_axis_window_on_a_3d_layer_only_and_sets_the_scale_in_one_
 }
 
 #[test]
+fn the_3d_axis_window_sets_the_axis_titles_in_one_undo_step() {
+    // T164: a title typed in the window is the Z title; Auto (no title) shows the column name again.
+    let mut h = start(vec![data_file("axis3d")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    apply_cmd(&mut h, menus::Cmd::Plot(Template::Scatter3d));
+    let g = project(&h).graphs().last().unwrap().id;
+    apply_cmd(&mut h, menus::Cmd::ZAxis);
+    assert!(h.query_by_label("Title").is_some());
+    assert_eq!(h.state().axis3d.as_ref().unwrap().titles[2], None);
+    h.state_mut().axis3d.as_mut().unwrap().titles[2] = Some("Load".into());
+    click(&mut h, "OK");
+    assert!(h.state().axis3d.is_none());
+    let layer = |h: &Harness<'static, ArgosApp>| project(h).graph(g).unwrap().layers[0].clone();
+    assert_eq!(layer(&h).z_title.as_deref(), Some("Load"));
+    assert_eq!(h.state().doc.undo_label(), Some("3D Axis"));
+    menu(&mut h, "Edit", "Undo 3D Axis");
+    assert_eq!(layer(&h).z_title, None);
+    assert_eq!((layer(&h).x_axis.title.clone(), layer(&h).y_axis.title.clone()), (None, None));
+}
+
+#[test]
 fn x_and_y_axis_on_a_3d_layer_open_the_3d_axis_window() {
     let mut h = start(vec![data_file("axis3d-xy")]);
     show_window(&mut h, "Book1 - sample.csv");

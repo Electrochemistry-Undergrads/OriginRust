@@ -71,7 +71,7 @@ mod piper_plot;
 mod qc_plot;
 pub mod smith;
 mod space3d;
-pub use space3d::space3d_scales;
+pub use space3d::{space3d_scales, space3d_titles};
 mod chord;
 mod network;
 mod sankey;

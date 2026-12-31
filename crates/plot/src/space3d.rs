@@ -579,8 +579,8 @@ fn line(out: &mut Vec<Item>, geom: &LayerGeometry, c: &Space3dCoords, a: [f64; 3
     out.push(Item::Path { d, fill: None, stroke: Some(stroke.clone()) });
 }
 
-/// The column names that title the three axes, from the first visible plot.
-fn titles(project: &Project, layer: &Layer) -> [String; 3] {
+/// The column names that title the three axes, from the first visible plot: the automatic titles (T164).
+pub fn space3d_titles(project: &Project, layer: &Layer) -> [String; 3] {
     let name = |id: Option<argos_core::ColumnId>| {
         id.and_then(|id| project.column(id)).map(|c| c.axis_title()).unwrap_or_default()
     };
@@ -591,6 +591,25 @@ fn titles(project: &Project, layer: &Layer) -> [String; 3] {
         Some(p) => [name(p.x), name(Some(p.y)), name(p.size_from)],
         None => Default::default(),
     }
+}
+
+/// The titles that title the three axes: the column names unless the layer sets a title (T164). Without a camera
+/// the X and Y titles of the axes are used too (not the Y of an XYY layer, whose depth axis names its plots); a
+/// set title that is empty draws nothing. With a camera `label_camera_box` takes X and Y from the axes itself.
+fn titles(project: &Project, layer: &Layer) -> [String; 3] {
+    let mut names = space3d_titles(project, layer);
+    if let Some(c) = layer.coords.space3d().filter(|c| c.camera.is_none()) {
+        let y = (!c.xyy).then_some(&layer.y_axis);
+        for (dim, axis) in [(0, Some(&layer.x_axis)), (1, y)] {
+            if let Some(t) = axis.and_then(|a| a.title.as_ref()) {
+                names[dim].clone_from(t);
+            }
+        }
+    }
+    if let Some(t) = &layer.z_title {
+        names[2].clone_from(t);
+    }
+    names
 }
 
 /// The prism of a 3D ternary layer (T173): the triangular floor with grid lines at every 0.2 of
@@ -791,6 +810,9 @@ fn label_camera_box(
                 *name = format!("{axis} Axis Title");
             }
         }
+    }
+    if let Some(t) = &layer.z_title {
+        names[2].clone_from(t);
     }
     for (name, axis) in names.iter_mut().zip([&layer.x_axis, &layer.y_axis]) {
         if let Some(t) = axis.title.as_ref().filter(|_| !c.xyy) {
@@ -1885,6 +1907,70 @@ mod tests {
         assert!(top.0.iter().all(|p| p[2] == 0.0) && bottom.0.iter().all(|p| p[2] == -0.5));
         assert_eq!(wall_parts((0.0, 1.0), (1.0, -1.0), 0.0), [((0.0, 1.0), (0.5, 0.0)), ((0.5, 0.0), (1.0, -1.0))]);
         assert_eq!(wall_parts((1.0, 2.0), (0.0, 1.0), 0.0), [((0.0, 1.0), (1.0, 2.0))]);
+    }
+
+    #[test]
+    fn set_titles_name_the_axes_and_an_empty_one_draws_nothing() {
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
+        let mut p = Project::new();
+        let b = p.add_workbook("Book1");
+        let x = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 5.0, 10.0])).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![0.0, 10.0, 20.0])).unwrap();
+        let z = p.add_column(b, 0, Designation::Z, ColumnData::numeric(vec![0.0, 50.0, 100.0])).unwrap();
+        p.column_mut(z).unwrap().long_name = "Height".into();
+        p.column_mut(x).unwrap().long_name = "Span".into();
+        p.column_mut(y).unwrap().long_name = "Width".into();
+        let g = p.plot_columns(Template::Scatter3d, &[y]).unwrap();
+        let svg_texts = |p: &Project| crate::tests::texts(&crate::tests::doc(&crate::tests::svg_of(p, g)));
+        // Automatic titles: the column names, as before any title is set.
+        let t = svg_texts(&p);
+        for want in ["Span", "Width", "Height"] {
+            assert!(t.iter().any(|s| s == want), "{want} in {t:?}");
+        }
+        {
+            let layer = &mut p.graph_mut(g).unwrap().layers[0];
+            layer.x_axis.title = Some("Time".into());
+            layer.y_axis.title = Some("Depth".into());
+            layer.z_title = Some("Load".into());
+        }
+        let t = svg_texts(&p);
+        for want in ["Time", "Depth", "Load"] {
+            assert!(t.iter().any(|s| s == want), "{want} in {t:?}");
+        }
+        // The Y column stays in the legend, so only the X and Z names are gone.
+        for gone in ["Span", "Height"] {
+            assert!(!t.iter().any(|s| s == gone), "{gone} still in {t:?}");
+        }
+        // An empty title draws nothing; the automatic name is only used when no title is set.
+        p.graph_mut(g).unwrap().layers[0].z_title = Some(String::new());
+        let t = svg_texts(&p);
+        assert!(!t.iter().any(|s| s == "Load" || s == "Height"), "{t:?}");
+        assert_eq!(space3d_titles(&p, &p.graph(g).unwrap().layers[0])[2], "Height");
+    }
+
+    #[test]
+    fn xyy_takes_no_y_title_from_its_axis_but_a_z_title() {
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
+        let mut p = Project::new();
+        let b = p.add_workbook("Book1");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
+        let ys: Vec<_> = (0..2)
+            .map(|k| p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0 + k as f64; 3])).unwrap())
+            .collect();
+        let g = p.plot_columns(Template::Walls3d, &ys).unwrap();
+        {
+            let layer = &mut p.graph_mut(g).unwrap().layers[0];
+            layer.x_axis.title = Some("Time".into());
+            layer.y_axis.title = Some("Depth".into());
+            layer.z_title = Some("Load".into());
+        }
+        let graph = p.graph(g).unwrap();
+        let t = titles(&p, &graph.layers[0]);
+        assert_eq!(t[0], "Time");
+        assert_eq!(t[1], "", "the depth axis names its plots");
+        assert_eq!(t[2], "Load");
     }
 
     fn plain_axis() -> Axis {

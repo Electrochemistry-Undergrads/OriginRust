@@ -7,7 +7,7 @@
 mod drag;
 mod range;
 
-use super::cond_format::{range_text, rule_text};
+use super::cond_format::{date_format, range_text, rule_text};
 use crate::buttons::{PushButton as _, push};
 use argos_core::condformat::CondRange;
 use argos_core::{Document, WindowId};
@@ -80,7 +80,7 @@ impl CondManagerDialog {
         let rows: Vec<(String, String, String)> = sheet
             .cond_formats
             .iter()
-            .map(|r| (r.name.clone(), range_text(sheet, &r.range), rule_text(&r.rule)))
+            .map(|r| (r.name.clone(), range_text(sheet, &r.range), rule_text(&r.rule, date_format(sheet, &r.range))))
             .collect();
         let count = rows.len();
         self.selected = self.selected.filter(|i| *i < count).or((count > 0).then_some(0));

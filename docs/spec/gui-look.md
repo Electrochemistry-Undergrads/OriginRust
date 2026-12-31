@@ -646,8 +646,16 @@ Argos's choices, all **unmeasured**:
   unticked rule is saved as before, without the key; a rule saved before the box existed loads
   unticked. The Manager's rule text ends in ", whole row". The sheet is evaluated once per change
   of the document, not per frame.
-- **Left out:** Date/Time names and date entry (dates compare as their stored numbers), statistics
-  functions as values.
+- Date/Time (Argos's choice, not measured): when every column of the range is Date/Time, codes 2 to
+  5 are named After, On or after, Before and On or before, and the values are typed and shown as
+  dates in the first column's format. Typed text is read as cell entry reads it (for example
+  2024-01-31); a number is the stored number. Text left as it was shown keeps the stored number, so
+  a format that hides seconds does not change the rule. Text that is no date keeps the window open
+  with "Type a date such as 2024-01-31". The saved rule is still a number, so the file and the
+  condition's evaluation are unchanged; the Manager reads "Highlight after 2024-01-05". A range with
+  a number column keeps the number boxes. A new condition starts at the range's earliest date.
+- **Left out:** statistics functions as values (dates compare as their stored numbers, and a
+  number column has no date box).
 
 ### Cell notes (T36)
 

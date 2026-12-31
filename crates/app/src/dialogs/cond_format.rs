@@ -13,6 +13,7 @@ use argos_core::color::Color;
 use argos_core::condformat::heatmap::{self, Heatmap, LevelScale, LevelStep, MiddlePosition, Mixing, Target};
 use argos_core::condformat::highlight::{self, Cond, Join};
 use argos_core::condformat::{self, Colours, CondFormat, CondRange, Direction, OutlierMethod, Rule};
+use argos_core::format::NumberFormat;
 use argos_core::graph::{Palette, PaletteMode};
 use argos_core::template::{ORIGIN_COLOR_LISTS, color_list};
 use argos_core::{Document, WindowId};
@@ -423,7 +424,7 @@ fn num(v: f64) -> String {
 }
 
 /// What a rule does, in a few words (the Rule column of the Conditional Format Manager).
-pub fn rule_text(rule: &Rule) -> String {
+pub fn rule_text(rule: &Rule, dates: Option<NumberFormat>) -> String {
     match rule {
         Rule::MinMax { dir: Direction::RowWise, .. } => "Highlight Min Max, row-wise".into(),
         Rule::MinMax { dir: Direction::ColumnWise, .. } => "Highlight Min Max, column-wise".into(),
@@ -437,10 +438,10 @@ pub fn rule_text(rule: &Rule) -> String {
         },
         Rule::Outliers { method: OutlierMethod::Iqr, coef, .. } => format!("Outliers, IQR x {}", num(*coef)),
         Rule::Highlight { first, second, extend, .. } => {
-            let mut text = format!("Highlight {}", cond_text(first));
+            let mut text = format!("Highlight {}", cond_text(first, dates));
             if let Some((join, c)) = second {
                 text += if *join == Join::And { " and " } else { " or " };
-                text += &cond_text(c);
+                text += &cond_text(c, dates);
             }
             if *extend {
                 text += ", whole row";
@@ -473,20 +474,85 @@ const COND_NAMES: [&str; 9] = [
     "Custom",
 ];
 
+/// Origin's condition names for Date/Time columns: codes 2 to 5 read after, on or after, before
+/// and on or before (the other names are those of [`COND_NAMES`]).
+const DATE_COND_NAMES: [&str; 9] = [
+    "Equal to",
+    "Not equal to",
+    "After",
+    "On or after",
+    "Before",
+    "On or before",
+    "Between",
+    "Text that contains",
+    "Custom",
+];
+
+fn cond_names(dates: bool) -> &'static [&'static str; 9] {
+    if dates { &DATE_COND_NAMES } else { &COND_NAMES }
+}
+
+/// The date format of a range whose columns are all Date/Time columns (the first column's format
+/// writes and reads the values of its conditions), else None.
+pub fn date_format(sheet: &argos_core::Worksheet, range: &CondRange) -> Option<NumberFormat> {
+    let columns: Vec<_> = sheet.columns.iter().filter(|c| range.columns.contains(&c.id)).collect();
+    let first = columns.first()?.format;
+    columns.iter().all(|c| c.format.is_date_time()).then_some(first)
+}
+
+/// The number a date column's typed text stands for. Text left as it was shown keeps the stored
+/// number; a number is itself; anything else is read as a date, as cell entry reads it.
+fn date_value(text: &str, shown: &str, value: f64) -> Option<f64> {
+    if text == shown {
+        return Some(value);
+    }
+    let t = text.trim();
+    t.parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .or_else(|| argos_core::datetime::parse(t, Default::default()).map(|p| p.value))
+}
+
 /// One condition of Conditional Highlight being edited.
 struct CondEdit {
-    /// Index into [`COND_NAMES`].
+    /// Index into [`COND_NAMES`] (or [`DATE_COND_NAMES`]).
     kind: usize,
     /// The value, and Between's upper value (Origin's defaults 0 and 1).
     a: f64,
     b: f64,
+    /// On a Date/Time range: the values as typed, and as they were shown when the window opened.
+    a_text: String,
+    b_text: String,
+    a_shown: String,
+    b_shown: String,
     text: String,
     custom: String,
 }
 
 impl CondEdit {
     fn new() -> Self {
-        CondEdit { kind: 0, a: 0.0, b: 1.0, text: String::new(), custom: String::new() }
+        CondEdit {
+            kind: 0,
+            a: 0.0,
+            b: 1.0,
+            a_text: String::new(),
+            b_text: String::new(),
+            a_shown: String::new(),
+            b_shown: String::new(),
+            text: String::new(),
+            custom: String::new(),
+        }
+    }
+
+    /// Fills in the date texts of the values when the range is dates (`format` as its date format).
+    fn dated(mut self, format: Option<NumberFormat>) -> Self {
+        if let Some(f) = format {
+            self.a_text = f.format(self.a);
+            self.a_shown = self.a_text.clone();
+            self.b_text = f.format(self.b);
+            self.b_shown = self.b_text.clone();
+        }
+        self
     }
 
     fn of(c: &Cond) -> Self {
@@ -514,28 +580,49 @@ impl CondEdit {
         e
     }
 
-    fn cond(&self) -> Cond {
+    /// The values of a value condition: on a Date/Time range the typed dates, else the numbers.
+    fn values(&self, dates: bool) -> Result<(f64, f64), String> {
+        if !dates || !(0..=6).contains(&self.kind) {
+            return Ok((self.a, self.b));
+        }
+        let a = date_value(&self.a_text, &self.a_shown, self.a).ok_or(DATE_PROBLEM)?;
+        let b =
+            if self.kind == 6 { date_value(&self.b_text, &self.b_shown, self.b).ok_or(DATE_PROBLEM)? } else { self.b };
+        Ok((a, b))
+    }
+
+    fn cond(&self, dates: bool) -> Cond {
+        // OK builds the rule only once problem() found the values usable.
+        let (a, b) = self.values(dates).unwrap_or((self.a, self.b));
         match self.kind {
-            0 => Cond::Equal(self.a),
-            1 => Cond::NotEqual(self.a),
-            2 => Cond::Greater(self.a),
-            3 => Cond::GreaterOrEqual(self.a),
-            4 => Cond::Less(self.a),
-            5 => Cond::LessOrEqual(self.a),
-            6 => Cond::Between(self.a, self.b),
+            0 => Cond::Equal(a),
+            1 => Cond::NotEqual(a),
+            2 => Cond::Greater(a),
+            3 => Cond::GreaterOrEqual(a),
+            4 => Cond::Less(a),
+            5 => Cond::LessOrEqual(a),
+            6 => Cond::Between(a, b),
             7 => Cond::Contains(self.text.clone()),
             _ => Cond::Custom(self.custom.trim().to_string()),
         }
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, id: &str) {
+    fn show(&mut self, ui: &mut egui::Ui, id: &str, dates: bool) {
         ui.horizontal(|ui| {
-            egui::ComboBox::from_id_salt(id).selected_text(COND_NAMES[self.kind]).width(170.0).show_ui(ui, |ui| {
-                for (i, name) in COND_NAMES.iter().enumerate() {
+            let names = cond_names(dates);
+            egui::ComboBox::from_id_salt(id).selected_text(names[self.kind]).width(170.0).show_ui(ui, |ui| {
+                for (i, name) in names.iter().enumerate() {
                     ui.selectable_value(&mut self.kind, i, *name);
                 }
             });
             match self.kind {
+                0..=6 if dates => {
+                    ui.add(egui::TextEdit::singleline(&mut self.a_text).desired_width(140.0));
+                    if self.kind == 6 {
+                        ui.label("and");
+                        ui.add(egui::TextEdit::singleline(&mut self.b_text).desired_width(140.0));
+                    }
+                }
                 0..=5 => {
                     ui.add(egui::DragValue::new(&mut self.a).speed(0.1));
                 }
@@ -555,24 +642,31 @@ impl CondEdit {
     }
 
     /// Why the condition cannot be used, if it cannot.
-    fn problem(&self) -> Option<String> {
+    fn problem(&self, dates: bool) -> Option<String> {
         match self.kind {
             7 if self.text.is_empty() => Some("Type the text the cells contain".into()),
             8 => highlight::check_custom(self.custom.trim()).err().map(|e| format!("Custom: {e}")),
-            _ => None,
+            _ => self.values(dates).err(),
         }
     }
 }
 
-/// A condition in a few words (`greater than 1`, `between 0 and 1`).
-fn cond_text(c: &Cond) -> String {
+/// What a Date/Time condition needs when its text is not a date.
+const DATE_PROBLEM: &str = "Type a date such as 2024-01-31";
+
+/// A condition in a few words (`greater than 1`, `between 0 and 1`; `after 2024-01-05` on dates).
+fn cond_text(c: &Cond, dates: Option<NumberFormat>) -> String {
     let e = CondEdit::of(c);
-    let name = COND_NAMES[e.kind].to_lowercase();
+    let name = cond_names(dates.is_some())[e.kind].to_lowercase();
+    let value = |v: f64| match dates {
+        Some(f) => f.format(v),
+        None => num(v),
+    };
     match c {
-        Cond::Between(a, b) => format!("{name} {} and {}", num(*a), num(*b)),
+        Cond::Between(a, b) => format!("{name} {} and {}", value(*a), value(*b)),
         Cond::Contains(t) => format!("{name} \"{t}\""),
         Cond::Custom(t) => format!("custom: {t}"),
-        _ => format!("{name} {}", num(e.a)),
+        _ => format!("{name} {}", value(e.a)),
     }
 }
 
@@ -624,6 +718,9 @@ pub struct CondFormatDialog {
     problem: Option<String>,
     /// Conditional Highlight's Color Whole Row: a match colours its row in every column.
     extend: bool,
+    /// The date format when every column of the range is Date/Time: the conditions then read
+    /// and show dates.
+    dates: Option<NumberFormat>,
 }
 
 impl CondFormatDialog {
@@ -632,6 +729,12 @@ impl CondFormatDialog {
         let sheet = b.active_sheet.min(b.sheets.len().checked_sub(1)?);
         let name = condformat::default_name(&b.sheets[sheet], &range);
         let extent = range_extent(doc, book, sheet, &range);
+        let dates = date_format(&b.sheets[sheet], &range);
+        // A new date condition starts at the earliest date of the range (0 is no useful date).
+        let mut first = CondEdit::new();
+        if let (Some((lo, _)), Some(_)) = (extent, dates) {
+            first.a = lo;
+        }
         Some(CondFormatDialog {
             book,
             sheet,
@@ -649,11 +752,12 @@ impl CondFormatDialog {
             method: OutlierMethod::Iqr,
             coef: condformat::rank::DEFAULT_COEF,
             editing: None,
-            first: CondEdit::new(),
+            first: first.dated(dates),
             join: None,
-            second: CondEdit::new(),
+            second: CondEdit::new().dated(dates),
             problem: None,
             extend: false,
+            dates,
         })
     }
 
@@ -671,6 +775,7 @@ impl CondFormatDialog {
         let mut d = CondFormatDialog::new(doc, book, kind, original.range.clone())?;
         d.sheet = sheet;
         d.extent = range_extent(doc, book, sheet, &original.range);
+        d.dates = date_format(doc.project().workbook(book)?.sheets.get(sheet)?, &original.range);
         d.name = original.name.clone();
         let top = (condformat::TOP_FILL, condformat::TOP_FONT);
         let bottom = (condformat::BOTTOM_FILL, condformat::BOTTOM_FONT);
@@ -688,10 +793,10 @@ impl CondFormatDialog {
             Rule::Heatmap(heat) => d.heat = HeatEdit::of(heat, d.extent),
             Rule::Highlight { first, second, colours, extend } => {
                 d.extend = *extend;
-                d.first = CondEdit::of(first);
+                d.first = CondEdit::of(first).dated(d.dates);
                 if let Some((join, c)) = second {
                     d.join = Some(*join);
-                    d.second = CondEdit::of(c);
+                    d.second = CondEdit::of(c).dated(d.dates);
                 }
                 d.hit = ClassEdit::of(*colours, top);
             }
@@ -706,6 +811,7 @@ impl CondFormatDialog {
     }
 
     fn rule(&self) -> Rule {
+        let dates = self.dates.is_some();
         match self.kind {
             CondKind::MinMax => Rule::MinMax { dir: self.dir, max: self.max.colours(), min: self.min.colours() },
             CondKind::TopBottom => {
@@ -719,8 +825,8 @@ impl CondFormatDialog {
             }
             CondKind::Outliers => Rule::Outliers { method: self.method, coef: self.coef, colours: self.hit.colours() },
             CondKind::Highlight => Rule::Highlight {
-                first: self.first.cond(),
-                second: self.join.map(|j| (j, self.second.cond())),
+                first: self.first.cond(dates),
+                second: self.join.map(|j| (j, self.second.cond(dates))),
                 colours: self.hit.colours(),
                 extend: self.extend,
             },
@@ -749,7 +855,8 @@ impl CondFormatDialog {
 
     /// Why the conditions of Conditional Highlight cannot be used, if they cannot.
     fn highlight_problem(&self) -> Option<String> {
-        self.first.problem().or_else(|| self.join.and_then(|_| self.second.problem()))
+        let dates = self.dates.is_some();
+        self.first.problem(dates).or_else(|| self.join.and_then(|_| self.second.problem(dates)))
     }
 
     /// Draws the window; false when it closed.
@@ -765,6 +872,7 @@ impl CondFormatDialog {
             CondKind::Outliers => "Conditional Outliers",
             CondKind::Highlight => "Conditional Highlight",
         };
+        let dates = self.dates.is_some();
         let mut open = true;
         let mut pressed = None;
         egui::Window::new(title)
@@ -838,7 +946,7 @@ impl CondFormatDialog {
                     }
                     CondKind::Highlight => {
                         ui.label("Condition");
-                        self.first.show(ui, "cond_first");
+                        self.first.show(ui, "cond_first", dates);
                         ui.horizontal(|ui| {
                             ui.label("Join");
                             let name = |j: Option<Join>| match j {
@@ -856,7 +964,7 @@ impl CondFormatDialog {
                             );
                         });
                         if self.join.is_some() {
-                            self.second.show(ui, "cond_second");
+                            self.second.show(ui, "cond_second", dates);
                         }
                         ui.add_space(4.0);
                         self.hit.show(ui, "Highlighted cells");

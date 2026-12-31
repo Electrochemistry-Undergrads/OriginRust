@@ -849,6 +849,80 @@ fn conditional_highlight_colours_the_whole_row_of_a_match() {
     assert!(rules(&h).is_empty());
 }
 
+/// A CSV whose first column holds the dates 2024-01-01 to 2024-01-05 and whose second holds 10 to 50.
+fn dates_file(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("dates.csv");
+    std::fs::write(&path, "day,value\n2024-01-01,10\n2024-01-02,20\n2024-01-03,30\n2024-01-04,40\n2024-01-05,50\n")
+        .unwrap();
+    path
+}
+
+/// Opens Conditional Highlight on the date column A, picks `name` and types `value` in its box.
+fn date_condition(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
+    click_text(h, "A(X1)");
+    menu_path(h, &["Worksheet", "Conditional Formatting", "Conditional Highlight..."]);
+    h.get_by_value("Equal to").click();
+    settle(h);
+    click(h, name);
+    let text_box = h.query_all_by_role(egui::accesskit::Role::TextInput).last().expect("the value box");
+    text_box.click();
+    settle(h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text(value.to_string()));
+    settle(h);
+}
+
+#[test]
+fn conditional_highlight_takes_dates_on_date_columns() {
+    let mut h = start(vec![dates_file("cf-highlight-dates")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    date_condition(&mut h, "After", "2024-01-03");
+    click(&mut h, "OK");
+    assert!(h.state().cond_format.is_none(), "OK closed the window");
+    let day = argos_core::datetime::parse("2024-01-03", Default::default()).unwrap().value;
+    assert!(
+        matches!(&rules(&h)[0].rule, Rule::Highlight { first: condformat::highlight::Cond::Greater(v), second: None, .. } if *v == day),
+        "{:?}",
+        rules(&h)[0].rule
+    );
+    // Only the dates of 4 and 5 are after 2024-01-03. Column A is selected, so its cells show the
+    // selection: look at the dates from column B's selection instead.
+    click_text(&mut h, "B(Y1)");
+    settle(&mut h);
+    assert_eq!(fill_behind(&h, "2024-01-04"), Some(rgb(condformat::MAX_FILL)));
+    assert_eq!(fill_behind(&h, "2024-01-05"), Some(rgb(condformat::MAX_FILL)));
+    assert_eq!(fill_behind(&h, "2024-01-03"), None);
+}
+
+#[test]
+fn a_date_condition_that_is_no_date_keeps_the_window_open() {
+    let mut h = start(vec![dates_file("cf-highlight-nodate")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    date_condition(&mut h, "After", "abc");
+    click(&mut h, "OK");
+    assert!(h.state().cond_format.is_some(), "the window stays open");
+    assert!(rules(&h).is_empty());
+    let _ = h.get_by_label("Type a date such as 2024-01-31");
+}
+
+#[test]
+fn edit_rule_of_a_date_condition_shows_the_date_and_adds_no_step() {
+    let mut h = start(vec![dates_file("cf-highlight-dates-edit")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    date_condition(&mut h, "After", "2024-01-03");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional highlight"));
+    open_manager(&mut h);
+    let _ = h.get_by_label("Highlight after 2024-01-03");
+    click(&mut h, "Edit Rule");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional highlight"), "no edit step");
+    assert_eq!(rules(&h).len(), 1);
+}
+
 #[test]
 fn pivot_table_counts_into_a_new_sheet_as_one_undo_step() {
     let mut h = start_book("pivot");

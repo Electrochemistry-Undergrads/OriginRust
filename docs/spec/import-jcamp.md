@@ -32,7 +32,17 @@ that ends inside a block is read with a warning.
 - `##XYPOINTS=(XY..XY)` and `##PEAK TABLE=(XY..XY)` (or `(XYW..XYW)`, `(XYM..XYM)`): groups of plain numbers
   separated by commas, semicolons or spaces; X times `##XFACTOR=`, Y times `##YFACTOR=`. Origin 2016 refuses a peak
   table (`impJCAMP` fails on one); Argos reads it, the third value in a column named Width or Multiplicity.
-- `##NTUPLES=` blocks (multi-dimensional NMR and MS data) are not read; the import says so.
+- `##NTUPLES=` blocks (multi-dimensional NMR and MS data; T646): each `##PAGE=` with its `##DATA TABLE=` is read.
+  The table is `(X++(Y..Y))` with the ASDF forms above, or `(XY..XY)` (peaks, MS scans). The names of the variables
+  come from `##SYMBOL=` (the table's letters are looked up there, ignoring case), `##VAR_NAME=`, `##UNITS=`,
+  `##FACTOR=` (multiplies the page's values; a factor of 0 or a non-number gives a warning and 1), `##FIRST=`,
+  `##LAST=` (the X range of an `(X++...)` table; without them the lines' X values are used) and `##VAR_DIM=` (the
+  point count, checked against the data). A list after a `##PAGE=` and before its table holds for that page only.
+  A page whose X values equal those of the page before adds only its Y column (the real and imaginary parts of an
+  FID). A page with an unknown form or symbol is skipped with a warning; a block with no table warns. At most 10 000
+  pages per block. The NTUPLES columns are added after the columns of the file's other blocks, so a book read before
+  the block was understood keeps its columns in place on Re-Import (a text book takes the file's extra columns as
+  ignored, see `reimport.rs`). Not measured: Origin 2016 refuses these files; the column layout is Argos's own.
 
 ## 3. Workbook (as Origin 2016)
 
@@ -41,7 +51,7 @@ that ends inside a block is read with a warning.
 | Sheets | one, named after the file without its extension | the same (31 characters at most) |
 | Columns | X and Y for each data block, side by side (a two-block file gave X Y X Y) | the same |
 | Units | `##XUNITS=` on X, `##YUNITS=` on Y | the same |
-| Long names, comments | none | none (a peak table's third column is named Width or Multiplicity) |
+| Long names, comments | none | none (a peak table's third column is named Width or Multiplicity); an NTUPLES page's Y column takes the variable's `##VAR_NAME=` as its long name and the `##PAGE=` value as its comment (Argos's choice, not measured) |
 | Values | the compressed test file (SQZ, DIF with Y checks, `##YFACTOR= 0.5`) gave X 1..6, Y 0, 0.5 ... 2.5 | the same |
 | Book | long name the file name | the same |
 
@@ -50,11 +60,13 @@ facts.
 
 ## 4. Not done
 
-- `##NTUPLES=` data, and `##DATA TABLE=` in compound NMR files.
+- `##DATA TABLE=` tables of other forms than `(X++(Y..Y))` and `(XY..XY)`, which are skipped with a warning.
+- `##DATA TABLE=` in compound NMR files outside an `##NTUPLES=` block.
 - Origin's import options (partial import, skipping points).
 
 ## Tests
 
 - `crates/io/src/jcamp.rs`: plain data with factors and units, the ASDF forms and the Y check, X from the lines,
-  peak tables and XYPOINTS, a compound file, files that cannot be read.
+  peak tables and XYPOINTS, a compound file, NTUPLES pages (FID with real and imaginary pages, MS scans, page-level
+  lists, an unknown symbol, damaged blocks that warn and do not panic, the column order), files that cannot be read.
 - `crates/cli/tests/it/import_jcamp.rs`: `argos import` of the compressed file Origin was given, with Origin's values.

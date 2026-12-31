@@ -1,6 +1,7 @@
 # T646: Import JCAMP-DX spectra
 
-**Status:** done 2026-12-04 (Claude Windows "claude:3", `docs/spec/import-jcamp.md`). From the feature-parity row
+**Status:** done 2026-12-04 (Claude Windows "claude:3", `docs/spec/import-jcamp.md`); `##NTUPLES=` blocks added later
+(the leftover below, same spec section). From the feature-parity row
 "Other importers" (JCAMP-DX).
 **Size:** S.
 
@@ -13,10 +14,18 @@ As Origin 2016's JCAMP filter did on hand-made files: one sheet named after the 
 block, units from `##XUNITS=`/`##YUNITS=`. The ordinary import detects it (CLI `argos import`, File > Import, whose
 chooser lists the extensions, drag and drop).
 
+`##NTUPLES=` blocks (multi-dimensional NMR and MS): each page with its `##DATA TABLE=` becomes an X and a Y column
+(an FID's imaginary page adds only a Y column), named and scaled by the block's `##SYMBOL=`, `##VAR_NAME=`,
+`##UNITS=`, `##FACTOR=`, `##FIRST=`, `##LAST=` and `##VAR_DIM=` lists. Damaged blocks warn; they do not fail the file.
+
 ## Left
 
-- `##NTUPLES=` (multi-dimensional NMR and MS) data.
+- `##NTUPLES=` pages whose table is of another form than `(X++(Y..Y))` or `(XY..XY)`: skipped with a warning.
+- `##DATA TABLE=` in compound NMR files outside an `##NTUPLES=` block.
 
 ## Tests
 
-- `crates/io/src/jcamp.rs` (7 tests), `crates/cli/tests/import_jcamp.rs`.
+- `crates/io/src/jcamp.rs` (13 tests: the NTUPLES ones are `nmr_fid_pages_become_columns_sharing_the_time_axis`,
+  `ms_scans_read_as_pairs_each_with_its_own_x`, `a_list_after_a_page_overrides_the_block_s_for_that_page`,
+  `a_page_with_an_unknown_symbol_is_skipped_with_a_warning`, `damaged_ntuples_blocks_warn_and_never_panic`,
+  `ntuples_columns_come_after_the_other_blocks_columns`), `crates/cli/tests/import_jcamp.rs`.

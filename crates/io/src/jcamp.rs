@@ -19,16 +19,24 @@
 //!   Width or Multiplicity): groups of plain numbers, separated by commas, semicolons or spaces; X times `##XFACTOR`,
 //!   Y times `##YFACTOR`. Origin 2016 refuses a peak table; Argos reads it.
 //!
-//! `##NTUPLES` blocks (multi-dimensional NMR and MS data) are not read; the import says so.
+//! - `##NTUPLES=` blocks (multi-dimensional NMR and MS data): each `##PAGE=` with its `##DATA TABLE=` becomes an X and
+//!   a Y column (or only a Y column when its X values equal those of the page before, as the real and imaginary
+//!   parts of an FID do). The variables' names, units and factors come from the `##SYMBOL=`, `##VAR_NAME=`,
+//!   `##UNITS=`, `##FACTOR=`, `##FIRST=`, `##LAST=` and `##VAR_DIM=` lists. These columns follow those of the
+//!   file's other blocks, so a book read before the block was understood keeps its columns. Argos's own layout.
 
 use crate::error::IoError;
 use argos_core::ColumnId;
 use argos_core::column::{Column, ColumnData, Designation, default_short_name};
 use argos_core::worksheet::ImportSource;
 use argos_core::{WindowId, Workbook, Worksheet};
+use std::collections::HashMap;
 
 /// The most points read per block.
 const MAX_POINTS: usize = 50_000_000;
+
+/// The most pages read per `##NTUPLES=` block.
+const MAX_PAGES: usize = 10_000;
 
 /// What a JCAMP-DX file gave.
 #[derive(Debug, Clone)]
@@ -256,8 +264,35 @@ fn decode_line(line: &str, carry: Option<f64>) -> Result<(Vec<f64>, bool), Strin
     Ok((out, ends_dif))
 }
 
-/// The X and Y values of a `##XYDATA=(X++(Y..Y))` block.
-fn xydata(block: &Block, lines: &[String], warnings: &mut Vec<String>) -> Result<(Vec<f64>, Vec<f64>), String> {
+/// What a data table takes from its header: the point count, the X range and the factors.
+struct Axis {
+    /// The point count the header gives, and the label that names it in a warning.
+    npoints: Option<f64>,
+    points_label: &'static str,
+    firstx: Option<f64>,
+    lastx: Option<f64>,
+    deltax: Option<f64>,
+    xfactor: f64,
+    yfactor: f64,
+}
+
+impl Axis {
+    /// The axis of a block's own `##XYDATA=` table.
+    fn of(block: &Block) -> Axis {
+        Axis {
+            npoints: block.number("NPOINTS"),
+            points_label: "##NPOINTS=",
+            firstx: block.number("FIRSTX"),
+            lastx: block.number("LASTX"),
+            deltax: block.number("DELTAX"),
+            xfactor: block.number("XFACTOR").unwrap_or(1.0),
+            yfactor: block.number("YFACTOR").unwrap_or(1.0),
+        }
+    }
+}
+
+/// The X and Y values of an `(X++(Y..Y))` table: the data `lines` under `axis`.
+fn xydata(axis: &Axis, lines: &[String], warnings: &mut Vec<String>) -> Result<(Vec<f64>, Vec<f64>), String> {
     let mut ys: Vec<f64> = Vec::new();
     let mut starts: Vec<(f64, usize)> = Vec::new();
     let mut prev_dif = false;
@@ -293,19 +328,19 @@ fn xydata(block: &Block, lines: &[String], warnings: &mut Vec<String>) -> Result
         prev_dif = ends_dif;
     }
     let n = ys.len();
-    if let Some(expected) = block.number("NPOINTS")
+    if let Some(expected) = axis.npoints
         && expected as usize != n
     {
-        warnings.push(format!("##NPOINTS= says {expected} points but {n} were read"));
+        warnings.push(format!("{} says {expected} points but {n} were read", axis.points_label));
     }
-    let xfactor = block.number("XFACTOR").unwrap_or(1.0);
-    let yfactor = block.number("YFACTOR").unwrap_or(1.0);
-    let xs: Vec<f64> = match (block.number("FIRSTX"), block.number("LASTX")) {
+    let xfactor = axis.xfactor;
+    let yfactor = axis.yfactor;
+    let xs: Vec<f64> = match (axis.firstx, axis.lastx) {
         (Some(a), Some(b)) if n > 1 => (0..n).map(|i| a + (b - a) * i as f64 / (n - 1) as f64).collect(),
         (Some(a), _) if n == 1 => vec![a],
         _ => {
             // The lines' own X values, stepping by DELTAX (or the step to the next line) inside each line.
-            let delta = block.number("DELTAX");
+            let delta = axis.deltax;
             let mut xs = vec![f64::NAN; n];
             let mut step = delta.unwrap_or(f64::NAN);
             for (k, &(x, at)) in starts.iter().enumerate() {
@@ -382,15 +417,18 @@ pub fn read_jcamp(text: &str, file_name: &str) -> Result<JcampImport, IoError> {
     let all = blocks(records(text), &mut warnings);
     let mut sheet = Worksheet::new(sheet_name(file_name));
     let mut header = Vec::new();
+    // The ##NTUPLES= blocks are read after the others, so that the columns of the file's other blocks keep their
+    // places: a book read before this was understood is filled by position on Re-Import (reimport.rs).
+    let mut tables = Vec::new();
     for block in &all {
         for r in &block.records {
-            if !matches!(r.label.as_str(), "XYDATA" | "XYPOINTS" | "PEAKTABLE" | "DATATABLE") {
+            if !matches!(r.label.as_str(), "XYDATA" | "XYPOINTS" | "PEAKTABLE" | "DATATABLE" | "PAGE") {
                 header.push((r.raw.clone(), r.text()));
             }
         }
         let title = block.text("TITLE").unwrap_or_default();
         if block.get("NTUPLES").is_some() {
-            warnings.push(format!("block {title:?} holds ##NTUPLES= data, which is not read"));
+            tables.push(block);
             continue;
         }
         let Some(data) = block.records.iter().find(|r| matches!(r.label.as_str(), "XYDATA" | "XYPOINTS" | "PEAKTABLE"))
@@ -407,7 +445,7 @@ pub fn read_jcamp(text: &str, file_name: &str) -> Result<JcampImport, IoError> {
             if !(form.starts_with("(X++(") && form.ends_with("))")) {
                 return Err(what(format!("##XYDATA={} is not of the form (X++(Y..Y))", data.value)));
             }
-            let (xs, ys) = xydata(block, &data.lines, &mut warnings).map_err(what)?;
+            let (xs, ys) = xydata(&Axis::of(block), &data.lines, &mut warnings).map_err(what)?;
             sheet.columns.push(column(at, Designation::X, xs, &xunits));
             sheet.columns.push(column(at + 1, Designation::Y, ys, &yunits));
         } else {
@@ -436,14 +474,160 @@ pub fn read_jcamp(text: &str, file_name: &str) -> Result<JcampImport, IoError> {
             }
         }
     }
+    for block in tables {
+        let title = block.text("TITLE").unwrap_or_default();
+        ntuples(block, &mut sheet, &mut warnings).map_err(|e| fail(format!("block {title:?}: {e}")))?;
+    }
     if sheet.columns.is_empty() {
-        return Err(fail("no block holds ##XYDATA=, ##XYPOINTS= or ##PEAK TABLE= data that can be read".into()));
+        return Err(fail(
+            "no block holds ##XYDATA=, ##XYPOINTS=, ##PEAK TABLE= or ##NTUPLES= data that can be read".into(),
+        ));
     }
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.to_string();
     workbook.sheets = vec![sheet];
     workbook.source = Some(ImportSource::new(file_name, "jcamp"));
     Ok(JcampImport { workbook, header, warnings })
+}
+
+/// A list of an `##NTUPLES=` block (`##SYMBOL=`, `##UNITS=` ...): its entries, split at the commas and trimmed.
+fn items(text: Option<&String>) -> Vec<String> {
+    text.map_or_else(Vec::new, |t| t.split(',').map(|s| s.trim().to_string()).collect())
+}
+
+/// The number at `i` of a list, when it is a finite number.
+fn number_at(list: &[String], i: usize) -> Option<f64> {
+    list.get(i)?.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// The factor at `i` of a `##FACTOR=` list: 1 when there is none, and 1 with a warning when the entry is not a number
+/// other than 0.
+fn factor_at(factors: &[String], i: usize, name: &str, warnings: &mut Vec<String>) -> f64 {
+    match factors.get(i) {
+        None => 1.0,
+        Some(t) => match t.parse::<f64>() {
+            Ok(v) if v.is_finite() && v != 0.0 => v,
+            _ => {
+                warnings.push(format!("##FACTOR= entry {t:?} for {name} is not a number other than 0; 1 is used"));
+                1.0
+            }
+        },
+    }
+}
+
+/// The symbols of a `##DATA TABLE=` value: `(X++(Y..Y))` gives the X and Y names, and `(XY..XY)` the two one-letter
+/// names of a list of pairs (the flag is true). Spaces are ignored and letters compare upper case.
+fn table_form(value: &str) -> Option<(String, String, bool)> {
+    let form: String = value.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_uppercase).collect();
+    let inner = form.strip_prefix('(')?;
+    if let Some((x, rest)) = inner.split_once("++(") {
+        let (y, _) = rest.split_once("..")?;
+        return (!x.is_empty() && !y.is_empty()).then(|| (x.to_string(), y.to_string(), false));
+    }
+    let (pair, _) = inner.split_once("..")?;
+    let mut chars = pair.chars();
+    let (x, y) = (chars.next()?, chars.next()?);
+    let one_pair = chars.next().is_none() && x.is_ascii_alphabetic() && y.is_ascii_alphabetic();
+    one_pair.then(|| (x.to_string(), y.to_string(), true))
+}
+
+/// Whether two columns of values are the same, NaN matching NaN.
+fn same_values(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(p, q)| p == q || (p.is_nan() && q.is_nan()))
+}
+
+/// The pages of an `##NTUPLES=` block, each a `##PAGE=` with its `##DATA TABLE=`, as columns of `sheet`. The lists
+/// (`##SYMBOL=`, `##VAR_NAME=`, `##UNITS=`, `##FACTOR=`, `##FIRST=`, `##LAST=`, `##VAR_DIM=`) give each variable's
+/// name, units, factor and X range; a list between a `##PAGE=` and its table overrides the block's for that page.
+/// A page whose X values equal those of the column before it (the real and imaginary parts) shares that X column.
+fn ntuples(block: &Block, sheet: &mut Worksheet, warnings: &mut Vec<String>) -> Result<(), String> {
+    let title = block.text("TITLE").unwrap_or_default();
+    let mut base: HashMap<&str, String> = HashMap::new();
+    let mut page: HashMap<&str, String> = HashMap::new();
+    let mut in_page = false;
+    let mut comment = String::new();
+    let mut pages = 0usize;
+    let mut last_x: Option<usize> = None;
+    let mut ended = false;
+    for r in &block.records {
+        match r.label.as_str() {
+            "PAGE" => {
+                in_page = true;
+                page.clear();
+                comment = r.value.clone();
+            }
+            "SYMBOL" | "VARNAME" | "VARDIM" | "UNITS" | "FACTOR" | "FIRST" | "LAST" => {
+                let lists = if in_page { &mut page } else { &mut base };
+                lists.insert(r.label.as_str(), r.text());
+            }
+            "ENDNTUPLES" => ended = true,
+            "DATATABLE" => {
+                in_page = false;
+                pages += 1;
+                if pages > MAX_PAGES {
+                    warnings.push(format!("block {title:?} has more than {MAX_PAGES} pages; the rest are not read"));
+                    break;
+                }
+                let list = |label: &str| items(page.get(label).or_else(|| base.get(label)));
+                let symbols = list("SYMBOL");
+                let Some((x_name, y_name, pairs)) = table_form(&r.value) else {
+                    warnings.push(format!("block {title:?}, page {comment:?}: ##DATA TABLE={} is not read", r.value));
+                    continue;
+                };
+                let find = |name: &str| symbols.iter().position(|s| s.eq_ignore_ascii_case(name));
+                let (Some(a), Some(b)) = (find(&x_name), find(&y_name)) else {
+                    warnings.push(format!(
+                        "block {title:?}, page {comment:?}: {x_name} and {y_name} are not both in ##SYMBOL=; the page is not read"
+                    ));
+                    continue;
+                };
+                let (varname, units, vardim) = (list("VARNAME"), list("UNITS"), list("VARDIM"));
+                let (firsts, lasts, factors) = (list("FIRST"), list("LAST"), list("FACTOR"));
+                let xf = factor_at(&factors, a, &x_name, warnings);
+                let yf = factor_at(&factors, b, &y_name, warnings);
+                let text_at = |l: &[String], i: usize| l.get(i).cloned().unwrap_or_default();
+                let (xs, ys) = if pairs {
+                    let mut cols = groups(&r.lines, 2, warnings)?.into_iter();
+                    let xs: Vec<f64> = cols.next().unwrap_or_default().into_iter().map(|x| x * xf).collect();
+                    let ys: Vec<f64> = cols.next().unwrap_or_default().into_iter().map(|y| y * yf).collect();
+                    (xs, ys)
+                } else {
+                    let axis = Axis {
+                        npoints: number_at(&vardim, a),
+                        points_label: "##VAR_DIM=",
+                        firstx: number_at(&firsts, a),
+                        lastx: number_at(&lasts, a),
+                        deltax: None,
+                        xfactor: xf,
+                        yfactor: yf,
+                    };
+                    xydata(&axis, &r.lines, warnings)?
+                };
+                let same_x = last_x
+                    .and_then(|k| sheet.columns.get(k))
+                    .and_then(Column::numeric)
+                    .is_some_and(|old| same_values(old, &xs));
+                if !same_x {
+                    let mut x = column(sheet.columns.len(), Designation::X, xs, &text_at(&units, a));
+                    x.long_name = text_at(&varname, a);
+                    last_x = Some(sheet.columns.len());
+                    sheet.columns.push(x);
+                }
+                let mut y = column(sheet.columns.len(), Designation::Y, ys, &text_at(&units, b));
+                y.long_name = text_at(&varname, b);
+                y.comments = comment.clone();
+                sheet.columns.push(y);
+            }
+            _ => {}
+        }
+    }
+    if pages == 0 {
+        warnings.push(format!("block {title:?} holds ##NTUPLES= without a data table"));
+    }
+    if !ended {
+        warnings.push(format!("block {title:?} has no ##END NTUPLES= record"));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -555,5 +739,114 @@ mod tests {
         assert!(e.to_string().contains("data line 1"), "{e}");
         let e = read_jcamp("##TITLE=t\n##JCAMP-DX=5\n##XYDATA=(XY..XY)\n1 2\n##END=", "a.jdx").unwrap_err();
         assert!(e.to_string().contains("(X++(Y..Y))"), "{e}");
+    }
+
+    #[test]
+    fn nmr_fid_pages_become_columns_sharing_the_time_axis() {
+        // The real and imaginary pages have the same X values, so the imaginary page adds only its Y column.
+        let text = "##TITLE=fid\n##JCAMP-DX=5.01\n##NTUPLES=NMR FID\n##VAR_NAME=TIME,FID/REAL,FID/IMAG,PAGE NUMBER\n\
+                    ##SYMBOL=X,R,I,N\n##UNITS=SECONDS,ARBITRARY UNITS,ARBITRARY UNITS,\n##FACTOR=0.5,2,3,1\n\
+                    ##FIRST=0,0,0,1\n##LAST=1.5,0,0,1\n##VAR_DIM=4,4,4,2\n\
+                    ##PAGE=N=1\n##DATA TABLE=(X++(R..R)), XYDATA\n0 1 2\n1 3 4\n\
+                    ##PAGE=N=2\n##DATA TABLE=(X++(I..I)), XYDATA\n0 1 2\n1 3 4\n\
+                    ##END NTUPLES=NMR FID\n##END=";
+        let r = read(text);
+        let s = &r.workbook.sheets[0];
+        let designations: Vec<Designation> = s.columns.iter().map(|c| c.designation).collect();
+        assert_eq!(designations, [Designation::X, Designation::Y, Designation::Y]);
+        assert_eq!(col(&r, 0), [0.0, 0.5, 1.0, 1.5]);
+        assert_eq!(col(&r, 1), [2.0, 4.0, 6.0, 8.0]);
+        assert_eq!(col(&r, 2), [3.0, 6.0, 9.0, 12.0]);
+        assert_eq!((s.columns[0].long_name.as_str(), s.columns[0].units.as_str()), ("TIME", "SECONDS"));
+        assert_eq!((s.columns[1].long_name.as_str(), s.columns[1].comments.as_str()), ("FID/REAL", "N=1"));
+        let imag = &s.columns[2];
+        assert_eq!(
+            (imag.long_name.as_str(), imag.comments.as_str(), imag.units.as_str()),
+            ("FID/IMAG", "N=2", "ARBITRARY UNITS")
+        );
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn ms_scans_read_as_pairs_each_with_its_own_x() {
+        let text = "##TITLE=scans\n##JCAMP-DX=5.01\n##NTUPLES=MASS SPECTRUM\n##VAR_NAME=MASS,INTENSITY\n\
+                    ##SYMBOL=X,Y\n##UNITS=AMU,COUNTS\n##FACTOR=1,2\n\
+                    ##PAGE=T=1\n##DATA TABLE=(XY..XY), PEAKS\n100,5 101,6\n\
+                    ##PAGE=T=2\n##DATA TABLE=(XY..XY), PEAKS\n200 7\n201 8\n\
+                    ##END NTUPLES=MASS SPECTRUM\n##END=";
+        let r = read(text);
+        let s = &r.workbook.sheets[0];
+        let designations: Vec<Designation> = s.columns.iter().map(|c| c.designation).collect();
+        assert_eq!(designations, [Designation::X, Designation::Y, Designation::X, Designation::Y]);
+        assert_eq!(col(&r, 0), [100.0, 101.0]);
+        assert_eq!(col(&r, 1), [10.0, 12.0]);
+        assert_eq!(col(&r, 2), [200.0, 201.0]);
+        assert_eq!(col(&r, 3), [14.0, 16.0]);
+        assert_eq!((s.columns[0].units.as_str(), s.columns[1].long_name.as_str()), ("AMU", "INTENSITY"));
+        assert_eq!(s.columns[1].comments, "T=1");
+        assert_eq!(s.columns[3].comments, "T=2");
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn a_list_after_a_page_overrides_the_block_s_for_that_page() {
+        let text = "##TITLE=t\n##JCAMP-DX=5.01\n##NTUPLES=NMR\n##SYMBOL=X,R\n##FIRST=0,0\n##LAST=3,0\n##VAR_DIM=4,4\n\
+                    ##PAGE=N=1\n##FIRST=10,0\n##LAST=13,0\n##DATA TABLE=(X++(R..R)), XYDATA\n0 1 2\n2 3 4\n\
+                    ##PAGE=N=2\n##DATA TABLE=(X++(R..R)), XYDATA\n0 5 6\n2 7 8\n\
+                    ##END NTUPLES=NMR\n##END=";
+        let r = read(text);
+        assert_eq!(col(&r, 0), [10.0, 11.0, 12.0, 13.0]);
+        assert_eq!(col(&r, 2), [0.0, 1.0, 2.0, 3.0]);
+        assert_eq!(col(&r, 3), [5.0, 6.0, 7.0, 8.0]);
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn a_page_with_an_unknown_symbol_is_skipped_with_a_warning() {
+        let text = "##TITLE=t\n##JCAMP-DX=5.01\n##NTUPLES=NMR\n##SYMBOL=X,R\n##FIRST=0,0\n##LAST=1,0\n##VAR_DIM=2,2\n\
+                    ##PAGE=N=1\n##DATA TABLE=(X++(Q..Q)), XYDATA\n0 1 2\n\
+                    ##PAGE=N=2\n##DATA TABLE=(X++(R..R)), XYDATA\n0 1 2\n\
+                    ##END NTUPLES=NMR\n##END=";
+        let r = read(text);
+        assert_eq!(r.workbook.sheets[0].columns.len(), 2);
+        assert_eq!(col(&r, 1), [1.0, 2.0]);
+        assert!(r.warnings.iter().any(|w| w.contains("not both in ##SYMBOL=")), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn damaged_ntuples_blocks_warn_and_never_panic() {
+        // A factor of 0, a VAR_DIM that is not the data's count (and far too large), a symbol missing from a short
+        // ##SYMBOL= list, a table of no known form, and no ##END NTUPLES=.
+        let text = "##TITLE=bad\n##JCAMP-DX=5.01\n##NTUPLES=NMR\n##SYMBOL=X,R\n##VAR_NAME=TIME,FID\n\
+                    ##FIRST=0,0\n##LAST=1,0\n##FACTOR=1,0\n##VAR_DIM=1e300,9\n\
+                    ##PAGE=N=1\n##DATA TABLE=(X++(R..R)), XYDATA\n0 1 2\n1 3 4\n\
+                    ##PAGE=N=2\n##DATA TABLE=(X++(Q..Q)), XYDATA\n0 1\n\
+                    ##PAGE=N=3\n##DATA TABLE=(X--(R..R)), XYDATA\n0 1\n\
+                    ##END=";
+        let r = read_jcamp(text, "bad.jdx").unwrap();
+        assert_eq!(r.workbook.sheets[0].columns.len(), 2);
+        assert_eq!(col(&r, 1), [1.0, 2.0, 3.0, 4.0]);
+        for expected in [
+            "is not a number other than 0",
+            "##VAR_DIM= says",
+            "not both in ##SYMBOL=",
+            "is not read",
+            "##END NTUPLES=",
+        ] {
+            assert!(r.warnings.iter().any(|w| w.contains(expected)), "{expected}: {:?}", r.warnings);
+        }
+    }
+
+    #[test]
+    fn ntuples_columns_come_after_the_other_blocks_columns() {
+        // The NTUPLES block comes first in the file; its columns still follow the XYDATA block's, so a book made
+        // before the block was read keeps its columns in place.
+        let text = "##TITLE=fid\n##JCAMP-DX=5.01\n##NTUPLES=NMR\n##SYMBOL=X,R\n##FIRST=0,0\n##LAST=1,0\n##VAR_DIM=2,2\n\
+                    ##PAGE=N=1\n##DATA TABLE=(X++(R..R)), XYDATA\n0 5 6\n##END NTUPLES=NMR\n##END=\n\
+                    ##TITLE=plain\n##JCAMP-DX=5.01\n##FIRSTX=0\n##LASTX=1\n##XYDATA=(X++(Y..Y))\n0 7 8\n##END=";
+        let r = read(text);
+        assert_eq!(r.workbook.sheets[0].columns.len(), 4);
+        assert_eq!(col(&r, 1), [7.0, 8.0]);
+        assert_eq!(col(&r, 3), [5.0, 6.0]);
     }
 }

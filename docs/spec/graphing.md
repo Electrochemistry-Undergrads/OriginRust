@@ -10117,14 +10117,17 @@ instead); OK starts the gadget.
 **Range gadgets (T142, 2026-12-31; not measured in Origin):** on every range gadget whose menu offers them (FFT,
 Differentiate, Interpolate, Quick Sigmoidal Fit and Quick Peaks; Rise Time, Statistics and Quick Fit have them too;
 Integrate has neither), Change Data lists the visible plots of the gadget's layer as `Plot(n): name` with the measured
-one ticked, and switches the input with no undo step. A plot whose Y column holds no numbers is not listed. The range
-keeps its place on the page: Rise Time recalculates its X values from each plot's X offset, and the other gadgets keep
-their X values, so they differ only with an X offset (Argos's choice; not measured). The gadget keeps its own settings:
-Quick Sigmoidal Fit keeps its function, the peaks and the derivative are found again on the new curve, and every
-number, label and output uses it. Go to Report Worksheet is working only in Rise Time, and it reports the new curve.
+one ticked, and switches the input with no undo step. A plot whose Y column holds no numbers is not listed. In Rise
+Time the range keeps its place on the page (its X values are recalculated from each plot's X offset); the other gadgets
+keep the X values, so with an X offset their range moves on the page (Argos's choice; not measured). The gadget keeps
+its own settings: Quick Sigmoidal Fit keeps its function, the peaks and the derivative are found again on the new curve,
+and every number, label and new output uses it. Go to Report Worksheet works only in Rise Time; it shows the report
+sheet, and the next New Output adds the new curve's row.
 Fix ROI Position (ticked while on) stops dragging the range; Expand to Full Plot(s) Range still moves it, and a typed
 range in Preferences still works. Neither makes an undo step. On a logarithmic X axis Expand pads both ends by 4 % of
-the decades, so they stay positive (Argos's choice; not measured). Pinned by `crates/app/src/app/ui_tests/range_gadgets.rs`.
+the decades, so they stay positive; on a reciprocal or percent (probability, probit, logit, Weibull) X axis an end that
+the 4 % would take off the axis stays at the first or last X (Argos's choice; not measured). Pinned by
+`crates/app/src/app/ui_tests/range_gadgets.rs`.
 
 ## Cluster gadget: Gadgets > Cluster... (T146, 2026-11-19; measured 2026-12-11)
 

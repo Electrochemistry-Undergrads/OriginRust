@@ -182,3 +182,44 @@ fn expand_on_a_log_x_axis_keeps_both_ends_on_the_axis() {
     assert!(g.x0 > 0.0 && g.x0 < 1.0, "the start is a positive value below the first X: {g:?}");
     assert!(g.x1 > 1000.0 && g.x1.is_finite(), "the end is above the last X: {g:?}");
 }
+
+/// Expand on X axes that end at 0 or at 0 and 100 (reciprocal, percent scales): an end that the 4 % pad takes off the
+/// axis stays at the data, the other keeps its pad, rows without a place on the axis do not count, and the range is
+/// drawn over the whole curve.
+#[test]
+fn expand_on_reciprocal_and_percent_x_axes_keeps_both_ends_on_the_axis() {
+    // 0 and 1 to 99: neither 0 nor the ends 1 - 3.92 and 99 + 3.92 have a place on a percent axis.
+    let mut text = String::from("x,y\n");
+    for i in 0..=99 {
+        let x = f64::from(i);
+        text.push_str(&format!("{x},{}\n", 10.0 + 90.0 * x / (x + 30.0)));
+    }
+    let mut h = start(vec![csv_file("range-limits", "dose", &text)]);
+    show_window(&mut h, "Graph1 - dose");
+    let graph = graph(&h).id;
+    open_gadget(&mut h, graph, |graph| Action::StartSigmoid { graph });
+    let ctx = h.ctx.clone();
+    for (scale, x0, x1) in [
+        (ScaleKind::Reciprocal, 1.0, 102.92),
+        (ScaleKind::Probability, 1.0, 99.0),
+        (ScaleKind::Probit, 1.0, 99.0),
+        (ScaleKind::Logit, 1.0, 99.0),
+        (ScaleKind::Weibull, 1.0, 99.0),
+        // Ends at -273.14, far below the data: both ends keep their pad.
+        (ScaleKind::OffsetReciprocal, -3.96, 102.96),
+        (ScaleKind::Linear, -3.96, 102.96),
+    ] {
+        edit_graph(&mut h, move |g| {
+            let axis = &mut g.layers[0].x_axis;
+            (axis.scale, axis.min, axis.max) = (scale, Some(0.5), Some(99.5));
+        });
+        set_range(&mut h, graph, 20.0, 60.0);
+        let before = h.state().graphs[&graph].gadget_rect.expect("the gadget is drawn").width();
+        h.state_mut().apply(Action::Gadget { graph, op: GadgetOp::ExpandRange }, &ctx);
+        settle(&mut h);
+        let g = gadget(&h, graph);
+        assert!((g.x0 - x0).abs() < 1e-9 && (g.x1 - x1).abs() < 1e-9, "{scale:?}: {g:?}");
+        let after = h.state().graphs[&graph].gadget_rect.expect("the gadget is drawn").width();
+        assert!(after > before + 1.0, "{scale:?}: the range is drawn wider: {before} to {after}");
+    }
+}

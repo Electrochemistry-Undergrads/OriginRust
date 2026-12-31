@@ -2043,32 +2043,31 @@ impl ArgosApp {
                 let six = |v: f64| format!("{v:.5e}").parse().unwrap_or(v);
                 (g.x0, g.x1) = (six(g.x0), six(g.x1));
             }
-            // FFT (T142): every row of the plot, 4 % of the X extent to spare at each end. On a logarithmic X axis
-            // only positive values count and the 4 % are taken in decades: a linear pad would reach zero or below,
-            // where the axis has no position (the range would collapse).
+            // FFT (T142): every row of the plot, 4 % of the X extent to spare at each end. Only values with a place on
+            // the X axis count. On a logarithmic axis the 4 % are taken in decades; on the other scales with a limit
+            // (reciprocal, percent) an end that the pad takes off the axis stays at the data, or the range collapses.
             GadgetOp::ExpandRange => {
                 let (layer, plot) = (g.layer, g.plot);
                 let project = self.doc.project();
-                let log = argos_plot::layout_geometry(project, graph)
+                let scale = argos_plot::layout_geometry(project, graph)
                     .ok()
                     .and_then(|v| v.into_iter().nth(layer))
-                    .is_some_and(|geom| {
-                        use argos_core::graph::ScaleKind;
-                        matches!(geom.x.scale, ScaleKind::Log10 | ScaleKind::Ln | ScaleKind::Log2)
-                    });
+                    .map_or(argos_core::graph::ScaleKind::Linear, |geom| geom.x.scale);
                 let span = crate::gadget::gadget_xy(project, graph, layer, plot).and_then(|(x, _)| {
-                    let finite = x.iter().copied().filter(|v| v.is_finite() && (!log || *v > 0.0));
+                    let finite = x.iter().copied().filter(|v| scale.accepts(*v));
                     let (lo, hi) = finite.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
                     (lo <= hi).then_some((lo, hi))
                 });
                 if let (Some((lo, hi)), Some(g)) = (span, state.gadget.as_mut()) {
-                    (g.x0, g.x1) = if log {
+                    let (x0, x1) = if scale.log_base().is_some() {
                         let f = if hi > lo { (hi / lo).powf(0.04) } else { 1.0 };
                         (lo / f, hi * f)
                     } else {
                         let pad = 0.04 * (hi - lo);
                         (lo - pad, hi + pad)
                     };
+                    g.x0 = if scale.accepts(x0) { x0 } else { lo };
+                    g.x1 = if scale.accepts(x1) { x1 } else { hi };
                 }
             }
             GadgetOp::DerivOrder(n) => g.di.order = n.clamp(1, 9),

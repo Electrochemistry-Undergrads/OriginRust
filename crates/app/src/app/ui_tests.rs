@@ -2301,9 +2301,23 @@ fn ifft_opens_from_signal_processing_and_takes_the_next_column_as_the_imaginary_
     click(&mut h, "OK");
     let b = project(&h).workbooks().next().unwrap();
     let sheet = b.sheets.iter().find(|s| s.name.starts_with("IFFT")).expect("a result sheet");
-    assert_eq!(sheet.columns.len(), 10, "five columns for each of the two inputs");
+    // T765: the imaginary part is not a signal of its own, as in the FFT window.
+    assert_eq!(sheet.columns.len(), 5, "the imaginary part is not a signal of its own");
     // The column right after the first input is the imaginary part.
     assert_eq!(sheet.columns[1].comments, "IFFT of B + i C");
+}
+
+/// T765: without the imaginary part from the other column, both columns are signals of their own.
+#[test]
+fn ifft_without_an_imaginary_part_inverts_both_columns() {
+    let mut h = start(vec![data_file("ifft")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "IFFT..."]);
+    click(&mut h, "The input is the real part; imaginary part from");
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("IFFT")).expect("a result sheet");
+    assert_eq!(sheet.columns.len(), 10, "five columns for each of the two inputs");
 }
 
 /// T765: the imaginary part of the signal, a graph on request, and an inverse that undoes the window of the FFT.

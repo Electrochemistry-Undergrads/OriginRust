@@ -41,6 +41,12 @@ class Check(unittest.TestCase):
         self.assertEqual(named, sorted(others[0][2::2]))
         self.assertIn("argos-app", named)
 
+    def test_github_optimises_our_crates_as_it_runs_every_test(self):
+        self.assertRegex((check.ROOT / "Cargo.toml").read_text(encoding="utf-8"), r"(?ms)^\[profile\.dev\]$[^\[]*^opt-level = 0$")
+        for name in ("ci", "windows"):
+            text = (check.ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+            self.assertRegex(text, r"(?m)^ +CARGO_PROFILE_DEV_OPT_LEVEL: 1\b")
+
     def test_a_named_run_without_any_test_fails(self):
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
             checks = check.Checks(Path(folder, "check.log"))

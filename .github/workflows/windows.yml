@@ -18,6 +18,7 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_DEV_OPT_LEVEL: 1 # quicker tests; see Cargo.toml
 
 jobs:
   tests:

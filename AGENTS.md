@@ -82,5 +82,5 @@ The same on every computer and in every cloud session. Nobody merges into `main`
    `python3 tools/greyed-count.py --write`; parity rows in `docs/spec/feature-parity.md`.
 2. `python3 tools/check.py push` merges `main` in, checks, tests what you changed, and pushes your branch. GitHub runs all tests and then
    moves `main` to exactly what it tested. Push only finished work: it goes to `main`.
-3. `python3 tools/check.py wait` in the background (about 10 minutes). Do not look in between. It ends with `ok merged`, or with the errors:
+3. `python3 tools/check.py wait` in the background (about 7 minutes). Do not look in between. It ends with `ok merged`, or with the errors:
    correct them, commit, and `push` again. A branch that changes `.github/workflows` is the one exception; the message says what to do.

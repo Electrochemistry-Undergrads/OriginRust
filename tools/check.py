@@ -152,7 +152,7 @@ def send() -> int:
     if done.returncode:
         print(f"FAIL git push: {done.stderr.strip()[-600:]}")
         return 1
-    print(f"ok   pushed as {there}. GitHub runs all tests, then merges it into main: about 10 minutes.\n"
+    print(f"ok   pushed as {there}. GitHub runs all tests, then merges it into main: about 7 minutes.\n"
           "Now run `python3 tools/check.py wait` in the background; it ends with one line, or with the errors.")
     return 0
 

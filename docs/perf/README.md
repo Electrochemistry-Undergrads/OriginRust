@@ -34,6 +34,12 @@ Same machine for before and after (Linux, 4 cores), unless it says Windows. A si
 | | `apply_cell_format` copies no list: unit tests of `core` | 5.6 s | 2.1 s |
 | | Starting values of the fitting functions: `Curve` in `argos-expr` computes only what a changed parameter changes. All 235 functions on 32 small data sets each, in the release build; the slowest call (ECS, 14 points) | 64.6 s; 1.57 s | 6.4 s; 0.08 s |
 | 10 | Thin lines are blended without the pipeline of `tiny-skia` (`third-party/tiny-skia`): one line of 200,000 points, same pixels | 616 ms | 85 ms |
+| | Our own crates are not optimised in the dev profile, but `calc`, `expr`, `fft` and `fit` are: the tests of `core` ready after an edit there; of `plot` | 18 s; 4.3 s | 8 s; 1.9 s |
+| | The same: the app and the tests of `core`, `io`, `plot`, `ops` and `app` for the first time | 628 s | 337 s |
+| | The same, the price: all tests of the app, all tests of `core` (GitHub, which runs them all, keeps optimising) | 171 s; 8.6 s | 283 s; 12.8 s |
+| | One named test (`features` kept equal for all test programs) | 30 s | 9 s |
+| | GitHub before a merge: tests in five jobs at the same time | 10 to 11 min | 6.5 min |
+| | The finished app (`dist` profile, zip): Windows; Mac with an Apple chip; with an Intel chip | not measured (Linux: 24.9, now 22.8 MB) | 22.5; 19.5; 21.7 MB |
 | 7 | Only columns in view are drawn (T828) | 208 ms per frame at 500 columns | not measured yet |
 
 `tools/check.py` (issue 5) checks only the crates that changed and prints a few lines instead of up to 1.6 MB.

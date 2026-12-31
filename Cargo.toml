@@ -34,7 +34,10 @@ too_many_arguments = "allow"
 type_complexity = "allow"
 
 [profile.dev]
-opt-level = 1
+# Our own crates are not optimised: a test program is built 2 to 3 times sooner after an edit in a library crate, and all of it from
+# nothing in about half the time (docs/perf/README.md). Not so the crates below, whose tests calculate for minutes then. GitHub, which
+# builds from nothing and runs every test, sets CARGO_PROFILE_DEV_OPT_LEVEL=1.
+opt-level = 0
 # No debug info: with it the 263 test programs take 52 GB instead of 5, every build is slower, and `cargo -p` selections share
 # fewer libraries. A panic still names its file and line. For a debugger or a backtrace with line numbers, set
 # CARGO_PROFILE_DEV_DEBUG=line-tables-only (or 2) and a build folder of its own.
@@ -42,6 +45,12 @@ debug = 0
 
 [profile.dev.package."*"]
 opt-level = 3
+
+[profile.dev.package]
+argos-calc.opt-level = 1
+argos-expr.opt-level = 1
+argos-fft.opt-level = 1
+argos-fit.opt-level = 1
 
 [profile.release]
 lto = "thin"

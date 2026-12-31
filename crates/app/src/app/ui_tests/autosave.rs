@@ -6,7 +6,7 @@ use super::*;
 use argos_io::recovery::{self, Session};
 use std::time::Duration;
 
-const MINUTE: Duration = Duration::from_secs(60);
+pub(super) const MINUTE: Duration = Duration::from_secs(60);
 
 /// A fresh, empty folder for one test.
 fn scratch(tag: &str) -> PathBuf {
@@ -38,7 +38,7 @@ pub(super) fn start_in(
 const WORKER_WAIT: Duration = Duration::from_secs(300);
 
 /// Runs frames until the worker thread has written the recovery (the sidecar comes last).
-fn wait_for_write(h: &mut Harness<'static, ArgosApp>) {
+pub(super) fn wait_for_write(h: &mut Harness<'static, ArgosApp>) {
     let sidecar = h.state().autosave.project_path().unwrap().with_extension("json");
     let deadline = std::time::Instant::now() + WORKER_WAIT;
     while std::time::Instant::now() < deadline {

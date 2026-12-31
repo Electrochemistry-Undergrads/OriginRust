@@ -1,5 +1,5 @@
 //! The Results Log is saved with the project, comes back when it is opened, and is empty after New (T825).
-use super::autosave::{orphans, plant_orphan, recovery_file, start_in};
+use super::autosave::{MINUTE, orphans, plant_orphan, recovery_file, start_in, wait_for_write};
 use super::*;
 
 fn settle(h: &mut Harness<'static, ArgosApp>) {
@@ -80,4 +80,20 @@ fn recover_brings_back_the_results_log_and_keeps_it_in_our_own_copy() {
     // This run's own copy keeps the log, so the next recovery of it does not lose the report.
     let own = argos_io::project_file::load(&recovery_file(&h)).unwrap();
     assert_eq!(own.results_log, planted.results_log);
+}
+
+#[test]
+fn the_timed_autosave_writes_the_results_log() {
+    let dir = scratch("autosave");
+    let mut h = start_in(vec![data_file("results-log-autosave")], &dir, None);
+    h.state_mut().logs.result("Fit A", vec!["x = 1".into()]);
+    assert!(h.state().doc.dirty, "the import made the project modified");
+    assert!(!recovery_file(&h).exists());
+
+    h.state_mut().autosave.advance(13 * MINUTE);
+    wait_for_write(&mut h);
+    let written = argos_io::project_file::load(&recovery_file(&h)).unwrap();
+    let expected = argos_core::LoggedResult { title: "Fit A".into(), lines: vec!["x = 1".into()] };
+    assert_eq!(written.results_log, vec![expected]);
+    assert!(project(&h).results_log.is_empty(), "the document does not hold the log");
 }

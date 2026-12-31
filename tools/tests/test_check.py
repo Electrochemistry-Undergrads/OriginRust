@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import io
+import re
 import json
 import sys
 import tempfile
@@ -29,8 +30,16 @@ class Check(unittest.TestCase):
     def test_github_runs_every_test_that_push_leaves_out(self):
         ci = (check.ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertIn('branches: [main, "claude/**"]', ci)
-        self.assertRegex(ci, r"(?m)run: cargo test --workspace --exclude argos-app$")
-        self.assertRegex(ci, r"(?m)run: cargo test -p argos-app$")
+        self.assertRegex(ci, r"(?m)- run: cargo \$\{\{ matrix\.cargo \}\}$")
+        parts = [line.split() for line in re.findall(r"(?m)^ +cargo: test (.+)$", ci)]
+        others = [p for p in parts if p[0] == "--workspace"]
+        named = sorted(crate for p in parts if p not in others for crate in p[1::2])
+        for p in parts:
+            self.assertEqual(set(p[1::2] if p in others else p[::2]), {"--exclude"} if p in others else {"-p"})
+        self.assertEqual(len(others), 1)
+        # A crate is tested by name, or it is in the part for all others: none is left out, and none is tested twice.
+        self.assertEqual(named, sorted(others[0][2::2]))
+        self.assertIn("argos-app", named)
 
     def test_a_named_run_without_any_test_fails(self):
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:

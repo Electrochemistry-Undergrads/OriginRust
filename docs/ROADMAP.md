@@ -57,7 +57,7 @@ owners finish their claimed work without waiting for these waves.
 - [x] CI: one light job (format, lint, test) with caching; first run passed on 2026-11-11
       (Linux runner, about 7 minutes; the desktop app crate is left out)
 - [x] Desktop app on Linux (T740, 2026-12-22): run in virtual X11 and Wayland sessions with file windows, clipboard,
-      `.opj` and printing working; the `app-linux` CI job checks it on every push. Not yet used by a person on a
+      `.opj` and printing working; the CI jobs `lint` and `test (app)` check it before every merge. Not yet used by a person on a
       GNOME or KDE desktop (docs/tasks/T740-linux-desktop-app.md)
 - [x] Reference fixtures and validation utilities (`tools/origin-ref/`)
 

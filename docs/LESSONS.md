@@ -198,7 +198,7 @@ with `xclip` or `wl-paste`, never by the app's own status line: Copy Page said "
 
 ## nextest hides state shared between UI tests
 
-`cargo nextest` starts one process per test; CI's `app-linux` job runs `cargo test -p argos-app`, all UI tests as threads
+`cargo nextest` starts one process per test; CI's `test (app)` job runs `cargo test -p argos-app`, all UI tests as threads
 of one process. A message kept in a `static` passed every nextest run and then turned `main` red on 2026-12-22, because
 another test's app took the message. Keep what belongs to one app in the app (or in a `thread_local`), and run
 `cargo test -p argos-app` once before a merge.

@@ -6,7 +6,7 @@ for the change below. The tests, examples, CI files and `.gitignore` of upstream
 
 ## What changed
 
-Only `src/pipeline/blitter.rs`:
+`#![allow(warnings)]` in `src/lib.rs`, as Cargo shows the warnings of a library with a path. Otherwise only `src/pipeline/blitter.rs`:
 
 - A `Solid` type holds a plain colour (no shader, no mask) that is drawn with `Source` or `SourceOver`.
   `RasterPipelineBlitter::new` sets it when the paint is a solid colour and `force_hq_pipeline` is off.
@@ -15,7 +15,7 @@ Only `src/pipeline/blitter.rs`:
   pipeline for every run of pixels. The arithmetic is the formulas of `pipeline/lowp.rs`, two channels at
   a time (`div255_x2`).
 
-Nothing else changed: no other file of `src/`, no change in `painter.rs`.
+Nothing else changed: no change in `painter.rs`.
 
 ## Why
 

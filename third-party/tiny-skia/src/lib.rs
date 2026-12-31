@@ -9,6 +9,8 @@ and a user should manage the world transform, clipping mask and style manually.
 See the `examples/` directory for usage examples.
 */
 
+// Argos: Cargo shows the warnings of a library in the workspace folder in every build; those of this one are not ours.
+#![allow(warnings)]
 #![no_std]
 #![warn(missing_docs)]
 #![warn(missing_copy_implementations)]

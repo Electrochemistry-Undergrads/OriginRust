@@ -854,6 +854,11 @@ pub struct FieldPlot {
     pub table: Option<LevelTable>,
     #[serde(default, skip_serializing_if = "XyzContour::is_default")]
     pub xyz: XyzContour,
+    /// A line along the border of what is drawn: the outline of the triangles or of the cells with data, and a
+    /// custom boundary (Origin's Boundary group of Color Map/Contours). `None` draws none; it is drawn on top of
+    /// the fill and the level lines (`docs/spec/matrices.md`, section 6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border: Option<LineStyle>,
 }
 
 impl FieldPlot {

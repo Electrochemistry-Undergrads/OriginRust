@@ -96,7 +96,7 @@ pub enum DetailTab {
 
 /// Whether the layer shows a contour of XYZ columns, which has a node of its own in the tree.
 pub(super) fn has_contour(layer: &Layer) -> bool {
-    layer.field.as_ref().is_some_and(FieldPlot::is_xyz_contour)
+    argos_plot::is_contour_layer(layer)
 }
 
 fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
@@ -124,10 +124,14 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             tabs.push((DetailTab::Legend, "Legend", true));
             tabs
         }
-        Node::Contour(_) => vec![
-            (DetailTab::ColorMap, "Color Map/Contours", true),
-            (DetailTab::ContouringInfo, "Contouring Info", true),
-        ],
+        Node::Contour(l) => {
+            let mut tabs = vec![(DetailTab::ColorMap, "Color Map/Contours", true)];
+            // The boundary of XYZ columns is set on this tab; a matrix or cells contour has none.
+            if graph.layers[l].field.as_ref().is_some_and(FieldPlot::is_xyz_contour) {
+                tabs.push((DetailTab::ContouringInfo, "Contouring Info", true));
+            }
+            tabs
+        }
         Node::Plot(l, p) => {
             let plot = &graph.layers[l].plots[p];
             let mut tabs = vec![(DetailTab::Group, "Group", true)];
@@ -460,7 +464,8 @@ pub fn dialog_body(
                     },
                     Node::Contour(l) => {
                         let layer = &mut graph.layers[l];
-                        if *tab == DetailTab::ContouringInfo {
+                        let xyz = layer.field.as_ref().is_some_and(FieldPlot::is_xyz_contour);
+                        if *tab == DetailTab::ContouringInfo && xyz {
                             contour::contouring_info_tab(ui, layer, project, columns, numeric);
                         } else if let Some(field) = layer.field.as_mut() {
                             contour::color_map_tab(ui, field);
@@ -505,7 +510,7 @@ fn tree(ui: &mut egui::Ui, node: &mut Node, graph: &mut Graph, names: &[Vec<Stri
                 *node = Node::Layer(l);
             }
             ui.indent(("tree_plots", l), |ui| {
-                if let Some(field) = graph.layers[l].field.as_ref().filter(|f| f.is_xyz_contour())
+                if let Some(field) = graph.layers[l].field.as_ref().filter(|_| has_contour(&graph.layers[l]))
                     && ui.selectable_label(*node == Node::Contour(l), contour::name(project, field)).clicked()
                 {
                     *node = Node::Contour(l);

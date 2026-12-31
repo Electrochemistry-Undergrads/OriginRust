@@ -26,6 +26,7 @@ mod column_functions;
 mod column_mask_bars;
 mod comparison_plot;
 mod cond_format;
+mod contour_lines;
 mod control_chart;
 mod custom_color_palette;
 mod custom_color_palette_act;

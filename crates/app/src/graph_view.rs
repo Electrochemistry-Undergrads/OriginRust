@@ -2407,7 +2407,12 @@ fn menu_for(
             ObjectKind::StraightLine(k) => menus::graph_straight_line_menu(layer, k),
             ObjectKind::Scale(k) => menus::graph_scale_menu(layer, k),
         },
-        MenuTarget::Hit(Hit::Layer(layer)) => menus::graph_page_menu(layer, page),
+        MenuTarget::Hit(Hit::Layer(layer)) => {
+            let contour = graph.layers.get(layer).is_some_and(argos_plot::is_contour_layer);
+            let mut entries = if contour { menus::graph_contour_menu(layer) } else { Vec::new() };
+            entries.extend(menus::graph_page_menu(layer, page));
+            entries
+        }
         MenuTarget::Hit(Hit::Page) => menus::graph_page_menu(0, page),
     }
 }

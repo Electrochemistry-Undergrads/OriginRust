@@ -86,3 +86,19 @@ fn a_docx_output_puts_each_graph_on_its_own_page() {
     assert!(doc.contains(">Graph2</w:t>"), "the caption names the graph");
     assert!(entry(&out, "word/media/image2.png").is_some());
 }
+
+#[test]
+fn a_docx_output_uses_the_page_setup_paper_and_orientation() {
+    use argos_core::page_setup::{Orientation, Paper};
+    let dir = scratch("docx-page");
+    let project = fixture(&dir, 1);
+    let mut p = argos_io::project_file::load(&project).unwrap();
+    p.page_setup.paper = Paper::A4;
+    p.page_setup.orientation = Orientation::Landscape;
+    argos_io::project_file::save(&p, &project).unwrap();
+    let out = dir.join("graphs.docx");
+    let o = cli(&["export", project.to_str().unwrap(), "--all-graphs", "--dpi", "72", "-o", out.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let doc = String::from_utf8(entry(&out, "word/document.xml").unwrap()).unwrap();
+    assert!(doc.contains(r#"<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>"#), "{doc}");
+}

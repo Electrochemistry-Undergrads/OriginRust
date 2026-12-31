@@ -5786,12 +5786,17 @@ pictures). Checked by opening the file in PowerPoint (Microsoft 365, through COM
 picture each, no repair prompt). Origin's slide template, placement and title options are not offered.
 
 **Word (T242, 2026-11-20).** The same window has **PowerPoint (.pptx)** (the default) and **Word (.docx)**; with
-Word, OK asks for a `.docx` (Graphs.docx) and writes one graph per page (`argos_io::docx`): a US Letter page with
-one-inch margins, the graph's 300 dpi PNG as an inline picture as large as fits the 6.5 in text width (and 8.5 in
-of height, leaving room for the caption), centred, with the graph's name in a centred paragraph under it and a
-page break before each graph but the first. The page menu keeps Origin's one item; Origin's own "Send Graphs to
+Word, OK asks for a `.docx` (Graphs.docx) and writes one graph per page (`argos_io::docx`): the graph's 300 dpi PNG
+as an inline picture as large as fits the text area of the page, centred, with the graph's name in a centred
+paragraph under it and a page break before each graph but the first. The page is the project's Page Setup paper
+(Letter, Legal, Tabloid, A3, A4, A5; the default Letter gives the US Letter page of before) and turns to landscape
+(both sizes swapped and `orient="landscape"`) when Page Setup says Landscape. Decision, not measured in Origin:
+Automatic orientation stays portrait, since a Word document with captions is portrait, and the margins stay one
+inch, because Page Setup's margins do not apply to graphs. The text area is the page less those margins and half
+an inch kept for the caption; one section for the whole document. Only the default Letter page was opened in Word
+(through COM, 2 pages); the other papers and landscape are checked by the file's sizes and orientation in the tests. The page menu keeps Origin's one item; Origin's own "Send Graphs to
 Word" (later versions) was not compared. `argos export project -o graphs.docx` does the same (`--graph` repeated
-or `--all-graphs`). Checked by opening the file in Word (Microsoft 365, through COM: 2 pages, 2 inline pictures
+or `--all-graphs`; it uses the same page). Checked by opening the file in Word (Microsoft 365, through COM: 2 pages, 2 inline pictures
 468 pt wide, the captions Graph1 and Graph2).
 
 ### 17.11b Paste Link in a graph: text and tables linked to worksheet cells (T756, 2026-12-22, from Origin's documentation, not measured)

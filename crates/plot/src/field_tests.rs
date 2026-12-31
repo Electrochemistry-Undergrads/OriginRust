@@ -371,17 +371,17 @@ fn a_polar_contour_is_drawn_inside_the_circle() {
     }
 }
 
-#[test]
-fn a_ternary_contour_is_drawn_inside_the_triangle() {
-    // A grid over the triangle in percent; the value is the share of A.
+/// A ternary contour of a grid over the triangle, the parts A, B and C divided by `divide` (100 for
+/// fractions) and the value Z. The columns are named Sand, Silt and Clay.
+fn ternary_grid(divide: f64) -> (Project, WindowId) {
     let mut p = Project::new();
     let book = p.add_workbook("ternary");
     let (mut a, mut b, mut c, mut z) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for i in 0..=10 {
         for j in 0..=(10 - i) {
-            a.push(f64::from(i) * 10.0);
-            b.push(f64::from(j) * 10.0);
-            c.push(f64::from(10 - i - j) * 10.0);
+            a.push(f64::from(i) * 10.0 / divide);
+            b.push(f64::from(j) * 10.0 / divide);
+            c.push(f64::from(10 - i - j) * 10.0 / divide);
             z.push(f64::from(i));
         }
     }
@@ -390,7 +390,17 @@ fn a_ternary_contour_is_drawn_inside_the_triangle() {
         .zip([Designation::X, Designation::Y, Designation::Z, Designation::Z])
         .map(|(v, d)| p.add_column(book, 0, d, ColumnData::numeric(v)).unwrap())
         .collect();
+    for (id, name) in cols.iter().zip(["Sand", "Silt", "Clay", "Yield"]) {
+        p.column_mut(*id).unwrap().long_name = name.into();
+    }
     let g = p.plot_ternary_contour(cols[0], cols[1], cols[2], cols[3]).unwrap();
+    (p, g)
+}
+
+#[test]
+fn a_ternary_contour_is_drawn_inside_the_triangle() {
+    // A grid over the triangle in percent; the value is the share of A.
+    let (p, g) = ternary_grid(1.0);
     let graph = p.graph(g).unwrap();
     assert!(graph.layers[0].coords.ternary().is_some() && graph.layers[0].field.is_some());
     // Origin 2016 (T401): values above the scale light gray; the scale's top box shows it.
@@ -398,9 +408,15 @@ fn a_ternary_contour_is_drawn_inside_the_triangle() {
     assert_eq!(field.above_color, Some(argos_core::Color::rgb(192, 192, 192)));
     let svg = crate::tests::svg_of(&p, g);
     assert!(svg.contains("#C0C0C0"), "the light gray box above the scale");
-    // Ticks every quarter of each side, as Origin's every 25 (Argos writes fractions).
+    // Origin (T401, measured): percent data are labelled 0 to 100 every 25 and titled with A, B and C.
     let texts = crate::tests::texts(&crate::tests::doc(&svg));
-    assert!(texts.iter().filter(|t| *t == "0.25").count() == 3, "{texts:?}");
+    assert!(texts.iter().filter(|t| *t == "25").count() == 3, "{texts:?}");
+    assert!(texts.iter().filter(|t| *t == "75").count() == 3, "{texts:?}");
+    assert!(texts.contains(&"100".to_string()), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "0.25"), "percent data are not fractions: {texts:?}");
+    for name in ["Sand", "Silt", "Clay"] {
+        assert_eq!(texts.iter().filter(|t| t.as_str() == name).count(), 1, "{name}: {texts:?}");
+    }
     let geom = crate::layout_geometry(&p, g).unwrap();
     let map = geom[0].ternary.as_ref().expect("a ternary map");
     let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
@@ -415,6 +431,44 @@ fn a_ternary_contour_is_drawn_inside_the_triangle() {
             }
         }
     }
+}
+
+#[test]
+fn a_ternary_contour_of_fractions_reads_0_to_1() {
+    // The same grid as fractions (rows sum to 1): the automatic scale stays in fractions.
+    let (p, g) = ternary_grid(100.0);
+    let svg = crate::tests::svg_of(&p, g);
+    let texts = crate::tests::texts(&crate::tests::doc(&svg));
+    assert!(texts.iter().filter(|t| *t == "0.25").count() == 3, "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "25"), "{texts:?}");
+    for name in ["Sand", "Silt", "Clay"] {
+        assert_eq!(texts.iter().filter(|t| t.as_str() == name).count(), 1, "{name}: {texts:?}");
+    }
+}
+
+#[test]
+fn a_ternary_contour_with_a_fraction_scale_reads_0_to_1_on_percent_data() {
+    use argos_core::graph::{Coords, TernaryCoords, TernaryScale};
+    // The layer's setting wins over the automatic rule: percent data on a Fraction scale.
+    let (mut p, g) = ternary_grid(1.0);
+    p.graph_mut(g).unwrap().layers[0].coords = Coords::Ternary(TernaryCoords { scale: TernaryScale::Fraction });
+    let svg = crate::tests::svg_of(&p, g);
+    let texts = crate::tests::texts(&crate::tests::doc(&svg));
+    assert!(texts.iter().filter(|t| *t == "0.25").count() == 3, "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "25"), "{texts:?}");
+}
+
+#[test]
+fn the_sides_of_a_ternary_contour_are_named_by_its_columns_a_and_b() {
+    // Find in Project, the axis title window and %(?X) / %(?Y) read the titles that are drawn: A and B.
+    let (mut p, g) = ternary_grid(1.0);
+    assert_eq!(crate::axis_title(&p, g, 0, false).unwrap(), "Sand");
+    assert_eq!(crate::axis_title(&p, g, 0, true).unwrap(), "Silt");
+    let font = p.graph(g).unwrap().layers[0].x_axis.title_font.clone();
+    p.graph_mut(g).unwrap().layers[0].labels.push(argos_core::graph::TextLabel::new("%(?X) and %(?Y)", 0.5, 0.5, font));
+    let svg = crate::tests::svg_of(&p, g);
+    let texts = crate::tests::texts(&crate::tests::doc(&svg));
+    assert!(texts.iter().any(|t| t == "Sand and Silt"), "{texts:?}");
 }
 
 /// The area of the filled paths of one colour, in square points.

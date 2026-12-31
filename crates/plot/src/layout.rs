@@ -1505,7 +1505,7 @@ fn draw_legend_and_labels(
         let label = if label.text.contains("%(?") {
             let text = substitute_axis_tokens(&label.text, |y, option| {
                 let axis = if y { &layer.y_axis } else { &layer.x_axis };
-                match title_source(project, axis, pds, y) {
+                match side_title_source(project, layer, axis, pds, y) {
                     TitleSource::Column(c) => title_option_text(project, c, option),
                     TitleSource::Text(s) => s,
                 }
@@ -2290,6 +2290,21 @@ pub(crate) fn first_title(project: &Project, axis: &Axis, pds: &[PlotData], y_ax
 pub(crate) enum TitleSource<'a> {
     Column(&'a argos_core::Column),
     Text(String),
+}
+
+/// What names the title of a side of `layer`: its plotted columns, or for a Ternary Contour (no plots,
+/// T226) its columns A (X side) and B (Y side), as the drawn titles of the triangle.
+pub(crate) fn side_title_source<'a>(
+    project: &'a Project,
+    layer: &Layer,
+    axis: &Axis,
+    pds: &[PlotData<'a>],
+    y_axis: bool,
+) -> TitleSource<'a> {
+    match ternary::contour_side_column(project, layer, y_axis) {
+        Some(c) if pds.is_empty() => TitleSource::Column(c),
+        _ => title_source(project, axis, pds, y_axis),
+    }
 }
 
 pub(crate) fn title_source<'a>(

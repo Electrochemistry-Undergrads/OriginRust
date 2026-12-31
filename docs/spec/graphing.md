@@ -3604,10 +3604,11 @@ largest that fits in the usual layer frame.
 - Data (`data::collect`, `ternary::columns`): each row is divided by its sum; the plot's `x` and `y` become the normalised X and Y fractions and Z is `1 - x - y`. A row with a missing or negative part, or with a zero sum, becomes NaN and is not drawn (a line breaks there).
 - Geometry (`LayerGeometry::ternary`, a `TernaryMap`): the largest equilateral triangle that fits in the frame, centred in it. `data_to_page(x, y)` is the barycentric combination `x * right + y * top + (1 - x - y) * left` and `page_to_data` its inverse, so symbols, lines, hit testing and the cursor read-out use the usual functions; they work in fractions whatever the tick scale. The clip rectangle is the frame widened by 9 pt so that symbols on the sides are whole.
 - Ticks: 0 to 1 in steps of 0.25, or 0 to 100 in steps of 25 when the scale is percent (`Auto`: some row of the raw data sums to between 99 and 101, so raw counts such as 1, 2, 3 stay in fractions; unmeasured). Tick font, length, direction and line settings are those of the layer's X axis (bottom and left sides) and Y axis (right side); the major grid styles likewise (X and Z lines from the X axis, Y lines from the Y axis). Labels of the three axes are the same numbers.
+- Ternary Contour layers (no plots, T401 follow-up): the same automatic rule reads the columns A, B and C of the field, and the sides are titled A (bottom), B (right) and C (left) with the ternary scatter's names (`ternary::titles`); a layer's own axis titles still win. `argos_plot::axis_title` (Find in Project, the axis title window) and `%(?X)` / `%(?Y)` in a text give the same names for a contour (`layout::side_title_source`, `ternary::contour_side_column`: A for X, B for Y). Not measured for fractions.
 - Drawing (`crates/plot/src/ternary.rs`): grid lines first (for each interior tick, the line of constant X, of constant Y and of constant Z: the first parallel to the left side, the second to the bottom, the third to the right side), then the data, then the triangle outline, the ticks, the tick labels outside (each pushed off its tick end along the outward normal of the side until the nearest point of its box is a fixed gap away), and the three titles: X (the X column's name and units) under the bottom side, Y rotated -60 degrees along the right side, Z (the Z column's name) rotated +60 degrees along the left side; titles can be replaced with the X and Y axis' title text (Z has no setting yet). The labels and titles count towards the room kept inside the page. Cartesian axes and the rectangular frame are not drawn.
 - `.opj`: written as a plain scatter plot of X and Y; the save warns that the ternary layer was not written, and the `.opj.argos` companion keeps it with its Z column (round trip tested). Plot Details shows the plot type as "Ternary Scatter".
 - Golden image: `crates/plot/tests/golden/ternary.svg` (eight rows that sum to 1 and two that sum to 0.9 and 1.2).
-- Not done: a ternary axis dialog (scale, per-axis ranges and zoom into part of the triangle, which Origin offers), axis directions (clockwise or counter-clockwise), the Z column in Plot Details, ternary contour and colour mapped surfaces, a Z axis title setting, a legend in the ternary style.
+- Not done: a ternary axis dialog (scale, per-axis ranges and zoom into part of the triangle, which Origin offers), axis directions (clockwise or counter-clockwise), the Z column in Plot Details, colour mapped surfaces, a Z axis title setting, a legend in the ternary style.
 
 ### 14.21 3D Color Pie and 2D B&W Pie (T12)
 
@@ -9126,8 +9127,16 @@ Probed with X = 1..50 and Y = 10 sin(X/5), B selected.
     shape moves the zoom.
   - **Placing the region:** `argos_plot::place_zoom_regions` centres the region on the first point on the
     resolved axes. The app and the CLI call it after plotting.
-  - **Differences from Origin:** shapes are drawn over the data, so the region hides the curve under it
-    (Origin draws the curve on top). The axes keep Argos's automatic ranges.
+  - **Drawing order (T112 follow-up):** the region is `Shape::behind_data`, so the curves are drawn over it, as in
+    Origin (measured: the curve on top). Like the plots it is clipped to the layer's frame, so a region that
+    starts near the edge of the data can stick out of the frame. A click on the curve picks the curve; elsewhere
+    in the rectangle it picks the region (a shape behind the data is still selectable and draggable). Of several
+    shapes behind the data the one painted last is picked, a straight line before them all, and the part of a shape
+    that the frame clips away is not picked (Argos's choice, not measured). Saved
+    projects keep their own flag, and graphs that are loaded are not changed; Behind Data can be ticked in the
+    shape's properties. Argos's choice, not measured: the Time Series Explorer band (it calls this function) is
+    behind the curve too.
+  - **Differences from Origin:** the axes keep Argos's automatic ranges.
 
 ## 35. Scatter matrix: Plot > Statistics > Scatter Matrix (T114, 2026-11-16; measured by T313, 2026-11-21)
 

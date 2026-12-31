@@ -788,7 +788,10 @@ to 0 is filled.
   black lines at the inner major levels, 8 x 5 levels (0 to 100 for values 0 to 100), the colour scale titled with
   the value column's name, a **light gray** box above it and a black one below (the plain colour-fill contour has
   white above). Each side is labelled 0 to 100 every 25 in the data's units and titled A, B, C. Argos copies the
-  gray box (`FieldPlot::above_color`); its sides read 0 to 1 every 0.25 and have no titles.
+  gray box (`FieldPlot::above_color`) and the sides: 0 to 100 every 25 for percent data (a row whose A, B, C sum to
+  99 to 101, or the layer's Percent scale), titled with the columns A (bottom), B (right) and C (left) as the
+  ternary scatter does. Fraction data (rows summing to 1) read 0 to 1 every 0.25, and so does the layer's Fraction
+  scale; Argos's choice for fractions, not measured in Origin.
 - **Ternary Contour (T226):** takes four selected columns, the compositions A, B and C (any common
   total; each point is normalized to fractions) and a value Z. It makes the same colour-fill contour
   in Origin's ternary layer (graphing 14.20), whose frame is narrowed to the field templates' frame

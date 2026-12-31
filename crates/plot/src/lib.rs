@@ -620,7 +620,10 @@ pub fn axis_title(project: &Project, graph: WindowId, layer: usize, vertical: bo
     let axis = if vertical { &l.y_axis } else { &l.x_axis };
     Ok(axis.title.clone().unwrap_or_else(|| {
         let plots = data::collect_layer(project, g, layer);
-        layout::first_title(project, axis, &plots.plots, vertical)
+        match layout::side_title_source(project, l, axis, &plots.plots, vertical) {
+            layout::TitleSource::Column(c) => c.axis_title(),
+            layout::TitleSource::Text(s) => s,
+        }
     }))
 }
 

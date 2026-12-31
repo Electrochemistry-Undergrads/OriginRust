@@ -7,8 +7,8 @@ has a light gray box above (white for the plain contour), which Argos now copies
 
 ## Left
 
-- Side labels in the data's units (Origin: 0 to 100 every 25 for percent data; Argos: 0 to 1) and the A, B, C side
-  titles.
+- Nothing. The side labels (0 to 100 every 25 for percent data) and the A, B, C side titles are done (T401's
+  follow-up, `crates/plot/src/ternary.rs`).
 
 ## Tests
 

@@ -51,6 +51,119 @@ fn the_lower_layer_shows_the_region_of_the_rectangle_and_follows_it() {
     check(&p);
 }
 
+/// T112: the curve is drawn over the cyan region, so the region is painted before the curve and is not an
+/// overlay; a click inside the region away from the curve picks the region.
+#[test]
+fn the_region_is_painted_behind_the_curve_and_picked_inside() {
+    use argos_core::template::ZOOM_FILL;
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    p.add_column(b, 0, Designation::X, ColumnData::numeric((1..=50).map(f64::from).collect())).unwrap();
+    let y = p
+        .add_column(
+            b,
+            0,
+            Designation::Y,
+            ColumnData::numeric((1..=50).map(|i| (f64::from(i) / 5.0).sin() * 10.0).collect()),
+        )
+        .unwrap();
+    let g = p.plot_columns(Template::Zoom, &[y]).unwrap();
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    let plots = &scene.layers[0].plots;
+    let region = plots
+        .iter()
+        .position(|i| matches!(i, scene::Item::Path { fill: Some(c), .. } if *c == ZOOM_FILL))
+        .expect("the region is painted");
+    let curve = plots
+        .iter()
+        .position(|i| matches!(i, scene::Item::Path { fill: None, stroke: Some(_), .. }))
+        .expect("the curve is stroked");
+    assert!(region < curve, "the region (item {region}) is behind the curve (item {curve})");
+    assert!(
+        !scene.layers[0]
+            .overlay
+            .iter()
+            .any(|i| matches!(i, scene::Item::Path { fill: Some(c), .. } if *c == ZOOM_FILL)),
+        "no region in the overlay"
+    );
+    // A point in the lower right part of the region, away from the curve (near the top of the frame there).
+    let s = &p.graph(g).unwrap().layers[0].shapes[0];
+    let f = scene.layers[0].clip;
+    let at = (f.x + (s.x2 - 0.01) * f.w, f.y + (s.y2 - 0.01) * f.h);
+    assert_eq!(hit::hit_test(&scene, at, 1.0), hit::Hit::Object { layer: 0, kind: scene::ObjectKind::Shape(0) });
+    // A vertex of the curve inside the region is on the curve: the curve is picked, not the region.
+    let curve_d = match &plots[curve] {
+        scene::Item::Path { d, .. } => d.clone(),
+        _ => unreachable!("the curve is a path"),
+    };
+    let (x_lo, x_hi) = (s.x1.min(s.x2), s.x1.max(s.x2));
+    let (y_lo, y_hi) = (s.y1.min(s.y2), s.y1.max(s.y2));
+    let on_curve = hit::path_points(&curve_d)
+        .into_iter()
+        .find(|&(x, y)| {
+            let (u, v) = ((x - f.x) / f.w, (y - f.y) / f.h);
+            u > x_lo && u < x_hi && v > y_lo && v < y_hi
+        })
+        .expect("the curve runs through the region");
+    assert_eq!(hit::hit_test(&scene, on_curve, 1.0), hit::Hit::Object { layer: 0, kind: scene::ObjectKind::Plot(0) });
+}
+
+/// T112: among shapes behind the data a click picks what is seen: the one painted last, a straight line over
+/// them, a legend pushed to the back only where no shape covers it, and nothing where the frame clips them.
+#[test]
+fn a_click_on_shapes_behind_the_data_picks_what_is_seen() {
+    use argos_core::graph::LegendPosition;
+    use argos_core::shape::{Shape, ShapeKind};
+    use argos_core::straight_line::StraightLine;
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let x = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![1.0, 9.0])).unwrap();
+    let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 9.0])).unwrap();
+    let g = p.add_graph(Template::Scatter);
+    p.add_plot_xy(g, 0, Some(x), y, None).unwrap();
+    let filled = |from, to| {
+        let mut s = Shape::new(ShapeKind::Rectangle, from, to);
+        (s.fill, s.behind_data) = (Some(argos_core::template::ZOOM_FILL), true);
+        s
+    };
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    for a in [&mut layer.x_axis, &mut layer.y_axis] {
+        (a.min, a.max) = (Some(0.0), Some(10.0));
+    }
+    // The big rectangle starts left of the frame; the small one lies on it.
+    layer.shapes = vec![filled((-0.1, 0.3), (0.6, 0.7)), filled((0.3, 0.35), (0.5, 0.65))];
+    let pick = |p: &Project, x: f64, y: f64| {
+        let scene = layout::build_scene(p, g, &FixedMetrics).unwrap();
+        let f = layout_geometry(p, g).unwrap()[0].frame;
+        hit::hit_test(&scene, (f.x + x * f.w, f.y + y * f.h), 1.0)
+    };
+    let object = |kind| hit::Hit::Object { layer: 0, kind };
+    let shape = |k| object(scene::ObjectKind::Shape(k));
+    assert_eq!(pick(&p, 0.4, 0.55), shape(1), "the rectangle painted last");
+    assert_eq!(pick(&p, 0.2, 0.55), shape(0), "beside the small one");
+
+    // Between two tick labels, left of the frame: clipped away like the curves, unless the data may leave the frame.
+    assert_eq!(pick(&p, 0.02, 0.55), shape(0), "just inside the frame");
+    assert_ne!(pick(&p, -0.02, 0.55), shape(0), "outside the frame nothing of it is drawn");
+    p.graph_mut(g).unwrap().layers[0].display.clip_data = false;
+    assert_eq!(pick(&p, -0.02, 0.55), shape(0), "drawn there without Clip Data to Frame");
+    p.graph_mut(g).unwrap().layers[0].display.clip_data = true;
+
+    // A straight line at Y = 4.5 crosses both rectangles and is painted over them.
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.straight_lines.push(StraightLine::new(false, 4.5));
+    let line = object(scene::ObjectKind::StraightLine(0));
+    assert_eq!((pick(&p, 0.4, 0.55), pick(&p, 0.2, 0.55)), (line, line));
+
+    // A legend pushed to the back is painted before the shapes: they are picked over it, it beside them.
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    (layer.legend.visible, layer.legend.behind_data) = (true, true);
+    layer.legend.position = LegendPosition::Manual { x: 0.4, y: 0.4 };
+    assert_eq!(pick(&p, 0.4, 0.4), shape(1), "a shape over the legend");
+    p.graph_mut(g).unwrap().layers[0].legend.position = LegendPosition::Manual { x: 0.8, y: 0.8 };
+    assert_eq!(pick(&p, 0.8, 0.8), object(scene::ObjectKind::Legend));
+}
+
 /// Data > Analysis Markers (T135): Hide removes the markers, Show Partial Ranges keeps only markers that
 /// leave rows out, and the size sets the length of the bar at the point (T390: Origin's red full-height lines).
 #[test]

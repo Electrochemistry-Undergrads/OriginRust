@@ -815,6 +815,219 @@ fn conditional_highlight_defaults_are_origins() {
 }
 
 #[test]
+fn conditional_highlight_colours_the_whole_row_of_a_match() {
+    let mut h = start_book("cf-highlight-row");
+    // Column up (B) is 2.5, 4.5, 6.5, 8.5: x > 5 matches the last two rows.
+    click_text(&mut h, "B(Y1)");
+    menu_path(&mut h, &["Worksheet", "Conditional Formatting", "Conditional Highlight..."]);
+    h.get_by_value("Equal to").click();
+    settle(&mut h);
+    click(&mut h, "Custom");
+    h.query_all_by_role(egui::accesskit::Role::TextInput).last().expect("the Custom box").click();
+    settle(&mut h);
+    h.event(egui::Event::Text("x > 5".to_string()));
+    settle(&mut h);
+    click(&mut h, "Color Whole Row");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional highlight"));
+    assert!(matches!(&rules(&h)[0].rule, Rule::Highlight { extend: true, .. }), "{:?}", rules(&h)[0].rule);
+    // The rows of 6.5 and 8.5 are coloured in every column, the rows of 2.5 and 4.5 are not.
+    // Column up stays selected, so its cells show the selection, not the colour: check down.
+    settle(&mut h);
+    assert_eq!(fill_behind(&h, "10.5"), Some(rgb(condformat::MAX_FILL)), "down, the other column");
+    assert_eq!(fill_behind(&h, "0.5"), Some(rgb(condformat::MAX_FILL)), "the row of 8.5");
+    assert_eq!(fill_behind(&h, "30.5"), None, "the row of 2.5 does not match");
+    assert_eq!(fill_behind(&h, "20.5"), None, "the row of 4.5 does not match");
+    // Edit Rule loads the box as ticked: OK without a change adds no undo step.
+    open_manager(&mut h);
+    click(&mut h, "Edit Rule");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional highlight"), "no second step");
+    assert!(matches!(&rules(&h)[0].rule, Rule::Highlight { extend: true, .. }));
+    // One undo removes the rule.
+    h.state_mut().doc.undo();
+    assert!(rules(&h).is_empty());
+}
+
+/// A CSV whose first column holds the dates 2024-01-01 to 2024-01-05 and whose second holds 10 to 50.
+fn dates_file(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("dates.csv");
+    std::fs::write(&path, "day,value\n2024-01-01,10\n2024-01-02,20\n2024-01-03,30\n2024-01-04,40\n2024-01-05,50\n")
+        .unwrap();
+    path
+}
+
+/// Opens Conditional Highlight on the date column A, picks `name` and types `value` in its box.
+fn date_condition(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
+    click_text(h, "A(X1)");
+    menu_path(h, &["Worksheet", "Conditional Formatting", "Conditional Highlight..."]);
+    h.get_by_value("Equal to").click();
+    settle(h);
+    click(h, name);
+    let text_box = h.query_all_by_role(egui::accesskit::Role::TextInput).last().expect("the value box");
+    text_box.click();
+    settle(h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text(value.to_string()));
+    settle(h);
+}
+
+/// The texts of the value boxes of the window, in order.
+fn value_boxes(h: &Harness<'static, ArgosApp>) -> Vec<String> {
+    h.query_all_by_role(egui::accesskit::Role::TextInput)
+        .map(|n| n.accesskit_node().value().unwrap_or_default().to_string())
+        .collect()
+}
+
+#[test]
+fn conditional_highlight_between_and_a_new_second_condition_start_at_the_range_dates() {
+    let mut h = start(vec![dates_file("cf-highlight-dates-seed")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    click_text(&mut h, "A(X1)");
+    menu_path(&mut h, &["Worksheet", "Conditional Formatting", "Conditional Highlight..."]);
+    h.get_by_value("Equal to").click();
+    settle(&mut h);
+    click(&mut h, "Between");
+    // The two boxes of Between hold the range's first and last dates, not 1900 or 0.
+    let boxes = value_boxes(&h);
+    assert_eq!(boxes[boxes.len() - 2..], ["2024-01-01", "2024-01-05"], "{boxes:?}");
+    h.get_by_value("None").click();
+    settle(&mut h);
+    click(&mut h, "And");
+    // The new second condition starts at the first date too.
+    assert_eq!(value_boxes(&h).last().map(String::as_str), Some("2024-01-01"));
+    click(&mut h, "OK");
+    let (lo, hi) = (
+        argos_core::datetime::parse("2024-01-01", Default::default()).unwrap().value,
+        argos_core::datetime::parse("2024-01-05", Default::default()).unwrap().value,
+    );
+    assert!(
+        matches!(&rules(&h)[0].rule, Rule::Highlight { first: condformat::highlight::Cond::Between(a, b), second: Some((_, condformat::highlight::Cond::Equal(c))), .. } if *a == lo && *b == hi && *c == lo),
+        "{:?}",
+        rules(&h)[0].rule
+    );
+}
+
+#[test]
+fn a_number_column_still_offers_greater_than_and_a_number_value() {
+    let mut h = start(vec![dates_file("cf-highlight-numbers")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    click_text(&mut h, "B(Y1)");
+    menu_path(&mut h, &["Worksheet", "Conditional Formatting", "Conditional Highlight..."]);
+    h.get_by_value("Equal to").click();
+    settle(&mut h);
+    let _ = h.get_by_label("Greater than");
+    assert!(h.query_by_label("After").is_none(), "the date names are for date columns only");
+    click(&mut h, "Greater than");
+    click(&mut h, "OK");
+    assert!(
+        matches!(&rules(&h)[0].rule, Rule::Highlight { first: condformat::highlight::Cond::Greater(v), second: None, .. } if *v == 0.0),
+        "{:?}",
+        rules(&h)[0].rule
+    );
+}
+
+#[test]
+fn conditional_highlight_takes_dates_on_date_columns() {
+    let mut h = start(vec![dates_file("cf-highlight-dates")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    date_condition(&mut h, "After", "2024-01-03");
+    click(&mut h, "OK");
+    assert!(h.state().cond_format.is_none(), "OK closed the window");
+    let day = argos_core::datetime::parse("2024-01-03", Default::default()).unwrap().value;
+    assert!(
+        matches!(&rules(&h)[0].rule, Rule::Highlight { first: condformat::highlight::Cond::Greater(v), second: None, .. } if *v == day),
+        "{:?}",
+        rules(&h)[0].rule
+    );
+    // Only the dates of 4 and 5 are after 2024-01-03. Column A is selected, so its cells show the
+    // selection: look at the dates from column B's selection instead.
+    click_text(&mut h, "B(Y1)");
+    settle(&mut h);
+    assert_eq!(fill_behind(&h, "2024-01-04"), Some(rgb(condformat::MAX_FILL)));
+    assert_eq!(fill_behind(&h, "2024-01-05"), Some(rgb(condformat::MAX_FILL)));
+    assert_eq!(fill_behind(&h, "2024-01-03"), None);
+}
+
+#[test]
+fn a_date_condition_that_is_no_date_keeps_the_window_open() {
+    let mut h = start(vec![dates_file("cf-highlight-nodate")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    date_condition(&mut h, "After", "abc");
+    click(&mut h, "OK");
+    assert!(h.state().cond_format.is_some(), "the window stays open");
+    assert!(rules(&h).is_empty());
+    let _ = h.get_by_label("Type a date such as 2024-01-31");
+}
+
+#[test]
+fn edit_rule_of_a_date_condition_shows_the_date_and_adds_no_step() {
+    let mut h = start(vec![dates_file("cf-highlight-dates-edit")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    date_condition(&mut h, "After", "2024-01-03");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional highlight"));
+    open_manager(&mut h);
+    let _ = h.get_by_label("Highlight after 2024-01-03");
+    click(&mut h, "Edit Rule");
+    assert_eq!(value_boxes(&h).last().map(String::as_str), Some("2024-01-03"), "the box shows the date");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional highlight"), "no edit step");
+    assert_eq!(rules(&h).len(), 1);
+}
+
+#[test]
+fn edit_rule_of_a_text_or_custom_condition_starts_its_dates_at_the_range() {
+    use condformat::highlight::Cond;
+    for (tag, name, text) in [("contains", "Text that contains", "2024"), ("custom", "Custom", "x > 0")] {
+        let mut h = start(vec![dates_file(&format!("cf-highlight-dates-{tag}"))]);
+        show_window(&mut h, "Book1 - dates.csv");
+        date_condition(&mut h, name, text);
+        click(&mut h, "OK");
+        open_manager(&mut h);
+        click(&mut h, "Edit Rule");
+        h.get_by_value(name).click();
+        settle(&mut h);
+        click(&mut h, "After");
+        assert_eq!(value_boxes(&h).last().map(String::as_str), Some("2024-01-01"), "{name}");
+        click(&mut h, "OK");
+        let first = argos_core::datetime::date_value(2024, 1, 1).unwrap();
+        assert!(
+            matches!(&rules(&h)[0].rule, Rule::Highlight { first: Cond::Greater(v), .. } if *v == first),
+            "{:?}",
+            rules(&h)[0].rule
+        );
+    }
+}
+
+#[test]
+fn edit_rule_from_another_sheet_starts_the_second_condition_at_the_range_dates() {
+    let mut h = start(vec![dates_file("cf-highlight-dates-other-sheet")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    date_condition(&mut h, "After", "2024-01-03");
+    click(&mut h, "OK");
+    open_manager(&mut h);
+    // The Manager stays on the first sheet when another one is chosen.
+    let book = project(&h).workbooks().next().unwrap().id;
+    h.state_mut().doc.apply("Second sheet", |p| {
+        let b = p.workbook_mut(book).unwrap();
+        b.sheets.push(argos_core::Worksheet::new("Sheet2"));
+        b.active_sheet = 1;
+    });
+    settle(&mut h);
+    click(&mut h, "Edit Rule");
+    h.get_by_value("None").click();
+    settle(&mut h);
+    click(&mut h, "And");
+    assert_eq!(value_boxes(&h).last().map(String::as_str), Some("2024-01-01"));
+    click(&mut h, "OK");
+    assert!(h.state().cond_format.is_none(), "OK closed the window");
+}
+
+#[test]
 fn pivot_table_counts_into_a_new_sheet_as_one_undo_step() {
     let mut h = start_book("pivot");
     // A(X) 1..4 as rows, B as columns: every combination appears once.

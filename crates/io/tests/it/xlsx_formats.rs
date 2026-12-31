@@ -529,6 +529,26 @@ fn xlsx_formats_keep_conditional_colour_precedence_as_a_reported_snapshot() {
 }
 
 #[test]
+fn xlsx_formats_write_whole_row_colours_on_blank_cells_too() {
+    use argos_core::condformat::highlight::Cond;
+    use argos_core::condformat::{Colours, CondFormat, CondRange, Rule};
+    // Row 2 matches (9 > 5), and its cell in column B is empty: the grid colours it, so must the file.
+    let mut sheet =
+        Worksheet { columns: vec![column(1, vec![1.0, 9.0]), column(2, vec![5.0, f64::NAN])], ..Worksheet::new("S") };
+    let rule = Rule::Highlight {
+        first: Cond::Greater(5.0),
+        second: None,
+        colours: Colours { fill: Some(Color::rgb(0, 128, 255)), font: None },
+        extend: true,
+    };
+    sheet.cond_formats.push(CondFormat::new(&sheet, CondRange::whole_columns(vec![ColumnId(1)]), rule));
+    let (xml, styles, _) = Output::new("whole-row-blank").export(&sheet, &plain());
+    assert!(fill(style(&xml, &styles, "B2"), &styles).contains("FF0080FF"), "the empty B2 of the matching row");
+    assert!(!fill(style(&xml, &styles, "B1"), &styles).contains("FF0080FF"), "row 1 does not match");
+    assert!(fill(style(&xml, &styles, "A2"), &styles).contains("FF0080FF"));
+}
+
+#[test]
 fn xlsx_formats_write_conditional_heatmap_levels_as_snapshot_fills() {
     use argos_core::condformat::heatmap::{Heatmap, LevelStep, Mixing};
     use argos_core::condformat::{CondFormat, CondRange, Rule};

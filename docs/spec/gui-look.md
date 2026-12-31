@@ -638,8 +638,33 @@ Argos's choices, all **unmeasured**:
   zero (`x > 2 && mod(x, 2) == 0`); it may use functions and constants but no other names and no
   columns, and OK refuses one that does not parse or uses another name, saying why. Text values in
   custom conditions (`x == "Male"`) are not supported: text cells never match Custom.
-- **Left out:** Date/Time names and date entry (dates compare as their stored numbers), statistics
-  functions as values, extending the colour to the whole row (`extend`).
+- Color Whole Row (Origin's `extend`; Argos's choice, not measured): a ticked box colours, in every
+  row where a cell of the range matches, each column of the sheet, hidden columns included, with the
+  rule's colours. Masked cells of the range never match, but masked cells of other columns are
+  coloured too. Where two rules colour a cell, the rule listed first (the newest) keeps it, as
+  without the box, so an extended row keeps the colours that an earlier rule gave its cells. An
+  unticked rule is saved as before, without the key; a rule saved before the box existed loads
+  unticked. The Manager's rule text ends in ", whole row". Empty cells of a matched row are coloured
+  in the grid and printing, and the Excel export writes them as blank styled cells. The sheet is evaluated once per change
+  of the document, not per frame.
+- Date/Time (Argos's choice, not measured): when every column of the range is Date/Time, codes 2 to
+  5 are named After, On or after, Before and On or before, and the values are typed and shown as
+  dates in the first column's format. Typed text is read in that format's layout: day first for the
+  day-first formats, with a time and custom ones too (`03/01/2024` in dd/MM/yyyy is 3 January,
+  where cell entry reads month first), the digits of yymmdd (years as in cell entry: 00 to 44 are
+  20xx), HHmm, HHmmss and HH, and `mm:ss` in an mm:ss column with the hour the value had; other text
+  as cell entry reads it (for example 2024-01-31). Any other number is the stored number, also in a
+  format that shows only a part of the date, such as the year: type the whole date there. Text left
+  as it was shown keeps the stored number, so a format that hides seconds does not change the rule. Text
+  that is no date keeps the window open with "Type a date such as 2024-01-31". In an hh AM/PM column and in
+  the elapsed DDD:HH formats a changed time is typed as HH:mm. The saved rule is
+  still a number, so the file and the condition's evaluation are unchanged; the Manager reads
+  "Highlight after 2024-01-05". A range with a number column keeps the number boxes. A new
+  condition starts at the range's earliest date, and Between's upper box at its latest; the second
+  condition of a join, and a condition that an edited rule does not hold, start at the same two
+  dates.
+- **Left out:** statistics functions as values (dates compare as their stored numbers, and a
+  number column has no date box).
 
 ### Cell notes (T36)
 

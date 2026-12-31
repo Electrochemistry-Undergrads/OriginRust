@@ -1489,6 +1489,7 @@ mod tests {
                     first: Cond::Greater(0.0),
                     second: None,
                     colours: Colours { fill: Some(Color::RED), font: None },
+                    extend: false,
                 },
             );
             if conditional_first {

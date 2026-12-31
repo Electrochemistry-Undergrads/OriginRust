@@ -566,7 +566,7 @@ fn month_from_name(s: &str) -> Option<u32> {
 /// A year written with four digits, or with two read as Origin 2016's import does (T315, measured
 /// 2026-11-21): 00 to 44 are 2000 to 2044, 45 to 99 are 1945 to 1999. Whether Origin's window moves
 /// with the current year was not measured.
-fn year_of(field: &str) -> Option<i64> {
+pub fn year_of(field: &str) -> Option<i64> {
     if !field.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
@@ -637,7 +637,7 @@ fn parse_date_part(s: &str, order: DateOrder) -> Option<(f64, DatePattern, bool)
 /// Reads a date, a time of day or both from text. Recognised: `2026-11-11`,
 /// `2026-11-11 13:45:10`, `2026-11-11T13:45:10.5`, `11/11/2026`, `11/11/2026 1:45:10 PM`,
 /// `11.11.2026`, `11-Nov-2026`, `11 November 2026`, `13:45`, `13:45:10.250`, `1:45 PM`, and the
-/// year-last forms with a two-digit year (`11/11/26`, `11.11.26`, `11-11-26`, `11-Nov-26`; 00 to 29
+/// year-last forms with a two-digit year (`11/11/26`, `11.11.26`, `11-11-26`, `11-Nov-26`; 00 to 44
 /// are 2000 to 2044, 45 to 99 the 1900s, as Origin 2016 reads M/d/yy).
 /// `order` decides `a/b/yyyy` and `a-b-yyyy`.
 pub fn parse(text: &str, order: DateOrder) -> Option<Parsed> {

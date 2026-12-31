@@ -315,8 +315,7 @@ impl Grower<'_> {
                 for &r in &sorted {
                     right[y[r]] += 1.0;
                 }
-                for i in 0..n - 1 {
-                    let r = sorted[i];
+                for (i, &r) in sorted[..n - 1].iter().enumerate() {
                     left[y[r]] += 1.0;
                     right[y[r]] -= 1.0;
                     let (nl, nr) = ((i + 1) as f64, (n - i - 1) as f64);
@@ -335,8 +334,7 @@ impl Grower<'_> {
             Target::Value(y) => {
                 let (ts, ts2) = sorted.iter().fold((0.0, 0.0), |(s, s2), &r| (s + y[r], s2 + y[r] * y[r]));
                 let (mut ls, mut ls2) = (0.0, 0.0);
-                for i in 0..n - 1 {
-                    let r = sorted[i];
+                for (i, &r) in sorted[..n - 1].iter().enumerate() {
                     ls += y[r];
                     ls2 += y[r] * y[r];
                     let (nl, nr) = ((i + 1) as f64, (n - i - 1) as f64);

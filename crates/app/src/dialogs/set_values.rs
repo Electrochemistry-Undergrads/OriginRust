@@ -1104,6 +1104,8 @@ pub struct SetValuesDialog {
     search: Option<FunctionSearch>,
     show_scripts: bool,
     scripts: String,
+    /// Whether the Before Formula Scripts box was edited last (T423): a picked reference then goes there.
+    in_scripts: bool,
 }
 
 impl SetValuesDialog {
@@ -1121,6 +1123,7 @@ impl SetValuesDialog {
             show_scripts: true,
             // T307: the column's Before Formula Scripts.
             scripts: project.column(column).and_then(|c| c.before_formula.clone()).unwrap_or_default(),
+            in_scripts: false,
         })
     }
 
@@ -1204,6 +1207,7 @@ impl SetValuesDialog {
             self.problem = None;
             self.focus = true;
             self.search = None;
+            self.in_scripts = false;
         }
     }
 
@@ -1211,6 +1215,12 @@ impl SetValuesDialog {
     #[cfg(test)]
     pub fn set_formula(&mut self, formula: &str) {
         self.fields.formula = formula.to_string();
+    }
+
+    /// The Before Formula Scripts as typed (tests).
+    #[cfg(test)]
+    pub fn scripts(&self) -> &str {
+        &self.scripts
     }
 
     /// The formula as typed (tests).
@@ -1260,14 +1270,19 @@ impl SetValuesDialog {
         self.insert(ctx, text);
     }
 
-    /// Puts text into the formula at the cursor.
+    /// Puts text into the box edited last (T423): the Before Formula Scripts box when it was, else the formula,
+    /// at its cursor.
     fn insert(&mut self, ctx: &egui::Context, text: &str) {
-        let id = egui::Id::new("set_values_formula");
+        let (id, field) = if self.in_scripts && self.show_scripts {
+            (egui::Id::new("set_values_scripts"), &mut self.scripts)
+        } else {
+            (egui::Id::new("set_values_formula"), &mut self.fields.formula)
+        };
         let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
-        let chars = self.fields.formula.chars().count();
+        let chars = field.chars().count();
         let at = state.cursor.char_range().map_or(chars, |r| r.primary.index.min(chars));
-        let byte = self.fields.formula.char_indices().nth(at).map_or(self.fields.formula.len(), |(b, _)| b);
-        self.fields.formula.insert_str(byte, text);
+        let byte = field.char_indices().nth(at).map_or(field.len(), |(b, _)| b);
+        field.insert_str(byte, text);
         let end = egui::text::CCursor::new(at + text.chars().count());
         state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
         state.store(ctx, id);
@@ -1475,6 +1490,9 @@ impl SetValuesDialog {
                         .desired_width(f32::INFINITY)
                         .hint_text("Enter a one-line expression, or pick a sample from the Formula menu"),
                 );
+                if edit.has_focus() {
+                    self.in_scripts = false;
+                }
                 if self.focus {
                     edit.request_focus();
                     self.focus = false;
@@ -1537,15 +1555,23 @@ impl SetValuesDialog {
                     }
                     ui.label("Before Formula Scripts");
                 });
+                if !self.show_scripts {
+                    self.in_scripts = false;
+                }
                 if self.show_scripts {
                     // T307: statements `name = expression` (one per line or separated by `;`) whose names
                     // the formula can use, as Origin's LabTalk variables there.
                     let response = ui.add(
                         egui::TextEdit::multiline(&mut self.scripts)
+                            .id(egui::Id::new("set_values_scripts"))
                             .desired_rows(3)
                             .desired_width(f32::INFINITY)
                             .hint_text("e.g.  double m = mean(col(B));  gamfit(col(A), a, b);   then use m, a, b in the formula"),
                     );
+                    // Kept apart from the formula box: a reference picked in the sheet goes to the box edited last (T423).
+                    if response.has_focus() {
+                        self.in_scripts = true;
+                    }
                     response.widget_info(|| {
                         egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, "Before Formula Scripts box")
                     });

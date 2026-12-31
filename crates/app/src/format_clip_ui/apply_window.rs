@@ -183,7 +183,7 @@ impl ApplyFormats {
         match held() {
             Some(FormatClip::Graph(_)) => self.checks.iter().any(|(_, on)| *on),
             Some(FormatClip::Axis(f)) => !self.axis_parts(&f).is_empty(),
-            Some(FormatClip::LegendStyles(_)) | None => false,
+            Some(FormatClip::LegendStyles(_) | FormatClip::Plot(_)) | None => false,
         }
     }
 
@@ -237,7 +237,7 @@ impl ApplyFormats {
                             });
                         }
                     }
-                    Some(FormatClip::LegendStyles(_)) => {
+                    Some(FormatClip::LegendStyles(_) | FormatClip::Plot(_)) => {
                         ui.label("Use Paste Format To.");
                     }
                 }
@@ -305,7 +305,7 @@ impl ApplyFormats {
                     true
                 })
             }
-            FormatClip::LegendStyles(_) => false,
+            FormatClip::LegendStyles(_) | FormatClip::Plot(_) => false,
         }
     }
 }

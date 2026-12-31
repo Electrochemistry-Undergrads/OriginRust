@@ -1625,6 +1625,18 @@ pub enum Action {
         plot: usize,
         kind: argos_core::format_clip::AllKind,
     },
+    /// Copy Format of one plot (T72).
+    CopyPlotFormat {
+        graph: WindowId,
+        layer: usize,
+        plot: usize,
+    },
+    /// Paste Format To of a plot format: onto the plot `at` (layer, plot), or onto every line and symbol plot.
+    PastePlotPart {
+        graph: WindowId,
+        at: Option<(usize, usize)>,
+        part: argos_core::format_clip::PlotPart,
+    },
     /// The page's Paste Format To > All Legends.
     PasteAllLegends {
         graph: WindowId,

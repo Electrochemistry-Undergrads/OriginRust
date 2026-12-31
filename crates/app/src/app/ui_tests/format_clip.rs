@@ -710,7 +710,7 @@ fn a_legend_format_gives_the_page_menu_all_legends_and_all() {
 fn a_plot_menu_pastes_the_line_width_of_a_copied_axis_format() {
     let mut h = start(vec![data_file("fmt-plot")]);
     right_click_on(&mut h, ObjectKind::Plot(0));
-    assert!(disabled(&h, "Copy Format"), "Argos has no plot format to copy");
+    assert!(!disabled(&h, "Copy Format"));
     assert!(not_toolbar(&h, "Paste Format To").is_empty(), "nothing copied");
     key(&mut h, egui::Key::Escape);
     edit_layer(&mut h, |l| l.x_axis.line_width_pt = 4.0);
@@ -728,4 +728,55 @@ fn a_plot_menu_pastes_the_line_width_of_a_copied_axis_format() {
     assert_eq!(after.line.width_pt, 4.0);
     assert_eq!(after.line.color, before.line.color);
     assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
+}
+
+#[test]
+fn a_copied_plot_format_pastes_onto_a_plot_an_axis_and_the_page() {
+    let mut h = start(vec![data_file("fmt-plot-copy")]);
+    let set = |h: &mut Harness<'static, ArgosApp>, color: Color, width: f64| {
+        edit_layer(h, move |l| {
+            l.plots[0].line.color = color;
+            l.plots[0].line.width_pt = width;
+        });
+    };
+    set(&mut h, Color::RED, 4.0);
+    let undo = h.state().doc.undo_label().map(str::to_string);
+    right_click_on(&mut h, ObjectKind::Plot(0));
+    pick(&mut h, "Copy Format");
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), undo, "copying is no edit");
+    set(&mut h, Color::BLACK, 1.0);
+    // The plot: the twelve entries of a plot format.
+    right_click_on(&mut h, ObjectKind::Plot(0));
+    pick(&mut h, "Paste Format To");
+    for part in argos_core::format_clip::PlotPart::ALL {
+        assert!(!disabled(&h, part.label()), "{part:?}");
+    }
+    pick(&mut h, "Line Width");
+    let l = graph(&h).layers[0].clone();
+    assert_eq!((l.plots[0].line.width_pt, l.plots[0].line.color), (4.0, Color::BLACK));
+    assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
+    // One axis: no Border and no Fill.
+    right_click_on(&mut h, ObjectKind::XAxis);
+    pick(&mut h, "Paste Format To");
+    assert!(h.query_by_label("Border").is_none() && h.query_by_label("Symbol Size").is_none());
+    pick(&mut h, "Color");
+    let l = graph(&h).layers[0].clone();
+    assert_eq!((l.x_axis.color, l.y_axis.color), (Color::RED, Color::BLACK));
+    // The page: its plots, then all with the axes.
+    right_click_page(&mut h);
+    pick(&mut h, "Paste Format To");
+    pick(&mut h, "All Line Symbol Group Plots");
+    pick(&mut h, "Plot Colors");
+    let l = graph(&h).layers[0].clone();
+    assert_eq!((l.plots[0].line.color, l.y_axis.color), (Color::RED, Color::BLACK));
+    right_click_page(&mut h);
+    pick(&mut h, "Paste Format To");
+    pick(&mut h, "All");
+    pick(&mut h, "Line Width");
+    let l = graph(&h).layers[0].clone();
+    assert_eq!([l.x_axis.line_width_pt, l.y_axis.line_width_pt], [4.0; 2]);
+    assert_eq!(l.y_axis.color, Color::BLACK);
+    // The legend offers nothing for a plot format.
+    right_click_on(&mut h, ObjectKind::Legend);
+    assert!(not_toolbar(&h, "Paste Format To").is_empty());
 }

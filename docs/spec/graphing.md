@@ -8501,8 +8501,8 @@ another size. One difference remains: Argos anchors the painted corner, so betwe
 unframed legend the unframed one's text is not inset by the box padding (0.4 of the font size; not
 compared with Origin for unframed legends). A copy of a legend that is not drawn keeps the model's
 position. Argos text
-labels have no box, so Border and Fill change no label. The plot menu has Copy Format greyed (Argos
-has no plot format) and, with an axis or legend format, the seven entries. Each paste is one
+labels have no box, so Border and Fill change no label. The plot menu has, with an axis or legend format, the
+seven entries; its own Copy Format is 26.22. Each paste is one
 "Apply Theme" undo step; an entry that changes nothing adds none.
 
 OriginLab's [FAQ-713](https://docs.originlab.com/quick-help/set-same-size-label/) also starts from a copied text label
@@ -8557,6 +8557,29 @@ found again in a second search, also names a scope "Specify Graphs", which Argos
 selected; whether Active Graph's Bottom Axes covers every layer (OriginLab says so of the page menu's All Line Plots,
 which it uses to reach all layers). Not built: holding Shift on a Paste Format To entry, which OriginLab says opens this
 window; the window's Theme File, Save and pencil parts.
+
+### 26.22 The plot menu's Copy Format (T72, 2026-12-31, not measured)
+
+The menus are Origin's (26.20): Copy Format without a submenu; then Paste Format To with P on a plot, Color, Line Style,
+Line Width, Fonts | All on an axis, and All Line Symbol Group Plots and All on the page. The field lists are
+Argos's choice (`crates/core/src/format_clip/plot.rs`):
+
+- Symbol Size: the size. Symbol Shape: shape and interior. Line Connect: the connection and joining in X order. Line
+  Style: the dashes. Line Width: the width. Plot Colors: line, symbol, symbol fill and error bars, and the colour of a fill
+  under the curve that both plots have. Transparency: that of the fill, the only one Argos has. Fill Area: the fill
+  under the curve with its pattern. Drop Line: both drop lines. Data Label: the labels with their font. Fonts: the labels'
+  font without its colour. All: all of these, and the symbol edge, Skip Points, line and symbol gaps and the look of error bars.
+- A line, scatter or line + symbol plot gets or loses its line with Line Connect and its symbols with Symbol Shape, as the
+  copied plot has them; a plot that would show neither keeps what it has. Other kinds of plot stay what they are.
+- Never copied: columns (also a label column and the lower error column), row range, labelled rows, plot group,
+  legend text, trendlines and styles of single points.
+- On an axis Color gives the line, ticks, tick labels and title the plot's colour (the symbols' for a scatter
+  plot), Line Width the line and ticks its width, Fonts tick labels and title the data labels' font. Argos axes have
+  no line style, so Line Style changes nothing.
+- All Line Symbol Group Plots (with P) reaches every line, scatter and line + symbol plot of every layer, in a group or not. All
+  (with the axis list) reaches the same plots and both axes of every layer.
+- The legend menu offers nothing for a plot format (Origin's was not read), and Apply Formats says to use Paste
+  Format To. Colours pasted this way count as chosen by hand.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 

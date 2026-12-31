@@ -4575,6 +4575,14 @@ impl ArgosApp {
             Action::PastePlotFormat { graph, layer, plot, kind } => {
                 crate::format_clip_ui::paste_onto_plot(&mut self.doc, graph, layer, plot, kind);
             }
+            Action::CopyPlotFormat { graph, layer, plot } => {
+                if crate::format_clip_ui::copy_plot(&self.doc, graph, layer, plot) {
+                    self.say("Format copied");
+                }
+            }
+            Action::PastePlotPart { graph, at, part } => {
+                crate::format_clip_ui::paste_plot(&mut self.doc, graph, at, part);
+            }
             Action::PasteAllLegends { graph, part } => {
                 crate::format_clip_ui::paste_all_legends(&mut self.doc, graph, part);
             }
@@ -12012,6 +12020,10 @@ pub(crate) fn apply_graph_theme(g: &mut argos_core::graph::Graph, format: &argos
             for layer in 0..g.layers.len() {
                 argos_core::format_clip::paste_legend_styles(g, layer, format);
             }
+        }
+        FormatClip::Plot(_) => {
+            use argos_core::format_clip::{PlotPart, paste_line_symbol_plots};
+            paste_line_symbol_plots(g, format, PlotPart::All);
         }
     }
 }

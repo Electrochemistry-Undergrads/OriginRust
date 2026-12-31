@@ -18,6 +18,11 @@ use crate::Color;
 use crate::graph::{Axis, BackgroundStyle, Font, Frame, Graph, Layer, LineStyle, SymbolStyle, TextLabel};
 
 mod joints;
+mod plot;
+
+pub use plot::{
+    PlotFormat, PlotPart, copy_plot, paste_line_symbol_plots, paste_plot, paste_plot_onto_axis, paste_plot_onto_page,
+};
 
 /// One group of properties that a format holds.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -248,13 +253,14 @@ impl LegendStyles {
     }
 }
 
-/// The format clipboard for a graph, an axis or a legend.
+/// The format clipboard for a graph, an axis, a legend or a plot.
 /// Serializable so that it can be kept as a graph theme (T102).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum FormatClip {
     Graph(GraphFormat),
     Axis(AxisFormat),
     LegendStyles(LegendStyles),
+    Plot(Box<PlotFormat>),
 }
 
 impl FormatClip {
@@ -491,6 +497,10 @@ pub enum AllKind {
 }
 
 impl AllKind {
+    /// What a plot format lists on the axis and page menus (graphing 26.20).
+    pub const OF_PLOT: [AllKind; 5] =
+        [AllKind::Color, AllKind::LineStyle, AllKind::LineWidth, AllKind::Fonts, AllKind::All];
+
     /// What a legend's Dimensions copy lists instead of [`AllKind::ALL`].
     pub const COLOR_AND_ALL: [AllKind; 2] = [AllKind::Color, AllKind::All];
 
@@ -712,7 +722,8 @@ pub fn paste_onto_plot(graph: &mut Graph, layer: usize, plot: usize, clip: &Form
             true
         }
         FormatClip::LegendStyles(_) => true,
-        FormatClip::Graph(_) => false,
+        // A plot format has entries of its own ([`paste_plot`]).
+        FormatClip::Graph(_) | FormatClip::Plot(_) => false,
     }
 }
 

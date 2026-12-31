@@ -1235,9 +1235,9 @@ impl Integrator {
         Some(((a, b), argos_calc::stats::stats(&ys)))
     }
 
-    /// Statistics gadget, New Output (measured layout, Origin's Results Log table): `label\tvalue` lines for the
-    /// plot's name, the Input Range Index (the first and last worksheet row of the range, 1-based), N, Sum, Mean,
-    /// Median, SD, Minimum and Maximum. The numbers are those on screen: the same rows the plot draws. `None`
+    /// Statistics gadget, New Output: `label\tvalue` lines for the plot's name, the Input Range Index (the first
+    /// and last worksheet row of the range, 1-based), N, Sum, Mean, Median, SD, Minimum and Maximum. The items and
+    /// their order are Origin's (measured); the label and value layout is Argos's choice, not measured. The numbers are those on screen: the same rows the plot draws. `None`
     /// without any point in the range.
     pub fn stats_report(&self, project: &Project, graph: WindowId) -> Option<Vec<String>> {
         let s = gadget_samples(project, graph, self.layer, self.plot, false)?;
@@ -1263,9 +1263,36 @@ impl Integrator {
         u8::try_from(k).ok().filter(|k| (1..=7).contains(k)).unwrap_or(1)
     }
 
+    /// The Quick Fit label: order 1 keeps Origin's three measured items; the higher orders name the function and
+    /// list Intercept, B1, B2, ... two to a line. `fit` is the fit (`None` when it was refused) and `used` the
+    /// number of points in the range.
+    pub fn quick_fit_label(fit: Option<&argos_calc::trend::TrendFit>, used: usize, order: u8) -> String {
+        let g = |v: f64| argos_core::format::format_general(v, 6);
+        match fit {
+            Some(f) if f.kind == argos_calc::trend::TrendKind::Linear => {
+                let (c0, c1) = (f.coeffs[0], f.coeffs[1]);
+                format!("Intercept = {}, Slope = {}\nX Intercept = {}", g(c0), g(c1), g(-c0 / c1))
+            }
+            Some(f) => {
+                let names =
+                    std::iter::once("Intercept".to_string()).chain((1..f.coeffs.len()).map(|k| format!("B{k}")));
+                let items: Vec<String> = names.zip(&f.coeffs).map(|(n, c)| format!("{n} = {}", g(*c))).collect();
+                let name = ["Linear", "Quadratic", "Cubic"]
+                    .get(f.coeffs.len() - 2)
+                    .map_or_else(|| format!("{}th Order", f.coeffs.len() - 1), |s| (*s).to_string());
+                std::iter::once(format!("Function = {name}"))
+                    .chain(items.chunks(2).map(|c| c.join(", ")))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }
+            None if used > usize::from(order) => "Quick Fit: cannot be fitted accurately in the range".to_string(),
+            None => "Quick Fit: too few points in the range".to_string(),
+        }
+    }
+
     /// Quick Fit gadget: the least-squares polynomial of the chosen order (a straight line for order 1) through
     /// the points inside the range. `None` with too few points or a repeated X, and when the X is so far from
-    /// zero for the order that the coefficients printed would be wrong (see `TrendFit::coefficient_error`).
+    /// zero for the order that the coefficients printed would be wrong (see `TrendFit::printed_error`).
     pub fn quick_fit(&self, x: &[f64], y: &[f64]) -> Option<argos_calc::trend::TrendFit> {
         let (xs, ys): (Vec<f64>, Vec<f64>) = points_in(x, y, self.x0, self.x1).into_iter().unzip();
         let order = self.fit_order();
@@ -1274,8 +1301,9 @@ impl Integrator {
             n => argos_calc::trend::TrendKind::Polynomial { order: n },
         };
         let fit = argos_calc::trend::fit(kind, &xs, &ys)?;
-        // The labels print six significant digits: a coefficient that is not right to a millionth is refused.
-        (fit.coefficient_error() <= 1e-6).then_some(fit)
+        // The labels print six significant digits: refused when the printed polynomial misses the fitted curve over
+        // the X used by more than a thousandth of the curve's range (Argos's choice; not measured in Origin).
+        (fit.printed_error(&xs, 6) <= 1e-3).then_some(fit)
     }
 
     /// FFT gadget (measured): the frequencies and amplitudes of the rows strictly inside the range (at least two,
@@ -1362,11 +1390,6 @@ impl Integrator {
         )
     }
 
-    /// Draws the range, the shaded area and the value, and handles dragging and the menu. Returns
-    /// the range's rectangle on the screen.
-    /// `geom` is the layout of the gadget's layer, `to_screen` maps page points to the screen,
-    /// `placement` maps the source values to their displayed multipliers and offsets.
-    #[allow(clippy::too_many_arguments)]
     /// The visible plots of the gadget's layer as (index, name), for the Change Data menus.
     fn visible_plots(&self, project: &Project, graph: WindowId) -> Vec<(usize, String)> {
         let layer = project.graph(graph).and_then(|g| g.layers.get(self.layer));
@@ -1378,6 +1401,11 @@ impl Integrator {
             .collect()
     }
 
+    /// Draws the range, the shaded area and the value, and handles dragging and the menu. Returns
+    /// the range's rectangle on the screen.
+    /// `geom` is the layout of the gadget's layer, `to_screen` maps page points to the screen,
+    /// `placement` maps the source values to their displayed multipliers and offsets.
+    #[allow(clippy::too_many_arguments)]
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
@@ -1699,38 +1727,9 @@ SD = {}",
                 }
                 None => "No points in the range".to_string(),
             },
-            (GadgetKind::QuickFit, _, _) => match &line {
-                // Order 1 keeps Origin's three measured items; the higher orders name the function and list
-                // Intercept, B1, B2, ... two to a line.
-                Some(f) if f.kind == argos_calc::trend::TrendKind::Linear => {
-                    let g = |v: f64| argos_core::format::format_general(v, 6);
-                    let (c0, c1) = (f.coeffs[0], f.coeffs[1]);
-                    format!(
-                        "Intercept = {}, Slope = {}
-X Intercept = {}",
-                        g(c0),
-                        g(c1),
-                        g(-c0 / c1)
-                    )
-                }
-                Some(f) => {
-                    let g = |v: f64| argos_core::format::format_general(v, 6);
-                    let names =
-                        std::iter::once("Intercept".to_string()).chain((1..f.coeffs.len()).map(|k| format!("B{k}")));
-                    let items: Vec<String> = names.zip(&f.coeffs).map(|(n, c)| format!("{n} = {}", g(*c))).collect();
-                    let order = ["Linear", "Quadratic", "Cubic"]
-                        .get(f.coeffs.len() - 2)
-                        .map_or_else(|| format!("{}th Order", f.coeffs.len() - 1), |s| (*s).to_string());
-                    std::iter::once(format!("Function = {order}"))
-                        .chain(items.chunks(2).map(|c| c.join(", ")))
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                }
-                None if points_in(&x, &y, self.x0, self.x1).len() > usize::from(self.fit_order()) => {
-                    "Quick Fit: cannot be fitted accurately in the range".to_string()
-                }
-                None => "Quick Fit: too few points in the range".to_string(),
-            },
+            (GadgetKind::QuickFit, _, _) => {
+                Self::quick_fit_label(line.as_ref(), points_in(&x, &y, self.x0, self.x1).len(), self.fit_order())
+            }
             // Origin's tool name label is off by default, and it shows nothing else.
             (GadgetKind::Fft, _, _) => String::new(),
             (GadgetKind::Sigmoid, _, _) => match &sigmoid {

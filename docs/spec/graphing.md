@@ -9935,12 +9935,15 @@ Integrate gadget's range, drawn in yellow over the full height of the layer, and
   a table to the Results Log (title "Statistics"; the title and layout are Argos's choice, not measured in Origin): Dataset
   Identifier, Input Range Index (the first and last worksheet row of the range, 1-based), N, Sum, Mean, Median, SD, Minimum
   and Maximum, from the same rows the plot draws (so Set As Begin/End and the worksheet filters count). It adds no sheet, so
-  it is no undo step. Quick Fit's Change Function (not measured in Origin, Argos's choice of label) fits the polynomial of
-  the chosen order through the rows of the range: Linear keeps Intercept, Slope and X Intercept as above; Quadratic to 7th
-  Order show "Function = Quadratic" and then Intercept, B1, B2 ... two to a line, with the blue curve over the rows used
-  (201 points). When X is so far from zero for the order that the printed coefficients would not be right to six digits
-  (years 1990 to 2020 at seventh order), the label reads "Quick Fit: cannot be fitted accurately in the range" and no curve
-  is drawn. Argos's labels read "No points in the range", "Quick Fit: too few points in the range" when there is nothing
+  it is no undo step. Quick Fit's Change Function (the function list is Origin's, measured; the label of Quadratic to 7th
+  Order, "Function = Quadratic" and then Intercept, B1, B2 ... two to a line, is Argos's choice, not measured in Origin)
+  fits the polynomial of the chosen order through the rows of the range: Linear keeps Intercept, Slope and X Intercept
+  as above, with the blue curve over the rows used (201 points for the higher orders). The fit is solved by QR on the
+  centred X, and it is refused (Argos's choice, not measured) when the printed coefficients, rounded to six significant
+  digits, reproduce the fitted curve over the X used to worse than a thousandth of its range, or when the solve is
+  ill-conditioned (X far from its spread). Then the label reads "Quick Fit: cannot be fitted accurately in the range" and
+  no curve is drawn. Years 1990 to 2020 at second order are accepted (the printed curve is within 0.05 % of the fit);
+  at seventh order the powers of x cancel and they are refused. Argos's labels read "No points in the range", "Quick Fit: too few points in the range" when there is nothing
   to show. Gadgets are not saved in a project, so a project from an earlier version opens with no gadget, and a Quick Fit
   started new is the straight line.
   **Menus:** Statistics has New Output (O), Change Data, Expand to Full Plot(s) Range and Fix ROI Position working; Go to

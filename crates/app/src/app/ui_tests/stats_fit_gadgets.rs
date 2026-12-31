@@ -129,6 +129,14 @@ fn open_with_range(h: &mut Harness<'static, ArgosApp>, graph: WindowId, kind: Ga
     (g.x0, g.x1) = range;
 }
 
+fn centre(h: &Harness<'static, ArgosApp>, graph: WindowId) -> egui::Pos2 {
+    h.state().graphs[&graph].gadget_rect.unwrap().center()
+}
+
+fn gadget(h: &Harness<'static, ArgosApp>, graph: WindowId) -> crate::gadget::Integrator {
+    h.state().graphs[&graph].gadget.expect("the gadget is open")
+}
+
 fn last_result(h: &Harness<'static, ArgosApp>) -> Vec<String> {
     h.state().logs.results.last().expect("a Results Log block").lines.clone()
 }
@@ -181,6 +189,29 @@ fn fix_roi_position_toggles_and_expand_takes_every_row_into_new_output() {
 }
 
 #[test]
+fn fix_roi_position_keeps_the_statistics_range_still_when_dragged() {
+    let mut h = start(vec![data_file("stats-fit-gadgets")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::Statistics, (0.5, 3.5));
+    // Not fixed: dragging the range moves it.
+    let before = gadget(&h, graph);
+    let at = centre(&h, graph);
+    drag(&mut h, at, at + egui::vec2(30.0, 0.0));
+    settle(&mut h);
+    assert!(gadget(&h, graph).x0 > before.x0, "a free range moves");
+    // Fix ROI Position on: the same drag leaves both edges where they are.
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::ToggleFixed }, &ctx);
+    settle(&mut h);
+    let before = gadget(&h, graph);
+    let at = centre(&h, graph);
+    drag(&mut h, at, at + egui::vec2(30.0, 0.0));
+    settle(&mut h);
+    let after = gadget(&h, graph);
+    assert_eq!((after.x0, after.x1), (before.x0, before.x1), "a fixed range does not move");
+}
+
+#[test]
 fn statistics_rows_start_at_the_first_row_the_plot_draws() {
     // Set As Begin on worksheet row 2 (0-based 1; the gadget measures only the rows the plot draws, T87).
     let mut h = start(vec![data_file("stats-fit-gadgets")]);
@@ -203,18 +234,41 @@ fn change_data_switches_the_measured_plot_and_fit_order_is_kept() {
     let mut h = start(vec![data_file("stats-fit-gadgets")]);
     let ctx = h.ctx.clone();
     let graph = project(&h).graphs().next().unwrap().id;
-    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
-    // Only one plot: Change Data to a plot the layer does not have is refused.
+    // A second plot of the layer: the column "down" (30.5, 20.5, 10.5, 0.5 at t = 1..4).
+    let down = sheet(&h).column_by_name("down").unwrap().id;
+    h.state_mut().doc.apply("Add plot", |p| p.add_plot(graph, 0, down).unwrap());
+    open_with_range(&mut h, graph, GadgetKind::Statistics, (0.5, 4.5));
+    // Change Data to a plot the layer does not have is refused; to the second plot it works.
     h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::ChangeData(5) }, &ctx);
     settle(&mut h);
-    assert_eq!(h.state().graphs[&graph].gadget.unwrap().plot, 0);
-    // Quick Fit started: the Linear order, which keeps the measured label.
-    assert_eq!(h.state().graphs[&graph].gadget.unwrap().fit_order(), 1);
+    assert_eq!(gadget(&h, graph).plot, 0);
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::ChangeData(1) }, &ctx);
+    settle(&mut h);
+    assert_eq!(gadget(&h, graph).plot, 1);
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::NewOutput }, &ctx);
+    settle(&mut h);
+    let lines = last_result(&h);
+    assert!(lines[0].contains("down"), "{lines:?}");
+    // SD of 30.5, 20.5, 10.5, 0.5 is sqrt(500 / 3) = 12.9099.
+    let rows: Vec<&str> = lines[2..].iter().map(String::as_str).collect();
+    assert_eq!(
+        rows,
+        ["N\t4", "Sum\t62", "Mean\t15.5", "Median\t15.5", "SD\t12.9099", "Minimum\t0.5", "Maximum\t30.5"],
+        "{lines:?}"
+    );
+    // Quick Fit: started on the first plot (order 1, the measured line: y = 2 t + 0.5 there), then Change Data and
+    // a higher order, which keep each other.
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    let up = crate::gadget::plot_xy(project(&h), graph, 0, 0).unwrap();
+    let line = line_of(&gadget(&h, graph), &up.0, &up.1).unwrap();
+    assert!((line.intercept - 0.5).abs() < 1e-9 && (line.slope - 2.0).abs() < 1e-9, "{}", line.slope);
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::ChangeData(1) }, &ctx);
+    settle(&mut h);
     let revision = h.state().doc.revision();
     h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FitOrder(3) }, &ctx);
     settle(&mut h);
-    let g = h.state().graphs[&graph].gadget.unwrap();
-    assert_eq!(g.fit_order(), 3);
+    let g = gadget(&h, graph);
+    assert_eq!((g.plot, g.fit_order()), (1, 3));
     assert_eq!(h.state().doc.revision(), revision, "a fit changes no document");
 }
 
@@ -233,16 +287,27 @@ fn quick_fit_orders_give_the_polynomial_and_its_label() {
     for (c, want) in f.coeffs.iter().zip([1.0, 2.0, 3.0]) {
         assert!((c - want).abs() < 1e-9, "{:?}", f.coeffs);
     }
-    // Order 1 keeps the measured line: the same numbers as the straight-line fit.
+    // The label of a higher order names the function and lists Intercept, B1, B2 two to a line.
+    assert_eq!(
+        crate::gadget::Integrator::quick_fit_label(Some(&f), x.len(), 2),
+        "Function = Quadratic\nIntercept = 1, B1 = 2\nB2 = 3"
+    );
+    // Order 1 keeps the measured line, with literal numbers: y = 2 + 3x gives 2 and 3, and X Intercept -2/3.
     g.y0 = 0.0;
     let line: Vec<f64> = x.iter().map(|v| 2.0 + 3.0 * v).collect();
     let (l, p) = (line_of(&g, &x, &line).unwrap(), g.quick_fit(&x, &line).unwrap());
-    assert!((p.coeffs[0] - l.intercept).abs() < 1e-12 && (p.coeffs[1] - l.slope).abs() < 1e-12);
+    assert!((p.coeffs[0] - 2.0).abs() < 1e-9 && (p.coeffs[1] - 3.0).abs() < 1e-9, "{:?}", p.coeffs);
+    assert!((l.intercept - 2.0).abs() < 1e-9 && (l.slope - 3.0).abs() < 1e-9);
+    assert_eq!(
+        crate::gadget::Integrator::quick_fit_label(Some(&p), x.len(), 1),
+        "Intercept = 2, Slope = 3\nX Intercept = -0.666667"
+    );
     // Too few points for the order, and a repeated X: refused, not a made-up fit.
     g.y0 = 7.0;
     (g.x0, g.x1) = (-1.0, 5.0);
     let five: Vec<f64> = (0..5).map(f64::from).collect();
     assert!(g.quick_fit(&five, &five).is_none(), "five points cannot give a seventh order");
+    assert_eq!(crate::gadget::Integrator::quick_fit_label(None, 5, 7), "Quick Fit: too few points in the range");
     g.y0 = 2.0;
     (g.x0, g.x1) = (-1.0, 1.0);
     assert!(g.quick_fit(&[0.0, 0.0, 0.0, 0.0, 1.0, 1.0], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).is_none());
@@ -250,7 +315,8 @@ fn quick_fit_orders_give_the_polynomial_and_its_label() {
 
 #[test]
 fn a_badly_scaled_x_is_fitted_right_or_refused() {
-    // Years 1990 to 2020 at seventh order: the powers of x cancel, so the coefficients printed would be wrong.
+    // Years 1990 to 2020: the quadratic 1 + 0.5 t + 0.2 t^2 (t = (year - 2005) / 15) has the exact coefficients
+    // 3507.522, -3.531111 and 0.000888889 at the origin; the printed powers of x cancel at seventh order.
     let years: Vec<f64> = (1990..=2020).map(f64::from).collect();
     let y: Vec<f64> = years
         .iter()
@@ -259,22 +325,24 @@ fn a_badly_scaled_x_is_fitted_right_or_refused() {
             1.0 + 0.5 * t + 0.2 * t * t
         })
         .collect();
+    let sine: Vec<f64> = years.iter().map(|x| ((x - 2005.0) / 15.0 * 3.0).sin()).collect();
     let mut h = start(vec![data_file("stats-fit-gadgets")]);
     let graph = project(&h).graphs().next().unwrap().id;
     open_with_range(&mut h, graph, GadgetKind::QuickFit, (1980.0, 2030.0));
     let mut g = h.state().graphs[&graph].gadget.unwrap();
-    for order in [2, 7] {
-        g.y0 = f64::from(order);
-        if let Some(f) = g.quick_fit(&years, &y) {
-            // Accepted: the powers of x must reproduce the data to six digits.
-            for (x, v) in years.iter().zip(&y) {
-                let p: f64 = f.coeffs.iter().enumerate().map(|(k, c)| c * x.powi(k as i32)).sum();
-                assert!((p - v).abs() < 1e-6, "order {order} at {x}: {p} against {v}");
-            }
-        } else {
-            assert_eq!(order, 7, "the quadratic is well scaled enough to fit");
-        }
-    }
+    g.y0 = 2.0;
+    let f = g.quick_fit(&years, &y).expect("the quadratic is well scaled enough at second order");
+    assert!((f.coeffs[0] - 3507.522).abs() < 0.01, "{:?}", f.coeffs);
+    assert!((f.coeffs[1] + 3.531111).abs() < 1e-5, "{:?}", f.coeffs);
+    assert!((f.coeffs[2] - 0.000888889).abs() < 1e-9, "{:?}", f.coeffs);
+    // Seventh order on the same years, exact or sine: refused, and the label says so.
+    g.y0 = 7.0;
+    assert!(g.quick_fit(&years, &y).is_none(), "the printed coefficients would be wrong");
+    assert!(g.quick_fit(&years, &sine).is_none());
+    assert_eq!(
+        crate::gadget::Integrator::quick_fit_label(None, years.len(), 7),
+        "Quick Fit: cannot be fitted accurately in the range"
+    );
 }
 
 #[test]

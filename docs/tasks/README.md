@@ -543,7 +543,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 |---|---|---|---|
 | [T01](T01-greyed-menus-with-code.md) | Enable greyed menu items whose feature already exists | M | done (`a2fb77b`); custom sort wired with selected-row bounds; Stack and label-group panel dialogs left |
 | [T02](T02-menu-shortcut-differences.md) | Menu labels, shortcuts and context menus that differ from Origin | M | done (`bbdb60a`); unmeasured details listed in brief |
-| [T03](T03-analysis-dialog-frame.md) | Analysis dialogs: Recalculate, Output, smoothing methods, pkFind options | M | done (`859c78e`); left: pkFind methods win/first/second/residue, linking the tools whose number of columns depends on the data; Recalculate for eleven more column tools 2026-12-31 |
+| [T03](T03-analysis-dialog-frame.md) | Analysis dialogs: Recalculate, Output, smoothing methods, pkFind options | M | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: calculated columns that read a linked result). done (`859c78e`); left: pkFind methods win/first/second/residue, linking the tools whose number of columns depends on the data; Recalculate for eleven more column tools 2026-12-31 |
 | [T04](T04-peak-analyzer-wizard.md) | Peak Analyzer as Origin's multi-page wizard | L | pages measured and the wizard built (analysis-tools 11.1); Voigt fit added and checked against Origin (11.2), a function per peak; left: Auto integration window rule, baseline goals and modes (User Defined anchors and End Points Weighted rules are Origin's since 2026-12-23) |
 | [T05](T05-export-graphs-dialog.md) | Export Graphs dialog, raster formats, units, Ctrl+G, Copy Page | M | done (`c32e585`); TGA, PCX, flattened PSD and 256-color TIFF done; mono, 16-colour and 16-bit modes done (Origin's lists, dither, 5-5-5 layout); named export Dialog Themes/defaults done (graphing 9.8); Graph Theme left |
 | [T06](T06-opj-remaining-graph-features.md) | `.opj` writer: X offsets, bar overlap, waterfall, date ticks, window places | L | X offsets, waterfall as offsets, month/day/year ticks, window places written (13.14); bar overlap, group colours, grouped error bars, hidden end label not found (need the GUI) |
@@ -709,7 +709,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T649](T649-netcdf-import.md) | Import classic NetCDF files (Origin's layout of the 1-D variables) | S | done 2026-12-04 (import-netcdf.md) |
 | [T648](T648-spc-import.md) | Import Thermo Galactic SPC spectra (Origin's layout and type names) | S | done 2026-12-04 (import-spc.md) |
 | [T647](T647-wav-import.md) | Import WAV sound files (Origin's layout: a column per channel, sampling interval 1/rate) | S | done 2026-12-04 (import-wav.md) |
-| [T646](T646-jcamp-import.md) | Import JCAMP-DX spectra (XYDATA in plain and compressed form, peak tables, compound files) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: NTUPLES blocks). done 2026-12-04 (import-jcamp.md) |
+| [T646](T646-jcamp-import.md) | Import JCAMP-DX spectra (XYDATA in plain and compressed form, peak tables, compound files) | S | done 2026-12-04 (import-jcamp.md); NTUPLES blocks 2026-12-31 |
 | [T645](T645-graph-maker-kinds.md) | Graph Maker plot types: Area, Bar, Stacked Column, Histogram, Box Chart, Violin | S | done 2026-12-03 (graphing "Graph Maker") |
 | [T644](T644-graph-maker-drag.md) | Graph Maker: drag columns onto the slots | S | done 2026-12-03 (graphing "Graph Maker") |
 | [T643](T643-graph-maker-preview.md) | Graph Maker live preview | S | done 2026-12-03 (graphing "Graph Maker") |

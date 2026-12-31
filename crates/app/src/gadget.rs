@@ -1291,8 +1291,8 @@ impl Integrator {
     }
 
     /// Quick Fit gadget: the least-squares polynomial of the chosen order (a straight line for order 1) through
-    /// the points inside the range. `None` with too few points or a repeated X, and when the X is so far from
-    /// zero for the order that the coefficients printed would be wrong (see `TrendFit::printed_error`).
+    /// the points inside the range. `None` with too few points or a repeated X, and for orders 2 to 7 when the X
+    /// is so far from zero that the coefficients printed would be wrong (see `TrendFit::prints_right`).
     pub fn quick_fit(&self, x: &[f64], y: &[f64]) -> Option<argos_calc::trend::TrendFit> {
         let (xs, ys): (Vec<f64>, Vec<f64>) = points_in(x, y, self.x0, self.x1).into_iter().unzip();
         let order = self.fit_order();
@@ -1301,9 +1301,10 @@ impl Integrator {
             n => argos_calc::trend::TrendKind::Polynomial { order: n },
         };
         let fit = argos_calc::trend::fit(kind, &xs, &ys)?;
-        // The labels print six significant digits: refused when the printed polynomial misses the fitted curve over
-        // the X used by more than a thousandth of the curve's range (Argos's choice; not measured in Origin).
-        (fit.printed_error(&xs, 6) <= 1e-3).then_some(fit)
+        // The labels print six significant digits: a higher order is refused when the printed polynomial misses the
+        // fitted curve (Argos's choice; not measured in Origin). A straight line never is: its intercept and slope
+        // are each right to the digits shown, also for dates or a large Y, and the line is drawn from the fit.
+        (order == 1 || fit.prints_right(&xs, &ys, 6)).then_some(fit)
     }
 
     /// FFT gadget (measured): the frequencies and amplitudes of the rows strictly inside the range (at least two,

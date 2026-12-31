@@ -346,6 +346,43 @@ fn a_badly_scaled_x_is_fitted_right_or_refused() {
 }
 
 #[test]
+fn a_straight_line_is_never_refused_and_flat_data_fit_at_every_order() {
+    let mut h = start(vec![data_file("stats-fit-gadgets")]);
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.0, 11.0));
+    let mut g = h.state().graphs[&graph].gadget.unwrap();
+    let label = |g: &crate::gadget::Integrator, x: &[f64], y: &[f64]| {
+        crate::gadget::Integrator::quick_fit_label(g.quick_fit(x, y).as_ref(), x.len(), g.fit_order())
+    };
+    let x: Vec<f64> = (1..=10).map(f64::from).collect();
+    // Nearly flat data: the slope is the exact 0.035 / 82.5.
+    g.y0 = 1.0;
+    let nearly = [1000.12, 1000.15, 1000.11, 1000.14, 1000.13, 1000.12, 1000.16, 1000.11, 1000.14, 1000.13];
+    assert!(label(&g, &x, &nearly).starts_with("Intercept = 1000.13, Slope = 0.000424242\n"));
+    let offset: Vec<f64> = x.iter().map(|v| 1234567.0 + v).collect();
+    let f = g.quick_fit(&x, &offset).expect("a line on a large Y");
+    assert!((f.coeffs[0] - 1234567.0).abs() < 1e-6 && (f.coeffs[1] - 1.0).abs() < 1e-9, "{:?}", f.coeffs);
+    // Constants, at order 1 and at the higher orders: the constant, and exactly 0 for the rest.
+    for order in 1..=7_u8 {
+        g.y0 = f64::from(order);
+        for c in [1234.5678, 1234567.0] {
+            let f = g.quick_fit(&x, &[c; 10]).unwrap_or_else(|| panic!("constant {c} at order {order}"));
+            assert!((f.coeffs[0] - c).abs() < 1e-9 && f.coeffs[1..].iter().all(|v| *v == 0.0), "{:?}", f.coeffs);
+        }
+    }
+    g.y0 = 2.0;
+    assert_eq!(label(&g, &x, &[1234.5678; 10]), "Function = Quadratic\nIntercept = 1234.57, B1 = 0\nB2 = 0");
+    // Day numbers: the line goes through the data and the slope is right.
+    g.y0 = 1.0;
+    (g.x0, g.x1) = (2459999.0, 2460031.0);
+    let days: Vec<f64> = (0..=30).map(|i| 2460000.0 + f64::from(i)).collect();
+    let y: Vec<f64> = (0..=30).map(|i| 2.0 + 0.5 * f64::from(i)).collect();
+    let f = g.quick_fit(&days, &y).expect("a line on day numbers");
+    assert!((f.coeffs[1] - 0.5).abs() < 1e-9 && (f.coeffs[0] + 1229998.0).abs() < 1e-3, "{:?}", f.coeffs);
+    assert!((f.eval(2460030.0) - 17.0).abs() < 1e-9);
+}
+
+#[test]
 fn quick_fit_menu_offers_the_seven_functions_with_a_tick_and_fix_roi() {
     let plots = vec![(0usize, "up".to_string()), (1, "down".to_string())];
     let menu = crate::menus::quick_fit_gadget_menu(&plots, 0, 2, false);

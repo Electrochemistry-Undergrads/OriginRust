@@ -6763,8 +6763,9 @@ Argos's choices (all unmeasured):
 - Points: the plotted ones as drawn (offsets, multipliers and stacking applied, before the axis transform),
   skipping rows that are masked, filtered, or have a missing or non-finite X or Y. Pie, box, violin and
   histogram plots and polar, ternary and waterfall layers get no trendline.
-- Fits (`argos_calc::trend`): Linear and Polynomial are ordinary least squares on (x, y) (the centred and
-  scaled solver of the smoothing tools; coefficients are reported as powers of x). Power `y = a x^b`,
+- Fits (`argos_calc::trend`): Linear and Polynomial are ordinary least squares on (x, y) (solved by
+  Householder QR on the centred, scaled powers of x; coefficients are reported as powers of x). The Quick Fit gadget
+  uses the same fit; its refusal of coefficients that print wrong does not apply to trendlines. Power `y = a x^b`,
   Exponential `y = a e^(bx)` and Logarithmic `y = a + b ln x` are least squares on the transformed data
   (`ln y` on `ln x`, `ln y` on `x`, `y` on `ln x`), as spreadsheets do, not nonlinear fits of y. Points that
   cannot be transformed are skipped: Power needs x > 0 and y > 0, Exponential y > 0, Logarithmic x > 0.
@@ -9939,9 +9940,12 @@ Integrate gadget's range, drawn in yellow over the full height of the layer, and
   Order, "Function = Quadratic" and then Intercept, B1, B2 ... two to a line, is Argos's choice, not measured in Origin)
   fits the polynomial of the chosen order through the rows of the range: Linear keeps Intercept, Slope and X Intercept
   as above, with the blue curve over the rows used (201 points for the higher orders). The fit is solved by QR on the
-  centred X, and it is refused (Argos's choice, not measured) when the printed coefficients, rounded to six significant
-  digits, reproduce the fitted curve over the X used to worse than a thousandth of its range, or when the solve is
-  ill-conditioned (X far from its spread). Then the label reads "Quick Fit: cannot be fitted accurately in the range" and
+  centred X. Orders 2 to 7 are refused (Argos's choice, not measured) when the printed coefficients, rounded to six
+  significant digits, miss the fitted curve over the X used by more than a thousandth of the spread of Y and by more than
+  the rounding of Y itself to six digits (5e-6 of the largest |Y|), or when the solve is ill-conditioned (X far from its
+  spread). So constant and nearly flat data are fitted: a constant gives itself as Intercept and 0 for the rest. The
+  straight line is never refused for its digits: Intercept and Slope are each right as shown, also for dates or a large Y,
+  and the line is drawn from the fit, not from the label. When an order is refused, the label reads "Quick Fit: cannot be fitted accurately in the range" and
   no curve is drawn. Years 1990 to 2020 at second order are accepted (the printed curve is within 0.05 % of the fit);
   at seventh order the powers of x cancel and they are refused. Argos's labels read "No points in the range", "Quick Fit: too few points in the range" when there is nothing
   to show. Gadgets are not saved in a project, so a project from an earlier version opens with no gadget, and a Quick Fit

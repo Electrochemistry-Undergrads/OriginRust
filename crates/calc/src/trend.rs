@@ -5,7 +5,7 @@
 //!
 //! * Linear and polynomial: ordinary least squares, solved by Householder QR on the centred, scaled
 //!   powers of x (the normal equations would square the condition number); the coefficients are reported
-//!   as powers of x, and [`TrendFit::printed_error`] tells whether they are right to the digits printed.
+//!   as powers of x, and [`TrendFit::prints_right`] tells whether they are right to the digits printed.
 //! * Power `y = a x^b`, exponential `y = a e^(bx)`, logarithmic `y = a + b ln x`: least squares on
 //!   the transformed data (`ln y` against `ln x`, `ln y` against `x`, `y` against `ln x`), the
 //!   method of spreadsheet trendlines. It is not a nonlinear fit of `y`. Power and exponential curves
@@ -151,11 +151,34 @@ impl TrendFit {
     /// solve was ill-conditioned (see `cond`, above 1e8): the digits of the coefficients are then not there.
     /// NaN for the other kinds.
     pub fn printed_error(&self, xs: &[f64], sig: usize) -> f64 {
+        let (worst, range) = self.printed_miss(xs, sig);
+        if range > 0.0 { worst / range } else { worst }
+    }
+
+    /// Whether the coefficients printed to `sig` significant digits still give the fitted curve over the data
+    /// `(xs, ys)` of the fit: they miss it by at most a thousandth of the spread of the data's Y, or by no more
+    /// than the rounding of a number of the size of Y to `sig` digits. The second limit is for a (nearly) flat
+    /// curve: 1234.5678 printed as 1234.57 is right, however small the spread is. False for the other kinds.
+    pub fn prints_right(&self, xs: &[f64], ys: &[f64], sig: usize) -> bool {
+        let (worst, range) = self.printed_miss(xs, sig);
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for &y in ys.iter().filter(|v| v.is_finite()) {
+            lo = lo.min(y);
+            hi = hi.max(y);
+        }
+        // Half a unit of the last digit printed, for the mantissa 1 where it is largest.
+        let rounding = 0.5 * 10f64.powi(1 - sig.max(1) as i32) * lo.abs().max(hi.abs());
+        worst <= (1e-3 * range.max(hi - lo)).max(rounding)
+    }
+
+    /// The largest difference, over `xs`, between the polynomial of the coefficients rounded to `sig` digits and
+    /// the fitted curve, and the range of the fitted curve (see [`TrendFit::printed_error`]).
+    fn printed_miss(&self, xs: &[f64], sig: usize) -> (f64, f64) {
         if !matches!(self.kind, TrendKind::Linear | TrendKind::Polynomial { .. }) {
-            return f64::NAN;
+            return (f64::NAN, 0.0);
         }
         if !self.cond.is_finite() || self.cond > 1e8 {
-            return f64::INFINITY;
+            return (f64::INFINITY, 0.0);
         }
         let digits = sig.saturating_sub(1);
         let printed: Vec<f64> =
@@ -165,14 +188,13 @@ impl TrendFit {
             let fitted = self.eval(x);
             let p = printed.iter().rev().fold(0.0, |acc, c| acc * x + c);
             if !fitted.is_finite() || !p.is_finite() {
-                return f64::INFINITY;
+                return (f64::INFINITY, 0.0);
             }
             lo = lo.min(fitted);
             hi = hi.max(fitted);
             worst = worst.max((p - fitted).abs());
         }
-        let range = hi - lo;
-        if range > 0.0 { worst / range } else { worst }
+        (worst, hi - lo)
     }
 
     /// The equation in the label markup (`\+(..)` superscript), numbers to `sig` significant digits.
@@ -705,6 +727,30 @@ mod printed_accuracy_tests {
         let y = vec![1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 8.0];
         let f = fit(TrendKind::Polynomial { order: 3 }, &x, &y).unwrap();
         assert!(f.printed_error(&x, 6).is_infinite(), "cond {}", f.cond);
+    }
+
+    #[test]
+    fn flat_data_prints_right_and_cancelling_powers_do_not() {
+        let quadratic = TrendKind::Polynomial { order: 2 };
+        let x: Vec<f64> = (1..=10).map(f64::from).collect();
+        let noise = [0.12, 0.15, 0.11, 0.14, 0.13, 0.12, 0.16, 0.11, 0.14, 0.13];
+        let nearly: Vec<f64> = noise.iter().map(|v| 1000.0 + v).collect();
+        for y in [vec![1234.5678; 10], vec![1234567.0; 10], vec![0.0; 10], nearly] {
+            let f = fit(quadratic, &x, &y).unwrap();
+            assert!(f.prints_right(&x, &y, 6), "{:?}", f.coeffs);
+        }
+        // The same small spread on years: the printed powers cancel and miss by far more than the rounding of Y.
+        let far: Vec<f64> = (2011..=2020).map(f64::from).collect();
+        let y: Vec<f64> = noise.iter().map(|v| 1.0 + v).collect();
+        assert!(!fit(quadratic, &far, &y).unwrap().prints_right(&far, &y, 6));
+        // Years at seventh order stay refused, at second order accepted; ill-conditioned X and other kinds never.
+        let (x, y) = (years(), quadratic_years());
+        assert!(fit(quadratic, &x, &y).unwrap().prints_right(&x, &y, 6));
+        assert!(!fit(TrendKind::Polynomial { order: 7 }, &x, &y).unwrap().prints_right(&x, &y, 6));
+        assert!(!fit(TrendKind::Exponential, &x, &y).unwrap().prints_right(&x, &y, 6));
+        let x: Vec<f64> = (1..=7).map(f64::from).chain([1e6]).collect();
+        let y = [1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 8.0];
+        assert!(!fit(TrendKind::Polynomial { order: 3 }, &x, &y).unwrap().prints_right(&x, &y, 6));
     }
 
     #[test]

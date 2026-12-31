@@ -855,9 +855,12 @@ impl Worksheet {
         if self.cell_formats.len() < 2 {
             return;
         }
-        // Different styles overlapping on a shared column? Sweep each column's spans by start.
+        // Different styles overlapping on a shared column? Sweep each column's spans by start. Not where there is one style only.
         let mut per_col: HashMap<ColumnId, Vec<(usize, usize, usize)>> = HashMap::new();
-        for (i, r) in self.cell_formats.iter().enumerate() {
+        let cells = |r: &&FormatRange| matches!(r.target, FormatTarget::Cells { .. });
+        let mut styles = self.cell_formats.iter().filter(cells).map(|r| &r.style);
+        let one_style = styles.next().is_none_or(|first| styles.all(|style| style == first));
+        for (i, r) in self.cell_formats.iter().enumerate().filter(|_| !one_style) {
             if let FormatTarget::Cells { columns, rows } = &r.target {
                 let (a, b) = bounds(*rows);
                 for c in columns {
@@ -867,7 +870,7 @@ impl Worksheet {
         }
         let mut conflict = false;
         'cols: for list in per_col.values_mut() {
-            list.sort();
+            list.sort_unstable();
             let mut max: Option<(usize, usize)> = None; // (end, record)
             for &(a, b, i) in list.iter() {
                 if let Some((end, m)) = max
@@ -901,15 +904,27 @@ impl Worksheet {
         // Order does not matter: merge every group of the same columns and style by span.
         let mut groups: HashMap<String, usize> = HashMap::new();
         let mut order: Vec<(FormatRange, Vec<(usize, usize)>)> = Vec::new();
+        let mut last = None;
         for r in old {
             match &r.target {
                 FormatTarget::Cells { columns, rows } => {
+                    // Mostly the group of the record before: found without writing the style as text.
+                    let same = |group: &FormatRange| {
+                        matches!(&group.target, FormatTarget::Cells { columns: c, .. } if c == columns)
+                            && group.imported == r.imported
+                            && group.style == r.style
+                    };
+                    if let Some(g) = last.filter(|&g: &usize| same(&order[g].0)) {
+                        order[g].1.push(bounds(*rows));
+                        continue;
+                    }
                     let key = format!("{columns:?}{:?}{}", r.style, r.imported);
                     let g = *groups.entry(key).or_insert_with(|| {
                         order.push((r.clone(), Vec::new()));
                         order.len() - 1
                     });
                     order[g].1.push(bounds(*rows));
+                    last = Some(g);
                 }
                 FormatTarget::LabelRows { .. } => order.push((r, Vec::new())),
             }
@@ -919,7 +934,7 @@ impl Worksheet {
                 out.push(r);
                 continue;
             }
-            spans.sort();
+            spans.sort_unstable();
             let FormatTarget::Cells { columns, .. } = &r.target else { unreachable!() };
             let mut merged: Vec<(usize, usize)> = Vec::new();
             for (a, b) in spans {

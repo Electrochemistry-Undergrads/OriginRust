@@ -42,6 +42,7 @@ Same machine for before and after (Linux, 4 cores), unless it says Windows. A si
 | | Random forest of 100,000 rows, 4 predictors, 10 trees: rows sorted once for each predictor, predictions on all cores (same bits) | 4.2 s | 1.8 s |
 | | Contour of a smooth 2000 x 2000 matrix: cells of a row in one band are one block. PNG; PDF; size of the PDF (0.02 % of the pixels differ, by 1 of 255) | 6.6 s; 18.1 s; 43.6 MB | 1.8 s; 3.8 s; 8.8 MB |
 | | Noisy heat map of 2000 x 2000 cells: one picture instead of over a million blocks (from 200,000 blocks on). PNG; PDF | an error | 1.9 s; 2.0 s |
+| | Reordering 99 formatted columns of 10,000 rows, dev profile: a format is written as text only when it differs from the one before | 1.7 s | 0.9 s |
 | | Our own crates are not optimised in the dev profile, but `calc`, `expr`, `fft` and `fit` are: the tests of `core` ready after an edit there; of `plot` | 18 s; 4.3 s | 8 s; 1.9 s |
 | | The same: the app and the tests of `core`, `io`, `plot`, `ops` and `app` for the first time | 628 s | 337 s |
 | | The same, the price: all tests of the app, all tests of `core` (GitHub, which runs them all, keeps optimising) | 171 s; 8.6 s | 283 s; 12.8 s |

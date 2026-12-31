@@ -84,3 +84,7 @@ The same on every computer and in every cloud session. Nobody merges into `main`
    moves `main` to exactly what it tested. Push only finished work: it goes to `main`.
 3. `python3 tools/check.py wait` in the background (about 7 minutes). Do not look in between. It ends with `ok merged`, or with the errors:
    correct them, commit, and `push` again. A branch that changes `.github/workflows` is the one exception; the message says what to do.
+
+Users get what is in `main` with the next release: every Monday GitHub publishes the newest tested commit if the app has changed
+(`.github/workflows/packages.yml`). Publish one in between only when the owner asks:
+`gh api -X POST repos/Electrochemistry-Undergrads/OriginRust/actions/workflows/packages.yml/dispatches -f ref=main -F 'inputs[weekly]=true'`.

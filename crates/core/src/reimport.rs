@@ -265,6 +265,7 @@ impl Project {
         let importer = source.as_ref().map(|s| s.importer.clone()).unwrap_or_default();
         let excel = importer == "excel";
         let edf = importer == "edf";
+        let jcamp = importer == "jcamp";
         let excluded = source.as_ref().map(|s| s.excluded_columns.clone()).unwrap_or_default();
         let (mut imported, old_layout) = source.map(|s| (s.imported, s.layout)).unwrap_or_default();
         let legacy = imported.is_empty();
@@ -298,12 +299,19 @@ impl Project {
         // laid out otherwise would fill the book's columns by position with the wrong data, so it is refused first.
         // Compared is what the importer made: the user may have changed the designations since, and the unticked
         // columns are saved as places in the importer's sheets.
-        if edf && !legacy {
+        // A JCAMP-DX book records a letter (X or Y) for each column the import made and marks the pages it skipped:
+        // its NTUPLES pages decide the columns, and their X values can change with the data. A book saved before that
+        // was recorded is read as before.
+        if (edf || jcamp) && !legacy {
             let new_layout = fresh.source.as_ref().map_or(&[][..], |s| &s.layout);
             for k in (0..imported.len()).filter(|k| !imported[*k].skipped) {
                 let (Some(n), Some(at)) = (pairs[k], places[k]) else { continue };
-                if !same_layout(old_layout.get(k), new_layout.get(n)) {
+                let (old, new) = (old_layout.get(k), new_layout.get(n));
+                if edf && !same_layout(old, new) {
                     return Err(ProjectError::ReimportGapsChanged(b.sheets[at].name.clone()));
+                }
+                if jcamp && !same_columns(old, new) {
+                    return Err(ProjectError::ReimportLayoutChanged(b.sheets[at].name.clone()));
                 }
             }
         }
@@ -445,11 +453,25 @@ impl Project {
                 source.clone_from(fresh);
                 renumber_exclusions(source, &excluded, &keys);
                 // By the sheets of the import too; a lost sheet keeps its own, for when the file has it again.
-                if edf {
+                if edf || jcamp {
                     source.layout = (0..imported.len())
                         .map(|k| pairs[k].map_or(old_layout.get(k), |n| fresh.layout.get(n)))
                         .map(|sheet| sheet.cloned().unwrap_or_default())
                         .collect();
+                }
+                // The columns are still those of the first import. What a longer file has beyond them was not read,
+                // so it is not recorded: the file may lose it again.
+                if jcamp {
+                    for (k, layout) in source.layout.iter_mut().enumerate() {
+                        match old_layout.get(k).filter(|old| !old.is_empty()) {
+                            Some(old) => layout.clone_from(old),
+                            None => {
+                                let unticked = pairs[k].and_then(|n| fresh.excluded_columns.get(&n));
+                                let unticked = unticked.map_or(&[][..], Vec::as_slice);
+                                layout.truncate(end_of_columns(layout, imported[k].columns, unticked));
+                            }
+                        }
+                    }
                 }
             }
             source.imported = now;
@@ -467,6 +489,24 @@ fn same_layout(old: Option<&String>, new: Option<&String>) -> bool {
         Some(old) => old.chars().zip(new.chars()).all(|(old, new)| old == new),
         None => new.chars().all(|c| c == 'S'),
     }
+}
+
+/// Whether the file of a JCAMP-DX book has all the columns of the book's sheet in the same places (see
+/// [`ImportSource::layout`]); it may have more after them. One with fewer is another file too: a page taken out of the
+/// middle moves those after it. The marks after the book's last column move none of its columns and are not compared.
+/// A book's sheet without a layout was saved before it was recorded, and is read as before.
+fn same_columns(old: Option<&String>, new: Option<&String>) -> bool {
+    let old = old.map_or("", |old| old.trim_end_matches(['|', '-']));
+    new.is_some_and(|new| new.starts_with(old))
+}
+
+/// Where the first `columns` columns that a book kept of a JCAMP-DX `layout` end. The layout has a letter for every
+/// column the import made, also for the `unticked` ones, which the book does not have.
+fn end_of_columns(layout: &str, columns: usize, unticked: &[usize]) -> usize {
+    let Some(last) = columns.checked_sub(1) else { return 0 };
+    let made = layout.match_indices(['X', 'Y']).enumerate();
+    let mut kept = made.filter(|(place, _)| !unticked.contains(place));
+    kept.nth(last).map_or(layout.len(), |(_, (at, _))| at + 1)
 }
 
 /// The excluded columns are kept by the place of their sheet among those of the import. The source just read has them
@@ -490,6 +530,20 @@ mod tests {
     use super::*;
     use crate::column::RecalcMode;
     use crate::template::Template;
+
+    #[test]
+    fn the_columns_of_a_jcamp_book_are_compared_up_to_its_last_one() {
+        let same = |old: &str, new: &str| same_columns(Some(&old.to_string()), Some(&new.to_string()));
+        for (old, new) in [("XY|-", "XY|XY"), ("XY|-", "XY"), ("|XY-", "|XYXY"), ("|XY-", "|XY"), ("XY", "XY|-")] {
+            assert!(same(old, new), "{old} then {new}");
+        }
+        for (old, new) in [("|-XY", "|XYXY"), ("|XY-XY", "|XYXY"), ("XY|XY", "XY|-"), ("XY|XY", "XYXY"), ("XY|-", "XX")]
+        {
+            assert!(!same(old, new), "{old} then {new}");
+        }
+        assert!(same_columns(None, Some(&"XY".to_string())), "saved before it was recorded");
+        assert!(!same_columns(Some(&"XY".to_string()), None));
+    }
 
     fn file(cols: &[(&str, Vec<f64>)]) -> Workbook {
         let mut b = Workbook::new(WindowId(0), "a");

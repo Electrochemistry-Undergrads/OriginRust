@@ -18,4 +18,6 @@ equal Argos's exactly; its defaults (256/256/128, dB) are now Argos's. Its matri
 
 ## Left
 
-- STFT into a matrix book with an image plot, as Origin.
+- Done (T292 leftover, Argos's own layout): the STFT as a matrix book with a heat map (spectrogram), ticked
+  by default in the window and `argos analyze stft --matrix`. Its cells hold the worksheet's numbers. The heat
+  map's look is not measured in Origin.

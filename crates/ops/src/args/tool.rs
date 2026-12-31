@@ -137,6 +137,9 @@ pub struct Stft {
     /// Amplitude in dB by default, as Origin.
     #[arg(long, value_enum, default_value_t = StftOutputArg::Db)]
     pub output: StftOutputArg,
+    /// Also write a matrix book (rows the frequencies, columns the segments) and its heat map.
+    #[arg(long)]
+    pub matrix: bool,
 }
 
 #[derive(Args, Debug)]

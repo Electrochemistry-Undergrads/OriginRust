@@ -2194,12 +2194,22 @@ fn deconvolution_and_stft_open_from_signal_processing_and_write_a_new_sheet() {
     show_window(&mut h, "Book1 - long.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "STFT..."]);
     assert!(h.state().analysis.is_some(), "the STFT window is open");
+    let graphs_before = project(&h).graphs().count();
     click(&mut h, "OK");
     let b = project(&h).workbooks().next().unwrap();
     let sheet = b.sheets.iter().find(|s| s.name.starts_with("STFT")).expect("a result sheet");
     assert_eq!(sheet.columns.len(), 4, "frequency and three segments");
     assert_eq!(sheet.columns[0].numeric().unwrap().len(), 129);
     assert_eq!(h.state().doc.undo_label(), Some("STFT"));
+    // T292: the matrix option is ticked by default, so the window also writes the matrix book (frequencies by
+    // segments) and its heat map, all in the one undo step.
+    let book = project(&h).matrix_books().next().expect("a matrix book");
+    assert_eq!((book.sheets[0].rows, book.sheets[0].cols), (129, 3));
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1, "the heat map");
+    menu(&mut h, "Edit", "Undo STFT");
+    assert_eq!(project(&h).matrix_books().count(), 0, "the matrix book goes with the sheet");
+    assert_eq!(project(&h).graphs().count(), graphs_before, "and the heat map");
+    assert!(project(&h).workbooks().next().unwrap().sheets.iter().all(|s| !s.name.starts_with("STFT")));
 }
 
 #[test]

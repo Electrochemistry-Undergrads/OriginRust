@@ -1418,7 +1418,10 @@ fn stft_options(ui: &mut egui::Ui, spec: &mut StftSpec) {
         ui.radio_value(&mut o.output, StftOutput::Amplitude, "Amplitude");
         ui.radio_value(&mut o.output, StftOutput::Db, "dB");
     });
-    ui.weak("Origin writes a matrix; Argos writes a frequency column and one column per segment.");
+    ui.checkbox(&mut spec.matrix, "Matrix and heat map (as Origin)").on_hover_text(
+        "A matrix book of the spectra (rows the frequencies, columns the segment centres) and its heat map.",
+    );
+    ui.weak("The worksheet has a frequency column and one column per segment.");
 }
 
 /// Fourier Self-Deconvolution's settings (T341, Argos's own window).
@@ -1764,7 +1767,7 @@ impl AnalysisDialog {
                 details: false,
             },
             fft: FftSpec { auto_interval: true, ..Default::default() },
-            stft: StftSpec::default(),
+            stft: StftSpec { matrix: true, ..Default::default() },
             ifft: IfftSpec { auto_interval: true, ..Default::default() },
             fft_filter: FftFilterSpec {
                 options: FftFilterOptions { keep_offset: true, ..Default::default() },
@@ -4473,7 +4476,9 @@ impl AnalysisDialog {
             AnalysisKind::Envelope => "The envelopes of each input, each with its X, in a new sheet",
             AnalysisKind::Convolution => "The convolution of each input, with its X, in a new sheet",
             AnalysisKind::Deconvolution => "The deconvolution of each input, with its X, in a new sheet",
-            AnalysisKind::Stft => "A frequency column and one spectrum column per segment in a new sheet",
+            AnalysisKind::Stft => {
+                "A frequency column and one spectrum column per segment in a new sheet, and optionally a matrix and heat map"
+            }
             AnalysisKind::Decimate => "The kept points of each input, with their X, in a new sheet",
             AnalysisKind::WaveletDecompose => "The approximation and detail coefficients of each input in a new sheet",
             AnalysisKind::MultiScaleDwt => "The last approximation and the details of each level in a new sheet",

@@ -2647,20 +2647,27 @@ below are Argos's choices, checked against numpy, not against Origin.
   (not offered). Origin pads a short window with zeros on both sides (the amplitudes are the same).
 - **Refused:** a window under 2 points, an overlap not less than the window, an FFT length under the
   window, a signal shorter than the window, and more than 2000 segments.
-- **Output:** Origin writes a matrix (rows the frequencies, columns the segments) and an image plot;
-  Argos still writes a new sheet "STFT" (a frequency column and a column per segment), with the same
-  numbers.
+- **Output:** Origin writes a matrix (rows the frequencies, columns the segments) and an image plot.
+  Argos writes a new sheet "STFT" (a frequency column and a column per segment), with the same numbers,
+  and, with the Matrix and heat map option (ticked by default in the window; CLI `--matrix`; T292), a
+  matrix book per run with one sheet per input (`MSheet1`, ...). Its cells are the sheet's numbers: rows
+  the frequencies 0 to the Nyquist frequency from the lowest, columns the segment centres, X from the
+  first to the last centre, Y from 0 to the Nyquist frequency, and "Frequency" as the Y long name. Its
+  heat map is one new graph per sheet (the first is the new graph). Not written: a matrix with fewer
+  than two segments (a note says so), and one with more cells than a matrix book holds (a note says so;
+  the worksheet is still written).
   - The X column is "Frequency", 0 to the Nyquist frequency in `fft_len / 2 + 1` rows.
   - Then there is one Y column per segment. Its long name is "<input> at <X name> = t", where t is
     the segment's centre: its first X value plus `(start + (window_len - 1) / 2)` samples, times the
     interval. Its comment is "STFT amplitude of <short>" (or "STFT dB of ...").
 - **Command line:** `argos analyze stft <file> --y <col> [--window hanning] [--window-len 64]
-  [--fft-len 64] [--overlap 32] [--output amplitude|db] [--interval d]`.
+  [--fft-len 64] [--overlap 32] [--output amplitude|db] [--interval d] [--matrix]`.
 
 ### 20.3 Not measured
 
 Not checked: Origin's dialog controls and defaults for both tools, its deconvolution length and
-wrap-around rules, its STFT window list, scaling, time axis and matrix layout, and missing values.
+wrap-around rules, its STFT window list, scaling, time axis and missing values. The STFT heat map's
+palette, colour scale, axis labels and size are Argos's own choice, not measured (T292).
 Measure with `tools/origin-ref/` once Origin's COM class is registered again.
 
 ## 21. CV Charge (T296, Argos's own; the owner's cyclic voltammetry work)

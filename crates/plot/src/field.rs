@@ -577,6 +577,62 @@ pub(crate) fn draw_scale_of(out: &mut Vec<Item>, field: &FieldPlot, grid: &Field
     }
 }
 
+/// The most blocks a heat map is drawn with; see [`draw_cells`].
+const MOST_BLOCKS: usize = 200_000;
+
+/// For each dot of a row (or column) of a picture the number of the cell there, and where the picture begins and ends.
+/// `cells` are the two ends of every cell on the page, in rising order. Cells of one size are a dot each; others (on a
+/// logarithmic axis, or with an axis break) are looked up for 4096 dots over the part of the page they and the layer
+/// (`from` to `to`) share.
+fn dots(cells: &[(f64, f64)], from: f64, to: f64) -> Option<(Vec<Option<usize>>, f64, f64)> {
+    let (first, last) = (cells.first()?.0, cells.last()?.1);
+    let n = cells.len();
+    let size = (last - first) / n as f64;
+    let equal = |i: usize| {
+        let at = first + size * i as f64;
+        (cells[i].0 - at).abs() < 0.01 && (cells[i].1 - at - size).abs() < 0.01
+    };
+    if size > 0.0 && (0..n).all(equal) {
+        return Some(((0..n).map(Some).collect(), first, last));
+    }
+    // An end without a place on the axis is not finite; such cells are left out.
+    let placed: Vec<(usize, (f64, f64))> =
+        cells.iter().copied().enumerate().filter(|(_, c)| c.0.is_finite() && c.1.is_finite()).collect();
+    let (a, b) = (placed.first()?.1.0.max(from), placed.last()?.1.1.min(to));
+    if a >= b {
+        return None;
+    }
+    const DOTS: usize = 4096;
+    let cell_at = |i: usize| {
+        let at = a + (b - a) * (i as f64 + 0.5) / DOTS as f64;
+        let k = placed.partition_point(|(_, c)| c.0 <= at).checked_sub(1)?;
+        Some(placed[k]).filter(|(_, c)| at <= c.1).map(|(cell, _)| cell)
+    };
+    Some(((0..DOTS).map(cell_at).collect(), a, b))
+}
+
+/// A heat map as one picture, from the ends of its columns (`x`) and rows (`y`) on the page and the colour of a cell.
+fn picture(
+    x: &[(f64, f64)],
+    y: &[(f64, f64)],
+    clip: Rect,
+    color: impl Fn(usize, usize) -> Option<Color>,
+) -> Option<Item> {
+    let (across, left, right) = dots(x, clip.x, clip.x + clip.w)?;
+    let (down, top, bottom) = dots(y, clip.y, clip.y + clip.h)?;
+    let mut rgba = Vec::with_capacity(across.len() * down.len() * 4);
+    for r in &down {
+        for c in &across {
+            let c = r.zip(*c).and_then(|(r, c)| color(r, c)).unwrap_or(Color { r: 0, g: 0, b: 0, a: 0 });
+            rgba.extend_from_slice(&[c.r, c.g, c.b, c.a]);
+        }
+    }
+    let raster = crate::Raster { width: across.len() as u32, height: down.len() as u32, rgba };
+    let png = crate::raster::encode_png(&raster, 72.0).ok()?;
+    let rect = Rect { x: left, y: top, w: right - left, h: bottom - top };
+    Some(Item::Image { rect, png: std::sync::Arc::new(png), blocks: true })
+}
+
 fn draw_cells(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &LayerGeometry, lv: &Levels) {
     let half_x = FieldGrid::step(grid.x_from, grid.x_to, grid.cols) / 2.0;
     let half_y = FieldGrid::step(grid.y_from, grid.y_to, grid.rows) / 2.0;
@@ -597,22 +653,33 @@ fn draw_cells(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
     rows.sort_by(|&a, &b| down(a).0.total_cmp(&down(b).0));
     let mut cols: Vec<usize> = (0..grid.cols).collect();
     cols.sort_by(|&a, &b| across(a).0.total_cmp(&across(b).0));
+    // the band of a cell; `None` without a number
+    let band_of = |r: usize, c: usize| Some(grid.at(r, c)).filter(|v| !v.is_nan()).map(|v| lv.band(v));
+    let color_of = |band: Option<Result<usize, bool>>| match band {
+        Some(Ok(k)) => Some(lv.color(field.palette, k)),
+        Some(Err(above)) => lv.color_beyond(field, above),
+        None => lv.color_missing(field),
+    };
+    // Blocks as wide as neighbouring cells of one band. So many that each is smaller than a dot are one picture: no
+    // program can work with a million shapes, and reading them back for a PNG or PDF fails.
+    let blocks: usize =
+        rows.iter().map(|&r| 1 + cols.windows(2).filter(|w| band_of(r, w[0]) != band_of(r, w[1])).count()).sum();
+    if blocks > MOST_BLOCKS {
+        let x: Vec<(f64, f64)> = cols.iter().map(|&c| across(c)).collect();
+        let y: Vec<(f64, f64)> = rows.iter().map(|&r| down(r)).collect();
+        out.extend(picture(&x, &y, geom.clip, |r, c| color_of(band_of(rows[r], cols[c]))));
+        return;
+    }
     for &r in &rows {
         let (top, bottom) = down(r);
         let mut i = 0;
         while i < cols.len() {
-            // the band of a cell; `None` without a number
-            let band_of = |c: usize| Some(grid.at(r, c)).filter(|v| !v.is_nan()).map(|v| lv.band(v));
-            let band = band_of(cols[i]);
+            let band = band_of(r, cols[i]);
             let mut end = i + 1;
-            while end < cols.len() && band_of(cols[end]) == band {
+            while end < cols.len() && band_of(r, cols[end]) == band {
                 end += 1;
             }
-            let color = match band {
-                Some(Ok(k)) => Some(lv.color(field.palette, k)),
-                Some(Err(above)) => lv.color_beyond(field, above),
-                None => lv.color_missing(field),
-            };
+            let color = color_of(band);
             let (left, right) = (across(cols[i]).0, across(cols[end - 1]).1);
             if color.is_some() && [left, right, top, bottom].iter().all(|v| v.is_finite()) {
                 let rect = Rect { x: left, y: top, w: right - left + OVERLAP, h: bottom - top + OVERLAP };

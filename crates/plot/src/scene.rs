@@ -82,6 +82,8 @@ pub enum Item {
     Image {
         rect: Rect,
         png: std::sync::Arc<Vec<u8>>,
+        /// Every dot is a block of one colour (a cell of a heat map), not a sample of a photograph to be blended.
+        blocks: bool,
     },
 }
 

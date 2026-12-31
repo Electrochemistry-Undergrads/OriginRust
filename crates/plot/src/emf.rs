@@ -163,7 +163,7 @@ pub(crate) fn write_emf_picture(width_pt: f64, height_pt: f64, picture: &crate::
 }
 
 /// Decodes a PNG to 8-bit RGBA.
-fn png_rgba(png: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+pub(crate) fn png_rgba(png: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     let mut d = png::Decoder::new(std::io::Cursor::new(png));
     d.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut r = d.read_info().ok()?;
@@ -363,7 +363,7 @@ impl Emf<'_> {
             Item::Text(t) => return self.text(t),
             Item::Rect { fill, stroke, .. } | Item::Path { fill, stroke, .. } => (*fill, stroke),
             // Pictures (T216): bitmaps (T237 slice 9).
-            Item::Image { rect, png } => {
+            Item::Image { rect, png, .. } => {
                 if let Some((w, h, rgba)) = png_rgba(png) {
                     self.bitmap(*rect, w, h, &rgba);
                 }
@@ -623,7 +623,7 @@ mod picture_tests {
             measurer: crate::fonts::SystemFonts::shared(),
         };
         e.header(100, 100);
-        e.item(&Item::Image { rect, png: std::sync::Arc::new(png) });
+        e.item(&Item::Image { rect, png: std::sync::Arc::new(png), blocks: false });
         let emf = e.finish();
         let recs = records(&emf);
         let (_, at, size) = *recs.iter().find(|r| r.0 == EMR_STRETCHDIBITS).expect("the picture is a bitmap");

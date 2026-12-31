@@ -111,7 +111,7 @@ fn stroke_attrs(s: &mut String, stroke: &Option<Stroke>) {
 fn write_item(s: &mut String, item: &Item) {
     match item {
         // A picture object (T216): the PNG embedded as a data URL, stretched over its rectangle.
-        Item::Image { rect, png } => {
+        Item::Image { rect, png, blocks } => {
             s.push_str("<image x=\"");
             push_num(s, rect.x);
             s.push_str("\" y=\"");
@@ -120,7 +120,11 @@ fn write_item(s: &mut String, item: &Item) {
             push_num(s, rect.w);
             s.push_str("\" height=\"");
             push_num(s, rect.h);
-            s.push_str("\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,");
+            s.push_str("\" preserveAspectRatio=\"none\"");
+            if *blocks {
+                s.push_str(" style=\"image-rendering:pixelated\"");
+            }
+            s.push_str(" href=\"data:image/png;base64,");
             s.push_str(&argos_core::worksheet::encode_base64(png));
             s.push_str("\"/>\n");
         }

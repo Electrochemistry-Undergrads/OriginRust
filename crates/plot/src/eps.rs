@@ -196,6 +196,7 @@ impl Writer {
         let (fill, stroke) = match item {
             Item::Text(t) => return self.text(t),
             Item::Rect { fill, stroke, .. } | Item::Path { fill, stroke, .. } => (*fill, stroke),
+            Item::Image { rect, png, blocks: true } => return self.blocks(*rect, png),
             // Pictures (T216) are not written to EPS yet.
             Item::Image { .. } => return,
         };
@@ -225,6 +226,27 @@ impl Writer {
             self.body.push_str("stroke Q");
         }
         self.body.push('\n');
+    }
+
+    /// The cells of a large heat map: a bitmap of 8-bit colours in hexadecimal, its first row at the top. Clear dots get
+    /// the colour of the page.
+    fn blocks(&mut self, rect: crate::Rect, png: &[u8]) {
+        let Some((w, h, rgba)) = crate::emf::png_rgba(png) else { return };
+        self.body.push_str("q ");
+        self.point(rect.x, rect.y + rect.h);
+        self.body.push_str("translate ");
+        self.nums(&[rect.w, rect.h]);
+        let _ = write!(self.body, "scale\n/row {} string def ", w * 3);
+        let _ = writeln!(
+            self.body,
+            "{w} {h} 8 [{w} 0 0 -{h} 0 {h}] {{currentfile row readhexstring pop}} false 3 colorimage"
+        );
+        for (i, p) in rgba.chunks_exact(4).enumerate() {
+            let c = flatten(Color { r: p[0], g: p[1], b: p[2], a: p[3] }, self.background);
+            let end = if i % 32 == 31 { "\n" } else { "" };
+            let _ = write!(self.body, "{:02x}{:02x}{:02x}{end}", c.r, c.g, c.b);
+        }
+        self.body.push_str("\nQ\n");
     }
 
     /// Splits text into pieces that each use one font, with Latin-1 bytes in the re-encoded

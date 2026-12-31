@@ -353,6 +353,8 @@ places differ.
 One block per cell, centred on its coordinates, coloured by its band; blocks of equal colour in a row are merged
 and every block extends 0.8 pt to the right and down under its neighbours (they are painted from the top left) so
 that no hairline shows. Cells without a value take the colour of missing values.
+- A map of more than 200,000 blocks (neighbouring cells of one band in a row are one) is written as one picture with a
+  dot per cell, also in SVG, PDF, EPS and EMF; on an axis that is not linear, with 4096 dots over the layer. Argos's choice.
 
 ### Colour scale
 

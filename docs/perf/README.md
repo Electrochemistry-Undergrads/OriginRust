@@ -39,6 +39,7 @@ Same machine for before and after (Linux, 4 cores), unless it says Windows. A si
 | | Smoothing B-spline: 3,000 points; 10,000 points (rows of the penalty in the order of their first column; the last digit can differ) | 2.3 s; over 120 s | 0.03 s; 0.15 s |
 | | Fits of many points on all cores: ExpDec3, 100,000 points; Voigt, 10,000 points (same report) | 17.5 s; 0.53 s | 1.4 s; 0.25 s |
 | | Contour of a smooth 2000 x 2000 matrix: cells of a row in one band are one block. PNG; PDF; size of the PDF (0.02 % of the pixels differ, by 1 of 255) | 6.6 s; 18.1 s; 43.6 MB | 1.8 s; 3.8 s; 8.8 MB |
+| | Noisy heat map of 2000 x 2000 cells: one picture instead of over a million blocks (from 200,000 blocks on). PNG; PDF | an error | 1.9 s; 2.0 s |
 | | Our own crates are not optimised in the dev profile, but `calc`, `expr`, `fft` and `fit` are: the tests of `core` ready after an edit there; of `plot` | 18 s; 4.3 s | 8 s; 1.9 s |
 | | The same: the app and the tests of `core`, `io`, `plot`, `ops` and `app` for the first time | 628 s | 337 s |
 | | The same, the price: all tests of the app, all tests of `core` (GitHub, which runs them all, keeps optimising) | 171 s; 8.6 s | 283 s; 12.8 s |
@@ -61,8 +62,7 @@ Windows (GitHub's machine, incremental): the app from nothing 836 s; the app aft
 
 What is open, by the time it takes in the release build (100,000 points, 4 cores): column graphs with many bars as PNG (18 s; the painter walks all bars on
 every scan line), random forest (20 s, one thread), the Dickey-Fuller test (16 s), parallel plots (7.6 s), orthogonal regression (6.5 s), gridding of
-20,000 points with Shepard and Renka-Cline (9 and 8 s), noisy contour maps. A noisy heat map of 2000 x 2000 cells cannot be drawn at all ("nodes limit
-reached": it should be one picture). Updates as a patch from the previous version would be 5 to 17 times smaller (0.7 instead of 12.7 MB for the command line).
+20,000 points with Shepard and Renka-Cline (9 and 8 s), noisy contour maps. Updates as a patch from the previous version would be 5 to 17 times smaller (0.7 instead of 12.7 MB for the command line).
 
 ## The short version (before)
 

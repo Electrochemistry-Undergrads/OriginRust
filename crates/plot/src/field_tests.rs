@@ -185,6 +185,59 @@ fn a_heat_map_has_blocks_and_extends_the_axes_by_half_a_cell() {
     assert_eq!((geoms[0].x.min, geoms[0].x.max, geoms[0].y.min, geoms[0].y.max), (-1.0, 2.0, 0.0, 5.0));
 }
 
+/// A heat map of more blocks than a picture file can hold as shapes is one picture; every cell keeps its colour and place.
+#[test]
+fn a_heat_map_of_very_many_blocks_is_one_picture_with_every_cell_in_its_place() {
+    use argos_core::graph::ScaleKind;
+    let n = 460;
+    for scale in [ScaleKind::Linear, ScaleKind::Log10] {
+        let mut p = Project::new();
+        let m = p.add_matrix_book("noisy");
+        let s = &mut p.matrix_book_mut(m).unwrap().sheets[0];
+        s.set_dimensions(n, n, Some((1.0, 9.0, 1.0, 9.0))).unwrap();
+        for r in 0..n {
+            for c in 0..n {
+                s.set_value(r, c, ((r + c) % 2) as f64).unwrap();
+            }
+        }
+        // A block without numbers (royal blue) near the lower left corner shows which way round the picture is.
+        for (r, c) in (20..30).flat_map(|r| (40..50).map(move |c| (r, c))) {
+            s.set_value(r, c, f64::NAN).unwrap();
+        }
+        let g = p.plot_matrix(FieldTemplate::HeatMap, m, 0).unwrap();
+        let axis = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+        (axis.scale, axis.min, axis.max) = (scale, Some(0.98), Some(9.02));
+        let text = svg(&p, g);
+        assert_eq!(text.matches("<image").count(), 1);
+        assert!(text.len() < 2_000_000 && !plots_group(&text).iter().any(|(tag, _)| tag == "rect"));
+
+        let dots = 8.0;
+        let image = render_raster(&p, g, dots).unwrap();
+        let geom = &layout_geometry(&p, g).unwrap()[0];
+        let at = |r: usize, c: usize| {
+            let value = |i: usize| 1.0 + 8.0 * i as f64 / (n - 1) as f64;
+            let (x, y) = geom.data_to_page(value(c), value(r));
+            let i = ((y * dots) as usize * image.width as usize + (x * dots) as usize) * 4;
+            <[u8; 4]>::try_from(&image.rgba[i..i + 4]).unwrap()
+        };
+        let (even, odd) = (at(2, 2), at(2, 3));
+        assert!(even != odd && even != [0, 0, 160, 255]);
+        for (r, c) in (1..n - 1).flat_map(|r| (1..n - 1).map(move |c| (r, c))) {
+            let hole = (20..30).contains(&r) && (40..50).contains(&c);
+            let want = if hole { [0, 0, 160, 255] } else { [even, odd][(r + c) % 2] };
+            assert_eq!(at(r, c), want, "row {r}, column {c}, {scale:?}");
+        }
+        let scene = crate::layout::build_scene(&p, g, &FixedMetrics).unwrap();
+        let eps = String::from_utf8(crate::eps::write_eps(&scene, 1.0).bytes).unwrap();
+        assert_eq!(eps.matches("colorimage").count(), 1);
+        let dots = eps.split("colorimage\n").nth(1).unwrap().split("Q\n").next().unwrap();
+        let side = if scale == ScaleKind::Linear { n } else { 4096 };
+        assert_eq!(dots.bytes().filter(u8::is_ascii_hexdigit).count(), side * n * 6);
+        let pdf = render_pdf(&p, g).unwrap();
+        assert!(pdf.len() < 3_000_000, "{} bytes", pdf.len());
+    }
+}
+
 #[test]
 fn a_missing_matrix_value_leaves_a_hole() {
     let (mut p, g) = graph_of(FieldTemplate::HeatMap);

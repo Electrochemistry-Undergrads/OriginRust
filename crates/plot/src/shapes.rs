@@ -88,7 +88,7 @@ pub(crate) fn shape_items(shape: &Shape, f: Rect) -> Vec<Item> {
             let (y0, y1) = (a.1.min(b.1), a.1.max(b.1));
             let rect = crate::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
             if let Some(p) = &shape.picture {
-                items.push(Item::Image { rect, png: p.png.clone() });
+                items.push(Item::Image { rect, png: p.png.clone(), blocks: false });
             }
             // A border when the object has a line width (none for a new picture).
             if shape.width_pt > 0.0 {

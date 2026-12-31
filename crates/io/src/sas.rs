@@ -37,10 +37,15 @@ const MAX_ROWS: usize = 50_000_000;
 const MAX_COLUMNS: usize = 32_000;
 /// The longest row a compressed data set may give (what it unpacks to).
 const MAX_PACKED_ROW: usize = 1 << 24;
-/// The most bytes all the rows of a compressed data set may unpack to, as a multiple of the file's size and at most
-/// `MAX_UNPACKED` (T669: a small file must not make a large allocation).
-const UNPACK_RATIO: usize = 1024;
-const MAX_UNPACKED: usize = 1 << 31;
+/// The most bytes one packed byte can give: two bytes of RLE stand for up to 4112 spaces (RDC gives less). Rows that
+/// unpack to more than this times the file's size share their packed bytes, which only a damaged file does (T669).
+const UNPACK_RATIO: usize = 2056;
+
+/// The most bytes (8 for each number, and the text without its padding) that the packed rows of a file of `len` bytes
+/// may leave in memory: 1024 times the file up to 2 GiB, and 64 times the file where that is more (T669).
+fn keep_limit(len: usize) -> usize {
+    len.saturating_mul(1024).min(1 << 31).max(len.saturating_mul(64))
+}
 /// Days from the astronomical day count's origin to 1960-01-01, SAS's day 0.
 const SAS_EPOCH: f64 = 2_436_934.0;
 
@@ -130,7 +135,13 @@ fn pointers(f: Fmt, page: &[u8], base: usize, count: usize) -> Vec<(usize, usize
 
 /// Whether a subheader starts with one of the metadata signatures: those `subheader` reads, and the column list and
 /// subheader counts it ignores (T669: such a subheader is not a compressed row, even with a pointer as one).
-fn known(s: &[u8]) -> bool {
+/// In 64-bit files the signature is 8 bytes: a row whose first number is 0.9999999999999999 starts with FFFFFFFF too.
+/// Big-endian files have other second halves, and no such number, so there the first 4 bytes decide.
+fn known(f: Fmt, s: &[u8]) -> bool {
+    let half: [u8; 4] = if matches!(s.first(), Some(0xF7 | 0xF6)) { [0; 4] } else { [0xFF; 4] };
+    if f.wide && !f.big && s.get(4..8) != Some(&half[..]) {
+        return false;
+    }
     matches!(
         s.get(..4),
         Some(
@@ -152,6 +163,7 @@ fn span(b: &[u8], off: usize, len: usize) -> Option<&[u8]> {
 }
 
 /// Adds the cells of one row to the columns: a number or NaN for a text, and the text keyed by the row number.
+/// Gives the bytes it kept: 8 for each column and the length of each text.
 fn push_row(
     m: &Meta,
     f: Fmt,
@@ -159,14 +171,17 @@ fn push_row(
     rows: usize,
     numbers: &mut [Vec<f64>],
     texts: &mut [BTreeMap<usize, String>],
-) {
+) -> usize {
+    let mut kept = 0usize;
     for (c, &(off, width, t)) in m.attrs.iter().take(m.columns).enumerate() {
         let cell = span(row, off, width).unwrap_or(&[]);
+        kept += 8;
         if t == 2 {
             numbers[c].push(f64::NAN);
-            let s: String = cell.iter().map(|&b| char::from(b)).collect();
-            let s = s.trim_end_matches([' ', '\0']).to_string();
-            if !s.is_empty() {
+            let len = cell.iter().rposition(|&b| b != b' ' && b != 0).map_or(0, |i| i + 1);
+            if len > 0 {
+                let s: String = cell[..len].iter().map(|&b| char::from(b)).collect();
+                kept += s.len();
                 texts[c].insert(rows, s);
             }
         } else {
@@ -181,6 +196,7 @@ fn push_row(
             }
         }
     }
+    kept
 }
 
 fn subheader(f: Fmt, m: &mut Meta, s: &[u8]) {
@@ -257,7 +273,7 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
                     continue;
                 }
                 let Some(s) = span(p, off, len) else { continue };
-                if compression == 4 || (compression == 0 && typ == 1 && !known(s)) {
+                if compression == 4 || (compression == 0 && typ == 1 && !known(f, s)) {
                     packed.push(s);
                 } else if meta && compression != 1 {
                     subheader(f, &mut m, s);
@@ -281,13 +297,21 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
     if unpack.is_some() && m.row_length > MAX_PACKED_ROW {
         return Err(fail(format!("the rows of the compressed data set are {} bytes long, too many", m.row_length)));
     }
+    // Columns lie side by side in a row. Ones that overlap would keep the same unpacked bytes many times (T669).
+    let widths = m.attrs.iter().take(m.columns).fold(0usize, |sum, a| sum.saturating_add(a.1));
+    if unpack.is_some() && widths > m.row_length {
+        return Err(fail(format!(
+            "the columns of the compressed data set are {widths} bytes wide together, more than its rows of {} bytes",
+            m.row_length
+        )));
+    }
     let total = m.total_rows.min(MAX_ROWS);
     // Capacity from the rows the file can hold, not from a count a damaged header may give (T690). A compressed row
     // takes less than a row length, so each packed row adds one.
     let packed_rows: usize = if unpack.is_some() { pages.iter().map(|p| p.3.len()).sum() } else { 0 };
     let room = total.min(bytes.len() / m.row_length.max(1) + packed_rows);
-    let budget = bytes.len().saturating_mul(UNPACK_RATIO).min(MAX_UNPACKED);
-    let mut unpacked = 0usize;
+    let (unpack_limit, keep_limit) = (bytes.len().saturating_mul(UNPACK_RATIO), keep_limit(bytes.len()));
+    let (mut unpacked, mut kept) = (0usize, 0usize);
     let mut numbers: Vec<Vec<f64>> = vec![Vec::with_capacity(room); m.columns];
     let mut texts: Vec<BTreeMap<usize, String>> = vec![BTreeMap::new(); m.columns];
     let mut rows = 0usize;
@@ -320,9 +344,9 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
                 }
                 // Charged before it is unpacked: a row of the row length is the most it can give.
                 unpacked = unpacked.saturating_add(m.row_length);
-                if unpacked > budget {
+                if unpacked > unpack_limit {
                     return Err(fail(format!(
-                        "the rows of the compressed data set unpack to more than {budget} bytes, too many for a {} byte file",
+                        "the rows of the compressed data set unpack to more than {unpack_limit} bytes, too many for a {} byte file",
                         bytes.len()
                     )));
                 }
@@ -342,7 +366,13 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
                 } else {
                     return Err(fail(format!("row {} of the compressed data set is longer than a row", rows + 1)));
                 };
-                push_row(&m, f, &row, rows, &mut numbers, &mut texts);
+                kept = kept.saturating_add(push_row(&m, f, &row, rows, &mut numbers, &mut texts));
+                if kept > keep_limit {
+                    return Err(fail(format!(
+                        "the cells of the compressed data set take more than {keep_limit} bytes, too many for a {} byte file",
+                        bytes.len()
+                    )));
+                }
                 rows += 1;
             }
         }

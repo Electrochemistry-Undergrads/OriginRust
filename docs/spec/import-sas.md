@@ -15,11 +15,17 @@ where the table below says otherwise.
   The header length, page size and page count follow at 196, 200 and 204 (after the shift).
 - **Pages**: after the header, each the page size. The page type sits at 32 (64-bit) or 16: 0 meta, 256 data, 512 and
   640 mix; then the data row count (+2) and the subheader count (+4), then a pointer table (offset, length, compression
-  and type; 24 or 12 bytes each). A pointer with compression 4, or compression 0 and type 1 whose subheader starts with none of
-  the signatures below or with the column list (FEFFFFFF) or subheader counts (00FCFFFF) signatures, is a row of a compressed
-  data set (compression 1 is a truncated subheader, skipped); it is unpacked to the row length by RLE (text "SASYZCRL") or
-  RDC ("SASYZCR2"). A row that does not unpack to exactly that length, or input left over after a full row, is an error;
-  the rows of a file unpack to at most 1024 times the file's size (and 2 GiB), or the import is refused. A data page of a
+  and type; 24 or 12 bytes each). A pointer with compression 4 is a row of a compressed data set, and so is one with
+  compression 0 and type 1 whose first bytes are neither one of the signatures below nor FEFFFFFF (column list) or
+  00FCFFFF (subheader counts), both of which are ignored. In little-endian 64-bit files that test takes all 8 bytes of
+  the signature (then 00000000 after F7F7F7F7 and F6F6F6F6, FFFFFFFF after the others), so a plain row that starts with
+  the number 0.9999999999999999 is a row; in 32-bit files the two cannot be told apart, and such a row is missing with a
+  warning about the row count. Compression 1 is a truncated subheader, skipped. A row shorter than the row length is
+  unpacked to it by RLE (text "SASYZCRL") or RDC ("SASYZCR2"). A row that does not unpack to exactly that length, or input left over after a full row, is an error;
+  so are columns that are together wider than the row. Against damaged files the import is refused when the packed rows
+  unpack to more than 2056 times the file's size (the most RLE can give), or when their cells (8 bytes for each column,
+  and the text without its padding) take more than 1024 times the file's size up to 2 GiB, or 64 times where that is
+  more. A data page of a
   compressed file that holds packed rows gives no raw rows.
 - **Subheaders**, told apart by their first 4 bytes: F7F7F7F7 row size (row length at 5, total rows at 6 and rows on a
   mix page at 15 words); F6F6F6F6 column size (column count at 1 word); FDFFFFFF column text; FFFFFFFF column names
@@ -56,6 +62,7 @@ where the table below says otherwise.
 
 - `crates/io/src/sas/tests.rs`: a 64-bit data set with a meta page and a data page, a 32-bit one on a mix page (numbers
   of 8 and 4 bytes, text, DATE and TIME formats, a label), refusals of a non-SAS file; RLE and RDC files whose rows are packed (round trip, through the unpackers'
-  commands and damaged input); a column list subheader among packed rows is not a row; a hostile file whose rows would
-  unpack to far more than its size is refused; a data page with packed rows gives no raw rows.
+  commands and damaged input); a column list subheader among packed rows is not a row; a plain row that starts like a
+  signature is one; hostile files (rows of text or blanks that share their packed bytes, overlapping columns) are
+  refused, and wide blank rows of more than 1024 times the file's size are read; a data page with packed rows gives no raw rows.
 - `crates/cli/tests/it/import_sas.rs`: `argos import` of a data set.

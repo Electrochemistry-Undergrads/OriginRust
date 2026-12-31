@@ -18,5 +18,5 @@ long name and its label as comment, date, time and datetime formats as Origin's 
 
 ## Tests
 
-- `crates/io/src/sas/tests.rs` (10 tests, including the RLE and RDC round trips, each command of both decoders and damaged
-  input), `crates/cli/tests/import_sas.rs`.
+- `crates/io/src/sas/tests.rs` (including the RLE and RDC round trips, each command of both decoders and damaged
+  input), `crates/cli/tests/it/import_sas.rs`.

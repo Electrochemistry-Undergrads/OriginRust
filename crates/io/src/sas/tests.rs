@@ -232,7 +232,7 @@ fn compressed_file(mark: &[u8], encode: fn(&[u8]) -> Vec<u8>) -> Vec<u8> {
     subs[2].extend(mark);
     let mut entries: Vec<(Vec<u8>, u8, u8)> = subs.into_iter().map(|s| (s, 0, 0)).collect();
     // The column list (FE FF FF FF, the names of the columns, not rows) with compression 0 and type 1 (T669).
-    let mut list = vec![0xFE, 0xFF, 0xFF, 0xFF];
+    let mut list = vec![0xFE, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
     list.extend([0x20, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00]);
     entries.push((list, 0, 1));
     entries.push((encode(&rows[..len]), 4, 1));
@@ -417,19 +417,112 @@ fn rdc_commands() {
     assert_eq!(rdc(&[0x80, 0x00, 0x05, b'q', b'z'], 8), None);
 }
 
-#[test]
-fn a_hostile_file_is_refused_before_it_unpacks() {
-    // One text column 16 MiB wide, and two packed rows of that length: the rows would unpack to 32 MiB, far more than a
-    // file of a few KB may give, so the file is refused (and nothing is allocated for the rows).
-    let cols = vec![c("t", "", "", true, 1 << 24)];
-    let mut subs = subheaders(true, &cols, 2, 0);
+/// A file of one meta page whose `n` packed rows all point at the same packed bytes.
+fn aliased_file(mut subs: Vec<Vec<u8>>, packed: Vec<u8>, n: usize) -> Vec<u8> {
     subs[2].extend(b"SASYZCRL");
     let mut entries: Vec<(Vec<u8>, u8, u8)> = subs.into_iter().map(|s| (s, 0, 0)).collect();
-    entries.push((vec![0x00], 4, 1));
-    entries.push((vec![0x00], 4, 1));
-    let f = file(true, &[page_with(true, 0, &entries, 0, &[])]);
-    let e = read_sas(&f, "z.sas7bdat").unwrap_err().to_string();
-    assert!(e.contains("more than") && e.contains("too many"), "{e}");
+    let first = 40 + 24 * entries.len();
+    entries.push((packed, 4, 1));
+    entries.extend((1..n).map(|_| (vec![0], 4, 1)));
+    let mut p = page_with(true, 0, &entries, 0, &[]);
+    for k in 1..n {
+        p.copy_within(first..first + 24, first + 24 * k);
+    }
+    file(true, &[p])
+}
+
+/// The row length of the hostile files.
+const MIB: usize = 1 << 20;
+
+/// `MIB` letters A as RLE (command 4: 18 to 4113 copies).
+fn letters() -> Vec<u8> {
+    let mut b = [0x4F, 0xFF, b'A'].repeat(MIB / 4113);
+    let rest = MIB % 4113 - 18;
+    b.extend([0x40 | (rest / 256) as u8, (rest % 256) as u8, b'A']);
+    assert_eq!(rle(&b, MIB), Some(vec![b'A'; MIB]));
+    b
+}
+
+#[test]
+fn a_hostile_file_of_text_is_refused() {
+    // Ten rows of 1 MiB of text from the same packed bytes: far more than 1024 times the file of 5 KB.
+    let cols = vec![c("t", "", "", true, MIB)];
+    let read = |n: usize| read_sas(&aliased_file(subheaders(true, &cols, n, 0), letters(), n), "z.sas7bdat");
+    let e = read(10).unwrap_err().to_string();
+    assert!(e.contains("cells") && e.contains("too many"), "{e}");
+    // Two such rows are within the limit.
+    assert_eq!(read(2).unwrap().rows, 2);
+}
+
+#[test]
+fn a_hostile_file_of_blanks_is_refused() {
+    // Blank rows leave nothing in memory, but 20 of them from the same 512 bytes are more than any packing gives.
+    let cols = vec![c("t", "", "", true, MIB)];
+    let mut blank = [0x6F, 0xFF].repeat(MIB / 4112);
+    blank.push(0xE0 | (MIB % 4112 - 2) as u8);
+    assert_eq!(rle(&blank, MIB), Some(vec![b' '; MIB]));
+    let e = read_sas(&aliased_file(subheaders(true, &cols, 20, 0), blank, 20), "z.sas7bdat").unwrap_err().to_string();
+    assert!(e.contains("unpack to more than"), "{e}");
+}
+
+#[test]
+fn overlapping_columns_of_a_compressed_file_are_refused() {
+    // Two text columns that both take the whole row would keep each unpacked byte twice.
+    let cols = vec![c("a", "", "", true, MIB), c("b", "", "", true, MIB)];
+    let mut subs = subheaders(true, &cols, 1, 0);
+    subs[0][40..48].copy_from_slice(&le(MIB as u64, 8));
+    subs[4][32..40].copy_from_slice(&le(0, 8));
+    let e = read_sas(&aliased_file(subs, letters(), 1), "z.sas7bdat").unwrap_err().to_string();
+    assert!(e.contains("wide together"), "{e}");
+}
+
+#[test]
+fn wide_blank_rows_far_larger_than_the_file_are_read() {
+    // A number and ten empty text columns of 32767 bytes: 100 rows of 327,678 bytes in a file of 25 KB.
+    let names = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    let mut cols = vec![c("x", "", "", false, 8)];
+    cols.extend(names.map(|n| c(n, "", "", true, 32_767)));
+    let mut subs = subheaders(true, &cols, 100, 0);
+    subs[2].extend(b"SASYZCRL");
+    let mut pages = vec![page(true, 0, &subs, 0, &[])];
+    for p in 0..5 {
+        let rows: Vec<(Vec<u8>, u8, u8)> = (0..20)
+            .map(|r| {
+                let mut b = vec![0x87];
+                b.extend(f64::from(20 * p + r).to_le_bytes());
+                b.extend([0x6F, 0xFF].repeat(327_670 / 4112));
+                let rest = 327_670 % 4112 - 17;
+                b.extend([0x60 | (rest / 256) as u8, (rest % 256) as u8]);
+                (b, 4, 1)
+            })
+            .collect();
+        pages.push(page_with(true, 0, &rows, 0, &[]));
+    }
+    let f = file(true, &pages);
+    assert!(100 * 327_678 > 1024 * f.len());
+    let r = read_sas(&f, "wide.sas7bdat").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    let s = &r.workbook.sheets[0];
+    assert_eq!(s.columns[0].numeric().unwrap(), (0..100).map(f64::from).collect::<Vec<_>>());
+    // A blank text is an empty cell, shown as a missing value.
+    assert_eq!(s.columns[10].cell_text(99), "--");
+}
+
+#[test]
+fn a_plain_row_that_starts_like_a_signature_is_a_row() {
+    // 0.9999999999999999 is FF FF FF FF FF FF EF 3F: its first 4 bytes are those of the column names signature.
+    let cols = cols();
+    let x = 0.999_999_999_999_999_9;
+    let plain = row(&cols, &[Ok(x), Err("alpha"), Ok(0.0), Ok(3600.0), Ok(2.5)]);
+    assert_eq!(plain[..4], [0xFF; 4]);
+    let mut subs = subheaders(true, &cols, 2, 0);
+    subs[2].extend(b"SASYZCR2");
+    let mut entries: Vec<(Vec<u8>, u8, u8)> = subs.into_iter().map(|s| (s, 0, 0)).collect();
+    entries.push((plain, 0, 1));
+    entries.push((rdc_encode(&data_rows(&cols)[..34]), 4, 1));
+    let r = read_sas(&file(true, &[page_with(true, 0, &entries, 0, &[])]), "trial.sas7bdat").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(r.workbook.sheets[0].columns[0].numeric().unwrap(), [x, 1.5]);
 }
 
 #[test]

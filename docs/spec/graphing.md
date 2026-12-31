@@ -9127,8 +9127,14 @@ Probed with X = 1..50 and Y = 10 sin(X/5), B selected.
     shape moves the zoom.
   - **Placing the region:** `argos_plot::place_zoom_regions` centres the region on the first point on the
     resolved axes. The app and the CLI call it after plotting.
-  - **Differences from Origin:** shapes are drawn over the data, so the region hides the curve under it
-    (Origin draws the curve on top). The axes keep Argos's automatic ranges.
+  - **Drawing order (T112 follow-up):** the region is `Shape::behind_data`, so the curves are drawn over it, as in
+    Origin (measured: the curve on top). Like the plots it is clipped to the layer's frame, so a region that
+    starts near the edge of the data can stick out of the frame. A click on the curve picks the curve; elsewhere
+    in the rectangle it picks the region (a shape behind the data is still selectable and draggable). Saved
+    projects keep their own flag, and graphs that are loaded are not changed; Behind Data can be ticked in the
+    shape's properties. Argos's choice, not measured: the Time Series Explorer band (it calls this function) is
+    behind the curve too.
+  - **Differences from Origin:** the axes keep Argos's automatic ranges.
 
 ## 35. Scatter matrix: Plot > Statistics > Scatter Matrix (T114, 2026-11-16; measured by T313, 2026-11-21)
 

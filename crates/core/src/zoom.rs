@@ -54,6 +54,8 @@ impl Project {
         let mut region = Shape::new(ShapeKind::Rectangle, (left, top), (left + REGION_WIDTH, top + REGION_HEIGHT));
         region.color = Color::rgb(0, 0, 255);
         region.fill = Some(ZOOM_FILL);
+        // Origin draws the curve over the region (T112, measured): the region goes behind the data.
+        region.behind_data = true;
         let g = self.graph_mut(id).expect("the graph was just added");
         g.layers[0].shapes.push(region);
         g.layers[1].zoom = Some(g.layers[0].shapes.len() - 1);
@@ -88,11 +90,26 @@ mod tests {
         assert_eq!((graph.layers[0].plots[0].y, graph.layers[1].plots[0].y), (y, y));
         let r = &graph.layers[0].shapes[0];
         assert_eq!((r.kind, r.fill), (ShapeKind::Rectangle, Some(ZOOM_FILL)));
+        assert!(r.behind_data, "the curve is drawn over the region (T112)");
         assert!((r.x2 - r.x1 - REGION_WIDTH).abs() < 1e-12 && r.x1 == 0.0, "the first X is the left end");
         assert_eq!(graph.layers[1].zoom, Some(0));
         assert_eq!(graph.layers[1].background, Some(ZOOM_FILL));
         // Origin's frames: the lower layer is 1.06 x 1.52 of the upper one, 27.1 % of its height below its top.
         let (f0, f1) = (graph.page_frame(0), graph.page_frame(1));
         assert!((f1.top - (f0.top + 1.271 * f0.height)).abs() < 1e-9 && (f1.height - 1.52 * f0.height).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_explorer_band_is_behind_the_curve_too() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric((0..=100).map(f64::from).collect())).unwrap();
+        let y = p
+            .add_column(b, 0, Designation::Y, ColumnData::numeric((0..=100).map(|i| f64::from(i).sin()).collect()))
+            .unwrap();
+        let g = p.plot_columns(Template::TimeSeriesExplorer, &[y]).unwrap();
+        let band = &p.graph(g).unwrap().layers[0].shapes[0];
+        assert_eq!(band.fill, Some(ZOOM_FILL));
+        assert!(band.behind_data);
     }
 }

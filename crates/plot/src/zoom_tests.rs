@@ -51,6 +51,48 @@ fn the_lower_layer_shows_the_region_of_the_rectangle_and_follows_it() {
     check(&p);
 }
 
+/// T112: the curve is drawn over the cyan region, so the region is painted before the curve and is not an
+/// overlay; a click inside the region away from the curve picks the region.
+#[test]
+fn the_region_is_painted_behind_the_curve_and_picked_inside() {
+    use argos_core::template::ZOOM_FILL;
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    p.add_column(b, 0, Designation::X, ColumnData::numeric((1..=50).map(f64::from).collect())).unwrap();
+    let y = p
+        .add_column(
+            b,
+            0,
+            Designation::Y,
+            ColumnData::numeric((1..=50).map(|i| (f64::from(i) / 5.0).sin() * 10.0).collect()),
+        )
+        .unwrap();
+    let g = p.plot_columns(Template::Zoom, &[y]).unwrap();
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    let plots = &scene.layers[0].plots;
+    let region = plots
+        .iter()
+        .position(|i| matches!(i, scene::Item::Path { fill: Some(c), .. } if *c == ZOOM_FILL))
+        .expect("the region is painted");
+    let curve = plots
+        .iter()
+        .position(|i| matches!(i, scene::Item::Path { fill: None, stroke: Some(_), .. }))
+        .expect("the curve is stroked");
+    assert!(region < curve, "the region (item {region}) is behind the curve (item {curve})");
+    assert!(
+        !scene.layers[0]
+            .overlay
+            .iter()
+            .any(|i| matches!(i, scene::Item::Path { fill: Some(c), .. } if *c == ZOOM_FILL)),
+        "no region in the overlay"
+    );
+    // A point in the lower right part of the region, away from the curve (near the top of the frame there).
+    let s = &p.graph(g).unwrap().layers[0].shapes[0];
+    let f = scene.layers[0].clip;
+    let at = (f.x + (s.x2 - 0.01) * f.w, f.y + (s.y2 - 0.01) * f.h);
+    assert_eq!(hit::hit_test(&scene, at, 1.0), hit::Hit::Object { layer: 0, kind: scene::ObjectKind::Shape(0) });
+}
+
 /// Data > Analysis Markers (T135): Hide removes the markers, Show Partial Ranges keeps only markers that
 /// leave rows out, and the size sets the length of the bar at the point (T390: Origin's red full-height lines).
 #[test]

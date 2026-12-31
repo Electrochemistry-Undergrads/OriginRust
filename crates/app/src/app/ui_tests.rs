@@ -7413,6 +7413,30 @@ fn the_analysis_menu_on_a_graph_works_on_its_data_plot() {
     assert_eq!(dialog.columns(), &[ys[1]]);
 }
 
+/// The marks of a picking window that the last frame painted (T353): the squares at the picked points, the pieces
+/// of the lines, and the bands. The Data Reader's own marker is the same square: unset `reader_point` first.
+fn painted_pick_marks(h: &Harness<'static, ArgosApp>) -> (usize, usize, usize) {
+    fn count(shape: &egui::Shape, n: &mut (usize, usize, usize)) {
+        let blue = egui::Color32::from_rgb(0, 90, 200);
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| count(s, n)),
+            egui::Shape::Rect(r) => {
+                let square = (r.rect.width() - 7.0).abs() < 1e-3 && (r.rect.height() - 7.0).abs() < 1e-3;
+                if square && r.stroke.color == blue && r.fill == egui::Color32::TRANSPARENT {
+                    n.0 += 1;
+                } else if r.fill == egui::Color32::from_rgba_unmultiplied(0, 90, 200, 40) {
+                    n.2 += 1;
+                }
+            }
+            egui::Shape::LineSegment { stroke, .. } if stroke.color == blue => n.1 += 1,
+            _ => {}
+        }
+    }
+    let mut n = (0, 0, 0);
+    h.output().shapes.iter().for_each(|s| count(&s.shape, &mut n));
+    n
+}
+
 /// Subtract Straight Line on a graph (T348): the two ends are picked with the Data Reader, the curve minus the
 /// line through them is written and drawn, one undo step; Cancel changes nothing.
 #[test]
@@ -7432,6 +7456,7 @@ fn subtract_straight_line_on_a_graph_picks_the_two_points() {
     assert!(h.state().analysis.is_none(), "no typed window on a graph");
     assert!(h.state().subtract_pick.is_some(), "the picking window is open");
     assert!(h.state().graphs[&gid].reader, "the Data Reader is on while picking");
+    assert_eq!(painted_pick_marks(&h), (0, 0, 0), "nothing is picked yet");
     // The picked points are drawn on the graph while picking, and the line through them with two (T353).
     h.state_mut().graphs.get_mut(&gid).unwrap().reader_point = Some(crate::reader::Point { layer: 0, plot: 0, row: 2 });
     h.key_press(egui::Key::Enter);
@@ -7455,7 +7480,12 @@ fn subtract_straight_line_on_a_graph_picks_the_two_points() {
     settle(&mut h);
     let points = h.state().subtract_pick.as_ref().unwrap().points.clone();
     assert_eq!(points, [(2.0, 2.0), (18.0, 10.0)]);
+    h.state_mut().graphs.get_mut(&gid).unwrap().reader_point = None;
+    settle(&mut h);
+    assert_eq!(painted_pick_marks(&h), (2, 50, 0), "two squares and the line are painted on the graph");
     click(&mut h, "Subtract");
+    settle(&mut h);
+    assert_eq!(painted_pick_marks(&h), (0, 0, 0), "nothing is painted after Subtract");
     assert!(h.state().subtract_pick.is_none() && !h.state().graphs[&gid].reader);
     assert!(h.state().graphs[&gid].pick_marks.is_none(), "the marks go with the window");
     assert_eq!(h.state().doc.undo_label(), Some("Subtract straight line"));
@@ -7469,7 +7499,18 @@ fn subtract_straight_line_on_a_graph_picks_the_two_points() {
     assert_eq!(project(&h).graph(gid).unwrap().layers[0].plots.len(), 1);
     // Cancel leaves everything as it was.
     menu_path(&mut h, &["Analysis", "Data Manipulation", "Subtract Straight Line..."]);
+    for row in [2, 18] {
+        h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
+            Some(crate::reader::Point { layer: 0, plot: 0, row });
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+    }
+    h.state_mut().graphs.get_mut(&gid).unwrap().reader_point = None;
+    settle(&mut h);
+    assert_eq!(painted_pick_marks(&h).0, 2);
     click(&mut h, "Cancel");
+    settle(&mut h);
+    assert_eq!(painted_pick_marks(&h), (0, 0, 0), "nothing is painted after Cancel");
     assert!(h.state().subtract_pick.is_none() && !h.state().graphs[&gid].reader);
     assert!(h.state().graphs[&gid].pick_marks.is_none());
     assert_eq!(project(&h).graph(gid).unwrap().layers[0].plots.len(), 1);
@@ -7573,7 +7614,12 @@ fn integrate_ranges_on_a_graph_picks_the_limits() {
     assert_eq!(marks.lines.len(), 2, "a line through the ends of each finished range");
     h.state_mut().range_pick.as_mut().unwrap().end_point_baseline = false;
     settle(&mut h);
+    h.state_mut().graphs.get_mut(&gid).unwrap().reader_point = None;
+    settle(&mut h);
+    assert_eq!(painted_pick_marks(&h), (0, 4, 2), "four limits and two bands are painted on the graph");
     click(&mut h, "Integrate");
+    settle(&mut h);
+    assert_eq!(painted_pick_marks(&h), (0, 0, 0), "nothing is painted after Integrate");
     assert!(h.state().range_pick.is_none() && !h.state().graphs[&gid].reader);
     assert!(h.state().graphs[&gid].pick_marks.is_none(), "the marks go with the window");
     assert_eq!(h.state().doc.undo_label(), Some("Integrate ranges"));

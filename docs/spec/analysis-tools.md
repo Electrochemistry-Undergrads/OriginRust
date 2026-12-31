@@ -675,7 +675,6 @@ between its limits, and with the end-point baseline tick the line through each r
 drawn only while its row is drawn and still holds the X that was picked (an edited X takes its line and band
 away); the marks go with the window, when the picked plot goes from the graph, and Remove Last takes one back; no
 export, copy, print or saved project holds them. Not measured: the placement of Origin's marks.
-Not measured: Origin's own marks.
 
 ## 11. Peak chain (Argos's Peak Analyzer)
 
@@ -2714,8 +2713,8 @@ cv-charge FILE --y COL --scan-rate V [--baseline]`) does both in one step (`argo
   either side of a turn give each sweep its own line through its ends). The results sheet is the same; one
   undo step ("CV charge"). From a workbook the typed window stays. While picking, the picked feet are
   marked on the graph (squares, on the curve) and the line through two feet is drawn; Remove Last takes the
-  marks away with the feet, and they go when the window closes. Not measured: how Origin draws its own
-  picks; the baseline and the area are not drawn on the graph after Calculate.
+  marks away with the feet, a foot whose row no longer holds the picked values (after a sort) is not drawn, and
+  the marks go when the window closes. Not measured: how Origin draws its own picks; the baseline and the area are not drawn on the graph after Calculate.
 
 ## 22. Fourier Self-Deconvolution (T341, Argos's own)
 

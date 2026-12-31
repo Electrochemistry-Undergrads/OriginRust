@@ -476,6 +476,25 @@ pub fn lifted_rows(
         .collect()
 }
 
+/// As [`lifted_rows`], for points picked with their row (row, X, Y): a row counts only while it still holds
+/// the picked X and Y, for a tool that works on the rows (T353). `None` for the others.
+pub fn lifted_picks(
+    project: &Project,
+    graph: WindowId,
+    layer: usize,
+    plot: usize,
+    picks: &[(usize, f64, f64)],
+) -> Vec<Option<(f64, f64)>> {
+    let lift = cumulative_add(project, graph, layer, plot);
+    picks
+        .iter()
+        .map(|&(row, px, py)| {
+            let (_, x, y) = point_data(project, graph, Point { layer, plot, row })?;
+            (x == px && y == py).then(|| (x, y + lift_of(lift.as_ref(), row)))
+        })
+        .collect()
+}
+
 /// The values (X, Y) of picked points as they are drawn (T353), each lifted as [`lifted_rows`]. A point
 /// is taken from the first drawn row that holds its value; `None` when no drawn row holds it any more.
 /// The plot's columns are read in place, once for all points, and the lift is computed once.
@@ -543,6 +562,11 @@ pub fn draw_marks(
     let blue = Color32::from_rgb(0, 90, 200);
     let stroke = Stroke::new(1.0_f32, blue);
     let at = |v: (f64, f64)| mark_pos(geom, &placement, shift, to_screen, v);
+    // A limit and a band need only X: the Y of the picked point may have no place (0 on a log axis).
+    let x_at = |v: (f64, f64)| {
+        let page_x = f.x + geom.x.to_unit(placement.x(v.0)) * f.w + shift.0;
+        to_screen((page_x, f.y)).x
+    };
     let finite = |p: Pos2| p.x.is_finite() && p.y.is_finite();
     for [a, b] in &marks.lines {
         // Sampled along X: a straight line in the data bends on a log or reciprocal axis.
@@ -553,17 +577,16 @@ pub fn draw_marks(
         }
     }
     for [a, b] in &marks.bands {
-        let (pa, pb) = (at(*a), at(*b));
-        if finite(pa) && finite(pb) {
-            let band =
-                Rect::from_min_max(egui::pos2(pa.x.min(pb.x), frame.top()), egui::pos2(pa.x.max(pb.x), frame.bottom()));
+        let (xa, xb) = (x_at(*a), x_at(*b));
+        if xa.is_finite() && xb.is_finite() {
+            let band = Rect::from_min_max(egui::pos2(xa.min(xb), frame.top()), egui::pos2(xa.max(xb), frame.bottom()));
             painter.rect_filled(band, 0.0, Color32::from_rgba_unmultiplied(0, 90, 200, 40));
         }
     }
     for &l in &marks.limits {
-        let p = at(l);
-        if finite(p) {
-            painter.vline(p.x, frame.y_range(), stroke);
+        let x = x_at(l);
+        if x.is_finite() {
+            painter.vline(x, frame.y_range(), stroke);
         }
     }
     for &p in &marks.points {
@@ -772,6 +795,45 @@ mod pick_mark_tests {
             .collect();
         assert_eq!(bands.len(), 1, "one band for the range");
         assert!((bands[0].left() - at(2).x).abs() < 1e-3 && (bands[0].right() - at(6).x).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_limit_whose_y_has_no_place_on_a_log_axis_is_still_painted_at_its_x() {
+        let (mut p, g, linear) = line_plot();
+        let to_screen = |(x, y): (f64, f64)| egui::pos2(x as f32, y as f32);
+        let at = |row: usize| screen_point(&p, g, &linear, &to_screen, Point { layer: 0, plot: 0, row }).unwrap();
+        let (x2, x6) = (at(2).x, at(6).x);
+        let y = p.graph(g).unwrap().layers[0].plots[0].y;
+        p.column_mut(y).unwrap().set_cell_text(2, "0");
+        p.column_mut(y).unwrap().set_cell_text(6, "-1");
+        let axis = &mut p.graph_mut(g).unwrap().layers[0].y_axis;
+        axis.scale = argos_core::graph::ScaleKind::Log10;
+        axis.min = Some(0.1);
+        let mut geometry = linear.clone();
+        geometry[0].y = argos_plot::layout_geometry(&p, g).unwrap()[0].y.clone();
+        assert!(geometry[0].y.to_unit(0.0).is_nan(), "0 has no place on this axis");
+        let limits = lifted_rows(&p, g, 0, 0, &[2, 6]);
+        let [Some(a), Some(b)] = limits[..] else { panic!("both rows hold numbers") };
+        let marks = PickMarks { limits: vec![a, b], bands: vec![[a, b]], ..Default::default() };
+        let shapes = painted(&p, g, &geometry, &marks);
+        let lines: Vec<f32> = shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::LineSegment { points, .. } => Some(points[0].x),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(lines.len(), 2, "{shapes:?}");
+        assert!((lines[0] - x2).abs() < 1e-3 && (lines[1] - x6).abs() < 1e-3, "{lines:?}");
+        let bands: Vec<Rect> = shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Rect(r) => Some(r.rect),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(bands.len(), 1);
+        assert!((bands[0].left() - x2).abs() < 1e-3 && (bands[0].right() - x6).abs() < 1e-3, "{bands:?}");
     }
 
     #[test]

@@ -6,8 +6,8 @@ response to 2N - 1 points and keeps N - m + 1 values (reproduced to 1e-12 on two
 Argos's former method; Normalize is on by default; the output has no Long Name and the Comments
 "deconvolution of B, C". Argos now has both types (Linear by default, `--circular`), the window
 starts with Normalize on, and the output is labelled as Origin's. Origin's `stft` amplitudes and dB
-equal Argos's exactly; its defaults (256/256/128, dB) are now Argos's. Its matrix output is not built
-(Argos still writes a sheet).
+equal Argos's exactly; its defaults (256/256/128, dB) are now Argos's. Its matrix output (rows the
+frequencies, columns the segments) is built too, as the leftover below.
 **Size:** S. **Spec:** `docs/spec/analysis-tools.md` 20. Probes: `re-workspace/scratch/deconv-measure/`,
 `re-workspace/scratch/stft-measure/`.
 
@@ -18,4 +18,7 @@ equal Argos's exactly; its defaults (256/256/128, dB) are now Argos's. Its matri
 
 ## Left
 
-- STFT into a matrix book with an image plot, as Origin.
+- Done (T292 leftover): the STFT as a matrix book with a heat map (spectrogram), ticked by default in the
+  window and `argos analyze stft --matrix`. Its cells hold the worksheet's numbers. The matrix layout is
+  Origin's measured one (analysis-tools 20.2); only the heat map's look is Argos's choice, not measured in
+  Origin.

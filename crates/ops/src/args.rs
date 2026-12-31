@@ -2767,8 +2767,8 @@ pub enum AnalyzeTool {
     /// the input's X spacing unless --interval is given. The results go to a new sheet.
     Deconvolution(tool::Deconvolution),
     /// The short-time Fourier transform of each column (Origin's Signal Processing > STFT): the
-    /// amplitude spectrum of overlapping windowed segments, a frequency column and one column per
-    /// segment in a new sheet.
+    /// spectrum of overlapping windowed segments, in dB by default, a frequency column and one column
+    /// per segment in a new sheet. With --matrix also a matrix book and its heat map.
     Stft(tool::Stft),
     /// Correlate each column with another column (Origin's Signal Processing > Correlation):
     /// lags -(N-1) to N-1, or 0 to N-1 when circular. The results go to a new sheet.

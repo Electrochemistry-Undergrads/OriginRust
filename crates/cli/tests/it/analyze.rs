@@ -779,6 +779,37 @@ fn deconvolution_and_stft_write_a_new_sheet() {
     assert!(!ok && stderr.contains("window length"), "11 points, a 64-point window: {stderr}");
 }
 
+/// T292: `--matrix` writes the STFT's matrix book and its heat map into the project; without it the project has no
+/// matrix, and the worksheet is the same either way.
+#[test]
+fn stft_matrix_saves_a_matrix_window() {
+    let dir = scratch("stft-matrix");
+    let data = data_file(&dir);
+    let d = data.to_str().unwrap();
+    let common = ["analyze", "stft", d, "--y", "ramp", "--window-len", "4", "--fft-len", "8", "--overlap", "2"];
+    let plain_csv = dir.join("plain.csv");
+    let plain_project = dir.join("plain.argos");
+    let (ok, _, stderr) = argos(&[&common[..], &["--export", plain_csv.to_str().unwrap()]].concat());
+    assert!(ok, "stderr: {stderr}");
+    let (ok, _, stderr) = argos(&[&common[..], &["--save", plain_project.to_str().unwrap()]].concat());
+    assert!(ok, "stderr: {stderr}");
+    let p = argos_io::project_file::load(&plain_project).unwrap();
+    assert!(p.matrix_books().next().is_none(), "no matrix without --matrix");
+
+    let csv = dir.join("matrix.csv");
+    let project = dir.join("matrix.argos");
+    let (ok, _, stderr) = argos(
+        &[&common[..], &["--matrix", "--export", csv.to_str().unwrap(), "--save", project.to_str().unwrap()]].concat(),
+    );
+    assert!(ok, "stderr: {stderr}");
+    assert_eq!(std::fs::read_to_string(&csv).unwrap(), std::fs::read_to_string(&plain_csv).unwrap());
+    let p = argos_io::project_file::load(&project).unwrap();
+    let books: Vec<_> = p.matrix_books().collect();
+    assert_eq!(books.len(), 1, "one matrix book");
+    assert_eq!((books[0].sheets[0].rows, books[0].sheets[0].cols), (5, 4));
+    assert!(p.graphs().next().is_some(), "the heat map is a graph of the project");
+}
+
 #[test]
 fn hilbert_adds_a_column() {
     let dir = scratch("hilbert");

@@ -196,9 +196,21 @@ impl Project {
         book: WindowId,
         sheet: usize,
     ) -> Result<WindowId, ProjectError> {
-        self.matrix_sheet(book, sheet)?;
         let long = self.matrix_book(book).map(|b| b.long_name.clone()).unwrap_or_default();
-        Ok(self.add_field_graph(template, FieldSource::Matrix { window: book, sheet }, &long))
+        self.plot_matrix_titled(template, book, sheet, &long)
+    }
+
+    /// As [`Project::plot_matrix`], with the graph's long name given (several heat maps of one book can each
+    /// name their own input; T292).
+    pub fn plot_matrix_titled(
+        &mut self,
+        template: FieldTemplate,
+        book: WindowId,
+        sheet: usize,
+        long_name: &str,
+    ) -> Result<WindowId, ProjectError> {
+        self.matrix_sheet(book, sheet)?;
+        Ok(self.add_field_graph(template, FieldSource::Matrix { window: book, sheet }, long_name))
     }
 
     /// Creates a contour graph of XYZ columns (a heat map needs the points on a regular grid, a contour

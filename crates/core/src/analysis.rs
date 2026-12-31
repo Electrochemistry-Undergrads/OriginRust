@@ -25,6 +25,7 @@
 use crate::column::{Column, ColumnData, Designation, default_short_name};
 use crate::format::NumberFormat;
 use crate::ids::{ColumnId, WindowId};
+use crate::matrix::MatrixSheet;
 use crate::project::Project;
 use crate::worksheet::Worksheet;
 use argos_calc as calc;
@@ -371,7 +372,7 @@ pub struct DeconvolutionSpec {
     pub interval: Option<f64>,
 }
 
-/// What [`Tool::Stft`] does (Origin's Signal Processing > STFT, `stft`, documented, not measured;
+/// What [`Tool::Stft`] does (Origin's Signal Processing > STFT, `stft`, measured in Origin 2016 (T292);
 /// analysis-tools.md 20.2): a frequency column and one spectrum column per segment.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StftSpec {
@@ -379,11 +380,14 @@ pub struct StftSpec {
     /// Take the sampling interval from the input's X column (its mean step; 1 without X) instead of
     /// `options.interval`.
     pub auto_interval: bool,
+    /// Also write each input's spectra as a matrix book (rows the frequencies, columns the segment
+    /// centres) with its heat map (spectrogram); T292. Off by default, so the worksheet alone is the result.
+    pub matrix: bool,
 }
 
 impl Default for StftSpec {
     fn default() -> Self {
-        StftSpec { options: StftOptions::default(), auto_interval: true }
+        StftSpec { options: StftOptions::default(), auto_interval: true, matrix: false }
     }
 }
 
@@ -2156,6 +2160,45 @@ fn signal_values_from(v: &[f64], name: &str, first: usize) -> Result<Vec<f64>, A
     Ok(v.to_vec())
 }
 
+/// The STFT of one input as a matrix sheet (T292, Origin's matrix of the spectra): rows the frequencies, columns the
+/// segment centres, cells the worksheet's numbers. `None` with fewer than two segments (no matrix is written); an
+/// error when the matrix would be larger than a matrix book holds (the worksheet is still written).
+fn stft_matrix(
+    inp: &Input<'_>,
+    x0: f64,
+    r: &calc::StftResult,
+    output: StftOutput,
+) -> Result<Option<MatrixSheet>, String> {
+    let (rows, cols) = (r.frequency.len(), r.spectra.len());
+    if cols < 2 || rows == 0 {
+        return Ok(None);
+    }
+    crate::matrix::check_cells(rows, cols).map_err(|e| e.to_string())?;
+    let mut values = vec![f64::NAN; rows * cols];
+    for (col, spectrum) in r.spectra.iter().enumerate() {
+        for (row, v) in spectrum.iter().take(rows).enumerate() {
+            values[row * cols + col] = *v;
+        }
+    }
+    let (x_from, x_to) = (x0 + r.time[0], x0 + r.time[cols - 1]);
+    let (y_from, y_to) = (r.frequency[0], r.frequency[rows - 1]);
+    let mut m = MatrixSheet::from_values("MSheet", 0, rows, cols, values, (x_from, x_to), (y_from, y_to))
+        .map_err(|e| e.to_string())?;
+    m.x.long_name = inp.x_name.clone();
+    m.x.units = inp.x_units.clone();
+    m.y.long_name = "Frequency".into();
+    // The heat map's colour scale is headed "long name (units)": "Amplitude (dB)".
+    m.z.long_name = "Amplitude".into();
+    m.z.units = if output == StftOutput::Db { "dB".into() } else { inp.units.clone() };
+    m.z.comments = format!(
+        "STFT {} of {}{}",
+        if output == StftOutput::Db { "dB" } else { "amplitude" },
+        inp.short,
+        inp.range_note()
+    );
+    Ok(Some(m))
+}
+
 /// A segment time for an STFT column name, without float noise (`0.30000000000000004` is `0.3`).
 fn calc_time(t: f64) -> String {
     let s = format!("{:.12}", t);
@@ -3916,6 +3959,9 @@ impl Project {
         let mut fft_graphs: Vec<fft::FftGraph> = Vec::new();
         // Continuous Wavelet's scales and the rows of each signal it used (T803: its pseudo-frequency and matrix).
         let mut cwt_runs: Option<wavelet::CwtRuns> = None;
+        // STFT's matrix sheets, one per input (T292), and their heat maps once the book exists.
+        // Each with its input's short name, for the book's and the heat maps' long names.
+        let mut stft_sheets: Vec<(String, MatrixSheet)> = Vec::new();
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
@@ -4786,6 +4832,15 @@ impl Project {
                         StftOutput::Amplitude => "amplitude",
                         StftOutput::Db => "dB",
                     };
+                    let x0 =
+                        inp.xs().iter().copied().find(|v| v.is_finite()).filter(|_| spec.auto_interval).unwrap_or(0.0);
+                    if spec.matrix {
+                        match stft_matrix(inp, x0, &r, o.output) {
+                            Ok(Some(m)) => stft_sheets.push((inp.short.clone(), m)),
+                            Ok(None) => notes.push(format!("{}: one segment only, so there is no matrix", inp.short)),
+                            Err(e) => notes.push(format!("{}: no matrix ({e})", inp.short)),
+                        }
+                    }
                     let note = format!("STFT {what} of {}{}", inp.short, inp.range_note());
                     on_sheet.push(SheetColumn {
                         designation: Designation::X,
@@ -4794,8 +4849,6 @@ impl Project {
                         comments: note.clone(),
                         data: ColumnData::numeric(r.frequency),
                     });
-                    let x0 =
-                        inp.xs().iter().copied().find(|v| v.is_finite()).filter(|_| spec.auto_interval).unwrap_or(0.0);
                     for (t, s) in r.time.iter().zip(r.spectra) {
                         let t = calc_time(x0 + t);
                         on_sheet.push(SheetColumn {
@@ -5725,6 +5778,31 @@ impl Project {
                 more_sheet_indices.push(b.sheets.len() - 1);
             }
         }
+        let mut stft_heat: Vec<WindowId> = Vec::new();
+        if !stft_sheets.is_empty() {
+            // The book is named after the inputs, as Continuous Wavelet's is. Its sheets are named MSheet1,
+            // MSheet2, ... as Origin names them, and each heat map is titled with its own input.
+            let names: Vec<String> = stft_sheets.iter().map(|(short, _)| short.clone()).collect();
+            let mut sheets: Vec<MatrixSheet> = stft_sheets.into_iter().map(|(_, m)| m).collect();
+            for (i, sheet) in sheets.iter_mut().enumerate() {
+                sheet.name = format!("MSheet{}", i + 1);
+            }
+            let label = format!("STFT of {}", names.join(", "));
+            let book = self.adopt_matrix_book(&label, sheets);
+            let book_name = self.matrix_book(book).map_or(String::new(), |b| b.name.clone());
+            notes.push(format!("STFT matrix in book {book_name}"));
+            for (sheet, short) in names.iter().enumerate() {
+                let id = self
+                    .plot_matrix_titled(
+                        crate::template::FieldTemplate::HeatMap,
+                        book,
+                        sheet,
+                        &format!("STFT of {short}"),
+                    )
+                    .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+                stft_heat.push(id);
+            }
+        }
         let mut cwt_heat = None;
         if let (Tool::ContinuousWavelet(spec), Some(extra)) = (&request.tool, cwt_extra) {
             notes.extend(extra.note);
@@ -5757,6 +5835,7 @@ impl Project {
         }
         let mut made: Vec<WindowId> = summary_graphs.iter().map(|g| self.summary_graph(&sheet_column_ids, g)).collect();
         made.extend(fft_graphs.iter().map(|g| self.fft_graph(&sheet_column_ids, g)).collect::<Vec<_>>());
+        made.extend(stft_heat);
         for id in made {
             if new_graph.is_none() {
                 new_graph = Some(id);
@@ -7297,7 +7376,8 @@ mod tests {
 
         let options =
             StftOptions { window_len: 4, fft_len: 8, overlap: 2, output: StftOutput::Amplitude, ..Default::default() };
-        let r = p.analyze(&request(&[ramp], Tool::Stft(StftSpec { options, auto_interval: true }))).unwrap();
+        let r =
+            p.analyze(&request(&[ramp], Tool::Stft(StftSpec { options, auto_interval: true, matrix: false }))).unwrap();
         let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
         assert!(rs.name.starts_with("STFT"), "{}", rs.name);
         // Segments start at rows 0, 2, 4, 6 (11 points, 4 per window, 2 shared): centres 1.5, 3.5, ...
@@ -7306,8 +7386,131 @@ mod tests {
         assert!(rs.columns[1].long_name.ends_with("= 1.5"), "{}", rs.columns[1].long_name);
         assert_eq!(rs.columns[1].comments, "STFT amplitude of C");
         let bad = StftOptions { window_len: 40, fft_len: 64, ..Default::default() };
-        let bad = Tool::Stft(StftSpec { options: bad, auto_interval: true });
+        let bad = Tool::Stft(StftSpec { options: bad, auto_interval: true, matrix: false });
         assert!(matches!(p.analyze(&request(&[ramp], bad)), Err(AnalysisError::BadOption(_))));
+    }
+
+    /// STFT's matrix option (T292): the matrix book holds the worksheet's numbers (rows the frequencies from the
+    /// lowest, columns the segment centres), with the ranges of the segments, and its heat map is the new graph.
+    #[test]
+    fn stft_matrix_book_holds_the_worksheet_numbers_and_a_heat_map() {
+        let (mut p, book, _, ramp) = sample();
+        let options =
+            StftOptions { window_len: 4, fft_len: 8, overlap: 2, output: StftOutput::Amplitude, ..Default::default() };
+        let spec = StftSpec { options, auto_interval: true, matrix: true };
+        let r = p.analyze(&request(&[ramp], Tool::Stft(spec))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns.len(), 1 + 4, "the worksheet is written as before");
+        let books: Vec<_> = p.matrix_books().collect();
+        assert_eq!(books.len(), 1, "one matrix book");
+        let m = &books[0].sheets[0];
+        assert_eq!((m.rows, m.cols), (5, 4), "frequencies by segments");
+        for row in 0..5 {
+            for col in 0..4 {
+                let want = ws.columns[col + 1].numeric().unwrap()[row];
+                assert_eq!(m.value(row, col), want, "row {row}, segment {col}");
+            }
+        }
+        assert!((m.x_from - 1.5).abs() < 1e-9 && (m.x_to - 7.5).abs() < 1e-9, "{} to {}", m.x_from, m.x_to);
+        assert!((m.y_from - 0.0).abs() < 1e-9 && (m.y_to - 0.5).abs() < 1e-9, "{} to {}", m.y_from, m.y_to);
+        assert_eq!(m.y.long_name, "Frequency");
+        assert_eq!(m.z.long_name, "Amplitude");
+        assert_eq!(books[0].long_name, "STFT of C", "the book is named after its input, not its sheet");
+        let graph = r.new_graph.expect("the heat map is the new graph");
+        assert_eq!(p.graph(graph).unwrap().long_name, "STFT of C");
+        assert!(r.notes.iter().any(|n| n.starts_with("STFT matrix in book")), "{:?}", r.notes);
+    }
+
+    /// A frequency that changes half way (T292): the matrix must show the early segments' peak in the lowest rows and
+    /// the late segments' peak higher up, so its rows and columns are not swapped.
+    #[test]
+    fn stft_matrix_shows_a_frequency_change_in_time() {
+        let mut p = Project::new();
+        let book = p.add_workbook("chirp");
+        let x: Vec<f64> = (0..64).map(f64::from).collect();
+        // 0.125 cycles per sample (bin 2 of a 16-point FFT) up to sample 32, then 0.375 (bin 6).
+        let y: Vec<f64> = x
+            .iter()
+            .map(|&i| {
+                if i < 32.0 {
+                    (std::f64::consts::TAU * 0.125 * i).sin()
+                } else {
+                    (std::f64::consts::TAU * 0.375 * i).sin()
+                }
+            })
+            .collect();
+        let xc = p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+        let yc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+        assert_ne!(xc, yc);
+        let options =
+            StftOptions { window_len: 8, fft_len: 16, overlap: 4, output: StftOutput::Amplitude, ..Default::default() };
+        let spec = StftSpec { options, auto_interval: true, matrix: true };
+        let r = p.analyze(&request(&[yc], Tool::Stft(spec))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        let m = &p.matrix_books().next().expect("a matrix book").sheets[0];
+        assert_eq!((m.rows, m.cols), (9, 15));
+        for row in 0..9 {
+            for col in 0..15 {
+                assert_eq!(m.value(row, col), ws.columns[col + 1].numeric().unwrap()[row], "row {row}, segment {col}");
+            }
+        }
+        let peak = |col: usize| (0..m.rows).max_by(|&a, &b| m.value(a, col).total_cmp(&m.value(b, col))).unwrap();
+        assert_eq!(peak(0), 2, "the early segments peak at 0.125 (bin 2), in the lowest rows");
+        assert_eq!(peak(14), 6, "the late segments peak at 0.375 (bin 6)");
+        assert!((m.x_from - 3.5).abs() < 1e-9 && (m.x_to - 59.5).abs() < 1e-9, "{} to {}", m.x_from, m.x_to);
+        assert!((m.y_from).abs() < 1e-9 && (m.y_to - 0.5).abs() < 1e-9, "{} to {}", m.y_from, m.y_to);
+    }
+
+    /// The default output, dB (T292): the matrix holds the worksheet's dB values, and its Z title, which heads the heat
+    /// map's colour scale, names the quantity and the unit once each.
+    #[test]
+    fn stft_matrix_in_db_is_titled_amplitude_db() {
+        let (mut p, book, _, ramp) = sample();
+        let options = StftOptions { window_len: 4, fft_len: 8, overlap: 2, ..Default::default() };
+        assert_eq!(options.output, StftOutput::Db, "dB is the default");
+        let spec = StftSpec { options, auto_interval: true, matrix: true };
+        let r = p.analyze(&request(&[ramp], Tool::Stft(spec))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        let m = &p.matrix_books().next().expect("a matrix book").sheets[0];
+        assert_eq!((m.z.long_name.as_str(), m.z.units.as_str()), ("Amplitude", "dB"));
+        assert_eq!(m.z.title(), "Amplitude (dB)");
+        assert_eq!(m.z.comments, "STFT dB of C");
+        assert_eq!((m.rows, m.cols), (5, 4));
+        for row in 0..5 {
+            for col in 0..4 {
+                let want = ws.columns[col + 1].numeric().unwrap()[row];
+                assert_eq!(m.value(row, col).to_bits(), want.to_bits(), "row {row}, segment {col}");
+            }
+        }
+        assert!(m.value(0, 3) > 0.0, "the ramp's mean is over 1, so its dB value is positive");
+    }
+
+    /// Without the option the result is the worksheet alone; two inputs give one book with two sheets and two heat
+    /// maps (T292).
+    #[test]
+    fn stft_matrix_is_optional_and_per_input() {
+        let options =
+            StftOptions { window_len: 4, fft_len: 8, overlap: 2, output: StftOutput::Amplitude, ..Default::default() };
+        let (mut p, _, _, ramp) = sample();
+        let off = StftSpec { options, auto_interval: true, matrix: false };
+        let r = p.analyze(&request(&[ramp], Tool::Stft(off))).unwrap();
+        assert!(p.matrix_books().next().is_none(), "no matrix book when the option is off");
+        assert!(r.new_graph.is_none());
+
+        let (mut p, _, flat, ramp) = sample();
+        let on = StftSpec { options, auto_interval: true, matrix: true };
+        let r = p.analyze(&request(&[flat, ramp], Tool::Stft(on))).unwrap();
+        let books: Vec<_> = p.matrix_books().collect();
+        assert_eq!(books.len(), 1);
+        assert_eq!(books[0].sheets.len(), 2, "one matrix sheet per input");
+        assert_eq!(books[0].long_name, "STFT of B, C", "named after both inputs");
+        assert_eq!(books[0].sheets[0].name, "MSheet1");
+        assert_eq!(books[0].sheets[1].name, "MSheet2");
+        let first = r.new_graph.expect("a heat map");
+        assert_eq!(p.graph(first).unwrap().long_name, "STFT of B", "each heat map names its own input");
+        assert_eq!(r.more_graphs.len(), 1, "two heat maps");
+        let second = r.more_graphs[0];
+        assert_eq!(p.graph(second).unwrap().long_name, "STFT of C");
     }
 
     #[test]

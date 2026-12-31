@@ -1376,7 +1376,7 @@ const WINDOWS: [(&str, FftWindow); 7] = [
     ("Blackman", FftWindow::Blackman),
 ];
 
-/// STFT's options (T57; Origin's `stft` is documented, not measured).
+/// STFT's options (T57; Origin's `stft`, measured in T292).
 fn stft_options(ui: &mut egui::Ui, spec: &mut StftSpec) {
     let o = &mut spec.options;
     ui.horizontal(|ui| {
@@ -1418,7 +1418,10 @@ fn stft_options(ui: &mut egui::Ui, spec: &mut StftSpec) {
         ui.radio_value(&mut o.output, StftOutput::Amplitude, "Amplitude");
         ui.radio_value(&mut o.output, StftOutput::Db, "dB");
     });
-    ui.weak("Origin writes a matrix; Argos writes a frequency column and one column per segment.");
+    ui.checkbox(&mut spec.matrix, "Matrix and heat map (as Origin)").on_hover_text(
+        "A matrix book of the spectra (rows the frequencies, columns the segment centres) and its heat map.",
+    );
+    ui.weak("The worksheet has a frequency column and one column per segment.");
 }
 
 /// Fourier Self-Deconvolution's settings (T341, Argos's own window).
@@ -1764,7 +1767,7 @@ impl AnalysisDialog {
                 details: false,
             },
             fft: FftSpec { auto_interval: true, ..Default::default() },
-            stft: StftSpec::default(),
+            stft: StftSpec { matrix: true, ..Default::default() },
             ifft: IfftSpec { auto_interval: true, ..Default::default() },
             fft_filter: FftFilterSpec {
                 options: FftFilterOptions { keep_offset: true, ..Default::default() },
@@ -4473,7 +4476,9 @@ impl AnalysisDialog {
             AnalysisKind::Envelope => "The envelopes of each input, each with its X, in a new sheet",
             AnalysisKind::Convolution => "The convolution of each input, with its X, in a new sheet",
             AnalysisKind::Deconvolution => "The deconvolution of each input, with its X, in a new sheet",
-            AnalysisKind::Stft => "A frequency column and one spectrum column per segment in a new sheet",
+            AnalysisKind::Stft => {
+                "A frequency column and one spectrum column per segment in a new sheet, and optionally a matrix and heat map"
+            }
             AnalysisKind::Decimate => "The kept points of each input, with their X, in a new sheet",
             AnalysisKind::WaveletDecompose => "The approximation and detail coefficients of each input in a new sheet",
             AnalysisKind::MultiScaleDwt => "The last approximation and the details of each level in a new sheet",
@@ -4831,6 +4836,12 @@ impl AnalysisDialog {
         self.kind == AnalysisKind::ContinuousWavelet && self.wavelet.cwt_outputs.any()
     }
 
+    /// True for STFT with its matrix and heat map ticked (T292): every run adds a matrix book and graphs, so it
+    /// is not re-run by an option change, and OK after Apply does not run it again.
+    fn stft_matrix_on(&self) -> bool {
+        self.kind == AnalysisKind::Stft && self.stft.matrix
+    }
+
     /// True when FFT or IFFT makes a result graph, so that every run writes a new sheet and new graphs.
     fn makes_fft_graphs(&self) -> bool {
         match self.kind {
@@ -4947,12 +4958,14 @@ impl AnalysisDialog {
             RecalcMode::None
         };
         // A histogram makes a graph that plots the new columns, which must stay; so do the FFT graphs.
-        // Continuous Wavelet with its pseudo-frequency or matrix makes new columns, a matrix and a graph on each run.
+        // Continuous Wavelet with its pseudo-frequency or matrix makes new columns, a matrix and a graph on each run;
+        // so does STFT with its matrix (T292).
         let previous = if matches!(
             self.kind,
             AnalysisKind::Histogram | AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
         ) || self.makes_fft_graphs()
             || self.cwt_outputs_on()
+            || self.stft_matrix_on()
             || self.left_existing(&output)
         {
             None
@@ -5267,7 +5280,8 @@ impl AnalysisDialog {
                         self.kind,
                         AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
                     ) && !self.makes_fft_graphs()
-                        && !self.cwt_outputs_on();
+                        && !self.cwt_outputs_on()
+                        && !self.stft_matrix_on();
                     if !allowed {
                         self.auto_apply = false;
                     }
@@ -5306,7 +5320,7 @@ impl AnalysisDialog {
         if matches!(pressed, Some(DialogButton::Ok | DialogButton::Apply)) {
             // OK right after an Auto Apply run with the same options: the results are in place.
             if pressed == Some(DialogButton::Ok)
-                && (self.auto_apply || self.cwt_outputs_on())
+                && (self.auto_apply || self.cwt_outputs_on() || self.stft_matrix_on())
                 && current_key.is_some()
                 && current_key == self.applied_key
                 && let Some(report) = self.applied_report.clone()

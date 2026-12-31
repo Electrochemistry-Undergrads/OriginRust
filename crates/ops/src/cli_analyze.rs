@@ -553,7 +553,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Deconvolution(tool::Deconvolution { target, response, normalize, circular, interval }) => {
             (target, Job::Deconvolution { response, normalize, circular, interval })
         }
-        AnalyzeTool::Stft(tool::Stft { target, interval, window, window_len, fft_len, overlap, output }) => {
+        AnalyzeTool::Stft(tool::Stft { target, interval, window, window_len, fft_len, overlap, output, matrix }) => {
             let options = analysis::StftOptions {
                 interval: interval.unwrap_or(1.0),
                 window: fft_window(window),
@@ -565,7 +565,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     StftOutputArg::Db => analysis::StftOutput::Db,
                 },
             };
-            (target, Job::Tool(Tool::Stft(analysis::StftSpec { options, auto_interval: interval.is_none() })))
+            let spec = analysis::StftSpec { options, auto_interval: interval.is_none(), matrix };
+            (target, Job::Tool(Tool::Stft(spec)))
         }
         AnalyzeTool::SignalCorrelation(tool::SignalCorrelation { target, other, circular, normalize, interval }) => {
             (target, Job::Signal { conv: false, other, circular, normalize, interval: Some(interval) })

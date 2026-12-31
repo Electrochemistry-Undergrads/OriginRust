@@ -482,3 +482,36 @@ fn a_layer_scoped_slicer_leaves_the_other_layers_computed_plots_whole() {
     assert_eq!(layers[0].plots[0].boxed.as_ref().unwrap().values, [1.0, 3.0, 4.0]);
     assert_eq!(layers[1].plots[0].boxed.as_ref().unwrap().values, [1.0, 2.0, 3.0, 4.0, 100.0]);
 }
+
+#[test]
+fn the_automatic_legend_lists_only_the_boxes_the_slicer_shows() {
+    // T444: a box whose values the slicer leaves out is in neither the drawn plots nor the automatic legend's list.
+    let mut p = Project::new();
+    let b = p.add_workbook("legend");
+    let groups = ["a", "b", "a", "b"].iter().map(|s| s.to_string()).collect();
+    let g_col = p.add_column(b, 0, Designation::Y, ColumnData::text(groups)).unwrap();
+    let first = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+    let second = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![f64::NAN, 5.0, f64::NAN, 6.0])).unwrap();
+    let g = p.plot_columns(Template::BoxChart, &[first, second]).unwrap();
+    p.set_graph_slicer(g, g_col, vec!["a".into()]).unwrap();
+    assert_eq!(layers_of(&p, g)[0].plots.len(), 1, "the box of the column without shown values is not drawn");
+    let text = crate::legend_automatic_text(&p, g, 0).unwrap();
+    assert_eq!(text.matches("\\l(").count(), 1, "{text}");
+}
+
+#[test]
+fn the_axis_title_comes_from_a_box_the_slicer_shows() {
+    // T444: the first box has no shown value, so the vertical title is that of the second box, which is drawn.
+    let mut p = Project::new();
+    let b = p.add_workbook("axis");
+    let groups = ["a", "b", "a", "b"].iter().map(|s| s.to_string()).collect();
+    let g_col = p.add_column(b, 0, Designation::Y, ColumnData::text(groups)).unwrap();
+    let first = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![f64::NAN, 2.0, f64::NAN, 4.0])).unwrap();
+    let second = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+    p.column_mut(first).unwrap().long_name = "Alpha".to_string();
+    p.column_mut(second).unwrap().long_name = "Beta".to_string();
+    let g = p.plot_columns(Template::BoxChart, &[first, second]).unwrap();
+    p.set_graph_slicer(g, g_col, vec!["a".into()]).unwrap();
+    let title = crate::axis_title(&p, g, 0, true).unwrap();
+    assert!(title.contains("Beta") && !title.contains("Alpha"), "{title}");
+}

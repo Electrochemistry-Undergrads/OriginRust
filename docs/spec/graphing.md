@@ -10477,8 +10477,10 @@ Origin 2016 has none, so nothing here is measured.
   each plot's rows before its values are computed, so histograms, box charts, grouped box charts of indexed data
   and the other computed plots that read the plot's rows count the rows the slicer shows. Bins and boxes that
   have no shown row are not made from the other rows, and a plot without shown values is in neither the layer's
-  plots nor the legend's list. A Pareto chart still counts its whole column, as its worksheet filter does not
-  reach it either (not changed). Checked by tests: histogram, box chart, grouped box chart and the layer scope.
+  plots, the drawn legend nor the automatic legend text (the axis titles use the same rows). Checked by tests:
+  histogram, box chart, grouped box chart, the layer scope, the automatic legend and the 2D density (its matrix).
+  Not reached by the slicer (not changed; they count their whole column, as a Pareto chart does): the Pareto chart,
+  chord, network and UpSet graphs, and the counted (Count) treemap, sunburst and alluvial Sankey.
 - **Not built:** the slicer in .opj files.
 
 ## Browser Graph: Graph > Browser Graph... (T410, 2026-11-24; Origin 2020b's Browser Graph, Argos's own)

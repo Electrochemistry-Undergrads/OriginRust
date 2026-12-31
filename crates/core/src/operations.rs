@@ -56,6 +56,16 @@ pub fn tool_name(tool: &LinkTool) -> &'static str {
         },
         LinkTool::Fft(_) => "FFT",
         LinkTool::Ifft(_) => "IFFT",
+        LinkTool::Differentiate(_) => "Differentiate",
+        LinkTool::Normalize(_) | LinkTool::NormalizeRef(_) => "Normalize",
+        LinkTool::SubtractBaseline(_) => "Subtract Baseline",
+        LinkTool::Interpolate(_) => "Interpolate",
+        LinkTool::CurveMath(_) => "Simple Curve Math",
+        LinkTool::ColumnMath(_) => "Simple Column Math",
+        LinkTool::FftFilter(_) => "FFT Filter",
+        LinkTool::Envelope(_) => "Envelope",
+        LinkTool::Hilbert => "Hilbert Transform",
+        LinkTool::TraceInterp(_) => "Trace Interpolation",
     }
 }
 

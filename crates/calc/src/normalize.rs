@@ -2,7 +2,7 @@
 //! points; missing points stay NaN.
 
 /// Normalisation method (Origin option `method`).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum NormalizeMethod {
     /// Divide by a given value (`specify`).
     Divide(f64),
@@ -35,7 +35,7 @@ pub enum NormalizeMethod {
 }
 
 /// The statistics Origin's `ref` method can match (its `type` variable).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RefStat {
     Min,
     Max,

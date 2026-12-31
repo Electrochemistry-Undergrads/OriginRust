@@ -2145,6 +2145,8 @@ fn simple_column_math_adds_ten_into_the_input_columns_as_origin() {
         assert_eq!(b.sheet().columns[i].numeric().unwrap(), want);
     }
     assert_eq!(h.state().doc.undo_label(), Some("Column math"));
+    // Writing into its own input cannot follow it: no column is marked as a linked result.
+    assert!(b.sheet().columns.iter().all(|c| c.analysis.is_none()), "the default run is not linked");
 }
 
 #[test]
@@ -7672,7 +7674,7 @@ fn smoothed_column(h: &Harness<'static, ArgosApp>) -> ColumnId {
 }
 
 #[test]
-fn recalculate_offers_manual_and_auto_for_smoothing_only_and_a_manual_result_waits() {
+fn recalculate_offers_manual_and_auto_for_linkable_tools_and_a_manual_result_waits() {
     let mut h = start(vec![data_file("recalc-manual")]);
     open_analysis_on(&mut h, AnalysisKind::Smooth, &["B"]);
     // Manual is the default, as in Origin.
@@ -7681,8 +7683,15 @@ fn recalculate_offers_manual_and_auto_for_smoothing_only_and_a_manual_result_wai
     assert!(!is_disabled(&h, "Auto"), "Smooth can follow its input");
     click(&mut h, "Auto");
     click(&mut h, "Cancel");
-    // A tool that cannot be linked shows None and greys the other two.
+    // Normalize can follow its input too (T03): Auto is offered.
     open_analysis_on(&mut h, AnalysisKind::Normalize, &["B"]);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Manual")).click();
+    settle(&mut h);
+    assert!(!is_disabled(&h, "Auto"), "Normalize can follow its input");
+    click(&mut h, "Auto");
+    click(&mut h, "Cancel");
+    // A tool that cannot be linked shows None and greys the other two.
+    open_analysis_on(&mut h, AnalysisKind::Statistics, &["B"]);
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value("None")).click();
     settle(&mut h);
     assert!(is_disabled(&h, "Manual") && is_disabled(&h, "Auto"));
@@ -7726,6 +7735,30 @@ fn an_auto_result_follows_its_input_in_the_same_undo_step() {
     h.state_mut().apply(Action::Undo, &ctx);
     settle(&mut h);
     assert_eq!(project(&h).numeric(b).unwrap()[0], 2.5, "one Undo reverts the edit");
+    assert_eq!(project(&h).numeric(out).unwrap(), first.as_slice(), "and the result with it");
+}
+
+/// T03: Normalize with Auto follows an edit of its input, and one Undo reverts the edit and the result with it.
+#[test]
+fn an_auto_normalize_result_follows_its_input_in_the_same_undo_step() {
+    let mut h = start(vec![data_file("recalc-auto-normalize")]);
+    open_analysis_on(&mut h, AnalysisKind::Normalize, &["B"]);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Manual")).click();
+    settle(&mut h);
+    click(&mut h, "Auto");
+    click(&mut h, "OK");
+    let b = column_id(&h, "B");
+    let out = project(&h).workbooks().next().unwrap().sheets[0].columns.last().unwrap().id;
+    assert!(project(&h).column(out).unwrap().analysis.is_some(), "the result is linked");
+    let first = project(&h).numeric(out).unwrap().to_vec();
+    let original = project(&h).numeric(b).unwrap()[0];
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::SetCell { column: b, row: 0, text: "100".into() }, &ctx);
+    settle(&mut h);
+    assert_ne!(project(&h).numeric(out).unwrap(), first.as_slice(), "the result changed with its input");
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).numeric(b).unwrap()[0], original, "one Undo reverts the edit");
     assert_eq!(project(&h).numeric(out).unwrap(), first.as_slice(), "and the result with it");
 }
 
@@ -7940,6 +7973,27 @@ fn the_output_node_can_send_results_to_a_new_sheet_or_to_existing_columns() {
     let b = project(&h).workbooks().next().unwrap();
     assert_eq!(b.sheets[0].columns.len(), 3, "no column was added");
     assert!(b.sheets[0].columns[2].long_name.starts_with("Smoothed"), "{}", b.sheets[0].columns[2].long_name);
+}
+
+/// T03: Apply into the input column, then Apply with new columns in the same window: the input keeps what the first
+/// run gave it and the second result stands beside it.
+#[test]
+fn applying_beside_the_input_after_existing_columns_leaves_the_input_alone() {
+    let mut h = start(vec![data_file("apply-moved-output")]);
+    let b_id = column_id(&h, "B");
+    let input = project(&h).numeric(b_id).unwrap().to_vec();
+    open_analysis_on(&mut h, AnalysisKind::ColumnMath, &["B"]);
+    click(&mut h, "Apply");
+    let plus = |n: f64| input.iter().map(|v| v + n).collect::<Vec<f64>>();
+    assert_eq!(project(&h).numeric(b_id).unwrap(), plus(10.0));
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Existing columns")).click();
+    settle(&mut h);
+    click(&mut h, "New columns beside the input");
+    click(&mut h, "Apply");
+    assert_eq!(project(&h).numeric(b_id).unwrap(), plus(10.0), "the input is not written again");
+    let sheet = &project(&h).workbooks().next().unwrap().sheets[0];
+    assert_eq!(sheet.columns.len(), 4, "the result has a column of its own");
+    assert_eq!(sheet.columns[2].numeric().unwrap(), plus(20.0));
 }
 
 #[test]

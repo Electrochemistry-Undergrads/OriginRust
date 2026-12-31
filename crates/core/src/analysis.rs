@@ -239,7 +239,7 @@ impl Default for IntegrateSpec {
 }
 
 /// The baseline that [`Tool::SubtractBaseline`] removes.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum BaselineSpec {
     /// A constant level.
     Constant(f64),
@@ -252,7 +252,7 @@ pub enum BaselineSpec {
 }
 
 /// What [`Tool::Interpolate`] does.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct InterpSpec {
     pub method: InterpMethod,
     pub boundary: SplineBoundary,
@@ -316,7 +316,7 @@ impl Default for CvChargeSpec {
 }
 
 /// The second operand of [`Tool::CurveMath`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum CurveOperand {
     Constant(f64),
     /// A reference curve: this Y column, with the X column Argos finds for it (the nearest X
@@ -325,7 +325,7 @@ pub enum CurveOperand {
 }
 
 /// What [`Tool::CurveMath`] does: `y op operand` for every chosen Y column.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CurveMathSpec {
     pub op: CurveOp,
     pub operand: CurveOperand,
@@ -338,7 +338,7 @@ pub struct CurveMathSpec {
 /// What [`Tool::ColumnMath`] does (Origin's Simple Column Math, `vmathtool`): `y op operand` row by
 /// row. A [`CurveOperand::Reference`] is used as a plain column here: its row `i` goes with row `i`
 /// of the data, with no X values and no interpolation, and rows past its end count as 0.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ColumnMathSpec {
     pub op: CurveOp,
     pub operand: CurveOperand,
@@ -436,7 +436,7 @@ pub struct DecimateSpec {
 
 /// What [`Tool::FftFilter`] does (Origin's Signal Processing > FFT Filters, `fft_filters`,
 /// measured; analysis-tools.md 15.2).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct FftFilterSpec {
     pub options: FftFilterOptions,
     /// Sampling interval; `None`: the X step of the input (1 without an X column).
@@ -445,7 +445,7 @@ pub struct FftFilterSpec {
 
 /// What [`Tool::Envelope`] does (Origin's Signal Processing > Envelope, `envelope`, measured;
 /// analysis-tools.md 13.2).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnvelopeSpec {
     pub options: EnvelopeOptions,
 }
@@ -467,7 +467,7 @@ pub const MAX_TRACE_POINTS: usize = 10_000_000;
 
 /// What [`Tool::TraceInterp`] does (Origin's Mathematics > Trace Interpolation, `interp1trace`,
 /// measured; analysis-tools.md 16): the curve resampled at evenly spaced points along its path.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TraceInterpSpec {
     pub method: TraceMethod,
     /// Number of points of the result (Origin's `npts`, default 100).
@@ -1783,7 +1783,7 @@ pub enum OutputTarget {
 }
 
 /// What Origin's `normalize` methods `ref` and `cell` refer to (T260).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum NormalizeRef {
     /// Scale each column so that its statistic equals that of `column` (Origin's `ref` with `type`).
     Column { column: ColumnId, stat: RefStat },
@@ -4814,6 +4814,12 @@ impl Project {
                 fft_graphs = out.graphs;
             }
             Tool::FftFilter(spec) => {
+                let o = spec.options;
+                if [o.cutoff, o.freq1, o.freq2, o.threshold, o.pass, o.stop].iter().flatten().any(|v| !v.is_finite()) {
+                    return Err(AnalysisError::BadOption(
+                        "the filter frequencies and threshold must be numbers".into(),
+                    ));
+                }
                 for inp in &inputs {
                     // Origin 2016 (T674): rows with a missing X or Y are left out, the others filtered (the interval
                     // from their X values), and the left-out rows stay missing in the result.
@@ -4854,6 +4860,9 @@ impl Project {
             Tool::IirApply(spec) => filters::run_apply(spec, self, &inputs, &mut beside, &mut notes)?,
             Tool::FirFilter(spec) => filters::run_fir(spec, &inputs, &mut beside)?,
             Tool::Envelope(spec) => {
+                if !spec.options.npts.is_finite() {
+                    return Err(AnalysisError::BadOption("the points on each side must be a number".into()));
+                }
                 for inp in &inputs {
                     // Rows without an X or a Y value drop out before the extremes are searched.
                     let (x, y): (Vec<f64>, Vec<f64>) =
@@ -5317,6 +5326,15 @@ impl Project {
                 }
             }
             Tool::SubtractBaseline(spec) => {
+                // A value that is not a number cannot be saved with the project (JSON writes it as null).
+                let finite = match *spec {
+                    BaselineSpec::Constant(level) => level.is_finite(),
+                    BaselineSpec::Line(p1, p2) => [p1.0, p1.1, p2.0, p2.1].iter().all(|v| v.is_finite()),
+                    BaselineSpec::Minimum | BaselineSpec::EndPoints => true,
+                };
+                if !finite {
+                    return Err(AnalysisError::BadOption("the baseline needs finite values".into()));
+                }
                 for inp in &inputs {
                     let (xs, ys) = (inp.xs(), inp.ys());
                     let (v, what) = match *spec {
@@ -5368,6 +5386,12 @@ impl Project {
                 };
                 if at_values.is_none() && spec.npts < 2 {
                     return Err(AnalysisError::BadOption("interpolation needs at least two result points".into()));
+                }
+                if spec.range.is_some_and(|(a, b)| !(a.is_finite() && b.is_finite())) {
+                    return Err(AnalysisError::BadOption("the X range of the result needs finite values".into()));
+                }
+                if !spec.smoothing.is_finite() {
+                    return Err(AnalysisError::BadOption("the smoothing factor must be a number".into()));
                 }
                 if spec.method == InterpMethod::BSpline && !(spec.smoothing >= 0.0 && spec.smoothing.is_finite()) {
                     return Err(AnalysisError::BadOption(

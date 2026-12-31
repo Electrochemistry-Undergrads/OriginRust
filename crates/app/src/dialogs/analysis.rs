@@ -4869,9 +4869,16 @@ impl AnalysisDialog {
         at.map_or(0, |a| (a + 1).min(self.sheet_columns.len().saturating_sub(1)))
     }
 
-    /// Whether Recalculate Manual and Auto apply to the tool as it is set.
-    fn linkable(&self) -> bool {
-        self.tool().is_ok_and(|t| Project::can_link(&t))
+    /// Whether Recalculate Manual and Auto apply to the tool as it is set and to the output chosen: a
+    /// run that writes into the columns it reads cannot follow its input (`Project::can_link_run`).
+    fn linkable(&self, project: &Project) -> bool {
+        if !self.tool().is_ok_and(|t| Project::can_link(&t)) {
+            return false;
+        }
+        match (self.request(), self.output_target()) {
+            (Ok(r), Ok(o)) => project.can_link_run(&r, &o),
+            _ => true,
+        }
     }
 
     /// The Output node of the tree.
@@ -4922,12 +4929,23 @@ impl AnalysisDialog {
         }
     }
 
+    /// Whether the earlier run of this window wrote into existing columns without Recalculate and `output` is
+    /// another place: those columns are the user's and must not take the new results. (With Recalculate
+    /// the link of the run says so, and `Project::analyze_linked_into` ends it.)
+    fn left_existing(&self, output: &OutputTarget) -> bool {
+        matches!(&self.applied_key, Some((_, old @ OutputTarget::Existing(_), RecalcMode::None)) if old != output)
+    }
+
     /// Runs the tool for OK, Apply and Auto Apply. A later run of the same window replaces the
     /// columns of the earlier one; all runs of the window are one undo step.
     fn run(&mut self, doc: &mut Document) -> Result<Report, String> {
         let request = self.request()?;
         let output = self.output_target()?;
-        let mode = if Project::can_link(&request.tool) { self.recalc } else { RecalcMode::None };
+        let mode = if Project::can_link(&request.tool) && doc.project().can_link_run(&request, &output) {
+            self.recalc
+        } else {
+            RecalcMode::None
+        };
         // A histogram makes a graph that plots the new columns, which must stay; so do the FFT graphs.
         // Continuous Wavelet with its pseudo-frequency or matrix makes new columns, a matrix and a graph on each run.
         let previous = if matches!(
@@ -4935,6 +4953,7 @@ impl AnalysisDialog {
             AnalysisKind::Histogram | AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
         ) || self.makes_fft_graphs()
             || self.cwt_outputs_on()
+            || self.left_existing(&output)
         {
             None
         } else {
@@ -5180,7 +5199,7 @@ impl AnalysisDialog {
                 description_row(ui, self.description());
                 ui.horizontal(|ui| {
                     ui.label("Recalculate");
-                    let linkable = self.linkable();
+                    let linkable = self.linkable(doc.project());
                     let shown = if linkable { self.recalc.label() } else { RecalcMode::None.label() };
                     egui::ComboBox::from_id_salt("analysis_recalculate")
                         .selected_text(shown)
@@ -5198,7 +5217,7 @@ impl AnalysisDialog {
                             });
                         })
                         .response
-                        .on_hover_text("Smooth, Integrate and Find Peaks can follow their input");
+                        .on_hover_text("The results can follow their input when it changes (Manual or Auto)");
                 });
                 ui.add_space(2.0);
                 ui.horizontal_top(|ui| {
@@ -5275,7 +5294,11 @@ impl AnalysisDialog {
 
         let current_key = match (self.request(), self.output_target()) {
             (Ok(r), Ok(o)) => {
-                let mode = if Project::can_link(&r.tool) { self.recalc } else { RecalcMode::None };
+                let mode = if Project::can_link(&r.tool) && doc.project().can_link_run(&r, &o) {
+                    self.recalc
+                } else {
+                    RecalcMode::None
+                };
                 Some((r, o, mode))
             }
             _ => None,

@@ -8,7 +8,7 @@
 use crate::util::{polyfit_centered, valid_indices};
 
 /// Options of [`differentiate`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DiffOptions {
     /// Derivative order, 1 to 9.
     pub order: usize,

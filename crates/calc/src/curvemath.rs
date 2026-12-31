@@ -9,7 +9,7 @@
 use crate::interp::{Extrapolation, InterpMethod, InterpOptions, SplineBoundary, interp1};
 
 /// The arithmetic operation, with the data curve on the left: `y op operand`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CurveOp {
     Add,
     Subtract,

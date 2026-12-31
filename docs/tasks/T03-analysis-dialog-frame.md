@@ -1,6 +1,6 @@
 # T03: Analysis dialogs: Recalculate, Output, smoothing methods, pkFind options
 
-**Status:** done, merged (`859c78e`): items 1 to 4 and Auto Apply. Left: Recalculate only links Smooth, Integrate and Find Peaks (the other tools run once); pkFind methods `win`, `first`, `second`, `residue` were measured but their rules are not reproduced (2026-11-14: more measurements and the hypotheses already ruled out in analysis-tools.md 7); `hwidth` at an exact grid multiple (0.2 on a 0.1 grid) differs per peak; no saved dialog themes; the Output choice is offered for the six column-writing tools only; Cancel keeps what Apply or Auto Apply already made.
+**Status:** done, merged (`859c78e`): items 1 to 4 and Auto Apply. Recalculate Auto and Manual also work for Differentiate, Normalize (both methods), Subtract Baseline, Interpolate, Simple Curve Math, Simple Column Math, FFT Filter, Envelope, Hilbert and Trace Interpolation (leftover, 2026-12-31; spec analysis-tools.md section 9); the statistics, wavelet, STFT and convolution tools still run once. Left: pkFind methods `win`, `first`, `second`, `residue` were measured but their rules are not reproduced (2026-11-14: more measurements and the hypotheses already ruled out in analysis-tools.md 7); `hwidth` at an exact grid multiple (0.2 on a 0.1 grid) differs per peak; no saved dialog themes; the Output choice is offered for the six column-writing tools only; Cancel keeps what Apply or Auto Apply already made.
 **Size:** M. **Branch:** `analysis-frame`. **Model:** Sonnet.
 **Detail:** audit B "Analysis X-Function dialogs", D "Partial".
 **Spec:** `docs/spec/gui-look.md` around the X-Function dialog (search "Recalculate"),
@@ -35,3 +35,11 @@ three smoothing methods match Origin fixtures; pkFind options match measured cas
 ## Don't
 
 The Peak Analyzer wizard is T04, not here.
+
+## Left of the Recalculate leftover (2026-12-31)
+
+- A run that gives a sheet another X column, or takes one away, in the same update in which a run reading it was already done or
+  was due: that run keeps its result until its input changes again. It needs a result column whose designation was changed by hand.
+- Refresh and Recalculate of several waiting Manual runs, and filling a workbook template, go in the order in which the runs were
+  made: a chain may need a second press.
+- A calculated column that reads the result of a linked analysis can stay old after one edit of the analysis input.

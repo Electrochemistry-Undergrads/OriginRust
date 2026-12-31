@@ -467,6 +467,54 @@ mod tests {
     }
 
     #[test]
+    fn a_reference_column_of_a_linked_run_is_remapped_in_a_new_book() {
+        use crate::analysis::{ColumnMathSpec, CurveOperand, Request, RowRange, Tool};
+        use crate::column::RecalcMode;
+        use argos_calc::CurveOp;
+        let (mut p, book, y) = linked_book();
+        let r = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![10.0; 10])).unwrap();
+        let math = Request {
+            columns: vec![y],
+            rows: RowRange::All,
+            tool: Tool::ColumnMath(ColumnMathSpec { op: CurveOp::Add, operand: CurveOperand::Reference(r) }),
+        };
+        p.analyze_linked(&math, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        let t = BookTemplate::analysis_from_workbook("Assay", &p, book).unwrap();
+        assert_eq!(t.links.len(), 2, "the smoothing run and the column math run");
+        let made = p.new_workbook_from_template(&t);
+        assert_eq!(p.analysis_links.len(), 4, "the two runs of the first book and the two of the new one");
+        let ids: Vec<ColumnId> = p.workbook(made).unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        let sources = p.analysis_links[3].sources();
+        assert_eq!(sources.len(), 2, "the input and the reference");
+        assert!(ids.contains(&sources[1]), "the reference is a column of the new book");
+        assert_ne!(sources[1], r, "and not a column of the first book");
+        assert!(ids.contains(&p.analysis_links[3].outputs[0]));
+    }
+
+    #[test]
+    fn a_linked_run_whose_reference_is_outside_the_book_is_left_out_of_a_template() {
+        use crate::analysis::{ColumnMathSpec, CurveOperand, Request, RowRange, Tool};
+        use crate::column::RecalcMode;
+        use argos_calc::CurveOp;
+        let (mut p, book, y) = linked_book();
+        let other = p.add_workbook("Elsewhere");
+        let foreign = p.add_column(other, 0, Designation::Y, ColumnData::numeric(vec![1.0; 10])).unwrap();
+        let math = Request {
+            columns: vec![y],
+            rows: RowRange::All,
+            tool: Tool::ColumnMath(ColumnMathSpec { op: CurveOp::Add, operand: CurveOperand::Reference(foreign) }),
+        };
+        let mut outside = p.clone();
+        outside.analyze_linked(&math, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        p = outside;
+        // The run is linked, and its reference is one of its sources (outside the book).
+        assert_eq!(p.analysis_links.len(), 2, "the smoothing run and the math run");
+        assert!(p.analysis_links[1].sources().contains(&foreign));
+        let t = BookTemplate::analysis_from_workbook("Assay", &p, book).unwrap();
+        assert_eq!(t.links.len(), 1, "only the smoothing run: its inputs are all in the book");
+    }
+
+    #[test]
     fn runs_that_reach_outside_the_book_are_left_out() {
         let (mut p, book, y) = linked_book();
         let other = p.add_workbook("Elsewhere");

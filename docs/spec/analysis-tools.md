@@ -194,8 +194,8 @@ reference is read as analysis reads data (masked cells and filter-hidden rows le
 in the Normalize window (Method: "Match a statistic of a reference column", "Divide by a reference
 cell", with the reference column, Statistic or Row) and `argos analyze normalize --method ref|cell
 --ref COLUMN [--stat min|max|mean|median|sum] [--row N]` (same sheet); the statistic starts on min, as
-Origin's `type`. They do not take part in
-Recalculate Auto/Manual.
+Origin's `type`. They take part in
+Recalculate Auto/Manual (T03, section 9).
 
 **Where the results go (T300, measured in Origin 2016 on 2026-11-21, `re-workspace/scratch/t299`).**
 Origin's Normalize Columns (`rnormalize`) normalizes each column of the range (not each row): with
@@ -608,6 +608,32 @@ The window starts on Add with the constant 10 and its Output on the input column
 (Existing columns), as Origin; new columns beside the input or a new sheet can be chosen instead.
 Command line: `argos analyze column-math FILE --y B [--op ...] (--value N | --ref COLUMN)`, results
 beside the input. Not compared: a missing value in the data raised to the power 0.
+
+**Recalculate Auto and Manual for these tools (T03, Argos's own rule, not measured).** Differentiate,
+Normalize (both the plain and the reference methods), Subtract Baseline, Interpolate, Simple Curve Math,
+Simple Column Math, FFT Filter, Envelope, Hilbert Transform and Trace Interpolation can be run with
+Recalculate Auto or Manual, with the mechanism of the other linked tools (`LinkTool` in
+`crates/core/src/analysis_link.rs`): the results keep their columns and follow their input. A column
+the options name is a source too: the reference of Simple Curve Math and Simple Column Math, the
+reference of Normalize and the `at` column of Interpolate. Changing only that column reruns the link.
+A run whose results go into a column it reads (Existing columns on its input or on that input's X column)
+is not linked: Recalculate shows None, since a repeated run would add to its own result. The same holds
+when the column it reads is worked out from the result column by other linked runs or by recalculating
+column formulas. A repeated run never takes its own result as the X of its input: in a sheet without an X
+column Trace Interpolation goes on with the row numbers although its InterpolatedX1 is an X column.
+Apply with another output in the same window leaves existing columns of the user in place.
+An even-grid Interpolate takes over the new interval of its grid when the X range of the data changes.
+A tool that reads another linked result follows that result in the same undo step.
+
+Order after an edit: a linked run comes after every linked run that writes a column it reads (input,
+reference or X), whichever was made first, and runs at most once; runs that do not depend on each other keep
+the order in which they were made. When a run gives a sheet another X column, the runs that read it and have
+not run yet in this update follow as well. A Manual run that waits also makes the Manual runs that read its results
+wait. An Auto run that reads them does nothing yet, since those values are still the old ones; it follows when
+the Manual run is recalculated. Projects saved earlier can hold runs that read one another in a circle: each
+runs at most once for an edit, and none writes over a column that the edit itself changed.
+
+Tools whose number of result columns depends on the data (statistics, wavelets, STFT, convolution) still run once.
 
 ## 10. Integrating several ranges at once (`integ1` per range)
 
@@ -2701,7 +2727,7 @@ describe Origin's settings, so this follows the method of Kauppinen, Moffatt, Ma
 
 Origin 2027 groups a workbook's analysis operations with their result sheets in Object Manager. Origin 2016 has no
 operation tree. In Argos the operations are the analyses that follow their input (Recalculate Auto or Manual, the
-analysis links of the tools listed at the top of `analysis_link.rs`).
+analysis links of the tools in `LinkTool`, `crates/core/src/analysis_link.rs`).
 
 - **Where:** View > Object Manager with a workbook active (with a graph active it is the layers and plots, as
   before). The book's name, then each sheet that holds results, then its operations in the order they were made: an

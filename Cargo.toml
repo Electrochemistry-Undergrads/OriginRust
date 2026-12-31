@@ -46,6 +46,23 @@ opt-level = 3
 [profile.release]
 lto = "thin"
 
+# The finished app that users download (packages.yml): 15 % smaller and as fast, but it takes twice as long to build.
+# Drawing graphs is not in the list of small code: with the app crate in it, redrawing long lines took twice as long.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+[profile.dist.package]
+argos-mcp.opt-level = "s"
+argos-ops.opt-level = "s"
+clap_builder.opt-level = "s"
+eframe.opt-level = "s"
+egui.opt-level = "s"
+egui-winit.opt-level = "s"
+naga.opt-level = "s"
+
 # Argos patch: clap_derive without the update_from code nobody calls, see third-party/clap_derive/ARGOS-CHANGES.md
 # Argos patch: tiny-skia with a faster blend for thin lines, same pixels, see third-party/tiny-skia/ARGOS-CHANGES.md
 [patch.crates-io]

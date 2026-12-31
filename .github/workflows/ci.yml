@@ -62,6 +62,7 @@ jobs:
   # All tests, on several machines at the same time: compiling takes four times as long as running them.
   # The app needs no display packages: X11, Wayland and EGL are loaded when it starts, and its UI tests draw without a window.
   test:
+    name: test (${{ matrix.part }})
     if: >-
       ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, 'Merge-When-Green: yes') }}
     runs-on: ubuntu-latest

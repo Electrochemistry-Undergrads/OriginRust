@@ -1,0 +1,57 @@
+# Builds the finished app for each system and prints its size. It publishes nothing: no release, no file to download.
+name: packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: [.github/workflows/packages.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, exe: .exe }
+          - { os: macos-latest, target: aarch64-apple-darwin, exe: "" }
+          - { os: macos-latest, target: x86_64-apple-darwin, exe: "" }
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      # The Visual C++ runtime goes into the program: a computer without build tools may not have it.
+      - if: runner.os == 'Windows'
+        run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
+      - name: licence texts
+        run: |
+          cargo fetch --locked
+          py=$(command -v python3 || command -v python)
+          "$py" tools/third-party-licenses.py --strict --target ${{ matrix.target }} --out licences.txt
+          echo "ARGOS_LICENSES=$("$py" -c 'import os; print(os.path.abspath("licences.txt"))')" >> "$GITHUB_ENV"
+      - run: cargo build --locked --profile dist --target ${{ matrix.target }} -p argos-app
+      - name: size, and does it start
+        run: |
+          app=target/${{ matrix.target }}/dist/argos-app${{ matrix.exe }}
+          tar -czf app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+          echo "SIZE installed $(wc -c < "$app") download $(wc -c < app.tar.gz)"
+          "$app" --version || test "${{ matrix.target }}" = x86_64-apple-darwin

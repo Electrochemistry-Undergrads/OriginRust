@@ -145,7 +145,8 @@ pub(crate) struct Env<'a> {
     pub measurer: &'a dyn TextMeasurer,
 }
 
-/// Draws the trendline curves and returns their labels, one line per trendline from the top left
+/// Draws the trendline curves and returns their labels, one label per written line: the
+/// equation with R-square, Pearson's r and the adjusted R-square each take a line. They go from the top left
 /// corner down, below the `first_line` lines that earlier layers of the same frame wrote.
 pub(crate) fn draw(
     out: &mut Vec<Item>,

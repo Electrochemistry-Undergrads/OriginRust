@@ -35,18 +35,27 @@ const FIT_LABEL_CHARS: f64 = 22.0;
 /// The width of a character in the label font, in em (a generous figure for digits and letters).
 const FIT_CHAR_EM: f64 = 0.6;
 
-/// The font size of a fitted cell's label: the tick label size, or smaller when the longest line would not fit
-/// the cell's width (T313: the labels must stay inside their cell). `width_pt` is the cell's width in points.
-fn fit_label_size(width_pt: f64, tick_pt: f64) -> f64 {
-    let fits = (width_pt - 2.0 * FIT_LABEL_MARGIN_PT) / (FIT_LABEL_CHARS * FIT_CHAR_EM);
-    tick_pt.min(fits).max(1.0)
+/// The largest share of a cell's height that the label takes, so that a low cell keeps room for its data.
+const FIT_LABEL_MAX_SHARE: f64 = 0.5;
+
+/// The height of `lines` label lines in em, with the descent of the last.
+fn fit_label_em(lines: usize) -> f64 {
+    1.3 * (lines.max(1) as f64 - 1.0) + 1.6
 }
 
-/// The share of the cell's height that the label's `lines` lines take from its top, with the descent of the last.
-/// `height_pt` is the cell's height in points.
-fn fit_label_share(height_pt: f64, size: f64, lines: usize) -> f64 {
-    let lines = lines.max(1) as f64;
-    let height = FIT_LABEL_MARGIN_PT + size * (1.3 * (lines - 1.0) + 1.6);
+/// The font size of a fitted cell's label: the tick label size, or smaller when the longest line would not fit
+/// the cell's width or the `lines` lines would take more than half its height (T313: the labels must stay inside
+/// their cell, above the data). `cell` is the cell's width and height in points.
+fn fit_label_size(cell: (f64, f64), tick_pt: f64, lines: usize) -> f64 {
+    let wide = (cell.0 - 2.0 * FIT_LABEL_MARGIN_PT) / (FIT_LABEL_CHARS * FIT_CHAR_EM);
+    let high = (FIT_LABEL_MAX_SHARE * cell.1 - FIT_LABEL_MARGIN_PT) / fit_label_em(lines);
+    tick_pt.min(wide).min(high).max(1.0)
+}
+
+/// The share of the cell's height that the label's `lines` lines take from its top, with the descent of the last
+/// and half a symbol of `symbol_pt` below them. `height_pt` is the cell's height in points.
+fn fit_label_share(height_pt: f64, size: f64, lines: usize, symbol_pt: f64) -> f64 {
+    let height = FIT_LABEL_MARGIN_PT + size * fit_label_em(lines) + symbol_pt / 2.0;
     (height / height_pt.max(1.0)).min(0.9)
 }
 
@@ -144,6 +153,10 @@ pub struct ScatterMatrixOptions {
     pub pearson_r: bool,
     /// Write the adjusted R-square of that line in its cell (needs `linear_fit`).
     pub adj_r2: bool,
+    /// The width of the graph's page in points; `None` keeps the template's. The fit labels are sized for it.
+    pub page_width_pt: Option<f64>,
+    /// The height of the graph's page in points, as `page_width_pt`.
+    pub page_height_pt: Option<f64>,
 }
 
 impl Default for ScatterMatrixOptions {
@@ -156,6 +169,8 @@ impl Default for ScatterMatrixOptions {
             linear_fit: false,
             pearson_r: false,
             adj_r2: false,
+            page_width_pt: None,
+            page_height_pt: None,
         }
     }
 }
@@ -226,6 +241,10 @@ impl Project {
             axis.major_tick_len_pt *= scale.max(0.5);
             axis.minor_tick_len_pt *= scale.max(0.5);
         }
+        // The names on the diagonal are sized for the template's page, the fit labels for the page asked for.
+        let name_page_w = g.page.width_pt;
+        g.page.width_pt = options.page_width_pt.unwrap_or(g.page.width_pt);
+        g.page.height_pt = options.page_height_pt.unwrap_or(g.page.height_pt);
         let (page_w, page_h) = (g.page.width_pt, g.page.height_pt);
         let ranges: Vec<Option<(f64, f64, f64)>> =
             variables.iter().map(|(_, v)| variable_range(v, base.x_axis.rescale_margin_pct)).collect();
@@ -244,12 +263,6 @@ impl Project {
             .map(|&(r, c)| {
                 let mut l = base.clone();
                 l.frame = frames[r * n + c];
-                // A frame is a fraction of the page; the label works in points.
-                let cell = (l.frame.width * page_w, l.frame.height * page_h);
-                if options.linear_fit {
-                    // The label is written in the layer's legend font (the legend is hidden): its size fits the cell.
-                    l.legend.font.size_pt = fit_label_size(cell.0, base.x_axis.tick_font.size_pt);
-                }
                 l.x_axis.show_tick_labels = labels_x(r);
                 l.y_axis.show_tick_labels = labels_y(c) && !(r == c && options.diagonal == MatrixDiagonal::Histogram);
                 if square {
@@ -276,19 +289,10 @@ impl Project {
                 if histogram {
                     l.y_axis.min = Some(0.0);
                 } else if let Some((lo, hi, step)) = ranges[r] {
-                    // The label's lines sit above the data: the row's Y range gets the room they take at its top
-                    // (every cell of the row shares the range, so they stay level).
-                    let lines = usize::from(options.pearson_r) + usize::from(options.adj_r2);
-                    let hi = if options.linear_fit && lines > 0 {
-                        let share = fit_label_share(cell.1, l.legend.font.size_pt, lines);
-                        lo + (hi - lo) / (1.0 - share)
-                    } else {
-                        hi
-                    };
                     (l.y_axis.min, l.y_axis.max, l.y_axis.major_step) = (Some(lo), Some(hi), Some(step));
                 }
                 if r == c && options.names {
-                    l.labels.push(name_label(&l, &variables[r].0, page_w, options.diagonal));
+                    l.labels.push(name_label(&l, &variables[r].0, name_page_w, options.diagonal));
                 }
                 l
             })
@@ -332,8 +336,60 @@ impl Project {
                 g.long_name = name;
             }
         }
+        if options.linear_fit {
+            // A frame is a fraction of the page; the labels work in points.
+            let cells = frames_in_points(self.graph(graph).map_or(&[], |g| &g.layers), page_w, page_h);
+            self.fit_scatter_matrix_labels(graph, &cells);
+        }
         Ok(graph)
     }
+
+    /// Sizes the labels of the fit lines of the scatter matrix `graph` for cells of `cells` points (the width and
+    /// height of each layer's frame), and makes room for them above the data. The graph is one just made by
+    /// [`Self::plot_scatter_matrix`]: the Y limits are set anew from the data. A renderer that draws the frames
+    /// smaller than they are stored, to keep the tick labels on the page, calls it again with the drawn sizes.
+    pub fn fit_scatter_matrix_labels(&mut self, graph: WindowId, cells: &[(f64, f64)]) {
+        let Some(g) = self.graph(graph) else { return };
+        // The label font of each fitted cell; the top edge, the upper Y limit of the data and the room of its row.
+        let mut fonts: Vec<(usize, f64)> = Vec::new();
+        let mut rows: Vec<(f64, f64, f64)> = Vec::new();
+        for (k, (l, &cell)) in g.layers.iter().zip(cells).enumerate() {
+            let Some((plot, line)) = l.plots.iter().find_map(|p| Some((p, p.decor.trendlines.first()?))) else {
+                continue;
+            };
+            let lines = usize::from(line.show_r) + usize::from(line.show_adj_r2);
+            let size = fit_label_size(cell, l.x_axis.tick_font.size_pt, lines);
+            fonts.push((k, size));
+            let values = self.column(plot.y).and_then(|c| c.numeric());
+            let range = values.and_then(|v| variable_range(v, l.y_axis.rescale_margin_pct));
+            if let (Some((_, hi, _)), true) = (range, lines > 0) {
+                let share = fit_label_share(cell.1, size, lines, plot.symbol.size_pt);
+                match rows.iter_mut().find(|r| r.0 == l.frame.top) {
+                    Some(row) => row.2 = row.2.max(share),
+                    None => rows.push((l.frame.top, hi, share)),
+                }
+            }
+        }
+        let Some(g) = self.graph_mut(graph) else { return };
+        for (k, size) in fonts {
+            // The label is written in the layer's legend font (the legend is hidden).
+            g.layers[k].legend.font.size_pt = size;
+        }
+        for l in &mut g.layers {
+            // The label's lines sit above the data: the row's Y range gets the room they take at its top (every
+            // cell of the row shares the range, so they stay level; a histogram has an automatic maximum).
+            if let Some(&(_, hi, share)) = rows.iter().find(|r| r.0 == l.frame.top)
+                && let (Some(lo), Some(_)) = (l.y_axis.min, l.y_axis.max)
+            {
+                l.y_axis.max = Some(lo + (hi - lo) / (1.0 - share));
+            }
+        }
+    }
+}
+
+/// The width and height of every layer's frame on a page of `page_w` by `page_h` points.
+fn frames_in_points(layers: &[crate::graph::Layer], page_w: f64, page_h: f64) -> Vec<(f64, f64)> {
+    layers.iter().map(|l| (l.frame.width * page_w, l.frame.height * page_h)).collect()
 }
 
 /// The number of steps a variable's range is cut into for its tick step (Origin 2016, measured by T313).

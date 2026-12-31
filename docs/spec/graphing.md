@@ -9182,12 +9182,16 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
     uses its complete pairs. A constant Y writes neither r nor adjusted R-square; a constant X, or fewer than
     two points, draws no line. The text is computed when the graph is drawn, so it follows the data as the line
     does (the axis limits stay fixed, above).
-    - Argos's label (not measured in Origin): Pearson's r and the adjusted R-square each take a line of their
-      own, Pearson's r above, from the top left corner of the cell (6 pt in). The font is the tick-label size, or
-      smaller when the longest line (22 characters at 0.6 em) would be wider than the cell less its margins, so
-      the text stays inside its cell. The row's Y range is extended at its top by the height of those lines
-      (every cell of the row gets the same range, so they stay level; the X limits are not changed), so the text
-      sits above the data. Switches off: no change, no extra room. The label colour is the line's red.
+    - Argos's label (not measured in Origin): Pearson's r and the adjusted R-square each take a line of their own,
+      Pearson's r above, from the top left corner of the cell (6 pt in). The font is the tick-label size, or smaller
+      (1 pt at least) when the longest line (22 characters at 0.6 em) would be wider than the cell less its margins,
+      or the lines would take more than half the cell's height, so the text stays inside its cell. The row's Y range
+      is extended at its top by the height of those lines (every cell of the row gets the same range, so they stay
+      level; the X limits are not changed), so the text sits above the data. Font and room are fitted once, when the
+      graph is made, to the cells as they are drawn (the renderer makes a frame smaller where its tick labels would
+      leave the page) on the page it is made with (`--width` and `--height` of `argos plot` count, and `width` and
+      `height` in MCP); a later change of the page size does not fit them again. Switches off: no change, no extra
+      room. The label colour is the line's red.
 - Argos's own choices (unmeasured):
   - **Triangular matrices:** the margins above; an upper matrix mirrors them (5 % left, 8 % right, 8 % top, 5 %
     bottom). Only the outer cells carry tick labels: the bottom row (X) and the left column (Y) of a lower matrix,

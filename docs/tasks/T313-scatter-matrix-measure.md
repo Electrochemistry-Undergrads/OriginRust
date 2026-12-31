@@ -22,7 +22,9 @@ matrix now does the same.
 - `crates/core/src/scatter_matrix/tests.rs`: the page, the frames, the tick labels and titles of every cell,
   the symbols, the tick step; the fit lines and their switches; the room above the data for the labels.
 - `crates/plot/src/trend_tests.rs`: Pearson's r and the adjusted R-square lines of a trendline; the labels of an
-  8 x 8 matrix with both switches on lie inside their cells.
+  8 x 8 matrix with both switches on lie inside their cells; those of a 3 x 3 matrix on pages of other sizes too,
+  above the data.
 - `crates/ops/src/plot.rs` (`scatter_matrix_fit_tests`): an explicit false r switch needs no `--matrix-fit`;
+  the labels are sized for the page of `--width` and `--height`;
   the refusal names the matrix options for another template.
 - `crates/app/src/app/ui_tests/scatter_matrix.rs`: the switches are ticked in the window, one undo removes the graph.

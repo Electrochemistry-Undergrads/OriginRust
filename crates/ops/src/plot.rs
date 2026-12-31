@@ -936,7 +936,12 @@ fn scatter_matrix_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -
     options.linear_fit = fit;
     options.pearson_r = style.matrix_r.unwrap_or(false);
     options.adj_r2 = style.matrix_adj_r2.unwrap_or(false);
-    Ok(project.plot_scatter_matrix(ys, &options)?)
+    // The fit labels are sized for the page the graph ends up with.
+    options.page_width_pt = style.width.map(|w| w * 72.0);
+    options.page_height_pt = style.height.map(|h| h * 72.0);
+    let graph = project.plot_scatter_matrix(ys, &options)?;
+    argos_plot::fit_scatter_matrix_labels(project, graph);
+    Ok(graph)
 }
 
 /// Grouped columns or grouped box charts of indexed data: the last numeric column among `ys` is the data, the one or
@@ -2027,6 +2032,37 @@ mod scatter_matrix_fit_tests {
         let style = Style { matrix_r: Some(false), matrix_adj_r2: Some(false), ..Default::default() };
         let mut p = matrix_project();
         assert!(build_graph(&mut p, &spec(style), Template::ScatterMatrix).is_ok());
+    }
+
+    #[test]
+    fn fit_labels_are_sized_for_the_page_that_width_and_height_ask_for() {
+        // The font and the top of the Y range of cell (0, 1), and the page, of a matrix with both values written.
+        let cell = |width: Option<f64>, height: Option<f64>| {
+            let mut p = matrix_project();
+            let style = Style {
+                matrix_fit: Some(true),
+                matrix_r: Some(true),
+                matrix_adj_r2: Some(true),
+                width,
+                height,
+                ..Default::default()
+            };
+            let g = build_graph(&mut p, &spec(style), Template::ScatterMatrix).unwrap();
+            let g = p.graph(g).unwrap();
+            let l = &g.layers[1];
+            (l.legend.font.size_pt, l.y_axis.max.unwrap(), g.page.width_pt, g.page.height_pt, l.frame.width)
+        };
+        let usual = cell(None, None);
+        let small = cell(Some(5.0), Some(4.0));
+        assert_eq!((small.2, small.3), (360.0, 288.0));
+        // The longest line, 22 characters of 0.6 em, fits the cell between margins of 6 pt (the drawn cell is
+        // no wider than its frame).
+        assert!(22.0 * 0.6 * small.0 <= small.4 * 360.0 - 12.0 + 1e-9, "font {} pt", small.0);
+        assert!(small.0 < usual.0, "a smaller page has a smaller label: {} and {}", small.0, usual.0);
+        // One side alone counts too: a lower page needs a larger share of the range for the same lines.
+        let low = cell(None, Some(4.0));
+        assert_eq!((low.2, low.3), (usual.2, 288.0));
+        assert!(low.1 > usual.1, "the room above the data: {} and {}", low.1, usual.1);
     }
 
     #[test]

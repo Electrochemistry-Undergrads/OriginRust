@@ -441,6 +441,60 @@ fn fitted_labels_of_an_eight_variable_matrix_stay_inside_their_cells() {
 }
 
 #[test]
+fn fitted_labels_stay_in_their_cells_above_the_data_on_a_page_of_another_size() {
+    // Pages in inches: small, low and wide, narrow and tall; then values whose long tick labels need room.
+    for (w, h, from) in [(5.0, 4.0, 0.0), (11.0, 2.0, 0.0), (3.0, 9.0, 0.0), (11.0, 8.5, 1234567.0)] {
+        let (page_w, page_h) = (w * 72.0, h * 72.0);
+        let mut p = Project::new();
+        let b = p.add_workbook("Data");
+        let data: Vec<Vec<f64>> = [1.0, -2.0, 0.5]
+            .iter()
+            .map(|slope| (0..30).map(|i| from + slope * i as f64 + ((i * 7) % 5) as f64).collect())
+            .collect();
+        let cols: Vec<_> =
+            data.iter().map(|v| p.add_column(b, 0, Designation::Y, ColumnData::numeric(v.clone())).unwrap()).collect();
+        let options = ScatterMatrixOptions {
+            linear_fit: true,
+            pearson_r: true,
+            adj_r2: true,
+            page_width_pt: Some(page_w),
+            page_height_pt: Some(page_h),
+            ..Default::default()
+        };
+        let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+        crate::fit_scatter_matrix_labels(&mut p, g);
+        let s = scene(&p, g);
+        let drawn = crate::layout_geometry(&p, g).unwrap();
+        let graph = p.graph(g).unwrap();
+        assert_eq!((graph.page.width_pt, graph.page.height_pt), (page_w, page_h));
+        let mut labels = 0;
+        for (k, layer) in s.layers.iter().enumerate() {
+            let l = &graph.layers[k];
+            // The frame as drawn: smaller than stored where the tick labels need the room.
+            let crate::Rect { x: left, y: top, w: width, h: height } = drawn[k].frame;
+            let highest = data[k / 3].iter().copied().fold(f64::MIN, f64::max);
+            let (lo, hi) = (l.y_axis.min.unwrap(), l.y_axis.max.unwrap());
+            // The top edge of the highest symbol.
+            let highest =
+                top + height * (hi - highest) / (hi - lo) - l.plots.first().map_or(0.0, |p| p.symbol.size_pt / 2.0);
+            for item in &layer.overlay {
+                if let Item::Text(t) = item
+                    && t.color == Color::rgb(255, 0, 0)
+                {
+                    labels += 1;
+                    let text_w = t.text.chars().count() as f64 * 0.55 * t.size;
+                    let what = format!("page {w} x {h}, layer {k}: {:?}", t.text);
+                    assert!(t.x >= left && t.x + text_w <= left + width, "{what} leaves the cell");
+                    assert!(t.y - t.size >= top, "{what} leaves the cell");
+                    assert!(t.y <= highest, "{what} lies on the data");
+                }
+            }
+        }
+        assert!(labels >= 12, "two lines in each of the 6 off-diagonal cells, got {labels}");
+    }
+}
+
+#[test]
 fn two_points_give_pearson_r_but_no_adjusted_r_square() {
     let (mut p, g) = project(&[1.0, 2.0], &[1.0, 3.0], Template::Scatter);
     let t = add(&mut p, g, TrendKind::Linear);

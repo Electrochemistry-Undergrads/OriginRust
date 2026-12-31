@@ -2092,6 +2092,7 @@ impl FitDialog {
                     r.max_iterations = request.max_iterations;
                 }
                 requests[0].damping = request.damping;
+                let mark = self.mark_ec50;
                 let result = doc.edit("Fit", |p| -> Result<(MultiFitOutcome, Option<WindowId>), FitRequestError> {
                     let outcome = p.fit_multi(&requests, shared.as_deref())?;
                     let graph = if outcome.outcomes[0].graphs.is_empty() {
@@ -2102,6 +2103,10 @@ impl FitDialog {
                     } else {
                         None
                     };
+                    // Every curve on a graph gets its marks (T398); an error undoes the whole fit, as for one curve.
+                    if mark {
+                        p.mark_ec50s(&outcome.outcomes, graph).map_err(FitRequestError::BadOption)?;
+                    }
                     Ok((outcome, graph))
                 });
                 match result {

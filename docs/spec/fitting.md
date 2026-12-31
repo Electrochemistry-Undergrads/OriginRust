@@ -865,7 +865,11 @@ the curve is half way there, so X is the log dose; `ln EC50` for Boltzmann) labe
 the half response labelled at the right; they are named `vline`/`hline` (the next free names) and can be edited like any
 straight line. The marks are tested in `crates/core/src/fit_marks.rs`, `crates/cli/tests/it/fit.rs`
 (`a_dose_response_fit_marks_its_ec50_on_the_figure`) and the Fit window UI test
-`the_fit_window_marks_the_ec50_of_a_dose_response_fit`. Marks for global or multiple fits, other levels (EC20, EC80)
+`the_fit_window_marks_the_ec50_of_a_dose_response_fit`. Multiple and global fits (T398): every fitted curve that is on a
+graph gets its own two marks in its colour (`Project::mark_ec50s`; the Fit window with several columns and the
+command line `--mark-ec50` with a plot, which shows the first column's curve); a fit without an EC50 makes the whole
+fit fail, as one curve does. Tested in `fit_marks.rs` (`several_fits_on_one_graph_each_get_their_marks_in_their_own_colour`)
+and the Fit window UI test `the_fit_window_marks_the_ec50_of_each_of_several_dose_response_fits`. Other levels (EC20, EC80)
 and a text label with the EC50 itself instead of its log are not built.
 
 ## Robust fit and outlier removal (ROUT; T535, Origin 2027 assay tools; not measured)

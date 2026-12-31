@@ -208,12 +208,14 @@ pub fn fit(a: FitArgs) -> Result<()> {
         let sources = argos_ops::fit::plot_sources(columns, outcomes.len());
         let graph = argos_ops::fit::fit_graph_columns(&mut project, &outcomes[0], sources)?;
         if a.mark_ec50 {
-            let m = project.mark_ec50(graph, &outcomes[0]).map_err(anyhow::Error::msg)?;
-            println!(
-                "EC50 marked at X = {} with the half response {}",
-                argos_core::format::format_general(m.x, 6),
-                argos_core::format::format_general(m.y, 6)
-            );
+            // T398: every fitted curve on the graph gets its marks (one for a single fit, as before).
+            for m in project.mark_ec50s(outcomes, Some(graph)).map_err(anyhow::Error::msg)? {
+                println!(
+                    "EC50 marked at X = {} with the half response {}",
+                    argos_core::format::format_general(m.x, 6),
+                    argos_core::format::format_general(m.y, 6)
+                );
+            }
         }
         argos_plot::export_file(&project, graph, path, a.dpi)
             .with_context(|| format!("could not write '{}'", path.display()))?;

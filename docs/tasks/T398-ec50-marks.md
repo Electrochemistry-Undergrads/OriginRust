@@ -8,10 +8,12 @@ on the graph of a DoseResp, Logistic or Logistic5 fit: a Fit-window checkbox, `a
 
 ## Left
 
-- Marks for global and multiple fits, EC20/EC80 levels, a label that shows the EC50 itself rather than its log.
+- EC20/EC80 levels, a label that shows the EC50 itself rather than its log.
 
 ## Tests
 
 - `crates/core/src/fit_marks.rs`: the marks of a DoseResp fit at LOGx0 and the half response; a straight line refused.
 - `crates/cli/tests/fit.rs`: `a_dose_response_fit_marks_its_ec50_on_the_figure`.
 - `crates/app/src/app/ui_tests.rs`: `the_fit_window_marks_the_ec50_of_a_dose_response_fit`.
+- Multiple and global fits (T398): `crates/core/src/fit_marks.rs`: `several_fits_on_one_graph_each_get_their_marks_in_their_own_colour`;
+  `crates/app/src/app/ui_tests.rs`: `the_fit_window_marks_the_ec50_of_each_of_several_dose_response_fits`.

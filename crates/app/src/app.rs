@@ -8726,8 +8726,6 @@ impl ArgosApp {
 
     /// File > Import > Re-Import Directly and Re-Import... (T98): reads the book's source file (or, for
     /// Re-Import..., a file picked starting from it) again and replaces the data, one undo step.
-    /// The Matrix menu (T192 slice 3): the operations without settings run at once as one undo step;
-    /// the others open their window.
     /// Copies the selected cells of a matrix window as tab-separated text (T192), as the worksheet's Copy does:
     /// the lossless text goes to the private copy, the displayed text to other programs. Paste is not here.
     fn matrix_copy(&mut self, ctx: &egui::Context, id: WindowId) {
@@ -8753,6 +8751,8 @@ impl ArgosApp {
         self.say(format!("Copied {rows} row(s) of {cols} column(s)"));
     }
 
+    /// The Matrix menu (T192 slice 3): the operations without settings run at once as one undo step;
+    /// the others open their window.
     fn matrix_cmd(&mut self, id: WindowId, cmd: crate::menus::MatrixCmd) {
         use crate::dialogs::matrix_ops::{Form, MatrixOpDialog};
         use crate::menus::MatrixCmd as M;

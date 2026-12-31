@@ -60,7 +60,7 @@ measured on Origin 2016 (`docs/spec/matrices.md`, fixtures in `crates/core/tests
 - Matrix > Statistics writes Origin's mstats (N, Missing, Mean, SD, Minimum, Maximum, Sum) to the Results Log
   (test `matrix_window::matrix_menu_statistics_writes_the_seven_numbers_to_the_results_log`).
 - Selection and copy in the matrix window: click, Shift+click, drag, column, row and corner clicks, Ctrl+C and
-  Edit > Copy (spec 7d; tests `matrix_window::a_click_*`, `a_drag_*`, `a_double_click_*`, `copy_with_no_selection_*`,
+  Edit > Copy (spec 7p; tests `matrix_window::a_click_*`, `a_drag_*`, `a_double_click_*`, `copy_with_no_selection_*`,
   and the unit test `matrix_view::tests::a_copied_block_*`).
 
 ## Left (next slices)

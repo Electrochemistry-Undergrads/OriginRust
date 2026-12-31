@@ -194,8 +194,8 @@ reference is read as analysis reads data (masked cells and filter-hidden rows le
 in the Normalize window (Method: "Match a statistic of a reference column", "Divide by a reference
 cell", with the reference column, Statistic or Row) and `argos analyze normalize --method ref|cell
 --ref COLUMN [--stat min|max|mean|median|sum] [--row N]` (same sheet); the statistic starts on min, as
-Origin's `type`. They do not take part in
-Recalculate Auto/Manual.
+Origin's `type`. They take part in
+Recalculate Auto/Manual (T03, section 9).
 
 **Where the results go (T300, measured in Origin 2016 on 2026-11-21, `re-workspace/scratch/t299`).**
 Origin's Normalize Columns (`rnormalize`) normalizes each column of the range (not each row): with
@@ -608,6 +608,17 @@ The window starts on Add with the constant 10 and its Output on the input column
 (Existing columns), as Origin; new columns beside the input or a new sheet can be chosen instead.
 Command line: `argos analyze column-math FILE --y B [--op ...] (--value N | --ref COLUMN)`, results
 beside the input. Not compared: a missing value in the data raised to the power 0.
+
+**Recalculate Auto and Manual for these tools (T03, Argos's own rule, not measured).** Differentiate,
+Normalize (both the plain and the reference methods), Subtract Baseline, Interpolate, Simple Curve Math,
+Simple Column Math, FFT Filter, Envelope, Hilbert Transform and Trace Interpolation can be run with
+Recalculate Auto or Manual, with the mechanism of the other linked tools (`LinkTool` in
+`crates/core/src/analysis_link.rs`): the results keep their columns and follow their input. A column
+the options name is a source too: the reference of Simple Curve Math and Simple Column Math, the
+reference of Normalize and the `at` column of Interpolate. Changing only that column reruns the link.
+An even-grid Interpolate takes over the new interval of its grid when the X range of the data changes.
+A tool that reads another linked result follows that result in the same undo step. Tools whose number of
+result columns depends on the data (statistics, wavelets, STFT, convolution) still run once.
 
 ## 10. Integrating several ranges at once (`integ1` per range)
 

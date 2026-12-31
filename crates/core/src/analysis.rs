@@ -239,7 +239,7 @@ impl Default for IntegrateSpec {
 }
 
 /// The baseline that [`Tool::SubtractBaseline`] removes.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum BaselineSpec {
     /// A constant level.
     Constant(f64),
@@ -252,7 +252,7 @@ pub enum BaselineSpec {
 }
 
 /// What [`Tool::Interpolate`] does.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct InterpSpec {
     pub method: InterpMethod,
     pub boundary: SplineBoundary,
@@ -316,7 +316,7 @@ impl Default for CvChargeSpec {
 }
 
 /// The second operand of [`Tool::CurveMath`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum CurveOperand {
     Constant(f64),
     /// A reference curve: this Y column, with the X column Argos finds for it (the nearest X
@@ -325,7 +325,7 @@ pub enum CurveOperand {
 }
 
 /// What [`Tool::CurveMath`] does: `y op operand` for every chosen Y column.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CurveMathSpec {
     pub op: CurveOp,
     pub operand: CurveOperand,
@@ -338,7 +338,7 @@ pub struct CurveMathSpec {
 /// What [`Tool::ColumnMath`] does (Origin's Simple Column Math, `vmathtool`): `y op operand` row by
 /// row. A [`CurveOperand::Reference`] is used as a plain column here: its row `i` goes with row `i`
 /// of the data, with no X values and no interpolation, and rows past its end count as 0.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ColumnMathSpec {
     pub op: CurveOp,
     pub operand: CurveOperand,
@@ -436,7 +436,7 @@ pub struct DecimateSpec {
 
 /// What [`Tool::FftFilter`] does (Origin's Signal Processing > FFT Filters, `fft_filters`,
 /// measured; analysis-tools.md 15.2).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct FftFilterSpec {
     pub options: FftFilterOptions,
     /// Sampling interval; `None`: the X step of the input (1 without an X column).
@@ -445,7 +445,7 @@ pub struct FftFilterSpec {
 
 /// What [`Tool::Envelope`] does (Origin's Signal Processing > Envelope, `envelope`, measured;
 /// analysis-tools.md 13.2).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnvelopeSpec {
     pub options: EnvelopeOptions,
 }
@@ -467,7 +467,7 @@ pub const MAX_TRACE_POINTS: usize = 10_000_000;
 
 /// What [`Tool::TraceInterp`] does (Origin's Mathematics > Trace Interpolation, `interp1trace`,
 /// measured; analysis-tools.md 16): the curve resampled at evenly spaced points along its path.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TraceInterpSpec {
     pub method: TraceMethod,
     /// Number of points of the result (Origin's `npts`, default 100).
@@ -1783,7 +1783,7 @@ pub enum OutputTarget {
 }
 
 /// What Origin's `normalize` methods `ref` and `cell` refer to (T260).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum NormalizeRef {
     /// Scale each column so that its statistic equals that of `column` (Origin's `ref` with `type`).
     Column { column: ColumnId, stat: RefStat },

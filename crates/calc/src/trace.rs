@@ -5,7 +5,7 @@
 use crate::interp::{InterpMethod, InterpOptions, SplineBoundary, interp1};
 
 /// Interpolation method of [`trace_interp`] (Origin's `method`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum TraceMethod {
     #[default]
     Linear,

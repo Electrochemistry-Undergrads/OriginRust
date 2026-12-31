@@ -5198,7 +5198,7 @@ impl AnalysisDialog {
                             });
                         })
                         .response
-                        .on_hover_text("Smooth, Integrate and Find Peaks can follow their input");
+                        .on_hover_text("The results can follow their input when it changes (Manual or Auto)");
                 });
                 ui.add_space(2.0);
                 ui.horizontal_top(|ui| {

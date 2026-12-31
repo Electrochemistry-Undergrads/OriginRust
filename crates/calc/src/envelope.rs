@@ -21,7 +21,7 @@
 use std::cmp::Ordering;
 
 /// Which envelope(s) to compute.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EnvelopeType {
     Upper,
     Lower,
@@ -29,7 +29,7 @@ pub enum EnvelopeType {
 }
 
 /// An envelope request.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnvelopeOptions {
     pub kind: EnvelopeType,
     /// Points on each side of an extreme (Origin's `npts`, default 2).

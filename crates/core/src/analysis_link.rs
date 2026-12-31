@@ -12,13 +12,14 @@
 
 use std::collections::HashSet;
 
-use argos_calc::{FirSpec, IirSpec, PeakOptions, ReduceOptions, SmoothOptions};
+use argos_calc::{DiffOptions, FirSpec, IirSpec, NormalizeMethod, PeakOptions, ReduceOptions, SmoothOptions};
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::{
-    AnalysisError, AverageSpec, FftSpec, FsdOptions, IfftSpec, IirApplySpec, IntegrateSpec, IntersectSpec,
-    MedianFilterSpec, OutputTarget, ReduceByGroupSpec, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec,
-    SimulateX, SubtractLineSpec, Tool, TranslateSpec,
+    AnalysisError, AverageSpec, BaselineSpec, ColumnMathSpec, CurveMathSpec, CurveOperand, EnvelopeSpec, FftFilterSpec,
+    FftSpec, FsdOptions, IfftSpec, IirApplySpec, IntegrateSpec, InterpSpec, IntersectSpec, MedianFilterSpec,
+    NormalizeRef, OutputTarget, ReduceByGroupSpec, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec,
+    SimulateX, SubtractLineSpec, Tool, TraceInterpSpec, TranslateSpec,
 };
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
 use crate::fitting::find_xy::FindTable;
@@ -48,6 +49,17 @@ pub enum LinkTool {
     FindXY(Box<FindTable>),
     Fft(FftSpec),
     Ifft(IfftSpec),
+    Differentiate(DiffOptions),
+    Normalize(NormalizeMethod),
+    NormalizeRef(NormalizeRef),
+    SubtractBaseline(BaselineSpec),
+    Interpolate(InterpSpec),
+    CurveMath(CurveMathSpec),
+    ColumnMath(ColumnMathSpec),
+    FftFilter(FftFilterSpec),
+    Envelope(EnvelopeSpec),
+    Hilbert,
+    TraceInterp(TraceInterpSpec),
 }
 
 impl LinkTool {
@@ -73,6 +85,17 @@ impl LinkTool {
             Tool::IirApply(s) => Some(LinkTool::IirApply(s.clone())),
             Tool::Fft(s) => Some(LinkTool::Fft(FftSpec { graphs: Vec::new(), ..s.clone() })),
             Tool::Ifft(s) => Some(LinkTool::Ifft(IfftSpec { graphs: Vec::new(), ..s.clone() })),
+            Tool::Differentiate(o) => Some(LinkTool::Differentiate(*o)),
+            Tool::Normalize(m) => Some(LinkTool::Normalize(*m)),
+            Tool::NormalizeRef(r) => Some(LinkTool::NormalizeRef(*r)),
+            Tool::SubtractBaseline(b) => Some(LinkTool::SubtractBaseline(*b)),
+            Tool::Interpolate(s) => Some(LinkTool::Interpolate(*s)),
+            Tool::CurveMath(s) => Some(LinkTool::CurveMath(*s)),
+            Tool::ColumnMath(s) => Some(LinkTool::ColumnMath(*s)),
+            Tool::FftFilter(s) => Some(LinkTool::FftFilter(*s)),
+            Tool::Envelope(s) => Some(LinkTool::Envelope(*s)),
+            Tool::Hilbert => Some(LinkTool::Hilbert),
+            Tool::TraceInterp(s) => Some(LinkTool::TraceInterp(*s)),
             _ => None,
         }
     }
@@ -99,6 +122,17 @@ impl LinkTool {
             LinkTool::IirApply(s) => Tool::IirApply(s.clone()),
             LinkTool::Fft(s) => Tool::Fft(s.clone()),
             LinkTool::Ifft(s) => Tool::Ifft(s.clone()),
+            LinkTool::Differentiate(o) => Tool::Differentiate(*o),
+            LinkTool::Normalize(m) => Tool::Normalize(*m),
+            LinkTool::NormalizeRef(r) => Tool::NormalizeRef(*r),
+            LinkTool::SubtractBaseline(b) => Tool::SubtractBaseline(*b),
+            LinkTool::Interpolate(s) => Tool::Interpolate(*s),
+            LinkTool::CurveMath(s) => Tool::CurveMath(*s),
+            LinkTool::ColumnMath(s) => Tool::ColumnMath(*s),
+            LinkTool::FftFilter(s) => Tool::FftFilter(*s),
+            LinkTool::Envelope(s) => Tool::Envelope(*s),
+            LinkTool::Hilbert => Tool::Hilbert,
+            LinkTool::TraceInterp(s) => Tool::TraceInterp(*s),
             LinkTool::FindXY(_) => return None,
         })
     }
@@ -112,6 +146,12 @@ impl LinkTool {
             LinkTool::SimulateCurve(SimulateCurveSpec { x: SimulateX::OfColumn(x), .. }) => vec![x],
             LinkTool::IirApply(s) => s.data.iter_mut().collect(),
             LinkTool::ReduceByGroup(s) => s.reference.iter_mut().collect(),
+            LinkTool::NormalizeRef(NormalizeRef::Column { column, .. } | NormalizeRef::Cell { column, .. }) => {
+                vec![column]
+            }
+            LinkTool::CurveMath(CurveMathSpec { operand: CurveOperand::Reference(c), .. })
+            | LinkTool::ColumnMath(ColumnMathSpec { operand: CurveOperand::Reference(c), .. }) => vec![c],
+            LinkTool::Interpolate(InterpSpec { at, .. }) => at.iter_mut().collect(),
             _ => Vec::new(),
         }
     }
@@ -311,12 +351,23 @@ impl Project {
         if old == new {
             return;
         }
-        let (data, long_name, units, comments, designation) = {
+        let (data, long_name, units, comments, designation, sampling) = {
             let c = self.column(new).expect("the run just wrote it");
-            (c.data.clone(), c.long_name.clone(), c.units.clone(), c.comments.clone(), c.designation)
+            (
+                c.data.clone(),
+                c.long_name.clone(),
+                c.units.clone(),
+                c.comments.clone(),
+                c.designation,
+                c.sampling.clone(),
+            )
         };
         let c = self.column_mut(old).expect("the caller looked it up");
         c.data = data;
+        // An even grid (Interpolate) follows the X range of the data, so its interval is taken over too.
+        if sampling.is_some() {
+            c.sampling = sampling;
+        }
         // A numbered label (Normalized1, Intersection X1, ...) keeps its number: the run counted the
         // old column itself and gave the next one (T322).
         if !same_numbered_label(&c.long_name, &long_name) {
@@ -846,12 +897,165 @@ mod tests {
         assert!(first.iter().all(|c| p.column(*c).is_none()));
     }
 
+    /// The values of `cols`, in order.
+    fn values(p: &Project, cols: &[ColumnId]) -> Vec<Vec<f64>> {
+        cols.iter().map(|c| p.numeric(*c).unwrap().to_vec()).collect()
+    }
+
+    /// Equal values, where a missing value (NaN) equals a missing value.
+    fn same_values(a: &[Vec<f64>], b: &[Vec<f64>]) -> bool {
+        a.len() == b.len()
+            && a.iter()
+                .zip(b)
+                .all(|(x, y)| x.len() == y.len() && x.iter().zip(y).all(|(p, q)| p == q || (p.is_nan() && q.is_nan())))
+    }
+
+    /// The values a fresh run of `request` gives on a copy of `p`, in the order of its new columns.
+    fn fresh_values(p: &Project, request: &Request) -> Vec<Vec<f64>> {
+        let mut copy = p.clone();
+        let report = copy.analyze_to(request, &OutputTarget::NextToInput).unwrap();
+        values(&copy, &report.new_columns)
+    }
+
+    #[test]
+    fn the_newly_linked_tools_follow_their_input_with_auto() {
+        use crate::analysis::{BaselineSpec, ColumnMathSpec, CurveMathSpec, CurveOperand, EnvelopeSpec};
+        use crate::analysis::{FftFilterSpec, InterpSpec, NormalizeRef, TraceInterpSpec};
+        use argos_calc::{CurveOp, DiffOptions, NormalizeMethod, RefStat};
+        let tools = |r: ColumnId| {
+            vec![
+                Tool::Differentiate(DiffOptions::default()),
+                Tool::Normalize(NormalizeMethod::ZeroToOne),
+                Tool::NormalizeRef(NormalizeRef::Column { column: r, stat: RefStat::Mean }),
+                Tool::SubtractBaseline(BaselineSpec::Minimum),
+                Tool::Interpolate(InterpSpec::default()),
+                Tool::CurveMath(CurveMathSpec {
+                    op: CurveOp::Add,
+                    operand: CurveOperand::Constant(1.0),
+                    common_only: false,
+                }),
+                Tool::ColumnMath(ColumnMathSpec { op: CurveOp::Multiply, operand: CurveOperand::Constant(2.0) }),
+                Tool::FftFilter(FftFilterSpec::default()),
+                Tool::Envelope(EnvelopeSpec::default()),
+                Tool::Hilbert,
+                Tool::TraceInterp(TraceInterpSpec::default()),
+            ]
+        };
+        // Eleven tools, one run each: the ones T03 made linkable.
+        for n in 0..11 {
+            let (mut p, _x, y, book) = setup();
+            let r = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![10.0; 20])).unwrap();
+            let tool = tools(r)[n].clone();
+            let request = Request { columns: vec![y], rows: RowRange::All, tool: tool.clone() };
+            let report = p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+            let outputs = report.new_columns.clone();
+            let sheets = p.workbook(book).unwrap().sheets.len();
+            let columns: usize = p.workbook(book).unwrap().sheets.iter().map(|s| s.columns.len()).sum();
+            let before = p.clone();
+            let old = values(&p, &outputs);
+            p.column_mut(y).unwrap().data =
+                ColumnData::numeric((0..20).map(|i| f64::from((i * i) % 7) + 1.0).collect());
+            let problems = p.update_analysis_links(&before);
+            assert!(problems.is_empty(), "{tool:?}: {problems:?}");
+            assert_eq!(p.analysis_links[0].outputs, outputs, "{tool:?}: the same result columns");
+            let now = p.workbook(book).unwrap();
+            assert_eq!(
+                (now.sheets.len(), now.sheets.iter().map(|s| s.columns.len()).sum::<usize>()),
+                (sheets, columns)
+            );
+            assert!(!same_values(&old, &values(&p, &outputs)), "{tool:?}: the results changed");
+            let want = fresh_values(&p, &request);
+            assert!(same_values(&values(&p, &outputs), &want), "{tool:?}: the results equal a fresh run");
+            assert_eq!(p.column(outputs[0]).unwrap().analysis.unwrap().state, FormulaState::Current);
+        }
+    }
+
+    #[test]
+    fn a_reference_column_that_alone_changes_reruns_the_linked_run() {
+        use crate::analysis::{ColumnMathSpec, CurveMathSpec, CurveOperand, NormalizeRef};
+        use argos_calc::{CurveOp, RefStat};
+        let tools = |r: ColumnId| {
+            [
+                Tool::ColumnMath(ColumnMathSpec { op: CurveOp::Add, operand: CurveOperand::Reference(r) }),
+                Tool::CurveMath(CurveMathSpec {
+                    op: CurveOp::Add,
+                    operand: CurveOperand::Reference(r),
+                    common_only: false,
+                }),
+                Tool::NormalizeRef(NormalizeRef::Column { column: r, stat: RefStat::Max }),
+            ]
+        };
+        for n in 0..3 {
+            let (mut p, _x, y, book) = setup();
+            let r = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![10.0; 20])).unwrap();
+            let tool = tools(r)[n].clone();
+            let request = Request { columns: vec![y], rows: RowRange::All, tool: tool.clone() };
+            let report = p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+            let outputs = report.new_columns.clone();
+            let before = p.clone();
+            p.column_mut(r).unwrap().data = ColumnData::numeric(vec![20.0; 20]);
+            let problems = p.update_analysis_links(&before);
+            assert!(problems.is_empty(), "{tool:?}: {problems:?}");
+            assert_eq!(p.analysis_links[0].outputs, outputs, "{tool:?}: the same result columns");
+            assert!(same_values(&values(&p, &outputs), &fresh_values(&p, &request)), "{tool:?}: a fresh run");
+            if n < 2 {
+                // y at row 3 is 3; the reference is 20 now (a curve on the same X values).
+                assert_eq!(p.numeric(outputs[0]).unwrap()[3], 3.0 + 20.0, "{tool:?}: the sum follows r");
+            }
+        }
+    }
+
+    #[test]
+    fn an_even_grid_interpolation_takes_over_its_new_interval() {
+        use crate::analysis::InterpSpec;
+        let (mut p, x, y, _) = setup();
+        let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Interpolate(InterpSpec::default()) };
+        let report = p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        let out = report.new_columns[0];
+        let first = p.column(out).unwrap().sampling.clone().expect("an even grid");
+        let before = p.clone();
+        // The X values now run from 0 to 38 instead of 0 to 19: the grid of the result doubles its step.
+        p.column_mut(x).unwrap().data = ColumnData::numeric((0..20).map(|i| 2.0 * f64::from(i)).collect());
+        assert!(p.update_analysis_links(&before).is_empty());
+        let grid = p.column(out).unwrap().sampling.clone().expect("still an even grid");
+        assert_eq!(grid.x0, first.x0);
+        assert!((grid.inc - 2.0 * first.inc).abs() < 1e-12, "{} vs {}", grid.inc, first.inc);
+    }
+
+    #[test]
+    fn a_linked_tool_that_reads_another_linked_result_follows_it() {
+        use argos_calc::NormalizeMethod;
+        let (mut p, _x, y, _) = setup();
+        let normalize =
+            Request { columns: vec![y], rows: RowRange::All, tool: Tool::Normalize(NormalizeMethod::ZeroToOne) };
+        let first = p.analyze_linked(&normalize, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        let normalized = first.new_columns[0];
+        let hilbert = Request { columns: vec![normalized], rows: RowRange::All, tool: Tool::Hilbert };
+        let second = p.analyze_linked(&hilbert, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        let out = second.new_columns[0];
+        let before = p.clone();
+        p.column_mut(y).unwrap().data = ColumnData::numeric((0..20).map(|i| f64::from((i * 3) % 7)).collect());
+        assert!(p.update_analysis_links(&before).is_empty());
+        assert!(same_values(&values(&p, &[out]), &fresh_values(&p, &hilbert)));
+    }
+
     #[test]
     fn links_survive_a_save_as_json() {
-        let (mut p, _x, y, _) = setup();
+        use crate::analysis::{ColumnMathSpec, CurveOperand};
+        use argos_calc::CurveOp;
+        let (mut p, _x, y, book) = setup();
         p.analyze_linked(&smooth_request(y), &OutputTarget::NewSheet, RecalcMode::Manual).unwrap();
+        // A link that names a reference column (T03): the reference is one of its sources.
+        let r = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![10.0; 20])).unwrap();
+        let math = Request {
+            columns: vec![y],
+            rows: RowRange::All,
+            tool: Tool::ColumnMath(ColumnMathSpec { op: CurveOp::Add, operand: CurveOperand::Reference(r) }),
+        };
+        p.analyze_linked(&math, &OutputTarget::NextToInput, RecalcMode::Manual).unwrap();
         let text = serde_json::to_string(&p).unwrap();
         let back: Project = serde_json::from_str(&text).unwrap();
         assert_eq!(back.analysis_links, p.analysis_links);
+        assert_eq!(back.analysis_links[1].sources(), vec![y, r]);
     }
 }

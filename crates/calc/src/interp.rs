@@ -24,7 +24,7 @@ pub enum InterpMethod {
 }
 
 /// End condition of the cubic spline (Origin default: not-a-knot).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum SplineBoundary {
     Natural,
     #[default]
@@ -32,7 +32,7 @@ pub enum SplineBoundary {
 }
 
 /// Behaviour outside the X range of the data (`interp1` option `option`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Extrapolation {
     /// Continue the end segment (a straight line, or the end cubic).
     #[default]

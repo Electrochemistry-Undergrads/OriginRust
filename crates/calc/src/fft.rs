@@ -340,7 +340,7 @@ pub fn ifft_spectrum(re: &[f64], im: Option<&[f64]>, o: &IfftOptions) -> IfftRes
 
 /// The filters of Origin's Signal Processing > FFT Filters (`fft_filters`, measured;
 /// analysis-tools.md 15.2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum FftFilterType {
     #[default]
     LowPass,
@@ -354,7 +354,7 @@ pub enum FftFilterType {
 }
 
 /// Options of [`fft_filter`]; a `None` frequency or threshold is Origin's automatic value.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct FftFilterOptions {
     pub kind: FftFilterType,
     /// Low and high pass (automatic: a quarter of the Nyquist frequency).

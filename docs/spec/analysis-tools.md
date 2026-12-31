@@ -2597,9 +2597,9 @@ Built from OriginLab's published pages (not measured in Origin; the checks are n
 
 ## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)
 
-Origin 2016 has Analysis > Signal Processing > Deconvolution... and STFT.... Neither could be run
-(Origin's COM class was unregistered), so this follows Origin's documented definitions. The numbers
-below are Argos's choices, checked against numpy, not against Origin.
+Origin has Analysis > Signal Processing > Deconvolution... and STFT.... Both were written from Origin's
+documented definitions and checked against numpy; T292 then measured the points marked so below. 20.3
+lists what is Argos's choice.
 
 ### 20.1 Deconvolution
 
@@ -2635,9 +2635,9 @@ below are Argos's choices, checked against numpy, not against Origin.
     segment's points.
   - The segment is padded with zeros to FFT Length and transformed.
 - **Output values:**
-  - Amplitude (the default) is one-sided, `2|X| / sum(w)`, and `|X| / sum(w)` at 0 and at the
+  - Amplitude is one-sided, `2|X| / sum(w)`, and `|X| / sum(w)` at 0 and at the
     Nyquist frequency. A sine of amplitude A filling a segment shows a peak of about A.
-  - dB is `20 log10(amplitude)`, missing where the amplitude is 0.
+  - dB (the default) is `20 log10(amplitude)`, missing where the amplitude is 0.
 - **Defaults (Origin 2016's, T292):** Hanning window, Window Length 256, FFT Length 256, Overlap 128,
   dB, and the sampling interval from the input's X (Auto).
 - **Measured in Origin 2016 (T292).** `stft` on 1024 samples of a unit sine of period 16 gave a 129 x 7
@@ -2652,7 +2652,8 @@ below are Argos's choices, checked against numpy, not against Origin.
   and, with the Matrix and heat map option (ticked by default in the window; CLI `--matrix`; T292), a
   matrix book per run with one sheet per input (`MSheet1`, ...). Its cells are the sheet's numbers: rows
   the frequencies 0 to the Nyquist frequency from the lowest, columns the segment centres, X from the
-  first to the last centre, Y from 0 to the Nyquist frequency, and "Frequency" as the Y long name. Its
+  first to the last centre, Y from 0 to the Nyquist frequency, "Frequency" as the Y long name, and
+  "Amplitude" as the Z long name (units dB, or the input's for amplitudes). Its
   heat map is one new graph per sheet (the first is the new graph). The book's Long Name is "STFT of
   <input shorts>" (as Continuous Wavelet's), and each heat map's is "STFT of <its input>" (Argos's choice,
   not measured). Not written: a matrix with fewer
@@ -2662,14 +2663,15 @@ below are Argos's choices, checked against numpy, not against Origin.
   - Then there is one Y column per segment. Its long name is "<input> at <X name> = t", where t is
     the segment's centre: its first X value plus `(start + (window_len - 1) / 2)` samples, times the
     interval. Its comment is "STFT amplitude of <short>" (or "STFT dB of ...").
-- **Command line:** `argos analyze stft <file> --y <col> [--window hanning] [--window-len 64]
-  [--fft-len 64] [--overlap 32] [--output amplitude|db] [--interval d] [--matrix]`.
+- **Command line:** `argos analyze stft <file> --y <col> [--window hanning] [--window-len 256]
+  [--fft-len 256] [--overlap 128] [--output db|amplitude] [--interval d] [--matrix]`.
 
 ### 20.3 Not measured
 
-Not checked: Origin's dialog controls and defaults for both tools, its deconvolution length and
-wrap-around rules, its STFT window list, scaling, time axis and missing values. The STFT heat map's
-palette, colour scale, axis labels and size are Argos's own choice, not measured (T292).
+Not checked: Origin's dialog controls for both tools, its STFT window list, and how its deconvolution
+takes missing values and a sampling interval (that STFT refuses missing values is recorded in T676). The
+STFT heat map's palette, colour scale, axis labels and size, and the matrix's Long Names, are Argos's own
+choice, not measured (T292).
 Measure with `tools/origin-ref/` once Origin's COM class is registered again.
 
 ## 21. CV Charge (T296, Argos's own; the owner's cyclic voltammetry work)

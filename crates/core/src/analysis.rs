@@ -2187,7 +2187,8 @@ fn stft_matrix(
     m.x.long_name = inp.x_name.clone();
     m.x.units = inp.x_units.clone();
     m.y.long_name = "Frequency".into();
-    m.z.long_name = if output == StftOutput::Db { "dB".into() } else { "Amplitude".into() };
+    // The heat map's colour scale is headed "long name (units)": "Amplitude (dB)".
+    m.z.long_name = "Amplitude".into();
     m.z.units = if output == StftOutput::Db { "dB".into() } else { inp.units.clone() };
     m.z.comments = format!(
         "STFT {} of {}{}",
@@ -7458,6 +7459,30 @@ mod tests {
         assert_eq!(peak(14), 6, "the late segments peak at 0.375 (bin 6)");
         assert!((m.x_from - 3.5).abs() < 1e-9 && (m.x_to - 59.5).abs() < 1e-9, "{} to {}", m.x_from, m.x_to);
         assert!((m.y_from).abs() < 1e-9 && (m.y_to - 0.5).abs() < 1e-9, "{} to {}", m.y_from, m.y_to);
+    }
+
+    /// The default output, dB (T292): the matrix holds the worksheet's dB values, and its Z title, which heads the heat
+    /// map's colour scale, names the quantity and the unit once each.
+    #[test]
+    fn stft_matrix_in_db_is_titled_amplitude_db() {
+        let (mut p, book, _, ramp) = sample();
+        let options = StftOptions { window_len: 4, fft_len: 8, overlap: 2, ..Default::default() };
+        assert_eq!(options.output, StftOutput::Db, "dB is the default");
+        let spec = StftSpec { options, auto_interval: true, matrix: true };
+        let r = p.analyze(&request(&[ramp], Tool::Stft(spec))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        let m = &p.matrix_books().next().expect("a matrix book").sheets[0];
+        assert_eq!((m.z.long_name.as_str(), m.z.units.as_str()), ("Amplitude", "dB"));
+        assert_eq!(m.z.title(), "Amplitude (dB)");
+        assert_eq!(m.z.comments, "STFT dB of C");
+        assert_eq!((m.rows, m.cols), (5, 4));
+        for row in 0..5 {
+            for col in 0..4 {
+                let want = ws.columns[col + 1].numeric().unwrap()[row];
+                assert_eq!(m.value(row, col).to_bits(), want.to_bits(), "row {row}, segment {col}");
+            }
+        }
+        assert!(m.value(0, 3) > 0.0, "the ramp's mean is over 1, so its dB value is positive");
     }
 
     /// Without the option the result is the worksheet alone; two inputs give one book with two sheets and two heat

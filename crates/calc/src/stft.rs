@@ -1,5 +1,5 @@
 //! Short-time Fourier transform, as Origin's Analysis > Signal Processing > STFT (`stft`,
-//! documented, not measured; `docs/spec/analysis-tools.md` 20.2): the amplitude spectrum of
+//! measured in T292; `docs/spec/analysis-tools.md` 20.2): the amplitude spectrum of
 //! overlapping windowed segments of a signal.
 
 use crate::fft::{FftWindow, fft_window};
@@ -16,7 +16,7 @@ pub enum StftOutput {
     Db,
 }
 
-/// Options of [`stft`] (Argos's defaults; Origin's are not measured).
+/// Options of [`stft`] (the defaults are Origin's, measured in T292).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StftOptions {
     /// Sampling interval: the frequency step is `1 / (fft_len * interval)`.

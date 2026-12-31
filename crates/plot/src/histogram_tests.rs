@@ -4,7 +4,7 @@
 use argos_core::distribution_look::{DistributionCurve, HistHeight, HistScale, HistogramCurve};
 use argos_core::graph::HistogramStyle;
 
-use crate::histogram::{bars, cumulative, curve};
+use crate::histogram::{bars, cumulative, curve, range_top};
 
 const DATA: [f64; 20] = [2., 3., 3., 4., 5., 5., 6., 7., 8., 9., 11., 12., 14., 17., 19., 23., 31., 40., 58., 95.];
 
@@ -106,4 +106,22 @@ fn a_bin_size_that_would_need_too_many_bins_draws_nothing() {
         assert!(cumulative(&DATA, &s).is_none(), "{width}");
         assert!(curve(&DistributionCurve::Normal.into(), &DATA, &s).is_none(), "{width}");
     }
+}
+
+/// A Weibull density with shape below 1 is infinite at zero: the Y range takes the highest sampled point inside
+/// the bars, capped at three times the tallest bar (15 here); a curve that stays below the tallest bar adds nothing.
+#[test]
+fn the_range_of_a_curve_is_its_sampled_top_capped_at_three_bars() {
+    let heights = bars(&DATA, &style(HistHeight::Count)).unwrap().y;
+    let weibull = HistogramCurve { p1: Some(0.5), p2: Some(10.0), ..DistributionCurve::Weibull.into() };
+    let steep = curve(&weibull, &DATA, &style(HistHeight::Count)).unwrap();
+    assert!(steep.points.iter().any(|p| p.1 > 1000.0), "the density is huge near zero");
+    assert_eq!(range_top(&steep, &heights), Some(45.0));
+    let normal: HistogramCurve = DistributionCurve::Normal.into();
+    let flat = curve(&normal, &DATA, &style(HistHeight::Count)).unwrap();
+    let top = flat.points.iter().map(|p| p.1).fold(f64::MIN, f64::max);
+    // A curve below the tallest bar (15 here) does not reach higher than the bars: it adds nothing to the range (T806).
+    assert!(top < 15.0, "{top}");
+    assert_eq!(range_top(&flat, &heights), None, "a curve below the bars does not change the range");
+    assert_eq!(range_top(&flat, &[0.0, 0.0]), None, "no bar is tall enough to scale a range");
 }

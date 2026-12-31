@@ -28,6 +28,7 @@ fn curve_settings(s: &Style) -> bool {
         || s.hist_extend.is_some()
         || s.hist_fill
         || s.hist_table
+        || s.hist_hide_bins
 }
 
 fn height(text: &str) -> Result<HistHeight> {
@@ -108,10 +109,13 @@ fn change(plot: &mut Plot, s: &Style) -> Result<()> {
         || s.hist_bandwidth.is_some()
         || s.hist_extend.is_some()
         || s.hist_fill
-        || s.hist_table;
+        || s.hist_table
+        || s.hist_hide_bins;
     let Some(c) = look else {
         if others {
-            bail!("--hist-params, --hist-bandwidth, --hist-extend, --hist-fill and --hist-table need a --hist-curve");
+            bail!(
+                "--hist-params, --hist-bandwidth, --hist-extend, --hist-fill, --hist-table and --hist-hide-bins need a --hist-curve"
+            );
         }
         return Ok(());
     };
@@ -151,6 +155,7 @@ fn change(plot: &mut Plot, s: &Style) -> Result<()> {
     }
     c.fill_to_base |= s.hist_fill;
     c.show_table |= s.hist_table;
+    c.hide_bins |= s.hist_hide_bins;
     Ok(())
 }
 

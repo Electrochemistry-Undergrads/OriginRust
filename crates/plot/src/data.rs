@@ -147,6 +147,8 @@ pub(crate) struct PlotData<'a> {
     pub surface: Option<crate::space3d::SurfaceData>,
     /// The points of the distribution curve of a histogram (T746); `None` without one.
     pub distribution: Option<Vec<(f64, f64)>>,
+    /// The height the Y range reaches for the curve (`histogram::range_top`); `None` without one (T806).
+    pub distribution_top: Option<f64>,
     /// The parameters of that curve, for the parameter table.
     pub curve_note: Option<String>,
     /// Both ends of every bar of a histogram with logarithmic bins (T806), which are not equally wide.
@@ -803,6 +805,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             ribbon: None,
             surface: None,
             distribution: None,
+            distribution_top: None,
             curve_note: None,
             hist_edges: None,
             label_format: project.column(plot.y).map_or_else(Default::default, |c| c.format),
@@ -833,6 +836,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 if let Some(look) = &plot.decor.distribution_curve
                     && let Some(curve) = crate::histogram::curve(look, &values, &plot.hist)
                 {
+                    pd.distribution_top = crate::histogram::range_top(&curve, &bars.y);
                     pd.distribution = Some(curve.points);
                     pd.curve_note = Some(curve.parameters);
                 }
@@ -1501,6 +1505,12 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
                 add(pd.display_x(a));
                 add(pd.display_x(b));
             });
+        }
+        // A distribution curve over the bars reaches its highest sampled point, the bars do not hide it (T806).
+        if dim == Dim::Y
+            && let Some(top) = pd.distribution_top
+        {
+            add(pd.display_y(top));
         }
         let dir = pd.plot.error.direction;
         let transposed = pd.transposed();

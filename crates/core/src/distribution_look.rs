@@ -1,7 +1,7 @@
 //! What a box chart draws, and the distribution curve over a histogram (T746; graphing spec, "Imported graphs").
 
 use crate::color::Color;
-use crate::graph::{Graph, Layer, Plot, PlotKind, ScaleKind, ScaleLink, StatPlot, SymbolShape};
+use crate::graph::{Dash, Graph, Layer, Plot, PlotKind, ScaleKind, ScaleLink, StatPlot, SymbolShape};
 use crate::graph_style::RidgeBandwidth;
 use serde::{Deserialize, Serialize};
 
@@ -86,10 +86,21 @@ pub struct HistogramCurve {
     /// The curve's parameters are written at the top left of the layer.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub show_table: bool,
+    /// The bars are not drawn, only the curve (Origin's Hide Bins; T806). It has no effect on a histogram without a
+    /// curve, and the Y range still follows the bars.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_bins: bool,
+    /// The dash of the curve's line; solid is Origin's default.
+    #[serde(default, skip_serializing_if = "is_solid")]
+    pub dash: Dash,
 }
 
 fn is_scott(b: &RidgeBandwidth) -> bool {
     *b == RidgeBandwidth::Scott
+}
+
+fn is_solid(d: &Dash) -> bool {
+    *d == Dash::Solid
 }
 
 impl HistogramCurve {
@@ -108,6 +119,8 @@ impl HistogramCurve {
             automatic_bin_size: self.automatic_bin_size,
             fill_to_base: self.fill_to_base,
             show_table: self.show_table,
+            hide_bins: self.hide_bins,
+            dash: self.dash,
             ..curve.into()
         }
     }
@@ -126,6 +139,8 @@ impl From<DistributionCurve> for HistogramCurve {
             extend_pct: None,
             fill_to_base: false,
             show_table: false,
+            hide_bins: false,
+            dash: Dash::Solid,
         }
     }
 }
@@ -355,6 +370,19 @@ mod tests {
         assert!(other.curve == DistributionCurve::Laplace && other.automatic_bin_size && other.show_table);
         assert_eq!(other.p1, None);
         assert_eq!(typed.clone().switched(DistributionCurve::Normal), typed);
+    }
+
+    #[test]
+    fn the_hidden_bins_and_the_dash_are_left_out_of_a_file_while_they_have_their_defaults() {
+        let plain: HistogramCurve = DistributionCurve::Normal.into();
+        let text = serde_json::to_string(&plain).unwrap();
+        assert!(!text.contains("hide_bins") && !text.contains("dash"), "{text}");
+        assert_eq!(serde_json::from_str::<HistogramCurve>(&text).unwrap(), plain);
+        let set = HistogramCurve { hide_bins: true, dash: Dash::Dot, ..plain.clone() };
+        let back: HistogramCurve = serde_json::from_str(&serde_json::to_string(&set).unwrap()).unwrap();
+        assert_eq!(back, set);
+        let other = set.clone().switched(DistributionCurve::Laplace);
+        assert!(other.hide_bins && other.dash == Dash::Dot);
     }
 
     #[test]

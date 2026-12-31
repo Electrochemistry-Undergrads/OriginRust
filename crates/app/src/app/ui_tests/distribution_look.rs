@@ -344,3 +344,20 @@ fn a_log_scale_goes_to_every_panel_of_a_grouped_histogram() {
         assert_eq!((layer.plots[0].hist.scale, layer.x_axis.scale), (HistScale::Log10, ScaleKind::Log10));
     }
 }
+
+#[test]
+fn hide_bins_and_the_curve_dash_are_chosen_on_the_distribution_tab_with_undo() {
+    use argos_core::graph::Dash;
+    let mut h = details("histogram-hide", PlotKind::Histogram);
+    click(&mut h, "Distribution");
+    click(&mut h, "Curve Type");
+    click(&mut h, "Normal");
+    click(&mut h, "Hide Bins");
+    click(&mut h, "Curve Dash");
+    click(&mut h, "Dash");
+    click(&mut h, "OK");
+    let curve = graph(&h).layers[0].plots[0].decor.distribution_curve.clone().expect("curve");
+    assert!(curve.hide_bins && curve.dash == Dash::Dash, "{curve:?}");
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(graph(&h).layers[0].plots[0].decor.distribution_curve.is_none());
+}

@@ -53,6 +53,7 @@ pub fn style_spec(s: &StyleArgs) -> Style {
         hist_extend: s.hist_extend,
         hist_fill: s.hist_fill,
         hist_table: s.hist_table,
+        hist_hide_bins: s.hist_hide_bins,
         violin_bandwidth: s.violin_bandwidth.clone(),
         violin_extend: s.violin_extend,
         violin_scale: s.violin_scale.clone(),

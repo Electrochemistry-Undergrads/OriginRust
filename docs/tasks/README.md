@@ -448,8 +448,8 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T842](T842-date-patterns.md) | Date and time patterns: typed patterns and a type per column in the ASCII import, Custom Display of date columns | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T843](T843-column-mask-bars.md) | Column and Mask toolbars, also masking on a graph | M | done 2026-12-27, not measured |
 | [T844](T844-menu-letters.md) | Letters in open menus: the underlined letter runs the entry or opens the submenu | S | done 2026-12-27, not measured |
-| [T845](T845-column-filters.md) | A data filter for each worksheet column: numbers, dates and texts, several at once | M | claimed 2026-12-31 (cloud session, `claude/brave-mccarthy-duh05r`; taken over, nothing had been built) |
-| [T846](T846-append-sheets.md) | Append Worksheets: several sheets become one, side by side or one below the other | M | claimed 2026-12-31 (cloud session, `claude/brave-mccarthy-duh05r`; taken over, nothing had been built) |
+| [T845](T845-column-filters.md) | A data filter for each worksheet column: numbers, dates and texts, several at once | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T846](T846-append-sheets.md) | Append Worksheets: several sheets become one, side by side or one below the other | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T847](T847-join-sheets.md) | Join Two Sheets by Column: rows that agree in key columns come together | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |

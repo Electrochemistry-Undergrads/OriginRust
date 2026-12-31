@@ -1,6 +1,6 @@
 # T845: A data filter for each worksheet column: numbers, dates and texts, several at once
 
-**Status:** claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** claimed 2026-12-31 (cloud session, `claude/brave-mccarthy-duh05r`; taken over after 48 hours without edits).
 
 Size: M
 

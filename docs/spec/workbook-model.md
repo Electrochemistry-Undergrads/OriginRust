@@ -1119,7 +1119,7 @@ Set as End. Measured in Origin 2016 with the LabTalk commands behind them (`set 
   rows 5 and 6 empty).
 - **Plots and statistics use only the rows inside**: B (10 to 60) from row 2 to 4 gave `stats` n = 3, mean
   30, and its scatter's X axis went from 1.5 to 4.5. Argos's plots leave the rows out;
-  Statistics on Columns and Rows now also use the saved ranges (T126/T127 below). Other analysis readers remain open.
+  Statistics on Columns and Rows now also use the saved ranges (T126/T127 below), and curve fits and gadgets (13f.3). Other analysis readers remain open.
 - **Argos's commands**: Set As Begin makes the top selected row the first row of every selected column's
   range, Set As End the bottom selected row the last; a begin after the end drops the end (and the other
   way round). Reset to Full Range clears the range of every column of the active sheet. One undo step each
@@ -1150,8 +1150,8 @@ clamped with a saturating inclusive-end conversion, including persisted ranges
 beyond the available data. Source data and range metadata remain untouched.
 
 This T126 slice changes only Statistics on Columns; the row reader follows in
-T127 below. Inferential tests, distribution/categorical tools, fitting and other
-analysis readers remain T87 leftovers. No shared input-loader, Core model, IO/schema, grid or menu changes.
+T127 below. Inferential tests, distribution/categorical tools and other
+analysis readers remain T87 leftovers (curve fits and gadgets: 13f.3). No shared input-loader, Core model, IO/schema, grid or menu changes.
 
 ### 13f.2 Statistics on Rows (T127, 2026-11-17)
 
@@ -1172,6 +1172,27 @@ existing all-missing rowstats outputs, including Number of Points and Sum (unlik
 T126's empty column summary zeros); a single number has no SD or SEM. Stored source
 values and range metadata stay fixed. Only row_statistics and its call change;
 the shared input loader, T126 reader, other tools, model and IO/schema stay fixed.
+
+### 13f.3 Curve fits and gadgets (T87, 2026-12-31)
+
+Argos's choice, not measured in Origin: the data range also applies to the curve fits and the graph gadgets,
+as the plots and statistics above do.
+
+- **Linear and nonlinear fits** (`Project::fit`, global and concatenated fits): the chosen rows are narrowed to
+  the rows inside the Y column's range and inside the X column's range (when that has one). The fit, its
+  statistics, notes ("2 to 4"), fitted and residual columns use only those rows; the result columns keep the
+  sheet's length, with missing values outside. Rows asked for outside the range are refused with
+  "the data range of column ... (Set As Begin / Set As End) has no row among the chosen rows", and no sheet is added.
+  An X interval ("X from ... to") is looked for among the rows inside the range: where X repeats (a cyclic sweep), its
+  first run inside the range is fitted, not its first run on the whole column. Implicit fits do the same.
+- **Multiple regression, best subsets, surface, implicit and compare-datasets fits**: each column's values outside
+  its own range are missing, in their original row positions; the engines leave missing rows out.
+- **Gadgets** (the Y column's range of the plot, as the plot draws it): the points a gadget measures are the rows
+  inside that range, also for Cluster (its counts and copied points). The X column's range does not restrict the
+  gadgets. New Output of Integrate integrates the first run of its X interval inside that range (the same area as
+  the gadget shows, also where X repeats), and Quick Peaks writes each peak's worksheet row, not its place among the rows it measured.
+- **Not changed**: the shared loader of the other analysis tools (a range on one column would misalign tools that
+  pair columns) and find-X/find-Y input; the saved-range support of those tools remains open.
 
 ## 13g. Copy Columns to (T89, measured 2026-11-16, Origin 2016)
 

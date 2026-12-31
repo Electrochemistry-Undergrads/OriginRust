@@ -10477,8 +10477,22 @@ Origin 2016 has none, so nothing here is measured.
   needs a tick in every column. The further columns are kept in `GraphSlicer::more` (`SlicerColumn`), applied with
   `Project::set_graph_slicer_columns` (a column of another sheet or given twice is refused) and shown again when the
   window reopens; Extract copies the rows they all show.
-- **Not built:** plots whose values are computed (histograms, box charts) reading the slicer,
-  and the slicer in .opj files.
+- **Computed plots (T444, 2026-12-31, Argos's choice, not measured in Origin):** the slicer's filter is added to
+  each plot's rows before its values are computed, so histograms, box charts, grouped box charts of indexed data
+  and the other computed plots that read the plot's rows count the rows the slicer shows. Bins and boxes that
+  have no shown row are not made from the other rows, and a plot without shown values is in neither the layer's
+  plots, the drawn legend nor the automatic legend text (the axis titles use the same rows). Checked by tests:
+  histogram, box chart, grouped box chart, the layer scope, the automatic legend and the 2D density (its matrix).
+  Plot Details follows the slicer too: a histogram's Data and Distribution tabs take their automatic values from the
+  rows shown, and a pie's Wedges tab lists only the slices drawn, with their share of the drawn total. The checks of
+  the `--hist-*` options on a saved graph read the same rows.
+  Not reached by the slicer (not changed; they count their whole column, as a Pareto chart does): the Pareto chart,
+  chord, network and UpSet graphs, the counted (Count) treemap, sunburst and alluvial Sankey, the wind rose from binned
+  data, 3D surfaces, and the solid walls, ribbons and bars of several Y columns in a 3D box.
+  3D bars of XYZ data leave out the bars of the rows not shown. A slicer on one subgroup plot only (T467) of a grouped
+  box or column plot leaves the levels at the positions of the other subgroup plots; a slicer on all of them leaves
+  out a level without shown rows.
+- **Not built:** the slicer in .opj files.
 
 ## Browser Graph: Graph > Browser Graph... (T410, 2026-11-24; Origin 2020b's Browser Graph, Argos's own)
 

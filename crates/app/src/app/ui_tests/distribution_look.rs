@@ -317,6 +317,36 @@ fn the_data_tab_starts_from_the_rows_of_the_plot() {
 }
 
 #[test]
+fn the_tabs_of_a_sliced_histogram_start_from_the_rows_shown() {
+    use argos_core::column::{ColumnData, Designation};
+    let mut h = details("histogram-sliced", PlotKind::Histogram);
+    set_values(&mut h, &[1.0, 2.0, 3.0, 4.0, 100.0]);
+    let (book, id) = window_ids(&h);
+    h.state_mut().doc.apply("Slicer", |p| {
+        let groups = ["a", "b", "a", "c", "b"].map(String::from).to_vec();
+        let group = p.add_column(book, 0, Designation::Y, ColumnData::text(groups)).unwrap();
+        p.graph_mut(id).unwrap().layers[0].plots.truncate(1);
+        p.set_graph_slicer(id, group, vec!["a".into(), "c".into()]).unwrap();
+    });
+    let drawn = |h: &Harness<'static, ArgosApp>| argos_plot::render_svg(project(h), id).expect("a picture");
+    let before = drawn(&h);
+    open_props(&mut h, 0, PropsTab::Plots, Some(0));
+    data_tab(&mut h);
+    click(&mut h, "Binning");
+    click(&mut h, "Bin Size");
+    click(&mut h, "OK");
+    assert!(graph(&h).layers[0].plots[0].hist.bin_size.is_some_and(|w| w < 4.0));
+    assert!(drawn(&h) == before, "the same bars");
+    // The mean of 1, 3 and 4, not the 22 of all rows.
+    open_props(&mut h, 0, PropsTab::Plots, Some(0));
+    click(&mut h, "Distribution");
+    click(&mut h, "Curve Type");
+    click(&mut h, "Normal");
+    let mean: f64 = boxes(&h)[0].accesskit_node().value().expect("a text").parse().expect("a number");
+    assert!((mean - 8.0 / 3.0).abs() < 1e-9, "{mean}");
+}
+
+#[test]
 fn a_log_scale_goes_to_every_panel_of_a_grouped_histogram() {
     use argos_core::distribution_look::HistScale;
     use argos_core::graph::ScaleKind;

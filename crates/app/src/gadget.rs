@@ -1010,6 +1010,8 @@ struct GadgetSamples {
     y: Vec<f64>,
     /// Display-only cumulative offsets, matched to the same retained source rows.
     lift: Option<Vec<f64>>,
+    /// The worksheet row (1-based) of each retained point.
+    rows: Vec<usize>,
 }
 
 fn gadget_samples(
@@ -1023,6 +1025,11 @@ fn gadget_samples(
     let (x, y) = plot_xy(project, graph, layer, plot)?;
     let filters = project.plot_row_filters(p);
     let (start, end) = argos_core::stack::row_range(p, x.len().min(y.len()));
+    // Set As Begin / Set As End of the Y column (T87): the rows outside its data range are not drawn, so not measured.
+    let (start, end) = match project.column(p.y).and_then(|c| c.data_range) {
+        Some(r) => r.clip(start, end),
+        None => (start, end),
+    };
     let masked = |id: Option<argos_core::ColumnId>, r: usize| {
         id.and_then(|id| project.column(id)).and_then(|c| c.active_mask()).is_some_and(|m| m.contains(&r))
     };
@@ -1033,7 +1040,12 @@ fn gadget_samples(
         .then(|| crate::reader::cumulative_add(project, graph, layer, plot))
         .flatten()
         .map(|add| keep.iter().map(|&r| add.get(r).copied().unwrap_or(0.0)).collect());
-    Some(GadgetSamples { x: keep.iter().map(|&r| x[r]).collect(), y: keep.iter().map(|&r| y[r]).collect(), lift })
+    Some(GadgetSamples {
+        x: keep.iter().map(|&r| x[r]).collect(),
+        y: keep.iter().map(|&r| y[r]).collect(),
+        lift,
+        rows: keep.iter().map(|&r| r + 1).collect(),
+    })
 }
 
 /// The first unbroken run of rows whose X lies inside the range, 1-based inclusive (the rule of
@@ -1249,6 +1261,14 @@ impl Integrator {
         Some((r.frequency, r.amplitude))
     }
 
+    /// The peaks of the plot's measured points (see [`Integrator::quick_peaks`]), each with the worksheet row it
+    /// is in: the rows the data range, the filters and the masks leave out are not counted (T140, T87).
+    pub fn quick_peaks_in_sheet(&self, project: &Project, graph: WindowId) -> Option<Vec<QuickPeak>> {
+        let s = gadget_samples(project, graph, self.layer, self.plot, false)?;
+        let found = self.quick_peaks(&s.x, &s.y)?;
+        Some(found.peaks.into_iter().map(|p| QuickPeak { row: s.rows[p.row - 1], ..p }).collect())
+    }
+
     /// Quick Peaks gadget (T140, measured): Origin's defaults of its Preferences. The baseline is made
     /// by the 2nd derivative method (at most 8 anchor points joined by lines) on the curve within the
     /// range, the peaks are local maxima (5 points) of both directions whose height above the baseline
@@ -1326,7 +1346,7 @@ impl Integrator {
         actions: &mut Vec<Action>,
     ) -> Option<Rect> {
         // The 2D Integrate gadget (T189) reads the layer's field, not a plot.
-        let GadgetSamples { x, y, lift } = if self.kind == GadgetKind::Integrate2d {
+        let GadgetSamples { x, y, lift, .. } = if self.kind == GadgetKind::Integrate2d {
             GadgetSamples::default()
         } else {
             gadget_samples(project, graph, self.layer, self.plot, self.kind == GadgetKind::Integrate)?

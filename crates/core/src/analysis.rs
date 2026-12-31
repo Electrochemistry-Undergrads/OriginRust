@@ -2278,7 +2278,8 @@ fn unit_ratio(y: &str, x: &str, order: usize) -> String {
     }
 }
 
-pub(crate) fn resolve_rows(rows: RowRange, short: &str, x: &[f64], n: usize) -> Result<(usize, usize), AnalysisError> {
+/// The first and last 0-based rows a [`RowRange`] takes of a column of `n` rows whose X values are `x`.
+pub fn resolve_rows(rows: RowRange, short: &str, x: &[f64], n: usize) -> Result<(usize, usize), AnalysisError> {
     match rows {
         RowRange::All => Ok((0, n - 1)),
         RowRange::Rows(from, to) => {

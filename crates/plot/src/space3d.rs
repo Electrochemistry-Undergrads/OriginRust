@@ -287,8 +287,16 @@ pub fn space3d_scales(project: &Project, layer: &Layer) -> Option<[(f64, f64, f6
     Some(b.axes.map(|a| (a.min, a.max, a.step)))
 }
 
-/// Turns a plot's X, Y and Z rows into their place in the view. Rows without a Z are left out.
-pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &Space3dCoords, b: &DataBox) {
+/// Turns a plot's X, Y and Z rows into their place in the view. Rows without a Z are left out. `slicer` is the Graph
+/// Slicer's filter of the plot, which 3D bars need by itself.
+pub(crate) fn columns(
+    pd: &mut PlotData,
+    project: &Project,
+    layer: &Layer,
+    c: &Space3dCoords,
+    b: &DataBox,
+    slicer: Option<&argos_core::rowfilter::RowFilter>,
+) {
     let n = pd.y.len();
     let (mut us, mut ws) = (vec![f64::NAN; n], vec![f64::NAN; n]);
     if let Some((x, y, z)) = xyz(project, layer, pd.plot) {
@@ -311,8 +319,11 @@ pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &S
         .map(|e| Cow::Owned((0..n).map(|r| e.get(r).map_or(f64::NAN, |v| v * per_z)).collect()));
     // 3D bars (T156): from the floor of the box under the point to the point, drawn from the back
     // to the front so that nearer bars cover farther ones. The rows are reordered for that, so masks
-    // and row filters do not apply to 3D bars.
+    // and row filters do not apply to 3D bars; the rows the Graph Slicer hides get no place before that (T444).
     if pd.plot.kind == argos_core::graph::PlotKind::Column {
+        for r in (0..n).filter(|&r| slicer.is_some_and(|f| !f.passes(r))) {
+            (us[r], ws[r]) = (f64::NAN, f64::NAN);
+        }
         let cube: Vec<(f64, f64)> = (0..n).map(|r| xyz_unit(project, layer, pd.plot, b, r)).collect();
         let depth = |r: usize| farness(c, [cube[r].0, cube[r].1, 0.0]);
         let mut order: Vec<usize> = (0..n).collect();
@@ -1279,6 +1290,45 @@ mod tests {
             .map(|w| (w + c.elevation_deg.to_radians().cos()) / c.elevation_deg.to_radians().sin())
             .collect();
         assert!(depth.windows(2).all(|w| w[0] >= w[1] - 1e-12), "{depth:?}");
+    }
+
+    #[test]
+    fn the_slicer_hides_the_3d_bars_of_its_rows() {
+        // T444: the bars are put in order from back to front; a hidden row's bar is left out wherever it goes.
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
+        let mut p = Project::new();
+        let b = p.add_workbook("Book1");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 0.0, 1.0])).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.0, 1.0, 1.0])).unwrap();
+        p.add_column(b, 0, Designation::Z, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+        let names = ["a", "b", "b", "a"].iter().map(|s| s.to_string()).collect();
+        let groups = p.add_column(b, 0, Designation::Y, ColumnData::text(names)).unwrap();
+        let g = p.plot_columns(Template::Bars3d, &[y]).unwrap();
+        let bars = |p: &Project| -> Vec<(f64, f64)> {
+            let layers = crate::data::collect_graph(p, p.graph(g).unwrap());
+            let pd = &layers[0].plots[0];
+            let x = pd.x.as_deref().unwrap();
+            pd.rows().map(|r| (x[r], pd.y[r])).filter(|(x, y)| x.is_finite() && y.is_finite()).collect()
+        };
+        let all = bars(&p);
+        assert_eq!(all.len(), 4);
+        // The places of the rows of 'a' (Z = 1 and 4), read from the points of the same columns.
+        let scatter = p.plot_columns(Template::Scatter3d, &[y]).unwrap();
+        let coords = p.graph(g).unwrap().layers[0].coords;
+        p.graph_mut(scatter).unwrap().layers[0].coords = coords;
+        let points = crate::data::collect_graph(&p, p.graph(scatter).unwrap());
+        let place = |r: usize| (points[0].plots[0].x.as_deref().unwrap()[r], points[0].plots[0].y[r]);
+        let mut want = vec![place(0), place(3)];
+        drop(points);
+        p.set_graph_slicer(g, groups, vec!["a".into()]).unwrap();
+        let mut shown = bars(&p);
+        let order = |a: &(f64, f64), b: &(f64, f64)| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1));
+        want.sort_by(order);
+        shown.sort_by(order);
+        assert_eq!(shown, want);
+        p.clear_graph_slicer(g);
+        assert_eq!(bars(&p), all);
     }
 
     #[test]

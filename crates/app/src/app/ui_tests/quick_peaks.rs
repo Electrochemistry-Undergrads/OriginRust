@@ -171,3 +171,32 @@ fn quick_peaks_marks_the_peaks_inside_the_range() {
     assert_eq!(sheet.columns[3].numeric().unwrap(), [5.0, 12.0, 5.0, 12.0]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn quick_peaks_new_output_gives_the_worksheet_rows_after_a_data_range() {
+    // T87: the data range leaves out the first five rows; the Peak Row written is still the worksheet row (51, 121).
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-quick-peaks-range-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("peaks.csv");
+    let mut text = String::from("x,y\n");
+    for i in 0..=200 {
+        let x = f64::from(i) * 0.1;
+        text.push_str(&format!("{x},{}\n", gauss(x, 5.0, 10.0, 0.5) + gauss(x, 12.0, 6.0, 0.5)));
+    }
+    std::fs::write(&path, text).unwrap();
+    let mut h = start(vec![path]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    let y = project(&h).graph(graph).unwrap().layers[0].plots[0].y;
+    h.state_mut().doc.apply("Set As Begin", |p| {
+        p.set_data_range_end(&[y], argos_core::data_range::RangeEnd::Begin, 5).unwrap();
+    });
+    let g = gadget(0.0, 20.0);
+    h.state_mut().graphs.get_mut(&graph).unwrap().gadget = Some(g);
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::NewOutput }, &ctx);
+    settle(&mut h);
+    let book = project(&h).workbooks().find(|b| b.long_name == crate::gadget::QUICK_PEAKS_BOOK).unwrap();
+    assert_eq!(book.sheets[0].columns[2].numeric().unwrap(), [51.0, 121.0]);
+    let _ = std::fs::remove_dir_all(&dir);
+}

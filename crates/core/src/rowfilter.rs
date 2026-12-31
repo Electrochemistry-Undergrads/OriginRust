@@ -69,6 +69,20 @@ impl Worksheet {
         Some(Cow::Owned(owned))
     }
 
+    /// [`Worksheet::values_of`] with the rows outside the column's data range (Set As Begin / Set As End, T87) also
+    /// missing. Borrowed when the column has no range and nothing else is left out.
+    pub fn values_in_range<'a>(&self, c: &'a Column) -> Option<Cow<'a, [f64]>> {
+        let values = self.values_of(c)?;
+        let Some(range) = c.data_range else { return Some(values) };
+        let mut owned = values.into_owned();
+        for (r, v) in owned.iter_mut().enumerate() {
+            if !range.contains(r) {
+                *v = f64::NAN;
+            }
+        }
+        Some(Cow::Owned(owned))
+    }
+
     /// The rows the grid shows among the first `rows`: all of them without an active filter.
     pub fn shown_rows(&self, rows: usize) -> Option<Vec<usize>> {
         let f = self.filter.as_ref().filter(|f| f.hides_rows())?;
@@ -152,6 +166,12 @@ impl Project {
     /// of the column's Set As Begin / End that pass the filters of its sheets, hold a positive number, and are not
     /// masked while Hide Masked Points is on (the same mask rule as `plot_values`).
     pub fn pie_rows(&self, plot: &Plot) -> Vec<usize> {
+        self.pie_rows_sliced(plot, None)
+    }
+
+    /// [`Project::pie_rows`] of a plot in a graph: also without the rows its Graph Slicer hides (`slicer` is
+    /// [`crate::graph::Graph::slicer_filter_in`] of the plot).
+    pub fn pie_rows_sliced(&self, plot: &Plot, slicer: Option<&RowFilter>) -> Vec<usize> {
         let Some(values) = self.numeric(plot.y) else { return Vec::new() };
         let (start, end) = crate::stack::row_range(plot, values.len());
         let column = self.column(plot.y);
@@ -164,7 +184,7 @@ impl Project {
                 values[r].is_finite()
                     && values[r] > 0.0
                     && !mask.is_some_and(|m| m.contains(&r))
-                    && filters.iter().all(|f| f.passes(r))
+                    && filters.iter().copied().chain(slicer).all(|f| f.passes(r))
             })
             .collect()
     }
@@ -173,6 +193,12 @@ impl Project {
     /// column's Set As Begin / End) that pass the filters of its sheets and are not masked while Hide Masked
     /// Points is on.
     pub fn plot_values(&self, plot: &Plot) -> Vec<f64> {
+        self.plot_values_sliced(plot, None)
+    }
+
+    /// [`Project::plot_values`] of a plot in a graph: also without the rows its Graph Slicer hides (`slicer` is
+    /// [`crate::graph::Graph::slicer_filter_in`] of the plot).
+    pub fn plot_values_sliced(&self, plot: &Plot, slicer: Option<&RowFilter>) -> Vec<f64> {
         let Some(values) = self.numeric(plot.y) else { return Vec::new() };
         let (start, end) = crate::stack::row_range(plot, values.len());
         let column = self.column(plot.y);
@@ -181,7 +207,9 @@ impl Project {
         let mask = column.and_then(|c| c.active_mask()).filter(|_| self.hide_masked);
         let filters = self.plot_row_filters(plot);
         (start..end)
-            .filter(|&r| filters.iter().all(|f| f.passes(r)) && !mask.is_some_and(|m| m.contains(&r)))
+            .filter(|&r| {
+                filters.iter().copied().chain(slicer).all(|f| f.passes(r)) && !mask.is_some_and(|m| m.contains(&r))
+            })
             .map(|r| values[r])
             .collect()
     }

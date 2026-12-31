@@ -213,3 +213,85 @@ fn gadgets_skip_filtered_and_masked_rows_and_the_reader_keeps_its_rows() {
     };
     assert_eq!(stats.stats(&gx, &gy).unwrap().n, all_x.len() - 2);
 }
+
+#[test]
+fn a_gadget_leaves_out_the_rows_outside_the_y_data_range() {
+    // T87: the gadgets measure the points the plot draws, so the rows outside Set As Begin / Set As End are not read.
+    let mut h = start(vec![data_file("gadget-data-range")]);
+    let id = graph(&h).id;
+    let first = graph(&h).layers[0].plots[0].clone();
+    let (x, y) = gadget_xy(project(&h), id, 0, 0).unwrap();
+    assert_eq!(x.len(), 4, "the sample sheet has four rows");
+    h.state_mut().doc.apply("Set As Begin and End", |p| {
+        p.set_data_range_end(&[first.y], argos_core::data_range::RangeEnd::Begin, 1).unwrap();
+        p.set_data_range_end(&[first.y], argos_core::data_range::RangeEnd::End, 2).unwrap();
+    });
+    let (x2, y2) = gadget_xy(project(&h), id, 0, 0).unwrap();
+    assert_eq!(x2, x[1..=2]);
+    assert_eq!(y2, y[1..=2]);
+}
+
+/// The area the Integrate gadget from `x0` to `x1` shows on the plot of `csv` after Set As Begin and End, and the area
+/// its New Output writes into the workbook.
+fn integrate_areas(tag: &str, csv: &str, range: (usize, usize), (x0, x1): (f64, f64)) -> (f64, f64) {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("range.csv");
+    std::fs::write(&path, csv).unwrap();
+    let mut h = start(vec![path]);
+    let ctx = h.ctx.clone();
+    let id = graph(&h).id;
+    let y = graph(&h).layers[0].plots[0].y;
+    let book = project(&h).locate(y).unwrap().0.id;
+    h.state_mut().doc.apply("Set As Begin and End", |p| {
+        p.set_data_range_end(&[y], argos_core::data_range::RangeEnd::Begin, range.0).unwrap();
+        p.set_data_range_end(&[y], argos_core::data_range::RangeEnd::End, range.1).unwrap();
+    });
+    let gadget = Integrator {
+        kind: GadgetKind::Integrate,
+        layer: 0,
+        plot: 0,
+        x0,
+        x1,
+        y0: 0.0,
+        y1: 0.0,
+        end_point_baseline: false,
+        circle: false,
+        absolute: false,
+        snap: false,
+        di: Default::default(),
+        rise: Default::default(),
+    };
+    let (x, values) = gadget_xy(project(&h), id, 0, 0).unwrap();
+    let screen = gadget.result(&x, &values).unwrap().area;
+    let sheets = project(&h).workbook(book).unwrap().sheets.len();
+    h.state_mut().graphs.get_mut(&id).unwrap().gadget = Some(gadget);
+    h.state_mut().apply(Action::Gadget { graph: id, op: crate::gadget::GadgetOp::NewOutput }, &ctx);
+    settle(&mut h);
+    let book = project(&h).workbook(book).unwrap();
+    assert_eq!(book.sheets.len(), sheets + 1, "New Output adds a sheet");
+    let columns = &book.sheets[sheets].columns;
+    let area = columns.iter().find(|c| c.long_name == "Area").expect("an Area column").numeric().unwrap()[0];
+    let _ = std::fs::remove_dir_all(&dir);
+    (screen, area)
+}
+
+#[test]
+fn integrate_new_output_integrates_the_rows_the_gadget_measures() {
+    // T87: the gadget measures the rows of the Y column's data range (rows 2 to 5: area 24); New Output
+    // integrates the same rows, not the whole X interval (which would give 57).
+    let csv = "X,Y\n1,100\n2,5\n3,7\n4,9\n5,11\n6,-50\n";
+    let (screen, sheet) = integrate_areas("integrate-range", csv, (1, 4), (0.0, 7.0));
+    assert!((screen - 24.0).abs() < 1e-9, "{screen}");
+    assert!((sheet - screen).abs() < 1e-9, "sheet {sheet}, screen {screen}");
+}
+
+#[test]
+fn integrate_new_output_finds_the_x_interval_inside_the_data_range_where_x_repeats() {
+    // T87: X passes the interval twice and the data range holds the second pass only (rows 5 and 6: area 6).
+    let csv = "X,Y\n1,100\n2,50\n3,70\n10,0\n1,5\n2,7\n3,9\n";
+    let (screen, sheet) = integrate_areas("integrate-two-passes", csv, (4, 6), (0.5, 2.5));
+    assert!((screen - 6.0).abs() < 1e-9, "{screen}");
+    assert!((sheet - screen).abs() < 1e-9, "sheet {sheet}, screen {screen}");
+}

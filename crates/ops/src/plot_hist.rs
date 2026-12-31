@@ -7,6 +7,7 @@ use argos_calc::histogram::{MAX_BINS, bins};
 use argos_core::distribution_look::{DistributionCurve, HistHeight, HistScale, share_histogram_scale};
 use argos_core::graph::{HistogramStyle, Plot, PlotKind, StatPlot};
 use argos_core::graph_style::RidgeBandwidth;
+use argos_core::rowfilter::RowFilter;
 use argos_core::{Project, WindowId};
 
 use crate::plot::Style;
@@ -160,8 +161,9 @@ fn change(plot: &mut Plot, s: &Style) -> Result<()> {
 }
 
 /// Refuses bins and curves that the values do not allow, so that no plot silently stays empty.
-fn check(project: &Project, plot: &Plot, s: &Style) -> Result<()> {
-    let values: Vec<f64> = project.plot_values(plot).into_iter().filter(|v| v.is_finite()).collect();
+/// `slicer` is the Graph Slicer's filter of the plot, which an existing graph can have.
+fn check(project: &Project, plot: &Plot, slicer: Option<&RowFilter>, s: &Style) -> Result<()> {
+    let values: Vec<f64> = project.plot_values_sliced(plot, slicer).into_iter().filter(|v| v.is_finite()).collect();
     let h: HistogramStyle = plot.hist;
     let size = match (h.bins, h.bin_size) {
         (Some(n), _) => BinSize::Count(n as usize),
@@ -256,11 +258,37 @@ pub(crate) fn restyle(project: &mut Project, graph: WindowId, s: &Style) -> Resu
         );
     }
     for &l in &binned {
-        for plot in changed.layers[l].plots.iter_mut().filter(|p| is_histogram(p)) {
+        for (p, plot) in changed.layers[l].plots.iter_mut().enumerate().filter(|(_, p)| is_histogram(p)) {
             change(plot, s)?;
-            check(project, plot, s)?;
+            check(project, plot, g.slicer_filter_in(project, l, p, plot.y), s)?;
         }
     }
     *project.graph_mut(graph).expect("it is there") = changed;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use argos_core::column::{ColumnData, Designation};
+    use argos_core::template::Template;
+
+    #[test]
+    fn the_checks_of_a_saved_graph_read_the_rows_its_slicer_shows() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let groups = ["a", "b", "a", "c", "b"].map(String::from).to_vec();
+        let group = p.add_column(book, 0, Designation::X, ColumnData::text(groups)).unwrap();
+        // The rows of a and c (1, 3, 4) suit a Lognormal curve; the row of b with -5 does not.
+        let values = ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, -5.0]);
+        let y = p.add_column(book, 0, Designation::Y, values).unwrap();
+        let graph = p.plot_columns(Template::Histogram, &[y]).unwrap();
+        let style = Style { hist_curve: Some("lognormal".into()), ..Style::default() };
+        assert!(restyle(&mut p, graph, &style).is_err(), "all rows without a slicer");
+        p.set_graph_slicer(graph, group, vec!["a".into(), "c".into()]).unwrap();
+        restyle(&mut p, graph, &style).unwrap();
+        // One value has no spread for a curve, whatever the hidden rows hold.
+        p.set_graph_slicer(graph, group, vec!["c".into()]).unwrap();
+        assert!(restyle(&mut p, graph, &style).is_err());
+    }
 }

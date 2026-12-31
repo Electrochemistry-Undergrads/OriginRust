@@ -10,7 +10,7 @@ use crate::fonts::TextMeasurer;
 use crate::scene::Item;
 use argos_calc::kde2d::{Density2d, density_2d, density_at_points, lowest_densities};
 use argos_core::graph::{
-    ColorScale, FieldKind, FieldLevels, FieldPalette, FieldPlot, FieldSource, Font, Layer, LevelTable, LineStyle, Page,
+    ColorScale, FieldKind, FieldLevels, FieldPalette, FieldPlot, FieldSource, Font, Graph, LevelTable, LineStyle, Page,
     ScaleLabels, ScalePlace,
 };
 use argos_core::kde2d::{Kde2dPoints, Kde2dStyle};
@@ -212,9 +212,10 @@ pub(crate) fn scale_reserve(pds: &[PlotData], width: f64) -> f64 {
 }
 
 /// The density that plot `plot` of a layer shows; `None` when it is no 2D kernel density or has none.
-pub fn kde2d_density(project: &Project, layer: &Layer, plot: usize) -> Option<Density2d> {
-    let wanted = layer.plots.get(plot)?;
-    let data = crate::data::collect(project, layer);
+pub fn kde2d_density(project: &Project, g: &Graph, layer: usize, plot: usize) -> Option<Density2d> {
+    let wanted = g.layers.get(layer)?.plots.get(plot)?;
+    // The density the graph shows: of the rows its Graph Slicer shows (T444).
+    let data = crate::data::collect_layer(project, g, layer);
     let pd = data.plots.into_iter().find(|pd| std::ptr::eq(pd.plot, wanted))?;
     Some(pd.kde2d?.d)
 }
@@ -227,8 +228,8 @@ pub fn kde2d_matrix(
     plot: usize,
 ) -> Result<WindowId, ProjectError> {
     let g = project.graph(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
-    let l = g.layers.get(layer).ok_or(ProjectError::NoSuchLayer(layer))?;
-    let d = kde2d_density(project, l, plot)
+    g.layers.get(layer).ok_or(ProjectError::NoSuchLayer(layer))?;
+    let d = kde2d_density(project, g, layer, plot)
         .ok_or_else(|| ProjectError::Kde2d("the plot shows no 2D kernel density".to_string()))?;
     let (nx, ny) = (d.x.len(), d.y.len());
     let mut sheet = MatrixSheet::from_values("MSheet1", 0, ny, nx, d.z, (d.x[0], d.x[nx - 1]), (d.y[0], d.y[ny - 1]))?;
@@ -306,6 +307,42 @@ mod tests {
     }
 
     #[test]
+    fn the_density_of_a_sliced_graph_is_that_of_the_rows_it_shows() {
+        // T444: the density the graph shows, and so its extracted matrix, count the rows of the Graph Slicer only:
+        // the far point of group b changes the grid's extent, so the sliced grid matches the one without it.
+        let angle = |i: usize| i as f64 * 2.399_963_229_728_653;
+        let mut xs: Vec<f64> = (0..60).map(|i| (i as f64 / 60.0).sqrt() * angle(i).cos()).collect();
+        let mut ys: Vec<f64> = (0..60).map(|i| (i as f64 / 60.0).sqrt() * angle(i).sin()).collect();
+        xs.push(4.0);
+        ys.push(4.0);
+        let plain_density = {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            p.add_column(b, 0, Designation::X, ColumnData::numeric(xs.clone())).unwrap();
+            let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(ys.clone())).unwrap();
+            let g = p.plot_kde2d(&[y]).unwrap();
+            kde2d_density(&p, p.graph(g).unwrap(), 0, 0).unwrap()
+        };
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        xs.push(50.0);
+        ys.push(-50.0);
+        p.add_column(b, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(ys)).unwrap();
+        let mut groups = vec!["a".to_string(); 61];
+        groups.push("b".to_string());
+        let group = p.add_column(b, 0, Designation::Y, ColumnData::text(groups)).unwrap();
+        let g = p.plot_kde2d(&[y]).unwrap();
+        let unsliced = kde2d_density(&p, p.graph(g).unwrap(), 0, 0).unwrap();
+        assert_ne!(unsliced.x, plain_density.x, "the far point widens the grid");
+        p.set_graph_slicer(g, group, vec!["a".into()]).unwrap();
+        let sliced = kde2d_density(&p, p.graph(g).unwrap(), 0, 0).unwrap();
+        assert_eq!(sliced.x, plain_density.x);
+        assert_eq!(sliced.y, plain_density.y);
+        assert!(sliced.z.iter().zip(&plain_density.z).all(|(a, b)| (a - b).abs() < 1e-12));
+    }
+
+    #[test]
     fn the_contour_has_the_levels_colours_and_scale_of_origins_picture() {
         let (mut p, y) = cluster();
         let g = p.plot_kde2d(&[y]).unwrap();
@@ -319,7 +356,7 @@ mod tests {
         let scale = fills(&s.overlay);
         assert_eq!(scale.iter().filter(|c| c.b >= 179 && c.r <= 246).count(), 40);
         assert!(texts(&s.overlay).iter().any(|t| t == "0.000"));
-        let d = kde2d_density(&p, &p.graph(g).unwrap().layers[0], 0).unwrap();
+        let d = kde2d_density(&p, p.graph(g).unwrap(), 0, 0).unwrap();
         let top = d.z.iter().copied().fold(0.0, f64::max);
         let labels: Vec<f64> = texts(&s.overlay).iter().filter_map(|t| t.parse().ok()).collect();
         assert!(labels.iter().any(|v| *v >= top && *v < 1.01 * top), "{labels:?} for {top}");
@@ -345,7 +382,7 @@ mod tests {
         };
         let rooted = light(&p);
         let geom = &layout_geometry(&p, g).unwrap()[0];
-        let d = kde2d_density(&p, &p.graph(g).unwrap().layers[0], 0).unwrap();
+        let d = kde2d_density(&p, p.graph(g).unwrap(), 0, 0).unwrap();
         let half = (d.x[1] - d.x[0]) / 2.0;
         assert!((geom.x.min - (d.x[0] - half)).abs() < 1e-9, "whole cells at the edge");
         p.graph_mut(g).unwrap().layers[0].plots[0].decor.kde2d.as_mut().unwrap().fourth_root = false;
@@ -410,7 +447,7 @@ mod tests {
     fn the_density_goes_into_a_matrix() {
         let (mut p, y) = cluster();
         let g = p.plot_kde2d_with(&[y], Kde2dStyle { grid: 12, ..Kde2dStyle::default() }).unwrap();
-        let d = kde2d_density(&p, &p.graph(g).unwrap().layers[0], 0).unwrap();
+        let d = kde2d_density(&p, p.graph(g).unwrap(), 0, 0).unwrap();
         let m = kde2d_matrix(&mut p, g, 0, 0).unwrap();
         let sheet = p.matrix_sheet(m, 0).unwrap();
         assert_eq!((sheet.rows, sheet.cols), (12, 12));

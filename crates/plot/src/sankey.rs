@@ -106,11 +106,14 @@ fn darker(c: Color) -> Color {
 
 /// A node's name with its total after two spaces (`Power  5`, T379); the name alone when the total is not a number.
 fn with_value(name: &str, value: f64) -> String {
-    let mut v = crate::treemap::value_text(value);
-    // A flow below the twelve decimals of `value_text` would read 0 although it is drawn: write it in exponent form.
-    if v == "0" && value != 0.0 {
-        v = format!("{value:e}");
-    }
+    // `value_text` stops at twelve decimals, so below 1e-9 it loses digits and at last reads 0 although the flow is
+    // drawn: write such a total in exponent form, with four significant digits as well.
+    let v = if value != 0.0 && value.abs() < 1e-9 {
+        let s = format!("{value:.3e}");
+        s.split_once('e').map_or(s.clone(), |(m, e)| format!("{}e{e}", m.trim_end_matches('0').trim_end_matches('.')))
+    } else {
+        crate::treemap::value_text(value)
+    };
     if v.is_empty() { name.to_string() } else { format!("{name}  {v}") }
 }
 
@@ -227,6 +230,35 @@ mod tests {
         // The band is drawn, so both nodes must say what it carries, not 0.
         assert!(svg.contains(">A  4e-13<") && svg.contains(">B  4e-13<"), "{svg}");
         assert!(!svg.contains(">A  0<") && !svg.contains(">B  0<"));
+    }
+
+    #[test]
+    fn tiny_totals_keep_four_significant_digits_and_no_rounding_tail() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        let s = p.add_column(b, 0, Designation::Y, text(&["A", "B"])).unwrap();
+        let t = p.add_column(b, 0, Designation::Y, text(&["T", "T"])).unwrap();
+        // As f64 the sum is 3.0000000000000003e-13.
+        let v = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1e-13, 2e-13])).unwrap();
+        let g = p.plot_columns(Template::Sankey, &[s, t, v]).unwrap();
+        p.graph_mut(g).unwrap().layers[0].plots[0].sankey.flow_values = true;
+        let svg = crate::render_svg(&p, g).unwrap();
+        for label in ["A  1e-13", "B  2e-13", "T  3e-13"] {
+            assert!(svg.contains(&format!(">{label}<")), "{label}: {svg}");
+        }
+        for (value, label) in [
+            (6e-13, "N  6e-13"),
+            (1.4e-12, "N  1.4e-12"),
+            (1e-13 / 3.0, "N  3.333e-14"),
+            (1.23456e-10, "N  1.235e-10"),
+            (1e-10, "N  1e-10"),
+            (1.234e-9, "N  0.000000001234"),
+            (0.0, "N  0"),
+            (f64::NAN, "N"),
+        ] {
+            assert_eq!(super::with_value("N", value), label);
+        }
     }
 
     #[test]

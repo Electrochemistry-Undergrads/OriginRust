@@ -217,11 +217,13 @@ mod tests {
     #[test]
     fn a_very_high_graph_on_a_landscape_page_stays_in_the_text_area() {
         let tall = [DocxPicture { png: png(300, 3000), name: "T".into() }];
-        let landscape = PageSetup { paper: Paper::A3, orientation: Orientation::Landscape, ..PageSetup::default() };
-        let doc = document_of(&tall, &landscape);
-        let page = DocxPage::from_setup(&landscape);
-        let (cx, cy) = extent_of(&doc);
-        assert!(cy <= page.text_emu().1 && cx <= page.text_emu().0, "{cx} x {cy}");
+        // Letter's landscape text area is lower than its portrait one, A3's is higher: the graph fills either.
+        for (paper, text_height) in [(Paper::Letter, (12240 - 3600) * 635), (Paper::A3, (16838 - 3600) * 635)] {
+            let landscape = PageSetup { paper, orientation: Orientation::Landscape, ..PageSetup::default() };
+            let doc = document_of(&tall, &landscape);
+            assert_eq!(DocxPage::from_setup(&landscape).text_emu().1, text_height);
+            assert_eq!(extent_of(&doc), (text_height / 10, text_height), "{paper:?}");
+        }
     }
 
     #[test]

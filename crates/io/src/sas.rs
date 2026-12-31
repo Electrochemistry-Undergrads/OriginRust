@@ -37,6 +37,10 @@ const MAX_ROWS: usize = 50_000_000;
 const MAX_COLUMNS: usize = 32_000;
 /// The longest row a compressed data set may give (what it unpacks to).
 const MAX_PACKED_ROW: usize = 1 << 24;
+/// The most bytes all the rows of a compressed data set may unpack to, as a multiple of the file's size and at most
+/// `MAX_UNPACKED` (T669: a small file must not make a large allocation).
+const UNPACK_RATIO: usize = 1024;
+const MAX_UNPACKED: usize = 1 << 31;
 /// Days from the astronomical day count's origin to 1960-01-01, SAS's day 0.
 const SAS_EPOCH: f64 = 2_436_934.0;
 
@@ -124,7 +128,8 @@ fn pointers(f: Fmt, page: &[u8], base: usize, count: usize) -> Vec<(usize, usize
         .collect()
 }
 
-/// Whether a subheader starts with one of the signatures `subheader` reads.
+/// Whether a subheader starts with one of the metadata signatures: those `subheader` reads, and the column list and
+/// subheader counts it ignores (T669: such a subheader is not a compressed row, even with a pointer as one).
 fn known(s: &[u8]) -> bool {
     matches!(
         s.get(..4),
@@ -135,6 +140,8 @@ fn known(s: &[u8]) -> bool {
                 | [0xFF, 0xFF, 0xFF, 0xFF]
                 | [0xFC, 0xFF, 0xFF, 0xFF]
                 | [0xFE, 0xFB, 0xFF, 0xFF]
+                | [0xFE, 0xFF, 0xFF, 0xFF]
+                | [0x00, 0xFC, 0xFF, 0xFF]
         )
     )
 }
@@ -279,11 +286,15 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
     // takes less than a row length, so each packed row adds one.
     let packed_rows: usize = if unpack.is_some() { pages.iter().map(|p| p.3.len()).sum() } else { 0 };
     let room = total.min(bytes.len() / m.row_length.max(1) + packed_rows);
+    let budget = bytes.len().saturating_mul(UNPACK_RATIO).min(MAX_UNPACKED);
+    let mut unpacked = 0usize;
     let mut numbers: Vec<Vec<f64>> = vec![Vec::with_capacity(room); m.columns];
     let mut texts: Vec<BTreeMap<usize, String>> = vec![BTreeMap::new(); m.columns];
     let mut rows = 0usize;
     for (p, kind, count, packed) in pages {
         let (start, n) = match kind {
+            // A data page of a compressed file with packed rows holds them in its pointer table: no raw rows (T669).
+            256 if unpack.is_some() && !packed.is_empty() => (base + 8, 0),
             256 => (base + 8, f.i16(p, base + 2).unwrap_or(0).max(0) as usize),
             512 | 640 => {
                 let s = base + 8 + count * if wide { 24 } else { 12 };
@@ -306,6 +317,14 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
             for s in packed {
                 if rows >= total {
                     break;
+                }
+                // Charged before it is unpacked: a row of the row length is the most it can give.
+                unpacked = unpacked.saturating_add(m.row_length);
+                if unpacked > budget {
+                    return Err(fail(format!(
+                        "the rows of the compressed data set unpack to more than {budget} bytes, too many for a {} byte file",
+                        bytes.len()
+                    )));
                 }
                 let row = if s.len() == m.row_length {
                     std::borrow::Cow::Borrowed(s)

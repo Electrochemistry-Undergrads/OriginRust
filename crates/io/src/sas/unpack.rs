@@ -76,7 +76,7 @@ pub(super) fn rle(b: &[u8], n: usize) -> Option<Vec<u8>> {
 }
 
 /// Decompresses an RDC row (SAS's "SASYZCR2"): 16-bit big-endian control words, read from the top bit down, whose
-/// bit 0 is a literal byte and 1 a back reference or a run.
+/// bit 0 is a literal byte and 1 a back reference or a run. Input left over after the row is full is an error (T669).
 pub(super) fn rdc(b: &[u8], n: usize) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(n.min(1 << 16));
     let mut i = 0;
@@ -92,7 +92,7 @@ pub(super) fn rdc(b: &[u8], n: usize) -> Option<Vec<u8>> {
         }
         let bit = (ctrl >> (15 - used)) & 1;
         used += 1;
-        if bit == 1 {
+        if bit == 0 {
             room(out.len(), 1, n)?;
             out.push(byte(b, i)?);
             i += 1;
@@ -141,5 +141,6 @@ pub(super) fn rdc(b: &[u8], n: usize) -> Option<Vec<u8>> {
             out.push(out[out.len() - back]);
         }
     }
-    (out.len() == n).then_some(out)
+    // The row is full: the input must be used up too, or the row is damaged (a stream of more than one row).
+    (out.len() == n && i == b.len()).then_some(out)
 }

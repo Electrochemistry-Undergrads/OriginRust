@@ -14,6 +14,7 @@ long name and its label as comment, date, time and datetime formats as Origin's 
 ## Left
 
 - Deleted rows, encodings. (Measured in T686.) Compressed (RLE, RDC) data sets are read but not checked against a real SAS file.
+  The RDC control bits are read as SAS writes them (0 literal, 1 command), as the tests now assume; not checked against a real file.
 
 ## Tests
 

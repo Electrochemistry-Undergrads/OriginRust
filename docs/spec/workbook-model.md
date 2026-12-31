@@ -1183,12 +1183,14 @@ as the plots and statistics above do.
   statistics, notes ("2 to 4"), fitted and residual columns use only those rows; the result columns keep the
   sheet's length, with missing values outside. Rows asked for outside the range are refused with
   "the data range of column ... (Set As Begin / Set As End) has no row among the chosen rows", and no sheet is added.
+  An X interval ("X from ... to") is looked for among the rows inside the range: where X repeats (a cyclic sweep), its
+  first run inside the range is fitted, not its first run on the whole column. Implicit fits do the same.
 - **Multiple regression, best subsets, surface, implicit and compare-datasets fits**: each column's values outside
   its own range are missing, in their original row positions; the engines leave missing rows out.
 - **Gadgets** (the Y column's range of the plot, as the plot draws it): the points a gadget measures are the rows
   inside that range, also for Cluster (its counts and copied points). The X column's range does not restrict the
-  gadgets. New Output of Integrate integrates the rows of its X interval inside that range (the same area as the
-  gadget shows), and Quick Peaks writes each peak's worksheet row, not its place among the rows it measured.
+  gadgets. New Output of Integrate integrates the first run of its X interval inside that range (the same area as
+  the gadget shows, also where X repeats), and Quick Peaks writes each peak's worksheet row, not its place among the rows it measured.
 - **Not changed**: the shared loader of the other analysis tools (a range on one column would misalign tools that
   pair columns) and find-X/find-Y input; the saved-range support of those tools remains open.
 

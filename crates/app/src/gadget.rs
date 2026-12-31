@@ -1261,10 +1261,6 @@ impl Integrator {
         Some((r.frequency, r.amplitude))
     }
 
-    /// Quick Peaks gadget (T140, measured): Origin's defaults of its Preferences. The baseline is made
-    /// by the 2nd derivative method (at most 8 anchor points joined by lines) on the curve within the
-    /// range, the peaks are local maxima (5 points) of both directions whose height above the baseline
-    /// is at least 20 % of the largest, and every peak is integrated above the baseline.
     /// The peaks of the plot's measured points (see [`Integrator::quick_peaks`]), each with the worksheet row it
     /// is in: the rows the data range, the filters and the masks leave out are not counted (T140, T87).
     pub fn quick_peaks_in_sheet(&self, project: &Project, graph: WindowId) -> Option<Vec<QuickPeak>> {
@@ -1273,6 +1269,10 @@ impl Integrator {
         Some(found.peaks.into_iter().map(|p| QuickPeak { row: s.rows[p.row - 1], ..p }).collect())
     }
 
+    /// Quick Peaks gadget (T140, measured): Origin's defaults of its Preferences. The baseline is made
+    /// by the 2nd derivative method (at most 8 anchor points joined by lines) on the curve within the
+    /// range, the peaks are local maxima (5 points) of both directions whose height above the baseline
+    /// is at least 20 % of the largest, and every peak is integrated above the baseline.
     pub fn quick_peaks(&self, x: &[f64], y: &[f64]) -> Option<QuickPeaksFound> {
         use argos_calc::peakchain::{ChainBaseline, ChainOptions, FindOptions, LimitMode, analyze_peaks};
         let (a, b) = rows_in(x, self.x0, self.x1)?;

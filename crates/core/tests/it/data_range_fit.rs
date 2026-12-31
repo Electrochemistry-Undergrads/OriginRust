@@ -3,7 +3,7 @@
 
 use argos_core::analysis::RowRange;
 use argos_core::data_range::RangeEnd;
-use argos_core::fitting::{FitModel, FitRequest, MultiRegRequest};
+use argos_core::fitting::{FitModel, FitRequest, ImplicitRequest, MultiRegRequest};
 use argos_core::{ColumnData, ColumnId, Designation, Project, WindowId};
 
 /// x = 1..6 and y = 2x + 1, except that the first and the last y are far off.
@@ -89,4 +89,59 @@ fn without_a_range_the_fit_uses_every_row() {
     assert!((value(&o.report.params, "Slope") - slope).abs() < 1e-9);
     assert!((value(&o.report.params, "Intercept") - (my - slope * mx)).abs() < 1e-9);
     assert_eq!(o.report.stats.n_points, 6);
+}
+
+/// x = 1, 2, 3, 10, 1, 2, 3 with y = 2x + 1 in the second pass only.
+fn two_passes() -> (Project, WindowId, ColumnId, ColumnId) {
+    let mut p = Project::new();
+    let book = p.add_workbook("fit");
+    let x = vec![1.0, 2.0, 3.0, 10.0, 1.0, 2.0, 3.0];
+    let x = p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+    let y = vec![50.0, -7.0, 90.0, 0.0, 3.0, 5.0, 7.0];
+    let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+    (p, book, x, y)
+}
+
+#[test]
+fn an_x_interval_is_looked_for_inside_the_data_range_where_x_repeats() {
+    // The range of Y, then the range of X, begins at row 5.
+    for of_x in [false, true] {
+        let (mut p, _, x, y) = two_passes();
+        p.set_data_range_end(&[if of_x { x } else { y }], RangeEnd::Begin, 4).unwrap();
+        let mut r = FitRequest::new(y, FitModel::Linear);
+        r.rows = RowRange::XBetween(0.0, 4.0);
+        assert!(p.fit_data_stamp(&r).is_some());
+        let o = p.fit(&r).unwrap();
+        assert!((value(&o.report.params, "Slope") - 2.0).abs() < 1e-12);
+        assert!((value(&o.report.params, "Intercept") - 1.0).abs() < 1e-12);
+        assert_eq!(o.report.stats.n_points, 3);
+    }
+}
+
+#[test]
+fn an_x_interval_with_rows_outside_the_data_range_only_is_refused() {
+    let (mut p, book, _, y) = two_passes();
+    p.set_data_range_end(&[y], RangeEnd::Begin, 4).unwrap();
+    let sheets = p.workbook(book).unwrap().sheets.len();
+    let mut r = FitRequest::new(y, FitModel::Linear);
+    r.rows = RowRange::XBetween(9.0, 11.0);
+    let err = p.fit(&r).unwrap_err().to_string();
+    assert!(err.contains("Set As Begin / Set As End") && err.contains("no row"), "{err}");
+    assert_eq!(p.workbook(book).unwrap().sheets.len(), sheets);
+}
+
+#[test]
+fn an_implicit_fit_looks_for_its_x_interval_inside_the_data_range() {
+    // The first pass is no circle; the second, inside the range of Y, is the circle of radius 5 about zero.
+    let mut p = Project::new();
+    let book = p.add_workbook("circle");
+    let x = vec![3.0, 4.0, 5.0, 100.0, 3.0, 4.0, 5.0, 4.0, 3.0];
+    let x = p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+    let y = vec![40.0, -9.0, 70.0, 0.0, 4.0, 3.0, 0.0, -3.0, -4.0];
+    let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+    p.set_data_range_end(&[y], RangeEnd::Begin, 4).unwrap();
+    let mut r = ImplicitRequest::new(x, y, "Circle");
+    r.rows = RowRange::XBetween(0.0, 6.0);
+    let o = p.fit_implicit(&r).unwrap();
+    assert!(o.report.params.iter().any(|q| (q.value - 5.0).abs() < 1e-9), "{:?}", o.report.params);
 }

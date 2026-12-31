@@ -109,8 +109,16 @@ impl Project {
         if !(request.confidence_level > 0.0 && request.confidence_level < 1.0) {
             return Err(FitRequestError::BadConfidence(request.confidence_level));
         }
-        let (_, x_all) = self.numeric_values(request.x)?;
+        let (_, mut x_all) = self.numeric_values(request.x)?;
         let (y_short, y_all) = self.numeric_values(request.y)?;
+        // A row outside the Y column's data range is no point, so its X starts no run of an X interval (T87).
+        if let Some(range) = self.column(request.y).and_then(|c| c.data_range) {
+            for (i, v) in x_all.iter_mut().enumerate() {
+                if !range.contains(i) {
+                    *v = f64::NAN;
+                }
+            }
+        }
         if x_all.len() != y_all.len() {
             return Err(FitRequestError::BadOption(format!(
                 "the X and Y columns have different lengths ({} and {})",

@@ -2180,7 +2180,7 @@ impl ArgosApp {
     }
 
     /// The rows the Integrate gadget's New Output integrates: the X interval's run of rows as the analysis tools take
-    /// it, cut to the Y column's data range (Set As Begin / Set As End, T87). Without a range, the X interval itself.
+    /// it, looked for inside the Y column's data range (Set As Begin / Set As End, T87). Without a range, the X interval itself.
     fn integrate_rows(
         &self,
         graph: WindowId,
@@ -2196,13 +2196,18 @@ impl ArgosApp {
             Some(v) => v.to_vec(),
             None => (1..=n).map(|i| i as f64).collect(),
         };
-        let (first, last) =
-            resolve_rows(RowRange::XBetween(g.x0, g.x1), &column.short_name, &x, n).map_err(|e| e.to_string())?;
-        let (start, end) = range.clip(first, last + 1);
-        if start >= end {
+        // The run is looked for inside the data range only, as the gadget does: where X repeats, the interval's first
+        // run on the whole column may lie outside the range.
+        let (start, end) = range.clip(0, n.min(x.len()));
+        let run = if start < end {
+            resolve_rows(RowRange::XBetween(g.x0, g.x1), &column.short_name, &x[start..end], end - start).ok()
+        } else {
+            None
+        };
+        let Some((first, last)) = run else {
             return Err("the data range (Set As Begin / Set As End) has no row in the X interval".to_string());
-        }
-        Ok(RowRange::Rows(start + 1, end))
+        };
+        Ok(RowRange::Rows(start + first + 1, start + last + 1))
     }
 
     /// Graph > New Layer(Axes): add one layer in a single undo step.

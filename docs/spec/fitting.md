@@ -854,7 +854,8 @@ Origin's documented behaviour and the `.FDF` format (`docs/spec/fdf-format.md`).
 
 Origin 2027 marks IC50/EC50 on dose-response fits; Origin 2016, whose fit graphs Argos copies, draws no such marks, so
 they are opt-in: "Mark EC50 on the Graph (dose-response functions)" on the Fitted Curves page of the Fit window (a
-single fit; the marks go on the graph that shows the fitted curve, new or source), `argos fit ... --plot FIGURE
+single fit, or several columns fitted independently or as a global fit; the marks go on the graph that shows each
+fitted curve, new or source), `argos fit ... --plot FIGURE
 --mark-ec50`, or `Project::mark_ec50`. A fit qualifies when its function has an EC50 (derived value or parameter) and two
 asymptotes (`A1`/`A2`, `Bt`/`Tp` or `Amin`/`Amax`: DoseResp, Logistic, Logistic5, DoseResp5P, LogisticRichard5 and the
 like); otherwise the request is refused ("has no EC50 to mark") and nothing changes. It is also refused when the curve is
@@ -866,11 +867,14 @@ the half response labelled at the right; they are named `vline`/`hline` (the nex
 straight line. The marks are tested in `crates/core/src/fit_marks.rs`, `crates/cli/tests/it/fit.rs`
 (`a_dose_response_fit_marks_its_ec50_on_the_figure`) and the Fit window UI test
 `the_fit_window_marks_the_ec50_of_a_dose_response_fit`. Multiple and global fits (T398): every fitted curve that is on a
-graph gets its own two marks in its colour (`Project::mark_ec50s`; the Fit window with several columns and the
-command line `--mark-ec50` with a plot, which shows the first column's curve); a fit without an EC50 makes the whole
-fit fail, as one curve does. Tested in `fit_marks.rs` (`several_fits_on_one_graph_each_get_their_marks_in_their_own_colour`)
-and the Fit window UI test `the_fit_window_marks_the_ec50_of_each_of_several_dose_response_fits`. Other levels (EC20, EC80)
-and a text label with the EC50 itself instead of its log are not built.
+graph gets its own two marks in its colour (`Project::mark_ec50s`; the Fit window with several columns). The command
+line `--mark-ec50` with a plot marks the fitted curves that the --plot figure shows and no others: a curve that another
+graph of the project shows is not marked, and a new figure shows only the first column's curve, so only that one is
+marked. A fit without an EC50 makes the whole fit fail, as one curve does. Argos's choice, not measured. Tested in
+`fit_marks.rs` (`several_fits_on_one_graph_each_get_their_marks_in_their_own_colour`), the command line test
+`several_fits_mark_only_the_curves_on_the_figure` and the Fit window UI test
+`the_fit_window_marks_the_ec50_of_each_of_several_dose_response_fits`. Other levels (EC20, EC80) and a text label with
+the EC50 itself instead of its log are not built.
 
 ## Robust fit and outlier removal (ROUT; T535, Origin 2027 assay tools; not measured)
 

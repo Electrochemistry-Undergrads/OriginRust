@@ -66,6 +66,11 @@ impl Project {
         Ok(Ec50Mark { x, y })
     }
 
+    /// Whether `graph` shows the curve that `outcome` fitted (T398): one of its layers plots that column.
+    pub fn shows_fit_curve(&self, graph: WindowId, outcome: &FitOutcome) -> bool {
+        self.graph(graph).is_some_and(|g| g.layers.iter().any(|l| l.plots.iter().any(|p| p.y == outcome.curve_y)))
+    }
+
     /// Marks the EC50 of each outcome of a multiple or global fit (T398). An outcome goes on the graph its fit already
     /// put its curve on; otherwise on `made`, the graph the caller made for the fits, when that graph shows the
     /// outcome's curve. An outcome whose curve is on no graph is not marked. An error (no EC50, say) is returned as
@@ -73,9 +78,7 @@ impl Project {
     pub fn mark_ec50s(&mut self, outcomes: &[FitOutcome], made: Option<WindowId>) -> Result<Vec<Ec50Mark>, String> {
         let mut marks = Vec::new();
         for outcome in outcomes {
-            let shown_on_made = made.filter(|&g| {
-                self.graph(g).is_some_and(|g| g.layers.iter().any(|l| l.plots.iter().any(|p| p.y == outcome.curve_y)))
-            });
+            let shown_on_made = made.filter(|&g| self.shows_fit_curve(g, outcome));
             let Some(graph) = outcome.graphs.first().copied().or(shown_on_made) else { continue };
             marks.push(self.mark_ec50(graph, outcome)?);
         }

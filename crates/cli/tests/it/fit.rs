@@ -56,6 +56,46 @@ fn a_dose_response_fit_marks_its_ec50_on_the_figure() {
     assert!(!ok && err.contains("--plot"), "{err}");
 }
 
+/// T398: two curves of a project on two different graphs. The figure of the first one shows only its own curve, so
+/// only that curve is marked; the curve on the other graph is not on the figure and gets no mark.
+#[test]
+fn several_fits_mark_only_the_curves_on_the_figure() {
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation, Project};
+    let dir = scratch("marks-figure");
+    let (input, figure) = (dir.join("two.argos"), dir.join("two.svg"));
+    let xs: Vec<f64> = (0..21).map(|i| -3.0 + 0.2 * f64::from(i)).collect();
+    let curve = |logx0: f64| -> Vec<f64> {
+        xs.iter()
+            .enumerate()
+            .map(|(i, x)| 5.0 + 90.0 / (1.0 + 10f64.powf((logx0 - x) * 1.2)) + 0.3 * (f64::from(i as u32) * 1.7).sin())
+            .collect()
+    };
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    p.add_column(b, 0, Designation::X, ColumnData::numeric(xs.clone())).unwrap();
+    let y1 = p.add_column(b, 0, Designation::Y, ColumnData::numeric(curve(-1.0))).unwrap();
+    let y2 = p.add_column(b, 0, Designation::Y, ColumnData::numeric(curve(0.5))).unwrap();
+    p.plot_columns(Template::Scatter, &[y1]).unwrap();
+    p.plot_columns(Template::Scatter, &[y2]).unwrap();
+    argos_io::project_file::save(&p, &input).unwrap();
+    let (ok, out, err) = argos(&[
+        "fit",
+        input.to_str().unwrap(),
+        "--y",
+        "B,C",
+        "--model",
+        "DoseResp",
+        "--plot",
+        figure.to_str().unwrap(),
+        "--mark-ec50",
+    ]);
+    assert!(ok, "{err}");
+    assert_eq!(out.matches("EC50 marked at X = ").count(), 1, "only the curve on the figure is marked: {out}");
+    assert!(out.contains("EC50 marked at X = -0.99"), "{out}");
+    assert!(std::fs::read_to_string(&figure).unwrap().contains("<svg"), "the figure was written");
+}
+
 fn argos(args: &[&str]) -> (bool, String, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (

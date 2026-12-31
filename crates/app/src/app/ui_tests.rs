@@ -1135,19 +1135,43 @@ fn the_fit_window_marks_the_ec50_of_each_of_several_dose_response_fits() {
     let mut h = start(vec![csv_file("ec50many", "dr", &text)]);
     let book = project(&h).workbooks().next().unwrap().id;
     let b = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("b").unwrap().id;
+    let c = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("response2").unwrap().id;
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
     settle(&mut h);
     h.state_mut().fit.as_mut().unwrap().choose_for_test("DoseResp");
-    h.state_mut().fit.as_mut().unwrap().also_fit_for_test(&[b], None);
+    h.state_mut().fit.as_mut().unwrap().also_fit_for_test(&[c], None);
     h.state_mut().fit.as_mut().unwrap().mark_ec50_for_test(true);
     settle(&mut h);
     click(&mut h, "Fit");
     assert!(h.state().fit.is_none(), "{:?}", h.state().status);
     let g =
         project(&h).graphs().find(|g| g.layers.iter().any(|l| !l.straight_lines.is_empty())).expect("a marked graph");
+    let layer = g.layers.iter().find(|l| !l.straight_lines.is_empty()).unwrap();
     let lines: usize = g.layers.iter().map(|l| l.straight_lines.len()).sum();
     assert_eq!(lines, 4, "two marks for each of the two curves");
+    // Each curve's pair of marks sits at its own LOGx0 (-1 and 0.5), in the colour of its fitted curve (the plot
+    // of "Fit of <column>", not the data).
+    let name_of = |column| project(&h).column(column).unwrap().long_name.clone();
+    let fitted_colour = |column| {
+        let want = format!("Fit of {}", name_of(column));
+        layer
+            .plots
+            .iter()
+            .find(|p| project(&h).column(p.y).is_some_and(|c| c.long_name == want))
+            .map(|p| p.line.color)
+            .expect("the fitted curve")
+    };
+    let (cb, cc) = (fitted_colour(b), fitted_colour(c));
+    assert_ne!(cb, cc, "the two fitted curves have their own colours");
+    let verticals: Vec<_> = layer.straight_lines.iter().filter(|l| l.vertical).collect();
+    assert_eq!(verticals.len(), 2, "one vertical mark for each curve");
+    for (want, curve) in [(-1.0, cb), (0.5, cc)] {
+        let mark = verticals.iter().find(|l| (l.value - want).abs() <= 0.05).unwrap_or_else(|| {
+            panic!("no vertical mark at {want}: {:?}", verticals.iter().map(|l| l.value).collect::<Vec<_>>())
+        });
+        assert_eq!(mark.color, curve, "the mark at {want} takes the colour of its fitted curve");
+    }
     // The undo of the fit takes its marks with it.
     h.state_mut().apply(Action::Undo, &ctx);
     settle(&mut h);

@@ -12,7 +12,7 @@ use argos_core::graph::{FillStyle, HistogramStyle, Plot, PlotKind};
 use crate::LayerGeometry;
 use crate::data::PlotData;
 use crate::fill::fill_polygon;
-use crate::scene::{Anchor, Item, TextItem};
+use crate::scene::{Anchor, Cap, Item, Join, Stroke, TextItem};
 
 /// The points of a parametric curve, one more than this.
 const STEPS: usize = 200;
@@ -119,9 +119,29 @@ pub(crate) fn range_top(curve: &CurveData, bar_heights: &[f64]) -> Option<f64> {
     (tallest > 0.0).then(|| top.min(RANGE_CAP * tallest))
 }
 
-/// Hide Bins applies to a histogram with a distribution curve chosen: its bars are not drawn (T806).
-pub(crate) fn hides_bars(plot: &Plot) -> bool {
-    plot.kind == PlotKind::Histogram && plot.decor.distribution_curve.as_ref().is_some_and(|c| c.hide_bins)
+/// A histogram shows its curve only when the curve was computed with at least two finite points
+/// (T806): Hide Bins and the legend's line sample follow this, so a curve that cannot be drawn
+/// never hides the bars.
+pub(crate) fn shows_curve(pd: &PlotData) -> bool {
+    pd.plot.kind == PlotKind::Histogram
+        && pd.distribution.as_ref().is_some_and(|c| c.iter().filter(|p| p.1.is_finite()).count() >= 2)
+}
+
+/// Hide Bins applies to a histogram whose curve is drawn: its bars are not drawn (T806).
+pub(crate) fn hides_bars(pd: &PlotData) -> bool {
+    shows_curve(pd) && pd.plot.decor.distribution_curve.as_ref().is_some_and(|c| c.hide_bins)
+}
+
+/// The stroke of the curve and of its legend sample. A dash that is not solid takes round caps, as the data
+/// lines do: `round_lengths` shortens each on length by one pen width on the assumption of round ends, so
+/// with butt caps the dashes would come out short and the thin dots would vanish (T806).
+fn curve_stroke(color: Color, width: f64, dash: argos_core::graph::Dash) -> Stroke {
+    let lengths = crate::dash::round_lengths(dash, width);
+    if lengths.is_empty() {
+        Stroke::solid(color, width)
+    } else {
+        Stroke { color, width, dash: lengths, cap: Cap::Round, join: Join::Round }
+    }
 }
 
 fn number(v: f64) -> String {
@@ -216,24 +236,18 @@ pub(crate) fn curve(curve: &HistogramCurve, values: &[f64], style: &HistogramSty
     Some(CurveData { points, parameters, span: (first, last) })
 }
 
-fn curve_color(pd: &PlotData) -> Color {
+pub(crate) fn curve_color(pd: &PlotData) -> Color {
     pd.plot.decor.distribution_curve.as_ref().and_then(|c| c.color).unwrap_or(pd.plot.line.color)
 }
 
 /// The legend's sample of a histogram whose bars are hidden: a line in the curve's colour, width and dash.
-pub(crate) fn legend_sample(out: &mut Vec<Item>, plot: &Plot, x0: f64, x1: f64, y: f64) {
-    let look = plot.decor.distribution_curve.as_ref();
-    let color = look.and_then(|c| c.color).unwrap_or(plot.line.color);
-    let width = look.and_then(|c| c.width_pt).unwrap_or(plot.line.width_pt).max(0.5);
+pub(crate) fn legend_sample(out: &mut Vec<Item>, pd: &PlotData, x0: f64, x1: f64, y: f64) {
+    let look = pd.plot.decor.distribution_curve.as_ref();
+    let width = look.and_then(|c| c.width_pt).unwrap_or(pd.plot.line.width_pt).max(0.5);
     let dash = look.map_or(argos_core::graph::Dash::Solid, |c| c.dash);
     let mut d = String::new();
     crate::plots::polyline_path(&mut d, &[(x0, y), (x1, y)], argos_core::graph::Connect::Straight);
-    let dash = crate::dash::round_lengths(dash, width);
-    out.push(Item::Path {
-        d,
-        fill: None,
-        stroke: Some(crate::scene::Stroke { dash, ..crate::scene::Stroke::solid(color, width) }),
-    });
+    out.push(Item::Path { d, fill: None, stroke: Some(curve_stroke(curve_color(pd), width, dash)) });
 }
 
 /// The fitted distribution over the bars, in the line style of the plot.
@@ -262,8 +276,7 @@ pub(crate) fn draw_curve(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
     let points: Vec<(f64, f64)> = placed.iter().map(|p| p.0).collect();
     crate::plots::polyline_path(&mut d, &points, argos_core::graph::Connect::Straight);
     let width = look.and_then(|c| c.width_pt).unwrap_or(pd.plot.line.width_pt).max(0.5);
-    let dash = crate::dash::round_lengths(look.map_or(argos_core::graph::Dash::Solid, |c| c.dash), width);
-    let stroke = crate::scene::Stroke { dash, ..crate::scene::Stroke::solid(color, width) };
+    let stroke = curve_stroke(color, width, look.map_or(argos_core::graph::Dash::Solid, |c| c.dash));
     out.push(Item::Path { d, fill: None, stroke: Some(stroke) });
 }
 

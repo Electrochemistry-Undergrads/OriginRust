@@ -3358,6 +3358,10 @@ fn the_curves_line_takes_its_width_and_dash_and_stays_solid_by_default() {
         })
     };
     assert_eq!(curve_path(&p), Some((None, Some("0.5".to_string()))), "the default draws as before");
+    let default_svg = svg_of(&p, g);
+    let default_doc = doc(&default_svg);
+    let default_path = *paths_in(with_class(&default_doc, "plots")[0]).last().unwrap();
+    assert_eq!(default_path.attribute("stroke-linecap"), None, "a solid curve keeps butt ends as before");
     {
         let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];
         let c = plot.decor.distribution_curve.as_mut().unwrap();
@@ -3370,7 +3374,39 @@ fn the_curves_line_takes_its_width_and_dash_and_stays_solid_by_default() {
     let path = *paths_in(with_class(&d, "plots")[0]).last().unwrap();
     assert_eq!(path.attribute("stroke"), Some("#FF0000"));
     assert_eq!(path.attribute("stroke-width"), Some("2"));
+    // Round ends: the dash is shortened by one pen width on each side, so the visible on length is 10.2.
     assert_eq!(path.attribute("stroke-dasharray"), Some("8.2 11.8"));
+    assert_eq!(path.attribute("stroke-linecap"), Some("round"), "a dashed curve has round ends like the data lines");
+    // Short Dot at 2 pt: the on length is zero, so each dash is a round dot of the pen's width.
+    p.graph_mut(g).unwrap().layers[0].plots[0].decor.distribution_curve.as_mut().unwrap().dash =
+        argos_core::graph::Dash::ShortDot;
+    let dot_svg = svg_of(&p, g);
+    let dot_doc = doc(&dot_svg);
+    let dot = *paths_in(with_class(&dot_doc, "plots")[0]).last().unwrap();
+    assert_eq!(dot.attribute("stroke-dasharray"), Some("0 4"));
+    assert_eq!(dot.attribute("stroke-linecap"), Some("round"), "zero-length dashes paint only with round ends");
+}
+
+#[test]
+fn a_hidden_bin_needs_a_curve_that_can_be_drawn() {
+    use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
+    // Negative values have no lognormal: the curve cannot be drawn, so the bars stay (T806).
+    let (mut p, g) = single_column_project(Template::Histogram, vec![-1.0, 2.0, 3.0, 5.0]);
+    p.graph_mut(g).unwrap().layers[0].plots[0].decor.distribution_curve =
+        Some(HistogramCurve::from(DistributionCurve::Lognormal));
+    let shapes = |p: &Project| {
+        let svg = svg_of(p, g);
+        let d = doc(&svg);
+        with_class(&d, "plots")[0]
+            .descendants()
+            .filter(|n| matches!(n.tag_name().name(), "path" | "rect"))
+            .map(|n| (n.attribute("stroke").map(str::to_string), n.attribute("d").map(str::to_string)))
+            .collect::<Vec<_>>()
+    };
+    let before = shapes(&p);
+    assert!(!before.is_empty(), "the bars are drawn");
+    p.graph_mut(g).unwrap().layers[0].plots[0].decor.distribution_curve.as_mut().unwrap().hide_bins = true;
+    assert_eq!(shapes(&p), before, "Hide Bins has no effect while the curve cannot be drawn");
 }
 
 #[test]

@@ -4560,7 +4560,8 @@ Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribu
 - **Data Height** (`HistogramStyle::height`): Count (default), Relative Frequency (the count divided by the number
   of values), Density (relative frequency divided by the bin's width). The Y title is the same words. "The number
   of values" is every finite value of the plot (on logarithmic bins every value above zero), so a range that leaves
-  values out leaves them in the divisor (Argos's choice). The Y range follows the bars.
+  values out leaves them in the divisor (Argos's choice). The Y range follows the bars, and the curve when there is
+  one (below).
 - **Binning Scale Type** (`scale`): Linear, Log10, Log2, Ln. Logarithmic bins are equal in the logarithm; the
   automatic rule of 14.15 is applied to the logarithms (Argos's choice), a typed Bin Size is a step of the
   logarithm, Begin and End are data values, values not above zero are left out, and a Density uses the widths in
@@ -4598,23 +4599,31 @@ Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribu
   grid for Kernel Smooth), and the reach is capped at three times the tallest bar: a density that goes to infinity at
   an edge (Weibull or Gamma below shape 1, an exponential has a finite value at zero) does not stretch the axis.
   Without a curve the range is that of the bars, as before. The reach of the curve does not depend on Hide Bins.
+  The Y range is the one of the bars when the curve cannot be drawn (fewer than two finite points, as with a Lognormal
+  on values not above zero).
 - **Hide Bins** (`HistogramCurve::hide_bins`; `--hist-hide-bins`, MCP `hist_hide_bins`; Origin's option of the same
   name, not measured): the curve is drawn without the bars. Off by default. On the Distribution tab the tick exists only
   when a curve is chosen; the CLI and MCP refuse `--hist-hide-bins` without `--hist-curve` (the message names it). Only
   the bars go: the axis still follows the bars as before, so turning the tick on does not rescale the frame. The legend
-  shows, for a histogram with hidden bins, a line in the curve's colour, width and dash instead of the bar.
+  shows, for a histogram with hidden bins, a line in the curve's colour, width and dash instead of the bar, and with
+  the text in the plot's colour the text takes the curve's colour (not the bars'). Hide Bins takes effect only when the
+  curve can be drawn (at least two finite points): with no curve, as with a Lognormal on values not above zero, the
+  bars stay, the legend keeps the bar, and the CLI and MCP refuse the option when there is no curve at all.
 - **The curve's line** (Distribution tab, UI only): Own Color (automatic: the plot's line colour), Curve Width
   (automatic: the outline width of the bars) and Curve Dash (Solid by default, the same choices as the other line
   settings). Stored in `HistogramCurve` (`color`, `width_pt`, `dash`); these fields and `hide_bins` are skipped when they
-  have their default, so files and pictures of older projects do not change.
+  have their default, so files and pictures of older projects do not change. A dash other than Solid takes round ends
+  and the lengths of `dash::round_lengths`, as the data lines do (a Short Dot at 2 pt is a row of round dots, `0 4`);
+  Solid keeps the flat ends and the picture of before. The curve and its legend sample use the same stroke.
 - CLI and MCP: `--hist-height`, `--hist-bins`, `--hist-bin-size`, `--hist-begin`, `--hist-end`, `--hist-scale`,
-  `--hist-curve`, `--hist-params`, `--hist-bandwidth`, `--hist-extend`, `--hist-fill`, `--hist-table`. Settings that
+  `--hist-curve`, `--hist-params`, `--hist-bandwidth`, `--hist-extend`, `--hist-fill`, `--hist-table`, `--hist-hide-bins`
+  (MCP `hist_hide_bins`). Settings that
   give no bins or no curve are refused with the reason. `--hist-params` may give the first value of a curve with two;
   the second is then estimated. More values than the curve has are refused with both counts, and a number of trials
   below the mean (a Binomial p above 1) is named as the reason.
 - `.opj`: as 14.15 (plain columns, the save warns).
-- **Not built:** Scale to Maximum, the curve's line style and fill colour, Bin Worksheet, Hide Bins, and data height
-  and curves in the Grouped Histogram window. **Not measured:** all of the above that is called Argos's choice, and
+- **Not built:** Scale to Maximum, the curve's fill colour, Bin Worksheet, and data height and curves in the Grouped
+  Histogram window. **Not measured:** all of the above that is called Argos's choice, and
   where Origin's Y axis ends when a curve is higher than the bars.
 
 ## 15. Multi-panel graphs (P0, GP-PAN-01)

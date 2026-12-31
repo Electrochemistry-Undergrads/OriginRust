@@ -2595,6 +2595,9 @@ fn legend_sample_color(entry: &PlotData, half: Option<usize>) -> Color {
         plot.decor.violin.split_colors[half.unwrap_or(0)]
     } else if entry.vector.is_some() {
         plot.line.color
+    } else if crate::histogram::hides_bars(entry) {
+        // The bars are hidden: the text takes the colour of the curve drawn in their place.
+        crate::histogram::curve_color(entry)
     } else if plot.kind == PlotKind::Line {
         legend_line_sample_fill(plot).unwrap_or(plot.line.color)
     } else {
@@ -2951,8 +2954,8 @@ fn draw_legend(
                         }
                     }
                     out.extend(front_line);
-                    if crate::histogram::hides_bars(plot) {
-                        crate::histogram::legend_sample(out, plot, sx0, sx0 + sample, cy);
+                    if crate::histogram::hides_bars(entry) {
+                        crate::histogram::legend_sample(out, entry, sx0, sx0 + sample, cy);
                     } else if plot.kind == PlotKind::Histogram && !plot.decor.fill.is_plain() {
                         fill::fill_rect(
                             out,

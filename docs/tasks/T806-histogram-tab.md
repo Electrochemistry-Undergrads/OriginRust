@@ -1,6 +1,6 @@
 # T806: the Data and Distribution tabs of a histogram
 
-**Status:** done 2026-12-25 (not compared with Origin); the curve's Y range, Hide Bins and the curve's line done 2026-12-31 (not compared with Origin)
+**Status:** done 2026-12-25 (not compared with Origin); the curve's Y range, Hide Bins and the curve's line done 2026-12-31 (not compared with Origin; review fixes: round ends for dashes, Hide Bins and the legend only with a drawable curve (2026-12-31)
 **Size:** M
 
 ## Goal

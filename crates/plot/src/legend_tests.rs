@@ -906,3 +906,25 @@ fn a_free_label_draws_plot_symbols_and_names_like_the_legend_without_its_frame()
     assert_eq!((turned_texts.len(), turned_samples), (1, 0));
     assert_eq!(turned_texts[0].2, r"\l(1) %(1)");
 }
+
+#[test]
+fn a_histogram_with_hidden_bars_takes_its_curves_colour_in_the_legend() {
+    use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
+    let (mut p, g) = project_with_template(1, Template::Histogram);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    let plot = &mut layer.plots[0];
+    plot.symbol.color = Color::BLUE;
+    plot.decor.distribution_curve =
+        Some(HistogramCurve { color: Some(Color::RED), hide_bins: true, ..DistributionCurve::Normal.into() });
+    layer.legend.text_color_follows_plot = true;
+    let s = scene(&p, g);
+    let layer = &s.layers[0];
+    let obj = layer.objects.iter().find(|o| o.kind == ObjectKind::Legend).expect("a legend");
+    let items = &layer.overlay[obj.items.clone()];
+    let text_colors: Vec<Color> =
+        items.iter().filter_map(|i| if let Item::Text(t) = i { Some(t.color) } else { None }).collect();
+    assert!(text_colors.contains(&Color::RED), "the text takes the curve's colour: {text_colors:?}");
+    assert!(!text_colors.contains(&Color::BLUE), "the hidden bars' colour is not used: {text_colors:?}");
+    let sample_red = items.iter().any(|i| matches!(i, Item::Path { stroke: Some(st), .. } if st.color == Color::RED));
+    assert!(sample_red, "the legend shows the curve as a line");
+}

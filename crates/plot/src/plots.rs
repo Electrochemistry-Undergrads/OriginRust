@@ -187,7 +187,7 @@ pub(crate) fn draw_plot(
     } else if plot.kind.is_hexbin() {
         crate::hexbin::draw_hexbin(out, pd, geom);
     } else if plot.kind.is_bar() {
-        if !crate::histogram::hides_bars(plot) {
+        if !crate::histogram::hides_bars(pd) {
             draw_columns(out, pd, geom);
         }
         crate::histogram::draw_curve(out, pd, geom);

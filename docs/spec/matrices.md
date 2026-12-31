@@ -74,6 +74,10 @@ For a matrix with `rows` x `cols`:
 | Shrink by `fc` x `fr` (default 2 x 2) | `ceil(cols / fc)` columns and `ceil(rows / fr)` rows; every block of `fc` x `fr` cells becomes its mean, blocks cut short at the edge average the cells they have; ranges unchanged. A missing cell counts as 0 and the block is still divided by all its cells; a block of only missing cells is missing (measured T703: `--, 12, 21, --` gives 8.25, an edge block `--, 25` 12.5, a 3 x 3 block with one gap 176/9) |
 | Statistics (`mstats`) | `n` (cells holding a number), `missing`, `mean`, `sd` (sample, n - 1), `min`, `max`, `sum`; measured with two missing cells |
 
+Matrix > Statistics (T192) runs `mstats` on the active sheet and writes the seven numbers to the Results Log as
+`N`, `Missing`, `Mean`, `SD`, `Minimum`, `Maximum`, `Sum`, with `--` for a number that is not defined. Origin's tool
+has a dialog; that Argos writes the log instead is Argos's choice (not measured).
+
 ### 4a. Expand (`mexpand`), measured 2026-12-22
 
 Until this date Argos interpolated bilinearly, which Origin does not do (an impulse comes out with negative

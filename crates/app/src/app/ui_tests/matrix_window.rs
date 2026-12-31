@@ -559,3 +559,35 @@ fn profiles_cut_a_row_or_column_into_a_workbook_and_line_graph() {
     settle(&mut h);
     assert!(h.state().matrix_dialog.as_ref().is_some_and(|d| d.book == id), "the profile window is for that matrix");
 }
+
+#[test]
+fn matrix_menu_statistics_writes_the_seven_numbers_to_the_results_log() {
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::NewMatrix, &ctx);
+    settle(&mut h);
+    let id = project(&h).matrix_books().next().unwrap().id;
+    // Two numbers in the first row and one in the second; the other 1021 cells are missing.
+    for (row, col, value) in [(0, 0, 1.0), (0, 1, 2.0), (1, 0, 6.0)] {
+        h.state_mut().apply(Action::SetMatrixCell { id, sheet: 0, row, col, value: Some(value) }, &ctx);
+    }
+    settle(&mut h);
+    let undo_before = h.state().doc.undo_label().map(str::to_string);
+    let results_before = h.state().logs.results.len();
+    menu_path(&mut h, &["Matrix", "Statistics"]);
+    assert_eq!(h.state().logs.results.len(), results_before + 1, "one result block is written");
+    let block = h.state().logs.results.last().unwrap();
+    assert_eq!(block.title, "Matrix Statistics of [MBook1]MSheet1");
+    let line = |label: &str| {
+        let prefix = format!("{label}\t");
+        block.lines.iter().find_map(|l| l.strip_prefix(&prefix)).map(str::to_string)
+    };
+    assert_eq!(line("N").as_deref(), Some("3"));
+    assert_eq!(line("Missing").as_deref(), Some("1021"));
+    assert_eq!(line("Mean").as_deref(), Some("3"));
+    assert_eq!(line("SD").as_deref(), Some("2.64575"));
+    assert_eq!(line("Minimum").as_deref(), Some("1"));
+    assert_eq!(line("Maximum").as_deref(), Some("6"));
+    assert_eq!(line("Sum").as_deref(), Some("9"));
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), undo_before, "statistics change nothing");
+}

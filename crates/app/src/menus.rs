@@ -138,6 +138,8 @@ pub enum MatrixCmd {
     SurfaceFit,
     /// Analysis > Mathematics > 2D Volume Integrate (T835).
     Integrate,
+    /// Matrix > Statistics (Origin's mstats).
+    Statistics,
     /// Edit > Replace, here in the Matrix menu (T835).
     Replace,
     /// Analysis > Mathematics > 2D Interpolate/Extrapolate (T835).
@@ -1399,6 +1401,7 @@ fn matrix_menu() -> Vec<Entry> {
         ),
         item("&Expand...", Cmd::Matrix(Expand)),
         item("&Shrink...", Cmd::Matrix(Shrink)),
+        item("Stat&istics", Cmd::Matrix(Statistics)),
         sep(),
         item("&Convert to Worksheet", Cmd::Matrix(ToWorksheet)),
     ]

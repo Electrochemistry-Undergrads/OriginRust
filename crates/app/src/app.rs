@@ -8771,6 +8771,38 @@ impl ArgosApp {
             }
             return;
         }
+        if cmd == M::Statistics {
+            // Origin's mstats (T192): the seven numbers go to the Results Log; NaN shows as `--`.
+            let (book, sheet_name) = match self.doc.project().matrix_book(id) {
+                Some(b) => (b.name.clone(), b.sheets.get(sheet).map(|s| s.name.clone()).unwrap_or_default()),
+                None => return,
+            };
+            match self.doc.project().matrix_stats(id, sheet) {
+                Ok(s) => {
+                    let g = |v: f64| {
+                        if v.is_nan() { "--".to_string() } else { argos_core::format::format_general(v, 6) }
+                    };
+                    let lines = vec![
+                        format!("N\t{}", s.n),
+                        format!("Missing\t{}", s.missing),
+                        format!("Mean\t{}", g(s.mean)),
+                        format!("SD\t{}", g(s.sd)),
+                        format!("Minimum\t{}", g(s.min)),
+                        format!("Maximum\t{}", g(s.max)),
+                        format!("Sum\t{}", g(s.sum)),
+                    ];
+                    self.logs.result(format!("Matrix Statistics of [{book}]{sheet_name}"), lines);
+                    self.say(format!(
+                        "N = {}, Mean = {}, SD = {}; the rest is in the Results Log",
+                        s.n,
+                        g(s.mean),
+                        g(s.sd)
+                    ));
+                }
+                Err(e) => self.warn(e.to_string()),
+            }
+            return;
+        }
         let op = match cmd {
             M::Transpose => MatrixOp::Transpose,
             M::RotateCcw => MatrixOp::Rotate(Rotation::Ccw90),

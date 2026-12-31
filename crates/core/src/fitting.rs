@@ -2832,7 +2832,7 @@ mod tests {
         assert_eq!(masked.report.fitted, unmasked.report.fitted);
         assert_eq!(masked.report.residuals, unmasked.report.residuals);
 
-        // A row range that starts after the first outlier keeps the sheet rows, not the rows of the range.
+        // A row range that does not start at the first row keeps the sheet rows, not the rows of the range.
         let (mut r, yr) = sheet_with(|x| decay_with_two_outliers(x, false));
         let mut ranged = req.clone();
         ranged.y = yr;
@@ -2841,6 +2841,16 @@ mod tests {
         assert_eq!(o.outlier_rows, vec![20, 80]);
         let mask: Vec<usize> = r.column(yr).unwrap().mask.iter().copied().collect();
         assert_eq!(mask, vec![20, 80]);
+
+        // A range that starts after the first outlier leaves only the second one, which keeps its sheet row.
+        let (mut s, ys) = sheet_with(|x| decay_with_two_outliers(x, false));
+        let mut later = req.clone();
+        later.y = ys;
+        later.rows = RowRange::Rows(31, 161);
+        let l = s.fit(&later).unwrap();
+        assert_eq!(l.outlier_rows, vec![80]);
+        let mask: Vec<usize> = s.column(ys).unwrap().mask.iter().copied().collect();
+        assert_eq!(mask, vec![80]);
 
         // A second run on the masked column fits the unmasked rows only: its masks add to the old ones.
         p.fit(&req).unwrap();

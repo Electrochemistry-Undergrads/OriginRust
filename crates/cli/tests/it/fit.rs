@@ -563,6 +563,52 @@ fn rout_leaves_an_outlier_out_of_the_fit() {
     assert!(!ok && stderr.contains("rout"), "{stderr}");
 }
 
+/// `--mask-outliers` on a saved project (T535): the mask is followed as an edit in the window is, so a formula that
+/// reads the masked Y column is recalculated and its cell in the outlier row is missing in the saved project.
+#[test]
+fn a_mask_from_the_command_line_is_followed_by_formulas() {
+    use argos_core::{ColumnData, Designation, Project, RecalcMode};
+    let dir = scratch("mask-follows");
+    let (input, output) = (dir.join("in.argos"), dir.join("out.argos"));
+    let xs: Vec<f64> = (0..30).map(|i| f64::from(i) * 0.5).collect();
+    let ys: Vec<f64> = xs
+        .iter()
+        .enumerate()
+        .map(|(i, x)| 2.0 + 3.0 * (-x / 4.0).exp() + 0.01 * (5.0 * x).sin() + if i == 9 { 1.5 } else { 0.0 })
+        .collect();
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    p.add_column(b, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+    p.add_column(b, 0, Designation::Y, ColumnData::numeric(ys)).unwrap();
+    let twice = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+    p.set_column_values_with(twice, "[Book1]Sheet1!col(B)*2", None, RecalcMode::Auto).unwrap();
+    argos_io::project_file::save(&p, &input).unwrap();
+    let (ok, _, stderr) = argos(&[
+        "fit",
+        input.to_str().unwrap(),
+        "--y",
+        "B",
+        "-m",
+        "ExpDec1",
+        "--rout",
+        "1",
+        "--mask-outliers",
+        "--save",
+        output.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    let saved = argos_io::project_file::load(&output).unwrap();
+    let sheet = &saved.workbooks().next().unwrap().sheets[0];
+    let masked: Vec<usize> = sheet.column_by_name("B").unwrap().mask.iter().copied().collect();
+    assert_eq!(masked, vec![9]);
+    // The fit adds its own columns to the sheet, so the formula column is found by its formula.
+    let calc = sheet.columns.iter().find(|c| c.formula.as_deref() == Some("[Book1]Sheet1!col(B)*2")).unwrap();
+    let doubled = calc.numeric().unwrap();
+    assert!(doubled[9].is_nan(), "the formula reads the masked cell as missing: {doubled:?}");
+    assert!(doubled[8].is_finite() && doubled[10].is_finite(), "{doubled:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// `fit --regress ... --best-subsets` (T347): the table of every subset with the preferred ones.
 #[test]
 fn best_subsets_ranks_every_subset_of_the_regressors() {

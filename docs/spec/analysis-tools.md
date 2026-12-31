@@ -2453,8 +2453,9 @@ samples, signals of 1, 2, 3, 17, 30, 31 samples, Morlet wave numbers 5 to 20, DG
 
 Argos: `argos_calc::cwt::cwt`, `Tool::ContinuousWavelet`, `argos analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`;
 the two outputs of 19.9 are `--pseudo-frequency` and `--coefficient-matrix` (MCP: `pseudo_frequency`, `coefficient_matrix`).
-Differences kept: the short names are A, B, ... (Origin's first column is named `Coefficient`), the coefficient matrix, the image
-plot and the pseudo-frequency are not made by the script route (the window makes them, 19.9), and the scale column must be a Y column of the project.
+Differences kept: the short names are A, B, ... (Origin's first column is named `Coefficient`), and the scale column must be a Y column
+of the project. Origin's script route does not write the coefficient matrix, the image plot or the pseudo-frequency; Argos's command
+line and MCP write them with the options above (the same outputs as the window, 19.9).
 
 ### 19.7 The windows
 
@@ -2488,7 +2489,7 @@ value in the signal or in the scales (`re-workspace/scratch/t679`).
 
 The comment spelling for Haar in Decompose, what `Recalculate` does for these five, the preview pane's drawing, the Results Log
 lines, the menu itself, the
-image plot and the coefficient matrix of `cwt` (19.9: built in the window, not compared with Origin), the pseudo-frequency output (19.9: not compared with Origin; its command-line and MCP options are checked against the window's), missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
+image plot and the coefficient matrix of `cwt` (19.9: built in the window, not compared with Origin), the pseudo-frequency output (19.9: not compared with Origin; its command-line and MCP options are tested against computed values and the results sheet, not against a window run), missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
 coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth
 wavelets and lengths beyond the six DB2 fixtures in 19.5.
 

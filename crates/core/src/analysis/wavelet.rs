@@ -853,7 +853,8 @@ mod tests {
             assert_eq!((m.x_from, m.x_to), (1.0, 64.0), "{x:?}");
             let short = &p.workbooks().next().unwrap().sheets[0].columns[1].short_name;
             let note = "The X axis of the coefficient matrix counts the rows, because X is not evenly spaced (column ";
-            assert_eq!(r.notes, [format!("{note}{short}).")]);
+            let book = &p.matrix_books().next().unwrap().name;
+            assert_eq!(r.notes, [format!("{note}{short})."), format!("coefficient matrix in book {book}")], "{x:?}");
         }
         // Even: rising, falling, and with a small jitter.
         let jitter = x(|i| i + if i % 2.0 == 1.0 && i < 63.0 { 0.2 } else { 0.0 });
@@ -861,7 +862,12 @@ mod tests {
             let (p, r) = run_with_x(x, true).unwrap();
             let m = &p.matrix_books().next().unwrap().sheets[0];
             assert_eq!((m.x_from, m.x_to), range);
-            assert!(r.notes.is_empty(), "{:?}", r.notes);
+            // Even X has no X note; the pseudo-frequency column and the matrix book are named, in that order.
+            let sheet = &p.workbooks().next().unwrap().sheets[0];
+            let pseudo = sheet.columns.iter().find(|c| c.long_name == "Pseudo-Frequency").expect("the column");
+            let book = &p.matrix_books().next().unwrap().name;
+            let column = format!("Pseudo-Frequency added as column {} of the scales' sheet", pseudo.short_name);
+            assert_eq!(r.notes, [column, format!("coefficient matrix in book {book}")], "{:?}", r.notes);
         }
         // Pseudo-frequency: X that turns back is refused and nothing is written; uneven X takes the mean step.
         for x in [sweep, unsorted] {

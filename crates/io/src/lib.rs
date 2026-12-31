@@ -295,7 +295,8 @@ pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -
         let (chi, ascii, excel) = saved_options(source)?;
         import_file_with_excel(path, kind, &chi, &ascii, &excel)?
     };
-    apply_import_column_selection(&mut imported, &source.excluded_columns)?;
+    let excluded = source.exclusions_for(&imported.workbook.sheets);
+    apply_import_column_selection(&mut imported, &excluded)?;
     Ok(imported)
 }
 

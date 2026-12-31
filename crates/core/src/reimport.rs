@@ -10,7 +10,8 @@
 //!   emptied, and is the user's from then on. Each sheet of the import takes the k-th sheet read, wherever the
 //!   user moved it, and its name; one the file no longer has is emptied, and so are those after it; new sheets
 //!   of the file are not added. Other importers with several sheets (HDF5, TDMS ...) pair by name when the names no
-//!   longer match in order, each fresh sheet going to one entry (T665; Argos's choice, not measured).
+//!   longer match in order, each fresh sheet going to one entry (T665; Argos's choice, not measured). An HDF5 dataset takes only the sheet
+//!   of its own name: one the file lost is emptied, never filled from another dataset.
 //! - Labels the file does not give stay, and so does a column's formula. A text file is not read over a
 //!   column that recalculates.
 //! - Nothing is read when a sheet of the import was deleted, when a column of the user's stands first in the
@@ -163,6 +164,35 @@ fn pair_sheets(imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) ->
     pairs
 }
 
+/// [`pair_sheets`] for a book of this importer. The sheets of an HDF5 file are named after its datasets, so a sheet of
+/// another name is other data: a lost dataset stays without one, and is reported (T665).
+fn pair_for(importer: &str, imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) -> Vec<Option<usize>> {
+    let mut pairs = pair_sheets(imported, fresh, picked);
+    if importer == "hdf5" {
+        for (pair, entry) in pairs.iter_mut().zip(imported) {
+            *pair = pair.filter(|&n| fresh[n].name.eq_ignore_ascii_case(&entry.name));
+        }
+    }
+    pairs
+}
+
+impl ImportSource {
+    /// The columns to leave out of `fresh`, the whole file read again, by the place of their sheet in it. They are
+    /// saved by the place among the sheets of the last import, and the file may have gained or lost sheets since
+    /// (T665). What a lost sheet left out is not among them. An Excel file is read again as the sheets of the last
+    /// import, so its places are the same.
+    pub fn exclusions_for(&self, fresh: &[Worksheet]) -> BTreeMap<usize, Vec<usize>> {
+        if self.importer == "excel" || self.imported.is_empty() {
+            return self.excluded_columns.clone();
+        }
+        let pairs = pair_for(&self.importer, &self.imported, fresh, false);
+        let read = self.imported.iter().zip(pairs).filter(|(e, _)| !e.skipped);
+        read.enumerate()
+            .filter_map(|(place, (_, pair))| Some((pair?, self.excluded_columns.get(&place)?.clone())))
+            .collect()
+    }
+}
+
 impl Project {
     /// Why `book`'s file cannot be read into it again, as Origin refuses it (`reimport` returns False): a sheet
     /// of the import was deleted; a column of the user's stands first in the first sheet, or where the file's
@@ -231,7 +261,9 @@ impl Project {
     fn replace(&mut self, book: WindowId, fresh: &Workbook, reason: Reason) -> Result<ReimportReport, ProjectError> {
         let picked = reason == Reason::Picked;
         let source = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?.source.clone();
-        let excel = source.as_ref().is_some_and(|s| s.importer == "excel");
+        let importer = source.as_ref().map(|s| s.importer.clone()).unwrap_or_default();
+        let excel = importer == "excel";
+        let excluded = source.as_ref().map(|s| s.excluded_columns.clone()).unwrap_or_default();
         let mut imported = source.map(|s| s.imported).unwrap_or_default();
         let legacy = imported.is_empty();
         // An id for each column that may be added.
@@ -253,7 +285,7 @@ impl Project {
                 })
                 .collect();
         }
-        let pairs = pair_sheets(&imported, &fresh.sheets, picked && excel);
+        let pairs = pair_for(&importer, &imported, &fresh.sheets, picked && excel);
         let places: Vec<Option<usize>> = imported
             .iter()
             .enumerate()
@@ -263,12 +295,17 @@ impl Project {
         let mut now = imported.clone();
         // The fresh sheets read into the book, in the order of the import.
         let mut used = Vec::new();
-        // For each sheet of the import that was read or lost, the key its excluded columns are saved under.
+        // For each sheet of the import that was read or lost, the fresh sheet it was read from.
         let mut keys = Vec::new();
         let first = imported.iter().position(|e| !e.skipped);
         for (k, was) in imported.iter().enumerate() {
             let new = pairs[k].map(|n| &fresh.sheets[n]);
-            let Some(at) = places[k] else { continue };
+            let Some(at) = places[k] else {
+                if !was.skipped {
+                    keys.push(pairs[k]);
+                }
+                continue;
+            };
             if new.is_none() {
                 // Saved before the sheets were noted: one the file lacks is left alone.
                 if legacy {
@@ -282,7 +319,7 @@ impl Project {
                 report.missing_sheets.push(b.sheets[at].name.clone());
             }
             used.extend(pairs[k]);
-            keys.push(pairs[k].unwrap_or(keys.len()));
+            keys.push(pairs[k]);
             let new_len = new.map_or(0, |s| s.columns.len());
             // An Excel sheet's data takes all the file's columns; a text file's those it filled before.
             let width = if excel { was.columns.max(new_len) } else { was.columns };
@@ -390,7 +427,7 @@ impl Project {
         if let Some(source) = b.source.as_mut() {
             if let Some(fresh) = &fresh.source {
                 source.clone_from(fresh);
-                renumber_exclusions(source, &keys);
+                renumber_exclusions(source, &excluded, &keys);
             }
             source.imported = now;
         }
@@ -398,12 +435,16 @@ impl Project {
     }
 }
 
-/// The excluded columns are kept by the place of their sheet among those read; the next re-import reads the
-/// sheets of the import in order. A lost sheet keeps its own, for when the file has it again.
-fn renumber_exclusions(source: &mut ImportSource, keys: &[usize]) {
+/// The excluded columns are kept by the place of their sheet among those of the import. The source just read has them
+/// by the place in the file (`keys`). A lost sheet keeps those of `before`, for when the file has it again.
+fn renumber_exclusions(source: &mut ImportSource, before: &BTreeMap<usize, Vec<usize>>, keys: &[Option<usize>]) {
     let mut kept = BTreeMap::new();
     for (place, n) in keys.iter().enumerate() {
-        if let Some(columns) = source.excluded_columns.get(n) {
+        let columns = match n {
+            Some(n) => source.excluded_columns.get(n),
+            None => before.get(&place),
+        };
+        if let Some(columns) = columns {
             kept.insert(place, columns.clone());
         }
     }
@@ -981,5 +1022,19 @@ mod tests {
         let imported = [entry("G1"), entry("G1"), entry("b")];
         let sheets = |names: &[&str]| -> Vec<Worksheet> { names.iter().map(|n| Worksheet::new(*n)).collect() };
         assert_eq!(pair_sheets(&imported, &sheets(&["G1", "G1", "c"]), false), [Some(0), Some(1), Some(2)]);
+    }
+
+    #[test]
+    fn a_lost_hdf5_dataset_is_emptied_not_filled_from_another() {
+        // T665: the file lost /b and gives /flag, which an earlier version left out.
+        let mut p = Project::new();
+        let book = import(&mut p, excel(&[("a", &[1.0]), ("b", &[2.0])]), "hdf5");
+        let r = p.replace_book_data(book, &excel(&[("a", &[11.0]), ("flag", &[7.0])])).unwrap();
+        assert_eq!((r.missing_sheets, r.ignored_sheets), (vec!["b".to_string()], vec!["flag".to_string()]));
+        assert_eq!(values(&p, book), [sheet("a", &[11.0]), sheet("b", &[None::<f64>])]);
+        // Found again when the file has it.
+        let r = p.replace_book_data(book, &excel(&[("a", &[11.0]), ("b", &[12.0]), ("flag", &[7.0])])).unwrap();
+        assert!(r.missing_sheets.is_empty());
+        assert_eq!(values(&p, book), [sheet("a", &[11.0]), sheet("b", &[12.0])]);
     }
 }

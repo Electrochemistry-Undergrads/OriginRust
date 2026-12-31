@@ -376,14 +376,28 @@ fn enum_variables_are_left_out_with_a_warning() {
     let mut layout = vec![3, 1];
     layout.extend(at.to_le_bytes());
     layout.extend((raw.len() as u64).to_le_bytes());
+    // A record of one enumeration, `ok`, which was refused with a warning before enumerations were read.
+    let mut rec_t = vec![(3 << 4) | 6, 1, 0, 0];
+    rec_t.extend(1u32.to_le_bytes());
+    rec_t.extend(b"ok\0\0");
+    rec_t.extend(&enum_t);
+    let dl = dimension_list(&mut w, x);
+    let rec = w.ohdr(&[(1, simple(2)), (3, rec_t), (8, layout.clone()), dl]);
     let dl = dimension_list(&mut w, x);
     let flag = w.ohdr(&[(1, simple(2)), (3, enum_t), (8, layout), dl]);
     let dl = dimension_list(&mut w, x);
     let y = variable(&mut w, &[3.0, 4.0], vec![dl]);
-    let root = w.ohdr(&[(6, link("x", x, 0)), (6, link("a", a, 1)), (6, link("flag", flag, 2)), (6, link("y", y, 3))]);
+    let root = w.ohdr(&[
+        (6, link("x", x, 0)),
+        (6, link("a", a, 1)),
+        (6, link("flag", flag, 2)),
+        (6, link("rec", rec, 3)),
+        (6, link("y", y, 4)),
+    ]);
     let r = read_netcdf(&w.finish(root), "enum.nc").unwrap();
     let names: Vec<&str> = r.workbook.sheets[0].columns.iter().map(|c| c.long_name.as_str()).collect();
     assert_eq!(names, ["a", "y"]);
     assert_eq!(r.workbook.sheets[0].columns[1].numeric().unwrap(), [3.0, 4.0]);
     assert!(r.warnings.iter().any(|w| w.starts_with("flag:") && w.contains("enumeration")), "{:?}", r.warnings);
+    assert!(r.warnings.iter().any(|w| w.starts_with("rec: compound variables")), "{:?}", r.warnings);
 }

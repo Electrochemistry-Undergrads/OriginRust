@@ -2079,7 +2079,10 @@ file.
 
 **Other importers with several sheets (HDF5, TDMS and the others; T665, Argos's choice, not measured).** When the
 names of the fresh sheets no longer match the book's sheets in order (a sheet the file gained or lost), the sheets pair
-by name, each fresh sheet going to one entry only; the entries left over take the sheets left over, in order.
+by name, each fresh sheet going to one entry only; the entries left over take the sheets left over, in order. Not so
+for HDF5, whose sheets are named after the datasets: a dataset the file lost is emptied and named in the status line,
+and a dataset the book has no sheet for is not read and named too. The unchecked columns the book saved stay with
+their sheet, also when the file gained or lost one before it (`ImportSource::exclusions_for`).
 
 ## 13m. Folders: View Windows, Window > Folders, folder Properties (T100, measured 2026-11-16, Origin 2016)
 

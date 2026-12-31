@@ -476,3 +476,103 @@ fn enum_data_sets_do_not_take_the_sheet_names_of_the_others() {
     assert_eq!(col(&r, "flag", 0).numeric().unwrap(), [5.0, 6.0]);
     assert_eq!(col(&r, "flag2", 0).text().unwrap(), ["1:TRUE", "0:FALSE"]);
 }
+
+#[test]
+fn the_enum_texts_of_a_file_are_capped_together() {
+    // Each enumeration may give 60 MB of text by its longest member name, under the 256 MB cap; five are over it. No
+    // value has the long name, so the test itself needs little memory.
+    let raw = |n: usize| vec![1u8; n];
+    // Five data sets: the fifth is refused.
+    let mut w = W::new();
+    let at = w.alloc(&raw(1000));
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, 1000]));
+    let long = "N".repeat(60_000);
+    let mut sets = Vec::new();
+    for name in ["d1", "d2", "d3", "d4", "d5"] {
+        let t = enum_type(3, &[(long.as_str(), 0)]);
+        sets.push((name, w.ohdr(vec![(1, space(&[1000])), (3, t), (8, layout.clone())])));
+    }
+    let root = w.group(sets);
+    let r = read_hdf5(&w.finish_v0(root), "many_sets.h5").unwrap();
+    assert_eq!(r.datasets, ["/d1", "/d2", "/d3", "/d4"]);
+    assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+    assert!(r.warnings[0].starts_with("/d5") && r.warnings[0].contains("too large"), "{:?}", r.warnings);
+
+    // Five members of one record: the record is refused, and what its members took does not count for the next one.
+    let mut w = W::new();
+    let long = "N".repeat(12_000);
+    let names = ["a", "b", "c", "d", "e"];
+    let members: Vec<_> = names.iter().zip(0u32..).map(|(n, k)| (*n, k, enum_type(3, &[(long.as_str(), 0)]))).collect();
+    let mut layout = vec![3, 1];
+    let at = w.alloc(&raw(5 * 5000));
+    layout.extend(u64s(&[at, 5 * 5000]));
+    let rec = w.ohdr(vec![(1, space(&[5000])), (3, compound(3, 5, &members)), (8, layout.clone())]);
+    let small = w.ohdr(vec![(1, space(&[5000])), (3, compound(3, 5, &members[..2])), (8, layout)]);
+    let root = w.group(vec![("rec", rec), ("small", small)]);
+    let r = read_hdf5(&w.finish_v0(root), "many_members.h5").unwrap();
+    assert_eq!(r.datasets, ["/small"], "{:?}", r.warnings);
+    assert!(r.warnings.iter().any(|x| x.starts_with("/rec") && x.contains("too large")), "{:?}", r.warnings);
+}
+
+#[test]
+fn a_re_import_leaves_out_the_columns_of_the_sheet_they_were_unticked_in() {
+    // Books of an earlier version, which left out what holds an enumeration: only sheet "m" (t, u, v), with column t or
+    // u unticked. The file's enum dataset, which comes first, is a column alone or a record of three.
+    use crate::{ImportKind, apply_import_column_selection, import_file, import_file_again};
+    let write = |record: bool, with_m: bool, add: f64| {
+        let mut w = W::new();
+        let t = enum_type(3, &[("FALSE", 0), ("TRUE", 1)]);
+        let (t, size) = match record {
+            true => (compound(3, 3, &[("p", 0, t.clone()), ("q", 1, t.clone()), ("r", 2, t)]), 3),
+            false => (t, 1),
+        };
+        let at = w.alloc(&vec![1u8; 2 * size]);
+        let mut layout = vec![3, 1];
+        layout.extend(u64s(&[at, 2 * size as u64]));
+        let flag = w.ohdr(vec![(1, space(&[2])), (3, t), (8, layout)]);
+        let i2 = T::I2.message();
+        let t = compound(3, 6, &[("t", 0, i2.clone()), ("u", 2, i2.clone()), ("v", 4, i2)]);
+        let raw = T::I2.pack(&[1.0, 10.0, 100.0, 2.0, 20.0, 200.0].map(|v| v + add));
+        let at = w.alloc(&raw);
+        let mut layout = vec![3, 1];
+        layout.extend(u64s(&[at, raw.len() as u64]));
+        let m = w.ohdr(vec![(1, space(&[2])), (3, t), (8, layout)]);
+        let mut sets = vec![("flag", flag)];
+        if with_m {
+            sets.push(("m", m));
+        }
+        let root = w.group(sets);
+        w.finish_v0(root)
+    };
+    let dir = std::env::temp_dir().join(format!("argos-hdf5-unticked-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("m.h5");
+    for (record, unticked) in [(false, 0), (false, 1), (true, 0), (true, 1)] {
+        std::fs::write(&path, write(record, true, 0.0)).unwrap();
+        let mut first = import_file(&path, ImportKind::Auto, &Default::default(), &Default::default()).unwrap();
+        first.workbook.sheets.remove(0);
+        apply_import_column_selection(&mut first, &[(0, vec![unticked])].into()).unwrap();
+        let mut p = argos_core::Project::new();
+        let book = p.adopt_workbook(first.workbook);
+        // The second time from what the first saved; the third the file has lost "m"; then it is back.
+        for (with_m, add) in [(true, 1.0), (true, 2.0), (false, 3.0), (true, 4.0)] {
+            std::fs::write(&path, write(record, with_m, add)).unwrap();
+            let source = p.workbook(book).unwrap().source.clone().unwrap();
+            assert_eq!(source.excluded_columns, [(0, vec![unticked])].into());
+            let again = import_file_again(&path, ImportKind::Auto, &source).unwrap();
+            let report = p.replace_book_data(book, &again.workbook).unwrap();
+            assert_eq!((report.ignored, report.missing_sheets.is_empty()), (0, with_m));
+            assert_eq!(report.ignored_sheets, ["flag"]);
+            let b = p.workbook(book).unwrap();
+            let got: Vec<Vec<f64>> = b.sheets[0].columns.iter().map(|c| c.numeric().unwrap().to_vec()).collect();
+            let mut want: Vec<Vec<f64>> = [1.0, 10.0, 100.0].map(|v| vec![v + add, 2.0 * v + add]).to_vec();
+            want.remove(unticked);
+            if !with_m {
+                want = vec![Vec::new(); 2];
+            }
+            assert_eq!(got, want, "record {record}, unticked {unticked}, added {add}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

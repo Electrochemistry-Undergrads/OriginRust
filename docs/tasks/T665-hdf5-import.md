@@ -7,7 +7,8 @@ and the parity gap "no HDF5".
 
 **Leftover (2026-12-31):** enum datasets (h5py booleans) and enum members of compound datasets read as `value:name`
 text (`argos_io::hdf5`); a whole-file Re-Import of a book pairs its sheets by name when the file gained or lost one
-(`crates/core/src/reimport.rs`). Done; not measured beyond Origin's `value:name` in `docs/spec/import-hdf5.md`.
+(`crates/core/src/reimport.rs`), and the unticked columns stay with their sheet; a dataset the file lost is emptied and
+reported. Done; not measured beyond Origin's `value:name` in `docs/spec/import-hdf5.md`.
 
 ## What it does
 
@@ -18,8 +19,8 @@ one book with a sheet per dataset in Origin's order, named and commented as Orig
 ## Left
 
 - (Measured in T686.) dense groups, other chunk indexes and filters, array and reference datatypes, matrices
-  for 2-D data, NetCDF-4 and MATLAB 7.3 on top of this reader. NetCDF-4 enumeration variables are left out with a
-  warning (T665, see `docs/spec/import-netcdf.md`).
+  for 2-D data, NetCDF-4 and MATLAB 7.3 on top of this reader. NetCDF-4 enumeration and compound variables are left out
+  with a warning (T665, see `docs/spec/import-netcdf.md`).
 
 ## Tests
 

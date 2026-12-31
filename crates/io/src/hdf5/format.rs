@@ -5,13 +5,14 @@
 //! index), the deflate, shuffle and Fletcher-32 filters, and attributes.
 
 use flate2::read::ZlibDecoder;
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 
 const UNDEF: u64 = u64::MAX;
 /// The most values read from one dataset, and the most objects visited.
 pub const MAX_VALUES: usize = 100_000_000;
-/// The most bytes of `value:name` text an enum data set may give (its values repeat the member names).
+/// The most bytes of `value:name` text the enumerations of one file may give (the values repeat the member names).
 const MAX_ENUM_TEXT: usize = 1 << 28;
 const MAX_OBJECTS: usize = 100_000;
 
@@ -83,6 +84,8 @@ pub struct File<'a> {
     base: u64,
     os: usize,
     ls: usize,
+    /// The bytes of enum text given so far, at most [`MAX_ENUM_TEXT`].
+    enum_text: Cell<usize>,
 }
 
 struct Msg<'a> {
@@ -135,7 +138,7 @@ impl<'a> File<'a> {
             0 | 1 => {
                 let (os, ls) = (s[13] as usize, s[14] as usize);
                 let mut p = 24 + if version == 1 { 4 } else { 0 };
-                let mut f = File { b, base: 0, os, ls };
+                let mut f = File { b, base: 0, os, ls, enum_text: Cell::new(0) };
                 let base = f.addr(s, &mut p)?;
                 f.base = if base == 0 { at as u64 } else { base };
                 p += 3 * os; // free space, end of file, driver block
@@ -145,7 +148,7 @@ impl<'a> File<'a> {
             }
             2 | 3 => {
                 let (os, ls) = (s[9] as usize, s[10] as usize);
-                let mut f = File { b, base: 0, os, ls };
+                let mut f = File { b, base: 0, os, ls, enum_text: Cell::new(0) };
                 let mut p = 12;
                 let base = f.addr(s, &mut p)?;
                 f.base = if base == 0 { at as u64 } else { base };
@@ -593,12 +596,15 @@ impl<'a> File<'a> {
             let size = members.iter().map(|(_, o, t)| o + self.element_size(t)).max().unwrap_or(0);
             let stride = raw.len().checked_div(n).unwrap_or(size).max(size);
             let mut out = Vec::with_capacity(members.len());
+            let enum_text = self.enum_text.get();
             for (name, offset, mt) in members {
                 let w = self.element_size(mt);
                 let bytes: Vec<u8> = (0..n)
                     .flat_map(|k| raw.get(k * stride + offset..k * stride + offset + w).unwrap_or(&[]).to_vec())
                     .collect();
-                out.push((name.clone(), self.decode(&bytes, mt, n)?));
+                // When a member is refused, so is the whole record: the texts of the others are given back.
+                let values = self.decode(&bytes, mt, n).inspect_err(|_| self.enum_text.set(enum_text))?;
+                out.push((name.clone(), values));
             }
             return Ok(Values::Records(out));
         }
@@ -614,11 +620,13 @@ impl<'a> File<'a> {
                     return Err("an enum type with this base type is not read".into());
                 };
                 // Each value's text repeats its member's name, so a long name over many values is capped (a small file
-                // can hold a name of tens of KB and a hundred thousand values).
+                // can hold a name of tens of KB and a hundred thousand values), and so is the sum over the file.
                 let longest = names.iter().map(|(_, s)| s.len()).max().unwrap_or(0);
-                if n.saturating_mul(longest + 24) > MAX_ENUM_TEXT {
-                    return Err("the value:name texts of an enum data set would be too large".into());
+                let total = n.saturating_mul(longest + 24).saturating_add(self.enum_text.get());
+                if total > MAX_ENUM_TEXT {
+                    return Err("the value:name texts of the file's enumerations would be too large".into());
                 }
+                self.enum_text.set(total);
                 let by_value: HashMap<u64, &str> = names.iter().map(|(v, s)| (v.to_bits(), s.as_str())).collect();
                 Values::Texts(
                     values

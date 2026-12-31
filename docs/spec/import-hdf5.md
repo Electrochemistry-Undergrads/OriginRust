@@ -37,7 +37,7 @@ fails; Argos reads both.
 | 2-D and more, numeric | a matrix (rows the next-to-last dimension, columns the last; a matrix object per index of the leading dimensions) | a column per index of the last dimension ("m 1", "m 2" ...), rows the other dimensions in order |
 | Strings | a text column (fixed or variable length); a variable-length scalar string gives nothing | a text column |
 | Compound (record) types | a column per member, long name "dataset->member", nested "dataset->parent->member", the first column X | the same (T672, T686) |
-| Enum types (h5py booleans, enum members of compound types) | `value:name` text; a value no member has: not measured | the same (T665); a value no member has is the bare number (Argos's choice) |
+| Enum types (h5py booleans, enum members of compound types) | `value:name` text; a value no member has: not measured | the same (T665); a value no member has is the bare number, and a data set that would bring the file's `value:name` texts over 256 MB is left out with a warning (Argos's choices) |
 | Reference, array types | paths, text | left out with a warning |
 
 ## 3. Not done
@@ -61,5 +61,8 @@ fails; Argos reads both.
 - `crates/io/src/hdf5/tests.rs` (T665): two datasets of one leaf name, the enum one first, keep their sheet names; damaged
   enum types of a different size, and a member name repeated over many values, give warnings.
 - `crates/core/src/reimport.rs` (T665): a Re-Import of the whole file pairs each sheet by name when the file gained a
-  sheet before others, so no data goes into another sheet; a fresh sheet goes to one entry only when names repeat.
+  sheet before others, so no data goes into another sheet; a fresh sheet goes to one entry only when names repeat;
+  a dataset the file lost is emptied and reported, not filled from another one.
+- `crates/io/src/hdf5/tests.rs` (T665): the limit of the enum texts holds for the whole file; a Re-Import leaves out the
+  unticked columns of their own sheet when an enum dataset comes before it.
 - `crates/cli/tests/it/import_hdf5.rs`: `argos import` of an HDF5 file.

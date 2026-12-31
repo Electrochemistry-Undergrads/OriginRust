@@ -296,18 +296,21 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
             // Checked: a damaged count wrapped the chunk size and the loops below then ran for ever (T693).
             let indexed: Vec<(usize, Index)> =
                 active.iter().filter_map(|&i| objects[i].index.map(|x| (i, x))).collect();
-            // A channel of unknown size with values cannot be stepped over: the channels after it (or all, interleaved,
-            // and the chunks after the first) would read wrong bytes. So it is an error when another channel of the
-            // segment holds values too. Alone with values (or with none, which occupies no bytes), it only warns.
-            if indexed.iter().filter(|(_, x)| x.count > 0).count() > 1
-                && let Some(p) =
-                    indexed.iter().position(|(_, x)| x.kind != 0x20 && x.count > 0 && stored_width(x.kind).is_none())
-            {
-                let (i, x) = indexed[p];
-                return Err(fail(format!(
-                    "channel {} has data type {:#x}, whose size is not known",
-                    objects[i].path, x.kind
-                )));
+            let interleaved = toc & TOC_INTERLEAVED != 0;
+            // A channel of unknown size with values cannot be stepped over: values after it (or all, interleaved)
+            // would be read from wrong bytes, so that is an error. As the last channel with values of a contiguous
+            // segment it hides only where the second chunk starts: the first chunk is read.
+            let unknown =
+                indexed.iter().position(|(_, x)| x.kind != 0x20 && x.count > 0 && stored_width(x.kind).is_none());
+            if let Some(p) = unknown {
+                let has_values = |part: &[(usize, Index)]| part.iter().any(|(_, x)| x.count > 0);
+                if has_values(&indexed[p + 1..]) || (interleaved && has_values(&indexed[..p])) {
+                    let (i, x) = indexed[p];
+                    return Err(fail(format!(
+                        "channel {} has data type {:#x}, whose size is not known",
+                        objects[i].path, x.kind
+                    )));
+                }
             }
             let chunk = indexed
                 .iter()
@@ -323,17 +326,28 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
                 .ok_or_else(|| fail("a raw data index gives sizes that do not fit".into()))?;
             let room = (end - raw_start) as u64;
             if let Some(chunks) = room.checked_div(chunk).filter(|_| chunk > 0) {
-                if !room.is_multiple_of(chunk) {
+                let first_only = unknown.filter(|_| chunks > 0).map(|p| indexed[p]);
+                if let Some((i, x)) = first_only {
+                    warnings.push(format!(
+                        "channel {} has data type {:#x}, whose size is not known: only the first chunk of its segment \
+                         is read, later ones (if any) are not",
+                        objects[i].path, x.kind
+                    ));
+                } else if !room.is_multiple_of(chunk) {
                     warnings.push(format!("a segment holds {room} bytes of data, not a whole number of chunks"));
                 }
                 let mut c = Cursor { b: &bytes[..end], at: raw_start, big };
-                let interleaved = toc & TOC_INTERLEAVED != 0;
-                for _ in 0..chunks {
+                for _ in 0..if first_only.is_some() { 1 } else { chunks } {
                     if interleaved {
                         let rows = active.iter().filter_map(|&i| objects[i].index).map(|x| x.count).max().unwrap_or(0);
-                        for _ in 0..rows {
+                        for row in 0..rows {
+                            let row_start = c.at;
                             for &i in &active {
                                 let Some(x) = objects[i].index else { continue };
+                                // A channel whose values are used up (or that has none) holds no bytes in this row.
+                                if row >= x.count {
+                                    continue;
+                                }
                                 match c.number(x.kind) {
                                     Some(v) => objects[i].numbers.push(v),
                                     None => {
@@ -343,7 +357,8 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
                                     }
                                 }
                             }
-                            if c.at >= c.b.len() {
+                            // A row without bytes: no later row has any (a damaged count would loop for ever).
+                            if c.at == row_start || c.at >= c.b.len() {
                                 break;
                             }
                         }
@@ -730,6 +745,44 @@ mod tests {
         assert_eq!(numbers(&sh.columns[0]), [1.5, 2.5]);
         assert_eq!(r.warnings.len(), 2, "{:?}", r.warnings);
         assert!(r.warnings.iter().all(|w| w.contains("not read")));
+        // Interleaved: each row holds a complex single and a double.
+        let objects = [obj("/'G'/'c'", Some((0x08000C, 2)), &[]), obj("/'G'/'v'", Some((10, 2)), &[])];
+        let raw = [vec![7u8; 8], doubles(&[1.5]), vec![7u8; 8], doubles(&[2.5])].concat();
+        let r = read_tdms(&segment(ALL | TOC_INTERLEAVED, &objects, &raw), "y.tdms").unwrap();
+        assert_eq!(r.workbook.sheets[0].columns.len(), 1);
+        assert_eq!(numbers(&r.workbook.sheets[0].columns[0]), [1.5, 2.5]);
+        assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+        assert!(r.warnings[0].contains("not read"));
+    }
+
+    #[test]
+    fn empty_channels_occupy_no_bytes_in_interleaved_rows() {
+        for kind in [0x44, 0x08000C, 0x10000D, 10] {
+            let objects = [obj("/'G'/'e'", Some((kind, 0)), &[]), obj("/'G'/'v'", Some((10, 2)), &[])];
+            let r = read_tdms(&segment(ALL | TOC_INTERLEAVED, &objects, &doubles(&[1.5, 2.5])), "e.tdms").unwrap();
+            let columns = &r.workbook.sheets[0].columns;
+            assert_eq!(numbers(columns.last().unwrap()), [1.5, 2.5], "{kind:#x}");
+            if columns.len() == 2 {
+                assert!(numbers(&columns[0]).is_empty(), "{kind:#x}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_interleaved_segment_whose_rows_hold_no_bytes_ends() {
+        // A damaged index: a string channel with bytes but no values, and u64::MAX values of a type of unknown size.
+        // No row takes a byte, so the rows loop ran for ever.
+        let mut text = s("/'G'/'s'");
+        text.extend(28u32.to_le_bytes());
+        text.extend(0x20u32.to_le_bytes());
+        text.extend(1u32.to_le_bytes());
+        text.extend(0u64.to_le_bytes());
+        text.extend(16u64.to_le_bytes());
+        text.extend(0u32.to_le_bytes());
+        let objects = [text, obj("/'G'/'x'", Some((0x0B, u64::MAX)), &[])];
+        let r = read_tdms(&segment(ALL | TOC_INTERLEAVED, &objects, &[0u8; 16]), "h.tdms").unwrap();
+        assert_eq!(r.workbook.sheets[0].columns.len(), 1);
+        assert!(r.warnings.iter().any(|w| w.contains("not read")), "{:?}", r.warnings);
     }
 
     #[test]
@@ -751,13 +804,27 @@ mod tests {
     }
 
     #[test]
-    fn a_channel_of_unknown_size_after_values_is_an_error_in_one_chunk_or_two() {
-        // v holds values before x: x's bytes would be read as v's values, in each chunk (one or two of them).
-        let objects = [obj("/'G'/'v'", Some((10, 1)), &[]), obj("/'G'/'x'", Some((0x0B, 1)), &[])];
-        for raw in [&[0u8; 24][..], &[0u8; 48][..]] {
-            let err = read_tdms(&segment(ALL, &objects, raw), "r.tdms").unwrap_err();
-            assert!(err.to_string().contains("size is not known"), "{err}");
-        }
+    fn a_channel_of_unknown_size_after_values_leaves_the_first_chunk_readable() {
+        // v's values of the first chunk stand before x; where a second chunk starts is not known, and x's bytes
+        // (7s here) must not be read as v's values.
+        let first_chunk = |values: &[f64], rest: usize| {
+            let objects =
+                [obj("/'G'/'v'", Some((10, values.len() as u64)), &[]), obj("/'G'/'x'", Some((0x0B, 1)), &[])];
+            let raw = [doubles(values), vec![7u8; rest]].concat();
+            let r = read_tdms(&segment(ALL, &objects, &raw), "r.tdms").unwrap();
+            assert_eq!(r.workbook.sheets[0].columns.len(), 1);
+            assert_eq!(numbers(&r.workbook.sheets[0].columns[0]), values);
+            assert_eq!(r.warnings.len(), 2, "{:?}", r.warnings);
+            assert!(r.warnings[0].contains("only the first chunk"), "{:?}", r.warnings);
+            assert!(r.warnings[1].contains("not read"), "{:?}", r.warnings);
+        };
+        first_chunk(&[1.5], 16);
+        first_chunk(&[1.5], 40);
+        first_chunk(&[1.5, 2.5, 3.5, 4.5], 16);
+        // Interleaved, x stands between v's values: an error.
+        let objects = [obj("/'G'/'v'", Some((10, 2)), &[]), obj("/'G'/'x'", Some((0x0B, 2)), &[])];
+        let err = read_tdms(&segment(ALL | TOC_INTERLEAVED, &objects, &[0u8; 48]), "r.tdms").unwrap_err();
+        assert!(err.to_string().contains("size is not known"), "{err}");
     }
 
     #[test]

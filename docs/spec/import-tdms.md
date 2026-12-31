@@ -19,9 +19,11 @@ DAQmx raw data is refused. A time stamp is a LabVIEW time stamp (16 bytes: a 2^-
 since 1904-01-01 UTC; a big endian file keeps the seconds first) and becomes a date-time column with no zone shift.
 Complex channels (0x08000C, 0x10000D) and extended floats leave their channel out with a warning; a complex channel's
 bytes are stepped over, so the channels after it read right. An extended float (or another type of unknown size)
-with values is an error (`whose size is not known`) when another channel of its segment has values too, wherever it
-stands, since the bytes of the channels around it cannot be found (the second chunk of a segment included). Alone
-with values it is left out with a warning, and a channel of unknown size with no values occupies no bytes.
+with values is an error (`whose size is not known`) when a channel after it in its segment has values too, or when
+any other channel of an interleaved segment has, since their bytes cannot be found. As the last channel with values
+of a contiguous segment it is left out with a warning, and only the first chunk of that segment is read (a second
+warning says so): where a second chunk starts is not known. A channel with no values occupies no bytes, also in
+interleaved data.
 
 ## 2. Workbook (as Origin 2016)
 

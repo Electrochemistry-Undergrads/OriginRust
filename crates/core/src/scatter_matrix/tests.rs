@@ -26,6 +26,7 @@ fn a_square_matrix_has_a_layer_per_cell_with_column_c_on_x_and_row_r_on_y() {
     assert_eq!(graph.layers.len(), 9);
     assert!(graph.page.width_pt > graph.page.height_pt, "Origin's usual landscape page");
     assert_eq!(graph.layers[1].default_symbol.color, crate::Color::rgb(0, 0, 255), "blue squares");
+    assert_eq!(graph.layers[1].plots[0].symbol.color, crate::Color::rgb(0, 0, 255), "the points drawn are blue too");
     for r in 0..3 {
         for c in 0..3 {
             let layer = &graph.layers[r * 3 + c];

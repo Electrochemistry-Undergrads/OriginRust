@@ -331,6 +331,13 @@ impl Project {
         if let Some(g) = self.graph_mut(graph) {
             for layer in &mut g.layers {
                 layer.apply_palette();
+                // The points keep the template's colour (blue, measured); only the histograms take the palette's.
+                let color = layer.default_symbol.color;
+                for plot in layer.plots.iter_mut().filter(|p| p.kind != PlotKind::Histogram) {
+                    plot.auto_color = false;
+                    plot.symbol.color = color;
+                    plot.line.color = color;
+                }
             }
             if let Some(name) = long_name {
                 g.long_name = name;

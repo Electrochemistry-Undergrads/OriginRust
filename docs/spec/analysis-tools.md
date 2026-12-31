@@ -616,6 +616,8 @@ Recalculate Auto or Manual, with the mechanism of the other linked tools (`LinkT
 `crates/core/src/analysis_link.rs`): the results keep their columns and follow their input. A column
 the options name is a source too: the reference of Simple Curve Math and Simple Column Math, the
 reference of Normalize and the `at` column of Interpolate. Changing only that column reruns the link.
+A run whose results go into a column it reads (Existing columns on its input or on that input's X column)
+is not linked: Recalculate shows None, since a repeated run would add to its own result.
 An even-grid Interpolate takes over the new interval of its grid when the X range of the data changes.
 A tool that reads another linked result follows that result in the same undo step. Tools whose number of
 result columns depends on the data (statistics, wavelets, STFT, convolution) still run once.

@@ -507,6 +507,9 @@ mod tests {
         let mut outside = p.clone();
         outside.analyze_linked(&math, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
         p = outside;
+        // The run is linked, and its reference is one of its sources (outside the book).
+        assert_eq!(p.analysis_links.len(), 2, "the smoothing run and the math run");
+        assert!(p.analysis_links[1].sources().contains(&foreign));
         let t = BookTemplate::analysis_from_workbook("Assay", &p, book).unwrap();
         assert_eq!(t.links.len(), 1, "only the smoothing run: its inputs are all in the book");
     }

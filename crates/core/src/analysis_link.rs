@@ -224,6 +224,37 @@ impl Project {
         LinkTool::from_tool(tool).is_some()
     }
 
+    /// True if a run of `request` into `output` can be linked: the tool can be linked and no result
+    /// column is one that the run reads. A run that writes into its own input (Existing columns on
+    /// the input) would be run again on its own result at every edit, so it is not linked.
+    pub fn can_link_run(&self, request: &Request, output: &OutputTarget) -> bool {
+        let Some(tool) = LinkTool::from_tool(&request.tool) else { return false };
+        let reads = self.run_reads(&request.columns, &tool);
+        match output {
+            OutputTarget::Existing(ids) => !ids.iter().any(|c| reads.contains(c)),
+            _ => true,
+        }
+    }
+
+    /// The columns a run of `tool` on `columns` reads: its inputs and the columns its options name,
+    /// each with the X column that it reads from the sheet.
+    pub(crate) fn run_reads(&self, columns: &[ColumnId], tool: &LinkTool) -> Vec<ColumnId> {
+        let mut tool = tool.clone();
+        let mut sources = columns.to_vec();
+        sources.extend(tool.columns_mut().into_iter().map(|c| *c).filter(|c| !columns.contains(c)));
+        let mut out = Vec::new();
+        for id in sources {
+            out.push(id);
+            if let Some((_, sheet, _)) = self.locate(id)
+                && let Some(at) = sheet.column_index(id)
+                && let Some(x) = sheet.x_for(at)
+            {
+                out.push(x.id);
+            }
+        }
+        out
+    }
+
     /// Runs a tool like [`Project::analyze_to`]; with `mode` Auto or Manual (and a tool that can be
     /// linked) the run is remembered so that it follows its input.
     pub fn analyze_linked(
@@ -255,7 +286,13 @@ impl Project {
             }
         };
         let existing = previous.and_then(|p| p.first()).and_then(|c| self.analysis_link_of(*c));
-        match (mode != RecalcMode::None).then(|| LinkTool::from_tool(&request.tool)).flatten() {
+        let linked = (mode != RecalcMode::None).then(|| LinkTool::from_tool(&request.tool)).flatten();
+        // A run that wrote into a column it reads runs once only (see `can_link_run`).
+        let linked = linked.filter(|tool| {
+            let reads = self.run_reads(&request.columns, tool);
+            !outputs.iter().any(|c| reads.contains(c))
+        });
+        match linked {
             Some(tool) => {
                 let link = AnalysisLink {
                     mode,
@@ -322,8 +359,16 @@ impl Project {
         // Columns that the run wrote in place (an existing-columns target) need no copying.
         let transplant: Vec<(ColumnId, ColumnId)> =
             outputs.iter().copied().zip(new_ids.iter().copied()).filter(|(old, new)| old != new).collect();
+        // An Interpolate onto the X values of a column has no even grid: the old grid goes with the old values.
+        let interp = matches!(request.tool, Tool::Interpolate(_));
         for (old, new) in &transplant {
             self.take_over(*old, *new);
+            if interp {
+                let grid = self.column(*new).and_then(|c| c.sampling.clone());
+                if let Some(c) = self.column_mut(*old) {
+                    c.sampling = grid;
+                }
+            }
         }
         let gone: HashSet<ColumnId> = transplant.iter().map(|(_, new)| *new).collect();
         let book = report.book;
@@ -565,17 +610,8 @@ impl Project {
 
     /// The input columns of a link and the X columns they read.
     pub(crate) fn link_sources(&self, index: usize) -> Vec<ColumnId> {
-        let mut out = Vec::new();
-        for id in &self.analysis_links[index].sources() {
-            out.push(*id);
-            if let Some((_, sheet, _)) = self.locate(*id)
-                && let Some(at) = sheet.column_index(*id)
-                && let Some(x) = sheet.x_for(at)
-            {
-                out.push(x.id);
-            }
-        }
-        out
+        let link = &self.analysis_links[index];
+        self.run_reads(&link.columns, &link.tool)
     }
 
     fn mark_link(&mut self, index: usize, state: FormulaState) {
@@ -1057,5 +1093,108 @@ mod tests {
         let back: Project = serde_json::from_str(&text).unwrap();
         assert_eq!(back.analysis_links, p.analysis_links);
         assert_eq!(back.analysis_links[1].sources(), vec![y, r]);
+    }
+
+    #[test]
+    fn a_run_that_writes_into_its_own_input_runs_once_and_is_not_linked() {
+        // Simple Column Math with its default Existing target (the input itself): repeated at each edit it
+        // would add 10 again and again, so it is not remembered.
+        use crate::analysis::ColumnMathSpec;
+        use crate::analysis::CurveOperand;
+        use argos_calc::CurveOp;
+        let (mut p, _x, y, _) = setup();
+        let before_values = p.numeric(y).unwrap().to_vec();
+        let add = Request {
+            columns: vec![y],
+            rows: RowRange::All,
+            tool: Tool::ColumnMath(ColumnMathSpec { op: CurveOp::Add, operand: CurveOperand::Constant(10.0) }),
+        };
+        let target = OutputTarget::Existing(vec![y]);
+        assert!(!p.can_link_run(&add, &target), "the output is the input");
+        assert!(p.can_link_run(&add, &OutputTarget::NextToInput));
+        p.analyze_linked(&add, &target, RecalcMode::Auto).unwrap();
+        assert_eq!(p.numeric(y).unwrap(), before_values.iter().map(|v| v + 10.0).collect::<Vec<_>>().as_slice());
+        assert!(p.analysis_links.is_empty(), "no link is kept");
+        assert!(p.column(y).unwrap().analysis.is_none(), "no mark either");
+        let before = p.clone();
+        p.column_mut(y).unwrap().data = ColumnData::numeric(vec![5.0; 20]);
+        assert!(p.update_analysis_links(&before).is_empty());
+        assert_eq!(p.numeric(y).unwrap(), vec![5.0; 20].as_slice(), "an edit is not added to again");
+    }
+
+    #[test]
+    fn a_run_that_writes_into_the_x_column_it_reads_is_not_linked() {
+        use crate::analysis::ColumnMathSpec;
+        use crate::analysis::CurveOperand;
+        use argos_calc::CurveOp;
+        let (mut p, x, y, _) = setup();
+        let add = Request {
+            columns: vec![y],
+            rows: RowRange::All,
+            tool: Tool::ColumnMath(ColumnMathSpec { op: CurveOp::Add, operand: CurveOperand::Constant(1.0) }),
+        };
+        // Writing into the X column of the input is a run that reads its own result as well.
+        assert!(!p.can_link_run(&add, &OutputTarget::Existing(vec![x])));
+        p.analyze_linked(&add, &OutputTarget::Existing(vec![x]), RecalcMode::Auto).unwrap();
+        assert!(p.analysis_links.is_empty());
+    }
+
+    #[test]
+    fn a_non_finite_option_is_refused_so_that_no_link_with_null_is_saved() {
+        use crate::analysis::{BaselineSpec, EnvelopeSpec, FftFilterSpec, InterpSpec};
+        use argos_calc::{EnvelopeOptions, FftFilterOptions, FftFilterType};
+        let (mut p, _x, y, _) = setup();
+        let inf = f64::INFINITY;
+        let refused = [
+            Tool::SubtractBaseline(BaselineSpec::Constant(inf)),
+            Tool::SubtractBaseline(BaselineSpec::Constant(f64::NAN)),
+            Tool::SubtractBaseline(BaselineSpec::Line((0.0, f64::NAN), (1.0, 1.0))),
+            Tool::Interpolate(InterpSpec { range: Some((0.0, inf)), ..InterpSpec::default() }),
+            Tool::Interpolate(InterpSpec { smoothing: f64::NAN, ..InterpSpec::default() }),
+            Tool::FftFilter(FftFilterSpec {
+                options: FftFilterOptions {
+                    kind: FftFilterType::LowPass,
+                    cutoff: Some(inf),
+                    ..FftFilterOptions::default()
+                },
+                interval: None,
+            }),
+            Tool::Envelope(EnvelopeSpec { options: EnvelopeOptions { npts: inf, ..EnvelopeOptions::default() } }),
+        ];
+        for tool in refused {
+            let request = Request { columns: vec![y], rows: RowRange::All, tool: tool.clone() };
+            let columns = p.workbook(p.workbooks().next().unwrap().id).unwrap().sheets[0].columns.len();
+            let r = p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Manual);
+            assert!(matches!(r, Err(AnalysisError::BadOption(_))), "{tool:?} is refused, got {r:?}");
+            assert!(p.analysis_links.is_empty(), "{tool:?}: nothing is saved");
+            assert_eq!(p.workbook(p.workbooks().next().unwrap().id).unwrap().sheets[0].columns.len(), columns);
+        }
+        // Saved links with the valid values still load again.
+        let valid = Request {
+            columns: vec![y],
+            rows: RowRange::All,
+            tool: Tool::SubtractBaseline(BaselineSpec::Constant(2.0)),
+        };
+        p.analyze_linked(&valid, &OutputTarget::NextToInput, RecalcMode::Manual).unwrap();
+        let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.analysis_links, p.analysis_links);
+    }
+
+    #[test]
+    fn an_interpolation_onto_a_column_drops_the_old_even_grid() {
+        use crate::analysis::InterpSpec;
+        let (mut p, x, y, _) = setup();
+        let grid = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Interpolate(InterpSpec::default()) };
+        let (_, out) = p.analyze_linked_into(None, &grid, &OutputTarget::NextToInput, RecalcMode::Manual).unwrap();
+        assert!(p.column(out[0]).unwrap().sampling.is_some(), "an even grid first");
+        let at = Request {
+            columns: vec![y],
+            rows: RowRange::All,
+            tool: Tool::Interpolate(InterpSpec { at: Some(x), ..InterpSpec::default() }),
+        };
+        let (_, again) =
+            p.analyze_linked_into(Some(&out), &at, &OutputTarget::NextToInput, RecalcMode::Manual).unwrap();
+        assert_eq!(again, out, "the same column is replaced");
+        assert!(p.column(out[0]).unwrap().sampling.is_none(), "its old interval goes with its old X values");
     }
 }

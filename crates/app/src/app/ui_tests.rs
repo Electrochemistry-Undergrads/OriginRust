@@ -2144,6 +2144,8 @@ fn simple_column_math_adds_ten_into_the_input_columns_as_origin() {
         assert_eq!(b.sheet().columns[i].numeric().unwrap(), want);
     }
     assert_eq!(h.state().doc.undo_label(), Some("Column math"));
+    // Writing into its own input cannot follow it: no column is marked as a linked result.
+    assert!(b.sheet().columns.iter().all(|c| c.analysis.is_none()), "the default run is not linked");
 }
 
 #[test]

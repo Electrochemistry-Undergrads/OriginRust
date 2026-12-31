@@ -111,6 +111,13 @@ pub struct Folder {
     pub user_tree: Vec<crate::folder_info::TreeNode>,
 }
 
+/// One block of the Results Log (the report of a run of an analysis or a fit), as it is kept in a project file.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LoggedResult {
+    pub title: String,
+    pub lines: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Project {
     /// Windows in creation order.
@@ -168,6 +175,11 @@ pub struct Project {
     /// Tools > Protection > Audit Log (T131): the log of changes, `None` while it is off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audit: Option<crate::audit::AuditLog>,
+    /// The Results Log as it was when the project was saved (T825). Filled only while the project is
+    /// written and read back on opening: the open project keeps the log in the app, outside undo, so
+    /// this is empty in memory. Absent when the log is empty; a project from before has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub results_log: Vec<LoggedResult>,
     /// The next unused identifier (shared by windows and columns).
     next_id: u64,
 }
@@ -203,6 +215,8 @@ impl Project {
             view_modes: _,
             favorites: _,
             audit: _,
+            // Reports are not drawn.
+            results_log: _,
             next_id: _,
             plots_wait,
         } = self;
@@ -616,6 +630,7 @@ impl Project {
             plots_wait: false,
             favorites: Vec::new(),
             audit: None,
+            results_log: Vec::new(),
             next_id: 1,
         }
     }
@@ -2969,6 +2984,24 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn the_results_log_is_saved_only_when_it_has_blocks_and_old_files_open_empty() {
+        // T825: an empty log writes no key (a project saved as before is byte for byte the same).
+        let mut p = Project::new();
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(!json.contains("results_log"));
+        assert!(serde_json::from_str::<Project>(&json).unwrap().results_log.is_empty());
+        p.results_log = vec![LoggedResult { title: "Fit A".into(), lines: vec!["x = 1".into()] }];
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(json.contains("results_log"));
+        assert_eq!(serde_json::from_str::<Project>(&json).unwrap().results_log, p.results_log);
+        // The log is not part of the drawing: changing it draws nothing again.
+        let mut q = p.clone();
+        q.results_log.clear();
+        assert_eq!(p.drawn_settings(), q.drawn_settings());
+        assert!(p.without_data().results_log.is_empty());
+    }
 
     #[test]
     fn actively_update_plots_is_saved_only_when_off_and_stays_the_open_projects() {

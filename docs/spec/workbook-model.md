@@ -2654,6 +2654,7 @@ Empty cell and "missing" (NaN) should be distinct states, both displayed as blan
 
 New, Open, a sample project and Recover start with the Project Explorer at the root with nothing highlighted and an
 empty search box and nothing selected in the Object Manager. OriginLab documents that the Results Log is saved with the
-project; Argos saves it in no project file, and its reports stay until they are cleared or Argos is closed (saving it
-with the project, and then emptying it for the next one, is open). The Messages Log is the program's and stays. The
+project: Argos saves it in the `.argos` file (also in autosave and recovery copies, and in a companion that is written
+anyway; see `docs/spec/project-file-format.md`, "Results Log"), and it comes back on Open and Recover. New, Open of
+another project, Sample and Duplicate without Data empty it. The Messages Log is the program's and stays. The
 explorer's sort order and its Subfolders tick stay (Argos's choice; Origin's behaviour is not measured).

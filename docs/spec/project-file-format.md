@@ -89,6 +89,19 @@ writes it when saving, never as an undo step, and an older reader ignores it, so
 stays 1. The `.opj` writer does not store it yet, so a project reopened from an `.opj` without a
 companion gets the cascade.
 
+## Results Log (optional key of `project.json`, T825)
+
+`project.json` may carry `results_log`: a list of `{"title": <text>, "lines": [<text>, ...]}`, the reports of
+the Results Log in their order (the oldest first). It is written only when the log has reports, so a project
+saved with an empty log is the same file as before. Argos fills it when a project is saved (File > Save
+Project, Save Project As, autosave and the recovery copies), and when the project is opened or recovered the
+reports come back into the log, without a time (the log shows none for them). New, Open of another project,
+Sample and Duplicate without Data empty the log. Save Project without Data leaves it out, since the reports
+hold values. The key is not an undo step and does not mark the project as changed: a report alone does not
+ask to be saved (Argos's choice; not measured in Origin). File > Append and window files ignore it. The `.opj`
+written by Argos has no place for the log (Argos writes no Origin results log block), so the key appears only
+in a companion file, when one is written. An older reader ignores the key, so the format version stays 1.
+
 ## Reading rules
 
 1. Read `manifest.json`. If `format` is not `argos-project`, the file is not a project. If `version`

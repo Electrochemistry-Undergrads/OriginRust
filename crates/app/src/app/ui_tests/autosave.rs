@@ -6,7 +6,7 @@ use super::*;
 use argos_io::recovery::{self, Session};
 use std::time::Duration;
 
-const MINUTE: Duration = Duration::from_secs(60);
+pub(super) const MINUTE: Duration = Duration::from_secs(60);
 
 /// A fresh, empty folder for one test.
 fn scratch(tag: &str) -> PathBuf {
@@ -17,7 +17,11 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 /// Starts the application with a recovery folder (and, when given, a settings file).
-fn start_in(paths: Vec<PathBuf>, recovery_dir: &Path, settings_path: Option<PathBuf>) -> Harness<'static, ArgosApp> {
+pub(super) fn start_in(
+    paths: Vec<PathBuf>,
+    recovery_dir: &Path,
+    settings_path: Option<PathBuf>,
+) -> Harness<'static, ArgosApp> {
     let startup =
         Startup { paths, recovery_dir: Some(recovery_dir.to_path_buf()), settings_path, ..Default::default() };
     let mut h = Harness::builder()
@@ -34,7 +38,7 @@ fn start_in(paths: Vec<PathBuf>, recovery_dir: &Path, settings_path: Option<Path
 const WORKER_WAIT: Duration = Duration::from_secs(300);
 
 /// Runs frames until the worker thread has written the recovery (the sidecar comes last).
-fn wait_for_write(h: &mut Harness<'static, ArgosApp>) {
+pub(super) fn wait_for_write(h: &mut Harness<'static, ArgosApp>) {
     let sidecar = h.state().autosave.project_path().unwrap().with_extension("json");
     let deadline = std::time::Instant::now() + WORKER_WAIT;
     while std::time::Instant::now() < deadline {
@@ -61,13 +65,13 @@ fn wait_gone(h: &mut Harness<'static, ArgosApp>) {
     panic!("the recovery file was not removed");
 }
 
-fn recovery_file(h: &Harness<'static, ArgosApp>) -> PathBuf {
+pub(super) fn recovery_file(h: &Harness<'static, ArgosApp>) -> PathBuf {
     h.state().autosave.project_path().unwrap()
 }
 
 /// What a crashed run leaves in `dir`: the project of `h` saved by a session that is then dropped
 /// (which releases the lock and keeps the files, as a kill does).
-fn plant_orphan(dir: &Path, project: &Project, original: Option<&Path>) -> String {
+pub(super) fn plant_orphan(dir: &Path, project: &Project, original: Option<&Path>) -> String {
     let session = Session::start(dir).unwrap();
     session.save(project, original).unwrap();
     let id = session.id().to_string();
@@ -75,7 +79,7 @@ fn plant_orphan(dir: &Path, project: &Project, original: Option<&Path>) -> Strin
     id
 }
 
-fn orphans(dir: &Path) -> usize {
+pub(super) fn orphans(dir: &Path) -> usize {
     recovery::list_orphans(dir).len()
 }
 

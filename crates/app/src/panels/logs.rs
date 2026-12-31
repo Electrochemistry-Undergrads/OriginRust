@@ -5,6 +5,7 @@
 use super::PanelId;
 use crate::actions::Action;
 use crate::buttons::push;
+use argos_core::LoggedResult;
 use eframe::egui::{self, Color32, RichText};
 use std::time::{Duration, Instant};
 
@@ -26,10 +27,11 @@ pub struct Message {
     pub text: String,
 }
 
-/// The report of one run of a tool: a heading and plain lines.
+/// The report of one run of a tool: a heading and plain lines. `at` is `None` for a report that was
+/// read from a project file (it has no time of its own).
 #[derive(Clone, Debug)]
 pub struct ResultBlock {
-    pub at: Duration,
+    pub at: Option<Duration>,
     pub title: String,
     pub lines: Vec<String>,
 }
@@ -65,10 +67,23 @@ impl Logs {
 
     pub fn result(&mut self, title: impl Into<String>, lines: Vec<String>) {
         let at = self.start.elapsed();
-        self.results.push(ResultBlock { at, title: title.into(), lines });
+        self.results.push(ResultBlock { at: Some(at), title: title.into(), lines });
         if self.results.len() > KEEP {
             self.results.remove(0);
         }
+    }
+
+    /// The reports as a project file keeps them (T825): the title and the lines, without the time.
+    pub fn saved_results(&self) -> Vec<LoggedResult> {
+        self.results.iter().map(|b| LoggedResult { title: b.title.clone(), lines: b.lines.clone() }).collect()
+    }
+
+    /// Replaces the reports with those of a project that was opened or recovered; the newest
+    /// [`KEEP`] are kept.
+    pub fn set_results(&mut self, saved: Vec<LoggedResult>) {
+        let skip = saved.len().saturating_sub(KEEP);
+        self.results =
+            saved.into_iter().skip(skip).map(|r| ResultBlock { at: None, title: r.title, lines: r.lines }).collect();
     }
 }
 
@@ -117,7 +132,9 @@ pub fn show_results(ui: &mut egui::Ui, logs: &Logs, actions: &mut Vec<Action>) {
         }
         for block in &logs.results {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(clock(block.at)).color(DIM).monospace());
+                if let Some(at) = block.at {
+                    ui.label(RichText::new(clock(at)).color(DIM).monospace());
+                }
                 ui.label(RichText::new(&block.title).strong());
             });
             for line in &block.lines {
@@ -144,6 +161,19 @@ mod tests {
         }
         assert_eq!(l.messages.len(), KEEP);
         assert_eq!(l.messages.last().unwrap().text, format!("m{}", KEEP + 4));
+    }
+
+    #[test]
+    fn a_saved_report_comes_back_without_a_time_and_the_newest_kept() {
+        let mut l = Logs::default();
+        l.result("Fit A", vec!["x".into()]);
+        assert_eq!(l.saved_results(), vec![LoggedResult { title: "Fit A".into(), lines: vec!["x".into()] }]);
+        let saved: Vec<LoggedResult> =
+            (0..KEEP + 2).map(|k| LoggedResult { title: format!("r{k}"), lines: Vec::new() }).collect();
+        l.set_results(saved);
+        assert_eq!(l.results.len(), KEEP);
+        assert_eq!(l.results[0].title, "r2");
+        assert!(l.results.iter().all(|b| b.at.is_none()));
     }
 
     #[test]

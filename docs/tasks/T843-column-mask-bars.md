@@ -66,4 +66,6 @@ Do not change what the menu commands do, nor the other bars. No icons from files
 
 ## Left out
 
-Style, Layout, Arrow and 3D bars; dragging bars to another place, the Customize window, remembering hidden bars between sessions; the Data Selector (range markers) as the way to choose points; Swap Mask over all plots of a graph.
+(Remembering the hidden bars between sessions was left out at first; it is done now: `toolbars.json`, see gui-look.md.)
+
+Style, Layout, Arrow and 3D bars; dragging bars to another place, the Customize window; the Data Selector (range markers) as the way to choose points; Swap Mask over all plots of a graph.

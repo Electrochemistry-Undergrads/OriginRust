@@ -4280,6 +4280,8 @@ impl Project {
                 table = Some(out.table);
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                // Column 0 is the Period label; column 1 holds the period start as date numbers (T358).
+                sheet_formats.push((1, spec.period.format()));
             }
             Tool::BinScatter(spec) => {
                 let out = binscatter::run(spec, &inputs)?;

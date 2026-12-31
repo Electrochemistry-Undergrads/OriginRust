@@ -3067,8 +3067,9 @@ column is summarized per calendar period (default: the mean per day). A period s
 midnight, the Monday of the week, the first of the month, of the quarter (January, April, July, October) or of the
 year. Rows whose X is not a date or whose Y is missing are left out, and so are periods without a value. The result
 sheet `TimePivotN` has a Period label ("2026-11-22", "Week of 2026-11-16", "2026-11", "2026 Q4", "2026", or the date
-and time for minutes and hours), the period start as a number (X), and per column "<Stat> of <column>" and
-"N of <column>".
+and time for minutes and hours), the period start (X) shown as a date (`2026-11-22`, or `2026-11-22 14:00` for minutes
+and hours; T358, not measured: Argos's choice), with the numbers kept in the result table, and per column
+"<Stat> of <column>" and "N of <column>".
 
 Custom intervals and fiscal years (T404; `--every N`, `--fiscal-start MONTH`; the options window's Every and
 Fiscal year starts in): a group can be N periods long. Minutes and hours count from midnight, so the groups start

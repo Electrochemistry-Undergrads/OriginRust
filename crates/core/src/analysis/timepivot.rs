@@ -12,7 +12,8 @@
 //! groups of 10 are decades. A fiscal year is named by the calendar year it ends in (FY2027 from October 2026).
 
 use super::*;
-use crate::datetime;
+use crate::datetime::{self, DatePattern, TimePattern};
+use crate::format::NumberFormat;
 
 /// The calendar period rows are grouped by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -79,6 +80,15 @@ impl PivotPeriod {
             PivotPeriod::Month => format!("{:04}-{:02}", p.year, p.month),
             PivotPeriod::Quarter => format!("{:04} Q{}", p.year, (p.month - 1) / 3 + 1),
             PivotPeriod::Year => format!("{:04}", p.year),
+        }
+    }
+
+    /// The number format of the period start column (T358): the date, with the time for minutes and hours, as
+    /// the labels write it. The label column stays text; the result table keeps the numbers.
+    pub fn format(self) -> NumberFormat {
+        match self {
+            PivotPeriod::Minute | PivotPeriod::Hour => NumberFormat::DateTime(DatePattern::Iso, TimePattern::Hm),
+            _ => NumberFormat::Date(DatePattern::Iso),
         }
     }
 }
@@ -433,12 +443,26 @@ mod tests {
         let labels: Vec<&str> = t.rows.iter().map(|(l, _)| l.as_str()).collect();
         assert_eq!(labels, ["2026-01-05", "2026-01-06", "2026-02-01"]);
         assert_eq!((t.rows[0].1[1], t.rows[0].1[2]), (2.0, 2.0));
+        // T358: the period start is a date on the new sheet; the table keeps the numbers.
+        let start_format = |p: &Project, out: &Report| {
+            let sheet = &p.workbook(book).unwrap().sheets[out.new_sheet.unwrap()];
+            sheet.columns.iter().find(|c| c.long_name == "Period start").expect("a period start column").format
+        };
+        let format = start_format(&p, &out);
+        assert_eq!(format, NumberFormat::Date(DatePattern::Iso));
+        assert_eq!(format.format(at(2026, 1, 5, 0, 0)), "2026-01-05");
         let out = p
             .analyze(&request(TimePivotSpec { period: PivotPeriod::Month, stat: PivotStat::Sum, ..Default::default() }))
             .unwrap();
         let t = out.table.as_ref().unwrap();
         assert_eq!(t.rows.iter().map(|(_, v)| v[1]).collect::<Vec<_>>(), [14.0, 7.0]);
         assert_eq!(t.headers, ["Period start", "Sum of B", "N of B"]);
+        let out = p
+            .analyze(&request(TimePivotSpec { period: PivotPeriod::Hour, stat: PivotStat::Sum, ..Default::default() }))
+            .unwrap();
+        let format = start_format(&p, &out);
+        assert_eq!(format, NumberFormat::DateTime(DatePattern::Iso, TimePattern::Hm));
+        assert_eq!(format.format(at(2026, 1, 5, 9, 0)), "2026-01-05 09:00");
     }
 
     #[test]

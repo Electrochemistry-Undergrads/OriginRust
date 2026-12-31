@@ -9,7 +9,8 @@ column. Not in Origin 2016, so the rules and layout are Argos's own.
 
 ## Left
 
-- Fiscal calendars, custom intervals, a second period grouping, the period start shown in a date format.
+- None. Fiscal calendars and custom intervals are T404, the second grouping T420; the period start is shown as a date
+  (statistics 32; the format is Argos's choice, not measured).
 
 ## Tests
 

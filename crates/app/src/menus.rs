@@ -138,6 +138,8 @@ pub enum MatrixCmd {
     SurfaceFit,
     /// Analysis > Mathematics > 2D Volume Integrate (T835).
     Integrate,
+    /// Matrix > Statistics (Origin's mstats).
+    Statistics,
     /// Edit > Replace, here in the Matrix menu (T835).
     Replace,
     /// Analysis > Mathematics > 2D Interpolate/Extrapolate (T835).
@@ -1294,6 +1296,7 @@ fn base(kind: WindowKind) -> Vec<Menu> {
         ],
         Matrix => vec![
             m("&File", file_menu(kind)),
+            m("&Edit", edit_menu(kind)),
             m("&View", view_menu(kind)),
             m("&Plot", vec![sub("Contour/&Heat Map", field_plot_items()), profile_menu()]),
             m("&Matrix", matrix_menu()),
@@ -1399,6 +1402,7 @@ fn matrix_menu() -> Vec<Entry> {
         ),
         item("&Expand...", Cmd::Matrix(Expand)),
         item("&Shrink...", Cmd::Matrix(Shrink)),
+        item("Stat&istics", Cmd::Matrix(Statistics)),
         sep(),
         item("&Convert to Worksheet", Cmd::Matrix(ToWorksheet)),
     ]
@@ -1617,6 +1621,11 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
         item("Und&o AI Changes", Cmd::UndoAiChanges),
         sep(),
     ];
+    if kind == WindowKind::Matrix {
+        // Ctrl+C reaches the window as a copy event (app.rs `shortcuts`); the key is shown here only.
+        v.push(keyed("&Copy", ctrl(Key::C), Cmd::Copy(CopyKind::Plain)));
+        return v;
+    }
     if kind == WindowKind::Workbook {
         v.push(keyed("Cu&t", ctrl(Key::X), Cmd::Cut));
         v.push(sub(
@@ -4446,6 +4455,10 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::UnhideColumns => Action::UnhideColumns(book?),
         Cmd::Copy(kind) => {
+            // A matrix window copies its selected cells (T192).
+            if c.kind == WindowKind::Matrix && *kind == CopyKind::Plain {
+                return Ok(Action::MatrixCopy { id: c.active.ok_or(NEED_CELLS)? });
+            }
             let book = book?;
             c.cells.then_some(()).ok_or(NEED_CELLS)?;
             // Origin greys these four unless whole columns are selected.

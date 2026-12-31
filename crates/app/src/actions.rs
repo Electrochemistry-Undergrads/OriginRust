@@ -492,6 +492,10 @@ pub enum Action {
         r: argos_core::ColumnId,
         z: argos_core::ColumnId,
     },
+    /// Ctrl+C or Edit > Copy in a matrix window: the selected cells to the clipboard (T192).
+    MatrixCopy {
+        id: WindowId,
+    },
     /// A typed matrix cell (T192): `None` clears it (missing). One undo step.
     SetMatrixCell {
         id: WindowId,

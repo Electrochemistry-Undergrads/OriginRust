@@ -74,6 +74,10 @@ For a matrix with `rows` x `cols`:
 | Shrink by `fc` x `fr` (default 2 x 2) | `ceil(cols / fc)` columns and `ceil(rows / fr)` rows; every block of `fc` x `fr` cells becomes its mean, blocks cut short at the edge average the cells they have; ranges unchanged. A missing cell counts as 0 and the block is still divided by all its cells; a block of only missing cells is missing (measured T703: `--, 12, 21, --` gives 8.25, an edge block `--, 25` 12.5, a 3 x 3 block with one gap 176/9) |
 | Statistics (`mstats`) | `n` (cells holding a number), `missing`, `mean`, `sd` (sample, n - 1), `min`, `max`, `sum`; measured with two missing cells |
 
+Matrix > Statistics (T192) runs `mstats` on the active sheet and writes the seven numbers to the Results Log as
+`N`, `Missing`, `Mean`, `SD`, `Minimum`, `Maximum`, `Sum`, with `--` for a number that is not defined. Origin's tool
+has a dialog; that Argos writes the log instead is Argos's choice (not measured).
+
 ### 4a. Expand (`mexpand`), measured 2026-12-22
 
 Until this date Argos interpolated bilinearly, which Origin does not do (an impulse comes out with negative
@@ -515,13 +519,14 @@ when something is left out, such as those labels.
   rows to 8 points), so a small turn of the wheel may move by more or not at all; the rows and columns
   shown are evenly spaced and the last ones are reached.
 - Not yet in the app: the Matrix menu (Set Values, Set Dimensions, Transpose, ...), X/Y coordinate
-  headers, selection and copy, Plot > Contour/Heat Map from a matrix window, and Convert to Matrix in
+  headers, Plot > Contour/Heat Map from a matrix window, and Convert to Matrix in
   the Worksheet menu. The command line already has all of these (section 7).
 
 ## 7b. The Matrix menu and Plot > Contour/Heat Map in the app (T192 slice 3, 2026-11-19, not measured)
 
-- A matrix window has its own menu bar: File, View, Plot, Matrix, Tools, Window, Help. Each item
-  works on the active sheet and is one undo step named after the operation (section 4).
+- A matrix window has its own menu bar: File, Edit, View, Plot, Matrix, Image, Analysis, Tools, Window, Help. Each item of
+  the Matrix menu works on the active sheet; an operation that changes it is one undo step named after it (section 4).
+  - **Statistics:** written to the Results Log, no undo step (section 4).
   - **Set Matrix Values...:** a formula in i, j, x and y.
   - **Set Dimensions/Labels...:** columns, rows and the X and Y ranges, filled from the sheet.
   - **Transpose.**
@@ -967,6 +972,21 @@ in the MCP server.
 **Not measured**: every number and edge rule above, in particular the missing-value rules (Origin is known to treat
 a missing value as a number in some matrix tools; that is not copied), the reversed ranges, Origin's tie rules and
 spline details, and the exported file's XY layout. Which tolerance `<=` and `>=` use is Argos's choice.
+
+## 7p. Selection and copy in the matrix window (T192, 2026-12-31, not measured)
+
+- A click selects a cell; Shift+click, or a drag from one cell over others, selects the block between them.
+  A click on a column number selects the whole column, on a row number the whole row, on the corner above the
+  row numbers the whole sheet; Shift+click extends the block from its anchor. A double click still edits.
+  The selected cells are filled, and a single cell is framed. Argos's choice, not measured in Origin.
+- The selection is kept while its sheet is shown and keeps the sheet's size: switching sheets, an undo or a
+  resize that changes the size drops it. It is not saved and has no undo step.
+- Ctrl+C and Edit > Copy copy the block. The text has one line per row and a tab between cells; a missing cell is
+  `--`. Inside Argos each number has the fewest digits that read back to the same value. On Windows other programs
+  get the digits the window shows, with CRLF between the rows; on Linux and macOS they get the full-digit text with
+  LF, as the worksheet copy does. Blocks of more than 5,000,000 cells are refused. Paste of matrix cells is not in
+  this copy.
+- Argos's choices, not measured: the copy's line endings and the refusal of blocks of that size.
 
 ## 8. What was not verified, and what is left
 

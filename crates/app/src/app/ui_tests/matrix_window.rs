@@ -1,6 +1,7 @@
 //! File > New > Matrix and the matrix window (T192 slice 2).
 
 use super::*;
+use argos_core::format::NumberFormat;
 
 #[test]
 fn a_matrix_is_made_shown_and_a_typed_cell_is_one_undo_step() {
@@ -558,4 +559,159 @@ fn profiles_cut_a_row_or_column_into_a_workbook_and_line_graph() {
     h.state_mut().apply(Action::Profile { book: None, graph: Some(graph.unwrap()) }, &ctx);
     settle(&mut h);
     assert!(h.state().matrix_dialog.as_ref().is_some_and(|d| d.book == id), "the profile window is for that matrix");
+}
+
+#[test]
+fn matrix_menu_statistics_writes_the_seven_numbers_to_the_results_log() {
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::NewMatrix, &ctx);
+    settle(&mut h);
+    let id = project(&h).matrix_books().next().unwrap().id;
+    // Two numbers in the first row and one in the second; the other 1021 cells are missing.
+    for (row, col, value) in [(0, 0, 1.0), (0, 1, 2.0), (1, 0, 6.0)] {
+        h.state_mut().apply(Action::SetMatrixCell { id, sheet: 0, row, col, value: Some(value) }, &ctx);
+    }
+    settle(&mut h);
+    let undo_before = h.state().doc.undo_label().map(str::to_string);
+    let results_before = h.state().logs.results.len();
+    menu_path(&mut h, &["Matrix", "Statistics"]);
+    assert_eq!(h.state().logs.results.len(), results_before + 1, "one result block is written");
+    let block = h.state().logs.results.last().unwrap();
+    assert_eq!(block.title, "Matrix Statistics of [MBook1]MSheet1");
+    let line = |label: &str| {
+        let prefix = format!("{label}\t");
+        block.lines.iter().find_map(|l| l.strip_prefix(&prefix)).map(str::to_string)
+    };
+    assert_eq!(line("N").as_deref(), Some("3"));
+    assert_eq!(line("Missing").as_deref(), Some("1021"));
+    assert_eq!(line("Mean").as_deref(), Some("3"));
+    assert_eq!(line("SD").as_deref(), Some("2.64575"));
+    assert_eq!(line("Minimum").as_deref(), Some("1"));
+    assert_eq!(line("Maximum").as_deref(), Some("6"));
+    assert_eq!(line("Sum").as_deref(), Some("9"));
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), undo_before, "statistics change nothing");
+}
+
+/// A new matrix window with four numbers: 100 and 200 in the first row, 300 and 1/3 in the second.
+fn matrix_with_four_cells(h: &mut Harness<'static, ArgosApp>) -> argos_core::WindowId {
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::NewMatrix, &ctx);
+    settle(h);
+    let id = project(h).matrix_books().next().unwrap().id;
+    for (row, col, value) in [(0, 0, 100.0), (0, 1, 200.0), (1, 0, 300.0), (1, 1, 1.0 / 3.0)] {
+        h.state_mut().apply(Action::SetMatrixCell { id, sheet: 0, row, col, value: Some(value) }, &ctx);
+    }
+    settle(h);
+    id
+}
+
+/// A press and release at `at` with the given modifiers held (a Shift-click, say).
+fn click_with(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2, modifiers: egui::Modifiers) {
+    pause(h);
+    h.event(egui::Event::PointerMoved(at));
+    h.step();
+    for pressed in [true, false] {
+        h.input_mut().modifiers = modifiers;
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers });
+        h.step();
+    }
+    h.input_mut().modifiers = egui::Modifiers::NONE;
+    settle(h);
+}
+
+/// The number of a column or row header: the header with the least x (rows) or y (columns) among the labels.
+fn header_at(h: &Harness<'static, ArgosApp>, number: &str, columns: bool) -> egui::Pos2 {
+    let rect = h
+        .query_all_by_label(number)
+        .map(|n| n.rect())
+        .min_by(|a, b| {
+            let (ka, kb) = if columns { (a.min.y, b.min.y) } else { (a.min.x, b.min.x) };
+            ka.total_cmp(&kb)
+        })
+        .expect("a header");
+    rect.center()
+}
+
+#[test]
+fn a_click_and_a_shift_click_select_cells_and_ctrl_c_copies_them_as_text() {
+    let mut h = start(Vec::new());
+    let id = matrix_with_four_cells(&mut h);
+    let shown = NumberFormat::default().format(1.0 / 3.0);
+    // A click selects one cell; Shift+click extends the block from it to the cell at the bottom right.
+    let first = h.get_by_label("100").rect().center();
+    click_with(&mut h, first, egui::Modifiers::NONE);
+    assert_eq!(
+        h.state().matrices.get(&id).and_then(|m| m.selection()).map(|b| (b.anchor, b.end)),
+        Some(((0, 0), (0, 0)))
+    );
+    let last = h.get_by_label(&shown).rect().center();
+    click_with(&mut h, last, egui::Modifiers::SHIFT);
+    // Ctrl+C is the copy event: the block goes to the private copy with full digits, and to the clipboard.
+    h.event(egui::Event::Copy);
+    settle(&mut h);
+    assert_eq!(h.state().copied, "100\t200\n300\t0.3333333333333333", "rows and cells, the number read back exactly");
+    assert_eq!(h.state().doc.undo_label(), Some("Edit matrix cell"), "a copy is no undo step");
+}
+
+#[test]
+fn a_click_on_a_column_number_selects_the_column_and_edit_copy_copies_all_its_rows() {
+    let mut h = start(Vec::new());
+    let _id = matrix_with_four_cells(&mut h);
+    let column = header_at(&h, "2", true);
+    click_with(&mut h, column, egui::Modifiers::NONE);
+    menu_path(&mut h, &["Edit", "Copy"]);
+    let text = h.state().copied.clone();
+    assert_eq!(text.lines().count(), 32, "one line for each row of the matrix");
+    assert_eq!(text.lines().next(), Some("200"), "the first row of column 2");
+}
+
+#[test]
+fn a_drag_over_two_cells_selects_the_block_between_them() {
+    let mut h = start(Vec::new());
+    let id = matrix_with_four_cells(&mut h);
+    let from = h.get_by_label("100").rect().center();
+    let to = h.get_by_label("200").rect().center();
+    pause(&mut h);
+    h.event(egui::Event::PointerMoved(from));
+    h.step();
+    h.event(egui::Event::PointerButton {
+        pos: from,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.step();
+    h.event(egui::Event::PointerMoved(to));
+    settle(&mut h);
+    h.event(egui::Event::PointerButton {
+        pos: to,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    settle(&mut h);
+    let block = h.state().matrices.get(&id).and_then(|m| m.selection()).expect("a selection");
+    assert_eq!((block.anchor, block.end), ((0, 0), (0, 1)), "from the first cell to the second");
+}
+
+#[test]
+fn a_double_click_still_edits_and_ctrl_c_in_the_editor_copies_nothing_from_the_matrix() {
+    let mut h = start(Vec::new());
+    let id = matrix_with_four_cells(&mut h);
+    let cell = h.get_by_label("300").rect().center();
+    double_click_at(&mut h, cell);
+    assert_eq!(h.state().matrices.get(&id).and_then(|m| m.editing_cell()), Some((0, 1, 0)), "the cell is edited");
+    h.event(egui::Event::Copy);
+    settle(&mut h);
+    assert_eq!(h.state().copied, "", "the editor's own copy, not the matrix's");
+}
+
+#[test]
+fn copy_with_no_selection_copies_nothing() {
+    let mut h = start(Vec::new());
+    let _id = matrix_with_four_cells(&mut h);
+    h.event(egui::Event::Copy);
+    settle(&mut h);
+    assert_eq!(h.state().copied, "", "nothing is selected");
 }

@@ -3,7 +3,7 @@
 Renumbered from T179 on 2026-11-20: T179 is the legend Copy Format brief. Commits and board posts
 before that call this work T179.
 
-**Status:** slices 1 to 4 done 2026-11-19 (Claude Windows "obj-align"). It ports the matrix branch of the
+**Status:** slices 1 to 4 done 2026-11-19; slice 5 (Matrix > Statistics, selection and copy) done 2026-12-31 (Claude Windows "obj-align"). It ports the matrix branch of the
 offline session originrust-3a (`worktree-agent-a79f85b1afb5f0034`, commits 7994c3b3..8c21175b,
 2026-11-12, never merged) onto current main, with the original authorship kept. Its behaviour was
 measured on Origin 2016 (`docs/spec/matrices.md`, fixtures in `crates/core/tests/data/origin_matrix.json`).
@@ -55,8 +55,16 @@ measured on Origin 2016 (`docs/spec/matrices.md`, fixtures in `crates/core/tests
   matrix with no coordinates of its own takes `lr`, `xy` without `xlabel` or `ycol` gives the range 1 to 10, and
   the TPS counts a missing Z as 0 (spec 5). Not reproduced: TPS with a missing X or Y (T789).
 
+## Done in slice 5 (2026-12-31)
+
+- Matrix > Statistics writes Origin's mstats (N, Missing, Mean, SD, Minimum, Maximum, Sum) to the Results Log
+  (test `matrix_window::matrix_menu_statistics_writes_the_seven_numbers_to_the_results_log`).
+- Selection and copy in the matrix window: click, Shift+click, drag, column, row and corner clicks, Ctrl+C and
+  Edit > Copy (spec 7p; tests `matrix_window::a_click_*`, `a_drag_*`, `a_double_click_*`, `copy_with_no_selection_*`,
+  and the unit test `matrix_view::tests::a_copied_block_*`).
+
 ## Left (next slices)
 
-- Matrix Statistics in the app, X/Y coordinate headers, selection and copy, the conversion options windows, Gray Scale Map, and polar and ternary contours.
+- X/Y coordinate headers, the conversion options windows, Gray Scale Map, and polar and ternary contours.
 - Convert to Matrix in the Worksheet menu, profiles, image windows and 2D FFT.
 - Writing matrices to `.opj`.

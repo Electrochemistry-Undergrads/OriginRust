@@ -2894,6 +2894,7 @@ impl ArgosApp {
                     self.say(e);
                 }
             }
+            Action::MatrixCopy { id } => self.matrix_copy(ctx, id),
             Action::MatrixCmd { id, cmd } => self.matrix_cmd(id, cmd),
             Action::ImageCmd { id, cmd } => self.image_cmd(id, cmd),
             Action::ConvertToMatrix { book, columns } => {
@@ -8759,8 +8760,31 @@ impl ArgosApp {
         self.focus(id);
     }
 
-    /// File > Import > Re-Import Directly and Re-Import... (T98): reads the book's source file (or, for
-    /// Re-Import..., a file picked starting from it) again and replaces the data, one undo step.
+    /// Copies the selected cells of a matrix window as tab-separated text (T192), as the worksheet's Copy does:
+    /// the lossless text goes to the private copy, the displayed text to other programs. Paste is not here.
+    fn matrix_copy(&mut self, ctx: &egui::Context, id: WindowId) {
+        let Some(block) = self.matrices.get(&id).and_then(|m| m.selection()) else {
+            self.say("Select cells of the matrix first");
+            return;
+        };
+        let Ok(sheet) = self.doc.project().matrix_sheet(id, block.sheet) else { return };
+        if !block.fits(sheet) {
+            return;
+        }
+        let (rows, cols) = (block.rows().count(), block.cols().count());
+        if rows * cols > crate::matrix_view::MAX_COPY_CELLS {
+            self.warn(format!("Select at most {} cells to copy", crate::matrix_view::MAX_COPY_CELLS));
+            return;
+        }
+        let external = crate::matrix_view::copy_text(sheet, &block, false);
+        let lossless = crate::matrix_view::copy_text(sheet, &block, true);
+        self.worksheet_clipboard.write(ctx, &external, &lossless);
+        self.copied = lossless;
+        // A copy of matrix cells is no worksheet cells to link to (Paste Link, T211).
+        crate::cell_link_clip::set(None);
+        self.say(format!("Copied {rows} row(s) of {cols} column(s)"));
+    }
+
     /// The Matrix menu (T192 slice 3): the operations without settings run at once as one undo step;
     /// the others open their window.
     fn matrix_cmd(&mut self, id: WindowId, cmd: crate::menus::MatrixCmd) {
@@ -8804,6 +8828,38 @@ impl ArgosApp {
                     argos_core::format::format_origin_digits(volume, 10)
                 )),
                 Err(e) => self.warn(e),
+            }
+            return;
+        }
+        if cmd == M::Statistics {
+            // Origin's mstats (T192): the seven numbers go to the Results Log; NaN shows as `--`.
+            let (book, sheet_name) = match self.doc.project().matrix_book(id) {
+                Some(b) => (b.name.clone(), b.sheets.get(sheet).map(|s| s.name.clone()).unwrap_or_default()),
+                None => return,
+            };
+            match self.doc.project().matrix_stats(id, sheet) {
+                Ok(s) => {
+                    let g = |v: f64| {
+                        if v.is_nan() { "--".to_string() } else { argos_core::format::format_general(v, 6) }
+                    };
+                    let lines = vec![
+                        format!("N\t{}", s.n),
+                        format!("Missing\t{}", s.missing),
+                        format!("Mean\t{}", g(s.mean)),
+                        format!("SD\t{}", g(s.sd)),
+                        format!("Minimum\t{}", g(s.min)),
+                        format!("Maximum\t{}", g(s.max)),
+                        format!("Sum\t{}", g(s.sum)),
+                    ];
+                    self.logs.result(format!("Matrix Statistics of [{book}]{sheet_name}"), lines);
+                    self.say(format!(
+                        "N = {}, Mean = {}, SD = {}; the rest is in the Results Log",
+                        s.n,
+                        g(s.mean),
+                        g(s.sd)
+                    ));
+                }
+                Err(e) => self.warn(e.to_string()),
             }
             return;
         }
@@ -8946,6 +9002,8 @@ impl ArgosApp {
         self.matrix_dialog = MatrixOpDialog::new(&self.doc, id, Form::Image(form));
     }
 
+    /// File > Import > Re-Import Directly and Re-Import... (T98): reads the book's source file (or, for
+    /// Re-Import..., a file picked starting from it) again and replaces the data, one undo step.
     fn reimport(&mut self, book: WindowId, choose: bool) {
         let Some(b) = self.doc.project().workbook(book) else { return };
         let Some((source, kind)) = b.source.clone().zip(reimport_kind(b)) else {
@@ -9391,6 +9449,17 @@ impl ArgosApp {
                     actions.push(Action::Cells { book, op });
                 }
             }
+        }
+        // Ctrl+C in a matrix window copies its selected cells (T192). While a cell is edited the
+        // text field has the keyboard (`typing`) and copies its own text.
+        if !typing
+            && menu_ctx.kind == WindowKind::Matrix
+            && let Some(id) = menu_ctx.active
+            && !self.dialog_open()
+            && !egui::Popup::is_any_open(ctx)
+            && ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Copy)))
+        {
+            actions.push(Action::MatrixCopy { id });
         }
         ctx.input_mut(|i| {
             for (keys, cmd) in menus::shortcuts() {

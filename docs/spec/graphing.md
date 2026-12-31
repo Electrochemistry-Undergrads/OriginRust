@@ -4592,7 +4592,8 @@ Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribu
   bandwidth past the values, 200 by default (Argos's choice, as the violin).
 - **Fill to Base**: the area under the curve in its colour, 70 % transparent. **Show Parameter Table**: one line per
   histogram at the top left of the layer, in the curve's colour (Origin puts a table at the top right, where Argos
-  has the legend).
+  has the legend). On a logarithmic Y axis the curve is drawn too, and its fill stands on the lower limit of the axis,
+  as the bars do (zero has no place there).
 - **Y range with a curve** (Argos's choice; Origin's rule not measured): a histogram with a curve reaches the highest
   sampled point of the curve inside the span of its bars (first to last edge), so a curve higher than the tallest bar
   is not cut at the frame. The sampled points are those the drawing uses (200 steps for a parametric curve, the kernel

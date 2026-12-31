@@ -3410,6 +3410,39 @@ fn a_hidden_bin_needs_a_curve_that_can_be_drawn() {
 }
 
 #[test]
+fn the_curve_is_drawn_on_a_logarithmic_y_axis_with_hidden_bins() {
+    use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
+    // Zero has no place on a logarithmic axis: the curve must not need it (T806).
+    let green = argos_core::Color::rgba(0, 255, 0, 255);
+    let (mut p, g) = single_column_project(Template::Histogram, HIST_PROBE.to_vec());
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.y_axis.scale = ScaleKind::Log10;
+    layer.plots[0].decor.distribution_curve =
+        Some(HistogramCurve { color: Some(green), hide_bins: true, ..DistributionCurve::Normal.into() });
+    // The stroke and the fill of every shape of the plots, and whether its outline has numbers only.
+    let shapes = |p: &Project| {
+        let svg = svg_of(p, g);
+        let d = doc(&svg);
+        with_class(&d, "plots")[0]
+            .descendants()
+            .filter(|n| matches!(n.tag_name().name(), "path" | "rect" | "polygon"))
+            .map(|n| {
+                let of = |name: &str| n.attribute(name).filter(|v| *v != "none").map(str::to_string);
+                assert!(!n.attribute("d").unwrap_or_default().contains("NaN"));
+                (of("stroke"), of("fill"))
+            })
+            .collect::<Vec<_>>()
+    };
+    let line = (Some("#00FF00".to_string()), None);
+    assert_eq!(shapes(&p), vec![line.clone()], "the curve alone");
+    p.graph_mut(g).unwrap().layers[0].plots[0].decor.distribution_curve.as_mut().unwrap().fill_to_base = true;
+    let filled = shapes(&p);
+    assert_eq!(filled.len(), 2, "the fill and the curve: {filled:?}");
+    assert_eq!(filled[0].1.as_deref(), Some("#00FF00"), "the fill stands on the lower limit of the axis");
+    assert_eq!(filled[1], line);
+}
+
+#[test]
 fn histogram_bins_can_be_chosen() {
     let (mut p, g) = single_column_project(Template::Histogram, HIST_PROBE.to_vec());
     p.graph_mut(g).unwrap().layers[0].plots[0].hist = argos_core::graph::HistogramStyle {

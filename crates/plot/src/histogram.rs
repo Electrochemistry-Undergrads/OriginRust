@@ -7,7 +7,7 @@ use argos_calc::kde;
 use argos_core::Color;
 use argos_core::distribution_look::{DistributionCurve, HistHeight, HistogramCurve};
 use argos_core::format::format_general;
-use argos_core::graph::{FillStyle, HistogramStyle, Plot, PlotKind};
+use argos_core::graph::{FillStyle, HistogramStyle, PlotKind, ScaleKind};
 
 use crate::LayerGeometry;
 use crate::data::PlotData;
@@ -255,25 +255,33 @@ pub(crate) fn draw_curve(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
     let Some(curve) = &pd.distribution else { return };
     let look = pd.plot.decor.distribution_curve.as_ref();
     let color = curve_color(pd);
-    let placed: Vec<((f64, f64), (f64, f64))> = curve
+    // The display X of each point that has a place on the page, and that place.
+    let placed: Vec<(f64, (f64, f64))> = curve
         .iter()
         .filter_map(|&(x, y)| {
             let x = pd.display_x(x);
-            Some((geom.checked_data_to_page(x, pd.display_y(y))?, geom.checked_data_to_page(x, pd.display_y(0.0))?))
+            Some((x, geom.checked_data_to_page(x, pd.display_y(y))?))
         })
         .collect();
     if placed.len() < 2 {
         return;
     }
-    if look.is_some_and(|c| c.fill_to_base) {
-        let mut polygon: Vec<(f64, f64)> = vec![placed[0].1];
-        polygon.extend(placed.iter().map(|p| p.0));
-        polygon.push(placed[placed.len() - 1].1);
+    // Zero has no place on a logarithmic Y axis: the fill stands on the lower limit there, as the bars do.
+    let base = match geom.y.scale {
+        ScaleKind::Linear => pd.display_y(0.0),
+        _ => geom.y.min,
+    };
+    let feet =
+        (geom.checked_data_to_page(placed[0].0, base), geom.checked_data_to_page(placed[placed.len() - 1].0, base));
+    if let (true, (Some(first), Some(last))) = (look.is_some_and(|c| c.fill_to_base), feet) {
+        let mut polygon: Vec<(f64, f64)> = vec![first];
+        polygon.extend(placed.iter().map(|p| p.1));
+        polygon.push(last);
         let fill = FillStyle { transparency_pct: 70, ..FillStyle::default() };
         fill_polygon(out, &polygon, color, &fill);
     }
     let mut d = String::new();
-    let points: Vec<(f64, f64)> = placed.iter().map(|p| p.0).collect();
+    let points: Vec<(f64, f64)> = placed.iter().map(|p| p.1).collect();
     crate::plots::polyline_path(&mut d, &points, argos_core::graph::Connect::Straight);
     let width = look.and_then(|c| c.width_pt).unwrap_or(pd.plot.line.width_pt).max(0.5);
     let stroke = curve_stroke(color, width, look.map_or(argos_core::graph::Dash::Solid, |c| c.dash));

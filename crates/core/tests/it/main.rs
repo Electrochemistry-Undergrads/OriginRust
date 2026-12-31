@@ -6,6 +6,7 @@ mod anova_extras;
 mod best_subsets;
 mod colstats_groups;
 mod comparison_plot;
+mod contour_border;
 mod cross_sheet_formulas;
 mod data_on_top;
 mod data_range_row_statistics;

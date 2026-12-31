@@ -170,6 +170,29 @@ impl LevelLine {
     }
 }
 
+/// The part of the segment `a`-`b` inside the triangle `tri` (either way round), or `None` when there is none.
+pub fn clip_to_triangle(a: Point, b: Point, tri: &[Point; 3]) -> Option<(Point, Point)> {
+    let orientation = (tri[1].0 - tri[0].0) * (tri[2].1 - tri[0].1) - (tri[1].1 - tri[0].1) * (tri[2].0 - tri[0].0);
+    let sign = if orientation < 0.0 { -1.0 } else { 1.0 };
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for k in 0..3 {
+        let (p, q) = (tri[k], tri[(k + 1) % 3]);
+        // Inside the side p-q when this is not negative; along a-b it is linear in t.
+        let side = |x: Point| sign * ((q.0 - p.0) * (x.1 - p.1) - (q.1 - p.1) * (x.0 - p.0));
+        let (fa, fb) = (side(a), side(b));
+        if fa < 0.0 && fb < 0.0 {
+            return None;
+        }
+        if fa < 0.0 {
+            t0 = t0.max(fa / (fa - fb));
+        } else if fb < 0.0 {
+            t1 = t1.min(fa / (fa - fb));
+        }
+    }
+    let at = |t: f64| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+    (t0 < t1).then(|| (at(t0), at(t1)))
+}
+
 impl TriMesh {
     /// Triangulates the points. X and Y are taken as they are; when their ranges differ by so much (about 1e13) that
     /// the points are on one line as far as the numbers can tell, each is first divided by its range.
@@ -410,7 +433,7 @@ impl Outline {
         &self.points
     }
 
-    fn sides(&self) -> impl Iterator<Item = (Point, Point)> + '_ {
+    pub fn sides(&self) -> impl Iterator<Item = (Point, Point)> + '_ {
         (0..self.points.len()).map(|i| (self.points[i], self.points[(i + 1) % self.points.len()]))
     }
 
@@ -695,5 +718,21 @@ mod tests {
         let small = LevelLine { points: square(0.2, 0.2, 0.3).to_vec(), closed: true };
         assert_eq!(l.clip_line(&small), [small]);
         assert!(Outline::new(&[0.0, 1.0, 0.0], &[0.0, 1.0, 0.0]).is_none());
+    }
+
+    #[test]
+    fn a_segment_is_cut_to_the_part_inside_a_triangle_either_way_round() {
+        let tri = [(0.0, 0.0), (4.0, 0.0), (0.0, 4.0)];
+        let back = [tri[0], tri[2], tri[1]];
+        for t in [tri, back] {
+            // Across the corner: the part inside runs from the one side to the other.
+            let (p, q) = clip_to_triangle((-1.0, 1.0), (5.0, 1.0), &t).unwrap();
+            assert!((p.0 - 0.0).abs() < 1e-12 && (q.0 - 3.0).abs() < 1e-12 && p.1 == 1.0 && q.1 == 1.0);
+            // Entirely outside, and touching a side from outside: nothing.
+            assert_eq!(clip_to_triangle((5.0, 5.0), (6.0, 5.0), &t), None);
+            assert_eq!(clip_to_triangle((-1.0, -1.0), (4.0, -1.0), &t), None);
+            // Inside: the segment itself.
+            assert_eq!(clip_to_triangle((1.0, 1.0), (2.0, 1.0), &t), Some(((1.0, 1.0), (2.0, 1.0))));
+        }
     }
 }

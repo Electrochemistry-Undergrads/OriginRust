@@ -1,6 +1,6 @@
 # T784: Contour of scattered XYZ data on its Delaunay triangles
 
-**Status:** done 2026-12-24; smoothing and the Layer Boundary are left (see below).
+**Status:** done 2026-12-24; the Boundary line and Extract Contour Lines added 2026-12-31; smoothing, the Layer Boundary and Extract Data Points are left (see below).
 **Size:** M. **Spec:** `docs/spec/matrices.md`, section 6, "From XYZ columns".
 
 ## Goal
@@ -70,7 +70,10 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
 
 - Smoothing (thin plate spline) and with it the Layer Boundary; Interpolate in Polar Coordinates; Normalize Data for XYZ
   Contour/Surface Plot. They are not shown in the app.
-- The Boundary group of Color Map/Contours (a line along the border), Extract Contour Lines, Extract Data Points.
+- Extract Data Points.
+- Done in this step: the Boundary group of Color Map/Contours (a tick Show with colour, width and dash, drawn over
+  the fill and the lines), and Extract Contour Lines from the right-click menu of a contour plot (its levels as X and Y
+  columns of a new workbook, one undo step). See `docs/spec/matrices.md`, section 6.
 - Above the upper limit of the radius axis a polar contour is drawn up to the frame, on triangles as on a full grid.
 - A matrix contour with levels set by hand paints values below or above the scale in the colour of the last band; the
   triangles use the colours of the ends of the scale, as the spec says. The matrix drawing was not touched.

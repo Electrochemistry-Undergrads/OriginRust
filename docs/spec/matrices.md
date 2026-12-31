@@ -422,14 +422,49 @@ each side.
 
 Points on one line, or fewer than three, are refused with the reason.
 
-**In the app:** Plot Details lists the contour under its layer and opens on it: the tab Color Map/Contours has Color
-Fill, Show Grid Lines and Show Data Points; Contouring Info has Data Boundary and Custom Boundary with its columns.
+**Boundary line (T784).** Color Map/Contours has a Boundary group with a tick Show (off by default; a plot without it is
+saved as before) and the colour, width and dash of the line; the line starts as the contour's line style. It is drawn
+over the fill and the level lines, on every contour plot of XYZ columns, of a matrix and of a grid:
+- on triangles: the sides of the drawn triangles that border no other drawn triangle, so the outline of the drawn area;
+  a custom boundary adds its own outline inside the triangles (its pieces along one side are merged). Where it runs along
+  the edge of the data, the line is drawn once. A polar hole's edge is not drawn (Argos's choice).
+- on a matrix or a full grid: the sides of the polygons of the cells with at least three values that no other such
+  polygon shares. A missing value leaves a triangle round it, so its outline is drawn too. A polar grid closed round
+  the circle (angles 0 to 330 in steps of 30, say, or 0 to 360 with both ends in the data) has no line at its seam: its
+  last angle counts as the first one. Where only one of the two cells at the seam is drawn, the seam is border.
+- the sides are joined into lines before they are written (a closed outline is one closed subpath), so a dash runs on
+  along the border instead of restarting at every side. Argos's choice; whether Origin dashes it the same is not measured.
+- a heat map has no boundary line. Origin's published pictures show none; whether Origin draws one is not measured.
+
+**Extract Contour Lines (T784).** The right-click menu of a contour plot's layer has Extract Contour Lines. It writes
+the level lines that are drawn into a new workbook "Contour lines", one undo step: per drawn level one X and one Y
+column (the long name X or Y, the comment "Contour level L"), one row per point. Lines of one level follow each other
+and an empty row separates two of them; a closed line repeats its first point at its end. The values are in the units
+of the axes (data units, not page or logarithmic ones), and for a polar plot angle and radius, for ternary A and B
+(what the data has). It uses the same function as the drawing (`plot/src/field.rs`, `contour_lines`), so the lines of
+the triangles are cut by a custom boundary and by a polar hole, as they are drawn. A heat map, or a layer without
+levels or data, is refused with the reason. Argos's choice: the workbook holds only these columns, with no source row.
+- A line with a point that has no place on the page (0 on a logarithmic axis) is not drawn, and not written either.
+- A contour whose lines are off (a Polar Contour starts with them off) is refused: "turn on its lines to extract them".
+  The lines are not written for a level that is not drawn.
+- A 3D surface (a colour map of a 3D space, or wire frame and 3D bars) is refused: "Only a contour plot has contour
+  lines"; its menu has no item.
+- Polar angles of scattered points: the first angle of a line is taken into the data's range (from the lowest angle,
+  one turn long), and each following point moves by whole turns so that no step is longer than half a turn. A line that
+  goes round the circle therefore passes the end of the range (say 400 after 350), and a closed line's closing point is
+  its last one. Argos's choice: Origin's columns for such a line are not measured.
+- A full polar grid's lines run from 0 to 360 degrees at the same place, as they are drawn; they are open in the list.
+
+**In the app:** Plot Details lists the contour under its layer and opens on it, for XYZ columns, a matrix and a grid:
+the tab Color Map/Contours has Color Fill and the Boundary group, and for XYZ columns also Show Grid Lines and Show Data
+Points; Contouring Info (Data Boundary and Custom Boundary with its columns) is for XYZ columns only.
 **Command line:** `argos matrix plot` with `--show-triangles`, `--show-points` and `--boundary X,Y`.
 
 **Checked** against scipy (the triangles, also of 1000 points with ranges in the ratio 1024 and 3000 points with 16384;
 the values between the points, the crossings and the length of the lines) and shapely (the areas inside a boundary),
 `tools/tricontour-ref.py`. Not measured in Origin: which diagonal it takes where four points are on one circle, points
-at the same place, the look of the triangles and points, whether a line is drawn along the boundary.
+at the same place, the look of the triangles and points, whether a line is drawn along the boundary, and the layout of
+the workbook that Extract Contour Lines writes.
 
 ## 7. Command line (`argos matrix`)
 

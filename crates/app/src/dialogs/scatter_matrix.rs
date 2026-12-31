@@ -1,6 +1,6 @@
 //! Plot > Statistics > Scatter Matrix (T114): the options of Origin's `plot_matrix` dialog that Argos builds
-//! (Matrix Display, Show in Diagonal Cells, Variables in Diagonal Cells, Gap), with the ones it does not build
-//! (confidence ellipse, linear fit, listwise missing values) shown disabled. OK makes the graph
+//! (Matrix Display, Show in Diagonal Cells, Variables in Diagonal Cells, Gap, Linear Fit with Pearson's r and
+//! Adj. R-Square), with the ones it does not build (confidence ellipse, listwise missing values) shown disabled. OK makes the graph
 //! (`Project::plot_scatter_matrix`); rules in `docs/spec/graphing.md`, "Scatter matrix".
 
 use crate::buttons::PushButton as _;
@@ -70,14 +70,18 @@ impl ScatterMatrixDialog {
                     ui.label("Gap (% of page)");
                     ui.add(egui::DragValue::new(&mut o.gap_pct).range(0.0..=MAX_GAP_PCT).speed(0.1));
                     ui.end_row();
-                    ui.label("Linear Fit");
-                    ui.checkbox(&mut o.linear_fit, "");
+                    // Each switch carries its name as the checkbox's own text, so it is named for screen readers too.
+                    ui.checkbox(&mut o.linear_fit, "Linear Fit");
                     ui.end_row();
-                    ui.add_enabled_ui(o.linear_fit, |ui| ui.label("Pearson's r"));
-                    ui.add_enabled(o.linear_fit, egui::Checkbox::new(&mut o.pearson_r, ""));
+                    ui.horizontal(|ui| {
+                        ui.add_space(18.0);
+                        ui.add_enabled(o.linear_fit, egui::Checkbox::new(&mut o.pearson_r, "Pearson's r"));
+                    });
                     ui.end_row();
-                    ui.add_enabled_ui(o.linear_fit, |ui| ui.label("Adj. R-Square"));
-                    ui.add_enabled(o.linear_fit, egui::Checkbox::new(&mut o.adj_r2, ""));
+                    ui.horizontal(|ui| {
+                        ui.add_space(18.0);
+                        ui.add_enabled(o.linear_fit, egui::Checkbox::new(&mut o.adj_r2, "Adj. R-Square"));
+                    });
                     ui.end_row();
                     // Origin's further options, not in Argos yet.
                     for label in ["Confidence Ellipse", "Exclude Missing Values Listwise"] {

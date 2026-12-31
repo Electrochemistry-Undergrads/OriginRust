@@ -88,9 +88,13 @@ fn linear_fit_with_r_draws_a_line_in_each_off_diagonal_cell_and_one_undo_removes
     h.state_mut().apply(Action::PlotColumns { book, columns: cols.clone(), template: Template::ScatterMatrix }, &ctx);
     settle(&mut h);
     assert!(h.query_by_label_contains("Adj. R-Square").is_some(), "the dialog has the new switches");
-    let d = h.state_mut().scatter_matrix.as_mut().unwrap();
-    d.options.linear_fit = true;
-    d.options.pearson_r = true;
+    // The switches are ticked as a user does: Pearson's r is enabled only once Linear Fit is on.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Linear Fit").click();
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Pearson's r").click();
+    settle(&mut h);
+    let options = h.state().scatter_matrix.as_ref().unwrap().options;
+    assert!(options.linear_fit && options.pearson_r && !options.adj_r2);
     h.get_by_label("OK").click();
     settle(&mut h);
     assert_eq!(project(&h).graphs().count(), graphs + 1);
@@ -98,6 +102,8 @@ fn linear_fit_with_r_draws_a_line_in_each_off_diagonal_cell_and_one_undo_removes
     let g = project(&h).graphs().last().unwrap();
     let with_line = g.layers.iter().filter(|l| l.plots.iter().any(|p| !p.decor.trendlines.is_empty())).count();
     assert_eq!(with_line, n * n - n, "one line in every off-diagonal cell");
+    let lines = g.layers.iter().flat_map(|l| l.plots.iter()).flat_map(|p| p.decor.trendlines.iter());
+    assert!(lines.clone().all(|t| t.show_r && !t.show_adj_r2), "the lines write Pearson's r as ticked");
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::Undo, &ctx);
     settle(&mut h);

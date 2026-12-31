@@ -255,3 +255,23 @@ fn the_default_matrix_has_no_fit_line_and_the_r_switches_need_the_fit() {
     let o = ScatterMatrixOptions::default();
     assert!(!o.linear_fit && !o.pearson_r && !o.adj_r2);
 }
+
+#[test]
+fn fitted_labels_make_room_above_the_data_in_their_row_and_leave_the_x_limits_alone() {
+    let (mut p, cols) = project(3);
+    let plain = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    let options = ScatterMatrixOptions { linear_fit: true, pearson_r: true, adj_r2: true, ..Default::default() };
+    let fitted = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let (a, b) = (p.graph(plain).unwrap(), p.graph(fitted).unwrap());
+    // Cell (0, 1) is in the top row: its Y range is the row's, and the label's two lines sit at its top.
+    let (Some(lo), Some(hi0)) = (a.layers[1].y_axis.min, a.layers[1].y_axis.max) else { panic!("no Y range") };
+    let hi1 = b.layers[1].y_axis.max.expect("a Y range");
+    assert_eq!(b.layers[1].y_axis.min, Some(lo));
+    assert!(hi1 > hi0 && hi1 - lo < 2.0 * (hi0 - lo), "the top of the range grows: {hi0} to {hi1}");
+    // The row's other cells share the range, so they stay level.
+    assert_eq!(b.layers[2].y_axis.max, Some(hi1));
+    // The X limits are the variable's, as before.
+    assert_eq!(b.layers[1].x_axis.max, a.layers[1].x_axis.max);
+    // The label font is smaller than or equal to the tick font, so two lines fit a cell.
+    assert!(b.layers[1].legend.font.size_pt <= a.layers[1].x_axis.tick_font.size_pt);
+}

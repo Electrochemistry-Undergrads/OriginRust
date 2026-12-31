@@ -2,6 +2,7 @@ use super::*;
 use crate::scene::{Item, Scene};
 use argos_calc::trend::{self, TrendKind};
 use argos_core::graph::{Dash, ScaleKind, Trendline};
+use argos_core::scatter_matrix::ScatterMatrixOptions;
 use argos_core::template::Template;
 use argos_core::{Color, ColumnData, Designation};
 
@@ -393,9 +394,50 @@ fn adjusted_r_square_and_pearson_r_are_hand_computed_for_a_noisy_line() {
     let (mut p, g) = project(&xs, &ys, Template::Scatter);
     let t = add(&mut p, g, TrendKind::Linear);
     (t.show_equation, t.show_r2, t.show_r, t.show_adj_r2) = (false, false, true, true);
+    // Each value takes a line of its own, one below the other from the top left corner.
     let t = texts(&scene(&p, g));
-    assert_eq!(t.len(), 1);
-    assert_eq!(t[0].0, crate::markup::plain("Pearson's r = 0.8, Adj. R\\+(2) = 0.52"));
+    assert_eq!(t.len(), 2);
+    assert_eq!(t[0].0, crate::markup::plain("Pearson's r = 0.8"));
+    assert_eq!(t[1].0, crate::markup::plain("Adj. R\\+(2) = 0.52"));
+    assert!(t[1].2 > t[0].2, "the adjusted R-square is written below Pearson's r");
+}
+
+#[test]
+fn fitted_labels_of_an_eight_variable_matrix_stay_inside_their_cells() {
+    // Every off-diagonal cell of an 8 x 8 matrix with Linear Fit, Pearson's r and Adj. R-Square: each label
+    // line, measured as the test measurer does, lies inside its layer's frame, not over a neighbour.
+    let mut p = Project::new();
+    let b = p.add_workbook("Data");
+    let cols: Vec<_> = (0..8)
+        .map(|k| {
+            let v: Vec<f64> =
+                (0..30).map(|i| i as f64 * (1.0 + 0.1 * k as f64) + ((i * 7 + k * 3) % 5) as f64).collect();
+            p.add_column(b, 0, Designation::Y, ColumnData::numeric(v)).unwrap()
+        })
+        .collect();
+    let options = ScatterMatrixOptions { linear_fit: true, pearson_r: true, adj_r2: true, ..Default::default() };
+    let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let s = scene(&p, g);
+    let red = Color::rgb(255, 0, 0);
+    let mut labels = 0;
+    for (k, layer) in s.layers.iter().enumerate() {
+        // The frame is a fraction of the page; the scene is in points.
+        let page = &p.graph(g).unwrap().page;
+        let f = p.graph(g).unwrap().layers[k].frame;
+        let (left, top) = (f.left * page.width_pt, f.top * page.height_pt);
+        let (width, height) = (f.width * page.width_pt, f.height * page.height_pt);
+        for item in &layer.overlay {
+            if let Item::Text(t) = item
+                && t.color == red
+            {
+                labels += 1;
+                let text_w = t.text.chars().count() as f64 * 0.55 * t.size;
+                assert!(t.x >= left && t.x + text_w <= left + width, "layer {k}: {:?} leaves the cell", t.text);
+                assert!(t.y - t.size >= top && t.y <= top + height, "layer {k}: {:?} leaves the cell", t.text);
+            }
+        }
+    }
+    assert!(labels >= 56 * 2, "two label lines in each of the 56 off-diagonal cells, got {labels}");
 }
 
 #[test]

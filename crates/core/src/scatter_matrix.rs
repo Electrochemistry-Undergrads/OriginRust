@@ -28,6 +28,28 @@ use serde::{Deserialize, Serialize};
 /// The most variables a scatter matrix takes: 8 x 8 cells is the largest grid of layers (64).
 pub const MAX_VARIABLES: usize = 8;
 
+/// The trend label's margin from the cell's top left corner, in points (as in `argos_plot`'s trend labels).
+const FIT_LABEL_MARGIN_PT: f64 = 6.0;
+/// The longest label line in characters ("Pearson's r = -0.1234" and "Adj. R^2 = -0.1234" are both shorter).
+const FIT_LABEL_CHARS: f64 = 22.0;
+/// The width of a character in the label font, in em (a generous figure for digits and letters).
+const FIT_CHAR_EM: f64 = 0.6;
+
+/// The font size of a fitted cell's label: the tick label size, or smaller when the longest line would not fit
+/// the cell's width (T313: the labels must stay inside their cell). `width_pt` is the cell's width in points.
+fn fit_label_size(width_pt: f64, tick_pt: f64) -> f64 {
+    let fits = (width_pt - 2.0 * FIT_LABEL_MARGIN_PT) / (FIT_LABEL_CHARS * FIT_CHAR_EM);
+    tick_pt.min(fits).max(1.0)
+}
+
+/// The share of the cell's height that the label's `lines` lines take from its top, with the descent of the last.
+/// `height_pt` is the cell's height in points.
+fn fit_label_share(height_pt: f64, size: f64, lines: usize) -> f64 {
+    let lines = lines.max(1) as f64;
+    let height = FIT_LABEL_MARGIN_PT + size * (1.3 * (lines - 1.0) + 1.6);
+    (height / height_pt.max(1.0)).min(0.9)
+}
+
 /// Origin's Matrix Display.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -204,7 +226,7 @@ impl Project {
             axis.major_tick_len_pt *= scale.max(0.5);
             axis.minor_tick_len_pt *= scale.max(0.5);
         }
-        let page_w = g.page.width_pt;
+        let (page_w, page_h) = (g.page.width_pt, g.page.height_pt);
         let ranges: Vec<Option<(f64, f64, f64)>> =
             variables.iter().map(|(_, v)| variable_range(v, base.x_axis.rescale_margin_pct)).collect();
         // The outer cells carry the tick labels: the bottom row (X) and the left column (Y) of a square or lower
@@ -222,6 +244,12 @@ impl Project {
             .map(|&(r, c)| {
                 let mut l = base.clone();
                 l.frame = frames[r * n + c];
+                // A frame is a fraction of the page; the label works in points.
+                let cell = (l.frame.width * page_w, l.frame.height * page_h);
+                if options.linear_fit {
+                    // The label is written in the layer's legend font (the legend is hidden): its size fits the cell.
+                    l.legend.font.size_pt = fit_label_size(cell.0, base.x_axis.tick_font.size_pt);
+                }
                 l.x_axis.show_tick_labels = labels_x(r);
                 l.y_axis.show_tick_labels = labels_y(c) && !(r == c && options.diagonal == MatrixDiagonal::Histogram);
                 if square {
@@ -248,6 +276,15 @@ impl Project {
                 if histogram {
                     l.y_axis.min = Some(0.0);
                 } else if let Some((lo, hi, step)) = ranges[r] {
+                    // The label's lines sit above the data: the row's Y range gets the room they take at its top
+                    // (every cell of the row shares the range, so they stay level).
+                    let lines = usize::from(options.pearson_r) + usize::from(options.adj_r2);
+                    let hi = if options.linear_fit && lines > 0 {
+                        let share = fit_label_share(cell.1, l.legend.font.size_pt, lines);
+                        lo + (hi - lo) / (1.0 - share)
+                    } else {
+                        hi
+                    };
                     (l.y_axis.min, l.y_axis.max, l.y_axis.major_step) = (Some(lo), Some(hi), Some(step));
                 }
                 if r == c && options.names {
@@ -281,9 +318,6 @@ impl Project {
                         ..Trendline::new(TrendKind::Linear)
                     };
                     let layer = self.graph_mut(graph).map(|g| &mut g.layers[k]).expect("just added");
-                    // The label is written in the layer's legend font, and the legend is hidden: its size
-                    // follows the tick labels so the text fits a small cell.
-                    layer.legend.font.size_pt = layer.x_axis.tick_font.size_pt;
                     if let Some(plot) = layer.plots.last_mut() {
                         plot.decor.trendlines.push(line);
                     }

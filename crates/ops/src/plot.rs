@@ -448,7 +448,9 @@ impl PlotSpec {
                 );
             }
         } else if matrix_option {
-            bail!("--matrix-display, --matrix-diagonal, --matrix-gap and --matrix-no-names need -t scatter-matrix");
+            bail!(
+                "--matrix-display, --matrix-diagonal, --matrix-gap, --matrix-no-names, --matrix-fit, --matrix-r and --matrix-adj-r2 need -t scatter-matrix"
+            );
         }
         let sunburst_option = st.sunburst_start.is_some()
             || st.sunburst_hole.is_some()
@@ -928,7 +930,7 @@ fn scatter_matrix_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -
     }
     options.names = style.matrix_names.unwrap_or(true);
     let fit = style.matrix_fit.unwrap_or(false);
-    if !fit && (style.matrix_r.is_some() || style.matrix_adj_r2.is_some()) {
+    if !fit && (style.matrix_r == Some(true) || style.matrix_adj_r2 == Some(true)) {
         bail!("--matrix-r and --matrix-adj-r2 need --matrix-fit");
     }
     options.linear_fit = fit;
@@ -1993,5 +1995,59 @@ mod pie_tests {
         assert!(build_graph(&mut p, &spec(vec![3]), Template::Pie).is_ok());
         let mut p = pie_project(None);
         assert!(build_graph(&mut p, &spec(vec![2]), Template::Pie).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod scatter_matrix_fit_tests {
+    use super::*;
+    use argos_core::{ColumnData, Designation, Project};
+
+    /// An X column and two Y columns of five rows, for a 2 x 2 scatter matrix.
+    fn matrix_project() -> Project {
+        let mut p = Project::new();
+        let book = p.add_workbook("data");
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0])).unwrap();
+        p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.1, 5.9, 8.2, 9.9])).unwrap();
+        p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![5.0, 3.0, 4.0, 1.0, 2.0])).unwrap();
+        p
+    }
+
+    fn spec(style: Style) -> PlotSpec {
+        PlotSpec {
+            template: Some("scatter-matrix".into()),
+            y: vec!["B".into(), "C".into()],
+            style,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn explicit_false_r_switches_need_no_matrix_fit() {
+        let style = Style { matrix_r: Some(false), matrix_adj_r2: Some(false), ..Default::default() };
+        let mut p = matrix_project();
+        assert!(build_graph(&mut p, &spec(style), Template::ScatterMatrix).is_ok());
+    }
+
+    #[test]
+    fn a_true_r_switch_without_matrix_fit_is_refused() {
+        let style = Style { matrix_r: Some(true), ..Default::default() };
+        let mut p = matrix_project();
+        let err = build_graph(&mut p, &spec(style), Template::ScatterMatrix).unwrap_err();
+        assert!(err.to_string().contains("need --matrix-fit"), "{err}");
+    }
+
+    #[test]
+    fn the_matrix_options_are_named_in_the_refusal_for_another_template() {
+        let mut p = matrix_project();
+        let s = PlotSpec {
+            template: Some("scatter".into()),
+            y: vec!["B".into()],
+            style: Style { matrix_fit: Some(true), ..Default::default() },
+            ..Default::default()
+        };
+        let err = build_graph(&mut p, &s, Template::Scatter).unwrap_err();
+        let text = err.to_string();
+        assert!(text.contains("--matrix-fit") && text.contains("need -t scatter-matrix"), "{text}");
     }
 }

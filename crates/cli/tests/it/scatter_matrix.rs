@@ -96,6 +96,7 @@ fn bad_selections_and_options_are_refused() {
     refused(&["-t", "scatter-matrix", "--matrix-display", "x"], "choose square, upper or lower");
     refused(&["-t", "scatter-matrix", "--matrix-diagonal", "x"], "choose none or histogram");
     refused(&["--matrix-diagonal", "histogram"], "need -t scatter-matrix");
+    refused(&["-t", "scatter", "--matrix-fit"], "--matrix-fit, --matrix-r and --matrix-adj-r2 need -t scatter-matrix");
 }
 
 #[test]

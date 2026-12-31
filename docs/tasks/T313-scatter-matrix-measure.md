@@ -14,8 +14,15 @@ matrix now does the same.
 - Origin's axis limits (examples recorded in graphing 35; the rule was not found).
 - Origin's triangular layouts, box charts on the diagonal, the other Show Tick and Label modes, the
   confidence ellipse, and the listwise missing-value switch.
+- The layout of Linear Fit's Pearson's r and adjusted R-square labels: Argos's own (two lines at the top left
+  of each cell, sized to fit it, room made above the data; graphing 35), not measured in Origin.
 
 ## Tests
 
 - `crates/core/src/scatter_matrix/tests.rs`: the page, the frames, the tick labels and titles of every cell,
-  the symbols, the tick step.
+  the symbols, the tick step; the fit lines and their switches; the room above the data for the labels.
+- `crates/plot/src/trend_tests.rs`: Pearson's r and the adjusted R-square lines of a trendline; the labels of an
+  8 x 8 matrix with both switches on lie inside their cells.
+- `crates/ops/src/plot.rs` (`scatter_matrix_fit_tests`): an explicit false r switch needs no `--matrix-fit`;
+  the refusal names the matrix options for another template.
+- `crates/app/src/app/ui_tests/scatter_matrix.rs`: the switches are ticked in the window, one undo removes the graph.

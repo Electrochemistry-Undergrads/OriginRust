@@ -6780,7 +6780,7 @@ Argos's choices (all unmeasured):
   (A is the curve at the mean x) for Exponential and `y = A(x/G)^b` (G the geometric mean of x) for Power.
 - R-squared is `1 - SSres/SStot` in the space that was fitted: on y for Linear, Polynomial and Logarithmic,
   on `ln y` for Power and Exponential (the Excel convention). The label says "R2" for Linear too (the square
-  of Pearson's r; Origin's Pearson's R is not shown). It is absent when SStot is 0 or only float noise
+  of Pearson's r; Pearson's r itself is the separate Show Pearson's r switch, see Model). It is absent when SStot is 0 or only float noise
   (at most 1e-24 of the sum of squares of the fitted values, in the fitted space): such a constant y is
   fitted as the exact constant line (all other coefficients 0), so the label reads `y = 0.3` (a zero
   term is left out of the equation; a zero exponent prints `y = a`) rather than noise slopes like
@@ -6793,15 +6793,17 @@ Argos's choices (all unmeasured):
   reciprocal axes get an even curve; reversed axes work), through the layer transform; a value that cannot
   be placed (ln of a non-positive number) breaks the curve, and page coordinates are limited to
   +-100000 pt. The moving average joins its points with straight segments.
-- Label: one line per trendline in the layer, from the top-left corner of the frame (6 pt in) down (layers
+- Label: one line per part of each trendline in the layer, from the top-left corner of the frame (6 pt in) down (layers
   that share a frame, a layer and its right Y layer, continue the line count of the earlier layers, so
   the right layer's labels sit below the left layer's and never overlap them), in the
   legend's font at its size, coloured like the curve, plus the trendline's label offset. Text is
   `y = 1.234x + 0.56` (4 significant digits, trailing zeros dropped, scientific outside 1e-3 .. 1e6 as
   `1.235x10^-5`; polynomial terms highest power first with `\+(n)` superscripts; power `y = 2.566x^0.9951`;
   exponential `y = 2.12e^(0.3152x)`; logarithmic `y = 8.888ln(x) + 1.167`), then `, R2 = 0.9876` (superscript
-  2). Show Equation and Show R-squared choose the parts; a line with neither is not written. A trendline
-  whose fit cannot be made draws nothing.
+  2). Show Equation and Show R-squared choose the parts of the first line. Pearson's r (`Pearson's r = 0.8`) and
+  the adjusted R-square (`Adj. R\+(2) = 0.52`, superscript as above) are Linear only and each take a line of their
+  own, below the first. A label is left out only when none of the four parts is written. A trendline whose fit
+  cannot be made draws nothing.
 - Label dragging (2026-12-01): labels are separate pickable overlay objects above the data, unclipped
   by the axes frame. Pointer dragging changes only the selected trendline's existing `label_offset_pt`
   in page points, accounting for view zoom; release commits one "Move objects" Undo/Redo step.
@@ -6810,7 +6812,8 @@ Argos's choices (all unmeasured):
   to Layers. Ordinary clicks and context menus select the owning plot; no schema/fit change.
 - App: the plot's right-click menu has Add Trendline... (always), and Edit Trendline... and Remove Trendline
   (only when the plot has one). With several, Edit and Remove act on the last one. The dialog has Type, Order
-  or Points of Window, Show Equation, Show R2, Color (Auto or fixed), Width, Dash, OK, Cancel; OK is one undo
+  or Points of Window, Show Equation, Show R2, Show Pearson's r and Show Adj. R² (the last two enabled for Linear
+  only), Color (Auto or fixed), Width, Dash, OK, Cancel; OK is one undo
   step ("Add trendline", "Edit trendline"), Remove is one ("Remove trendline").
 - Single-plot Mini Toolbar entry (2026-12-01): a Pointer click on a visible Cartesian Line, Scatter
   or Line + Symbol plot shows Add Trendline... at the graph window's top right. It opens the existing
@@ -9178,8 +9181,13 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
     A pair counts when both values are finite and the row is not masked, as in every trendline, so each cell
     uses its complete pairs. A constant Y writes neither r nor adjusted R-square; a constant X, or fewer than
     two points, draws no line. The text is computed when the graph is drawn, so it follows the data as the line
-    does (the axis limits stay fixed, above). Not measured in Origin: the label's size (it follows the tick
-    labels), its place (top left of the cell, stacked) and its colour (the line's red).
+    does (the axis limits stay fixed, above).
+    - Argos's label (not measured in Origin): Pearson's r and the adjusted R-square each take a line of their
+      own, Pearson's r above, from the top left corner of the cell (6 pt in). The font is the tick-label size, or
+      smaller when the longest line (22 characters at 0.6 em) would be wider than the cell less its margins, so
+      the text stays inside its cell. The row's Y range is extended at its top by the height of those lines
+      (every cell of the row gets the same range, so they stay level; the X limits are not changed), so the text
+      sits above the data. Switches off: no change, no extra room. The label colour is the line's red.
 - Argos's own choices (unmeasured):
   - **Triangular matrices:** the margins above; an upper matrix mirrors them (5 % left, 8 % right, 8 % top, 5 %
     bottom). Only the outer cells carry tick labels: the bottom row (X) and the left column (Y) of a lower matrix,
@@ -9206,9 +9214,11 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
   - CLI: `argos plot -t scatter-matrix [--matrix-display square|upper|lower] [--matrix-diagonal
     none|histogram] [--matrix-gap PCT] [--matrix-no-names] [--matrix-fit [--matrix-r] [--matrix-adj-r2]]`.
   - MCP: the `plot` tool's `matrix_*` options.
-  - The graph is ordinary scatter, histogram and empty layers with text labels, so `.argos` and `.opj` save it
-    with no new fields. The fit lines are ordinary trendlines; the new `show_r` and `show_adj_r2` flags are written
-    only when on, so a matrix without them saves as before, and older files load with both off (T313).
+  - The graph is ordinary scatter, histogram and empty layers with text labels. `.argos` saves the fit lines as
+    ordinary trendlines; the new `show_r` and `show_adj_r2` flags are written only when on, so a matrix without them
+    saves as before, and older files load with both off (T313).
+  - `.opj` does not hold the fit lines or their values: the save warns that trendlines were not written, and the
+    `.opj.argos` companion keeps them (T313).
 
 ## 36. Wind rose: Plot > Specialized > Wind Rose - Binned Data, Wind Rose - Raw Data (T113, 2026-11-16; Raw Data measured by T324, 2026-11-21)
 

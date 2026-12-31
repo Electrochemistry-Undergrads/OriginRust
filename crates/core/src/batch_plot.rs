@@ -12,6 +12,8 @@
 
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError, Window};
+use crate::worksheet::Worksheet;
+use std::collections::HashMap;
 
 /// How the columns of another sheet are matched to the graph's (Origin's "Match Plot Columns by").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -34,7 +36,88 @@ impl MatchBy {
     }
 }
 
+/// How the sheets of another book are matched to the ones the graph plots from (a graph that is copied with
+/// whole books).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MatchSheets {
+    #[default]
+    Index,
+    Name,
+}
+
+impl MatchSheets {
+    pub const ALL: [MatchSheets; 2] = [MatchSheets::Index, MatchSheets::Name];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            MatchSheets::Index => "Sheet Index",
+            MatchSheets::Name => "Sheet Name",
+        }
+    }
+}
+
+/// The column of `target` that stands for column `i` of `source`.
+fn matching_column(source: &Worksheet, i: usize, target: &Worksheet, by: MatchBy) -> Option<ColumnId> {
+    let col = source.columns.get(i)?;
+    let found = match by {
+        MatchBy::ColumnIndex => target.columns.get(i),
+        MatchBy::ShortName => target.columns.iter().find(|t| t.short_name.eq_ignore_ascii_case(&col.short_name)),
+        MatchBy::LongName => target.columns.iter().find(|t| !col.long_name.is_empty() && t.long_name == col.long_name),
+    };
+    found.map(|t| t.id)
+}
+
 impl Project {
+    /// The sheets of the source book ([`Project::graph_source_sheet`]) that the X and Y columns of the graph's
+    /// plots stand on, in sheet order.
+    pub fn graph_source_sheets(&self, graph: WindowId) -> Vec<usize> {
+        let (Some((book, _)), Some(g)) = (self.graph_source_sheet(graph), self.graph(graph)) else {
+            return Vec::new();
+        };
+        let Some(b) = self.workbook(book) else { return Vec::new() };
+        let plots = || g.layers.iter().flat_map(|l| &l.plots);
+        let on = |s: &Worksheet| plots().any(|p| s.column(p.y).is_some() || p.x.is_some_and(|x| s.column(x).is_some()));
+        b.sheets.iter().enumerate().filter(|(_, s)| on(s)).map(|(i, _)| i).collect()
+    }
+
+    /// Duplicate with whole books (T99): one copy of `graph` per book of `books`. Every column of the source book,
+    /// on whichever sheet it stands, becomes the matching column of the matching sheet. A column without a match, and one
+    /// of another book, is kept. A book in which none of the plots' Y columns has a match is refused, and nothing is made.
+    pub fn batch_plot_books(
+        &mut self,
+        graph: WindowId,
+        books: &[WindowId],
+        sheets: MatchSheets,
+        by: MatchBy,
+    ) -> Result<Vec<WindowId>, ProjectError> {
+        let (sb, _) = self.graph_source_sheet(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
+        let source = self.workbook(sb).ok_or(ProjectError::NoSuchWindow(sb))?;
+        let g = self.graph(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
+        let ys: Vec<ColumnId> = g.layers.iter().flat_map(|l| &l.plots).map(|p| p.y).collect();
+        let mut maps = Vec::new();
+        for &book in books {
+            let target = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
+            let mut map = HashMap::new();
+            for (i, from) in source.sheets.iter().enumerate() {
+                let to = match sheets {
+                    MatchSheets::Index => target.sheets.get(i),
+                    MatchSheets::Name => target.sheets.iter().find(|s| s.name.eq_ignore_ascii_case(&from.name)),
+                };
+                let Some(to) = to else { continue };
+                for (k, column) in from.columns.iter().enumerate() {
+                    if let Some(id) = matching_column(from, k, to, by) {
+                        map.insert(column.id, id);
+                    }
+                }
+            }
+            if !ys.iter().any(|y| map.contains_key(y)) {
+                return Err(ProjectError::NoMatchingColumns(target.name.clone()));
+            }
+            maps.push(map);
+        }
+        Ok(maps.iter().filter_map(|m| self.duplicate_graph_with(graph, &|c| m.get(&c).copied())).collect())
+    }
+
     /// The sheet a graph plots from (its first plot's), as (book, sheet index).
     pub fn graph_source_sheet(&self, graph: WindowId) -> Option<(WindowId, usize)> {
         let g = self.graph(graph)?;
@@ -77,20 +160,8 @@ impl Project {
         for &(book, sheet) in sheets {
             let target =
                 self.workbook(book).and_then(|b| b.sheets.get(sheet)).ok_or(ProjectError::NoSuchLayer(sheet))?.clone();
-            let map = |c: ColumnId| -> Option<ColumnId> {
-                let i = source.column_index(c)?;
-                let col = &source.columns[i];
-                let found = match by {
-                    MatchBy::ColumnIndex => target.columns.get(i),
-                    MatchBy::ShortName => {
-                        target.columns.iter().find(|t| t.short_name.eq_ignore_ascii_case(&col.short_name))
-                    }
-                    MatchBy::LongName => {
-                        target.columns.iter().find(|t| !col.long_name.is_empty() && t.long_name == col.long_name)
-                    }
-                };
-                found.map(|t| t.id)
-            };
+            let map =
+                |c: ColumnId| -> Option<ColumnId> { matching_column(&source, source.column_index(c)?, &target, by) };
             made.extend(self.duplicate_graph_with(graph, &map));
         }
         Ok(made)
@@ -135,7 +206,6 @@ mod tests {
     use super::*;
     use crate::column::{ColumnData, Designation};
     use crate::template::Template;
-    use crate::worksheet::Worksheet;
 
     /// Origin's probe: Book1 Sheet1 A 1..4, B 10..40, C 5..8; Sheet2 A 1..4, B 100..400, C 50..80;
     /// Graph1 plots Sheet1's B.
@@ -186,6 +256,59 @@ mod tests {
         assert_eq!((plot.x, plot.y), (Some(ids[0]), ids[2]), "C against A");
         let by_name = p.batch_plot_sheets(g, &[(p.graph_source_sheet(g).unwrap().0, 1)], MatchBy::ShortName).unwrap();
         assert_eq!(p.graph(by_name[0]).unwrap().layers[0].plots[0].y, ids[4]);
+    }
+
+    /// A graph of B of Sheet1 and B of Sheet2, and a second book with the same two sheets in the order given.
+    fn two_sheet_graph(second: [&str; 2]) -> (Project, WindowId, WindowId, Vec<ColumnId>, Vec<ColumnId>) {
+        let (mut p, b, g, ids) = project();
+        let mut plot = p.graph(g).unwrap().layers[0].plots[0].clone();
+        (plot.x, plot.y) = (Some(ids[3]), ids[4]);
+        p.graph_mut(g).unwrap().layers[0].plots.push(plot);
+        assert_eq!(p.graph_source_sheets(g), [0, 1]);
+        let other = p.add_workbook("");
+        p.workbook_mut(other).unwrap().sheets[0].name = second[0].into();
+        p.workbook_mut(other).unwrap().sheets.push(Worksheet::new(second[1]));
+        let mut new = Vec::new();
+        for sheet in 0..2 {
+            for d in [Designation::X, Designation::Y, Designation::Y] {
+                new.push(p.add_column(other, sheet, d, ColumnData::numeric(vec![7.0, 8.0])).unwrap());
+            }
+        }
+        assert_ne!(b, other);
+        (p, g, other, ids, new)
+    }
+
+    fn plotted(p: &Project, g: WindowId) -> Vec<(Option<ColumnId>, ColumnId)> {
+        p.graph(g).unwrap().layers[0].plots.iter().map(|p| (p.x, p.y)).collect()
+    }
+
+    #[test]
+    fn a_whole_book_replaces_the_columns_of_every_sheet() {
+        let (mut p, g, other, ids, new) = two_sheet_graph(["Sheet1", "Sheet2"]);
+        let made = p.batch_plot_books(g, &[other], MatchSheets::Index, MatchBy::ColumnIndex).unwrap();
+        assert_eq!(made.len(), 1);
+        assert_eq!(plotted(&p, made[0]), [(Some(new[0]), new[1]), (Some(new[3]), new[4])]);
+        assert_eq!(plotted(&p, g), [(Some(ids[0]), ids[1]), (Some(ids[3]), ids[4])], "the original stays");
+        assert!(p.graph(made[0]).unwrap().long_name.ends_with(" - Copy"));
+    }
+
+    #[test]
+    fn sheets_of_a_book_can_be_matched_by_name() {
+        let (mut p, g, other, _, new) = two_sheet_graph(["sheet2", "Sheet1"]);
+        let made = p.batch_plot_books(g, &[other], MatchSheets::Name, MatchBy::ShortName).unwrap();
+        assert_eq!(plotted(&p, made[0]), [(Some(new[3]), new[4]), (Some(new[0]), new[1])]);
+    }
+
+    #[test]
+    fn a_book_with_one_of_the_sheets_keeps_the_rest_and_one_without_any_is_refused() {
+        let (mut p, g, other, ids, new) = two_sheet_graph(["Sheet1", "Notes"]);
+        let made = p.batch_plot_books(g, &[other], MatchSheets::Name, MatchBy::ColumnIndex).unwrap();
+        assert_eq!(plotted(&p, made[0]), [(Some(new[0]), new[1]), (Some(ids[3]), ids[4])]);
+        let empty = p.add_workbook("");
+        let before = p.graphs().count();
+        let e = p.batch_plot_books(g, &[other, empty], MatchSheets::Index, MatchBy::ColumnIndex).unwrap_err();
+        assert!(e.to_string().contains(&p.workbook(empty).unwrap().name), "{e}");
+        assert_eq!(p.graphs().count(), before, "nothing is made, not even for the book that fits");
     }
 
     #[test]

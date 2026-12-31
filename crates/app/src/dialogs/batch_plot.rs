@@ -1,10 +1,11 @@
 //! Window > Duplicate (Batch Plotting) (T99): Origin 2016's "Select Worksheet" (the other sheets, Match
 //! Plot Columns by) and "Select Column - [Book]Sheet" (the sheet's other Y columns, Use Associated X)
-//! windows. The copies are `Project::batch_plot_sheets` / `batch_plot_columns`; rules in
+//! windows. A graph that plots from several sheets of a book can also be copied with whole books. The copies are
+//! `Project::batch_plot_sheets` / `batch_plot_books` / `batch_plot_columns`; rules in
 //! `docs/spec/graphing.md`, "Batch plotting".
 
 use crate::buttons::{PushButton as _, push};
-use argos_core::batch_plot::MatchBy;
+use argos_core::batch_plot::{MatchBy, MatchSheets};
 use argos_core::project::clean_graph_name;
 use argos_core::{ColumnId, Designation, Project, WindowId};
 use eframe::egui;
@@ -13,6 +14,7 @@ pub enum BatchOutcome {
     Open,
     Closed,
     Sheets { graph: WindowId, sheets: Vec<(WindowId, usize)>, by: MatchBy, names: GraphNames },
+    Books { graph: WindowId, books: Vec<WindowId>, sheets: MatchSheets, by: MatchBy, names: GraphNames },
     Columns { graph: WindowId, columns: Vec<ColumnId>, associated_x: bool, names: GraphNames },
 }
 
@@ -78,6 +80,11 @@ pub struct BatchPlotDialog {
     /// The choices: a sheet (book, index) or a column, with its label and whether it is ticked.
     pub sheet_items: Vec<((WindowId, usize), String, bool)>,
     pub column_items: Vec<(ColumnId, String, bool)>,
+    /// The other books; empty when the graph plots from one sheet only, where a sheet says it all.
+    pub book_items: Vec<(WindowId, String, bool)>,
+    /// Whole books are chosen instead of sheets.
+    books: bool,
+    match_sheets: MatchSheets,
     by: MatchBy,
     associated_x: bool,
     names: GraphNames,
@@ -102,6 +109,9 @@ impl BatchPlotDialog {
             .filter(|c| c.designation == Designation::Y && !plotted.contains(&c.id))
             .map(|c| (c.id, c.short_name.clone(), false))
             .collect();
+        let several = !columns && project.graph_source_sheets(graph).len() > 1;
+        let others = project.workbooks().filter(|b| several && b.id != sb);
+        let book_items: Vec<_> = others.map(|b| (b.id, b.name.clone(), false)).collect();
         let title = if columns {
             format!("Select Column - [{}]{}", source_book.name, source.name)
         } else {
@@ -113,6 +123,9 @@ impl BatchPlotDialog {
             title,
             sheet_items,
             column_items,
+            books: !book_items.is_empty(),
+            book_items,
+            match_sheets: MatchSheets::Index,
             by: MatchBy::ColumnIndex,
             associated_x: true,
             names: GraphNames::default(),
@@ -122,12 +135,20 @@ impl BatchPlotDialog {
     pub fn show(&mut self, ctx: &egui::Context) -> BatchOutcome {
         let mut outcome = BatchOutcome::Open;
         let mut open = true;
-        egui::Window::new(&self.title)
+        let title = if self.books { "Select Workbook" } else { &self.title };
+        egui::Window::new(title)
             .id(egui::Id::new("batch_plot"))
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
+                if !self.book_items.is_empty() {
+                    ui.horizontal(|ui| {
+                        ui.label("Replace");
+                        ui.radio_value(&mut self.books, true, "Whole Books");
+                        ui.radio_value(&mut self.books, false, "One Sheet");
+                    });
+                }
                 egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
                     if self.columns {
                         for (_, label, on) in &mut self.column_items {
@@ -135,6 +156,10 @@ impl BatchPlotDialog {
                         }
                         if self.column_items.is_empty() {
                             ui.weak("The sheet has no other Y column.");
+                        }
+                    } else if self.books {
+                        for (_, label, on) in &mut self.book_items {
+                            ui.checkbox(on, label.as_str());
                         }
                     } else {
                         for (_, label, on) in &mut self.sheet_items {
@@ -148,6 +173,17 @@ impl BatchPlotDialog {
                 if self.columns {
                     ui.checkbox(&mut self.associated_x, "Use Associated X");
                 } else {
+                    if self.books {
+                        ui.horizontal(|ui| {
+                            ui.label("Match Sheets by");
+                            let now = self.match_sheets.name();
+                            egui::ComboBox::from_id_salt("batch_match_sheets").selected_text(now).show_ui(ui, |ui| {
+                                for m in MatchSheets::ALL {
+                                    ui.selectable_value(&mut self.match_sheets, m, m.name());
+                                }
+                            });
+                        });
+                    }
                     ui.horizontal(|ui| {
                         ui.label("Match Plot Columns by");
                         egui::ComboBox::from_id_salt("batch_match").selected_text(self.by.name()).show_ui(ui, |ui| {
@@ -168,6 +204,8 @@ impl BatchPlotDialog {
                 });
                 let any = if self.columns {
                     self.column_items.iter().any(|c| c.2)
+                } else if self.books {
+                    self.book_items.iter().any(|b| b.2)
                 } else {
                     self.sheet_items.iter().any(|s| s.2)
                 };
@@ -178,6 +216,14 @@ impl BatchPlotDialog {
                                 graph: self.graph,
                                 columns: self.column_items.iter().filter(|c| c.2).map(|c| c.0).collect(),
                                 associated_x: self.associated_x,
+                                names: std::mem::take(&mut self.names),
+                            }
+                        } else if self.books {
+                            BatchOutcome::Books {
+                                graph: self.graph,
+                                books: self.book_items.iter().filter(|b| b.2).map(|b| b.0).collect(),
+                                sheets: self.match_sheets,
+                                by: self.by,
                                 names: std::mem::take(&mut self.names),
                             }
                         } else {

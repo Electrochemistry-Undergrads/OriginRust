@@ -6902,6 +6902,11 @@ impl ArgosApp {
             BatchOutcome::Sheets { graph, sheets, by, names } => self.doc.edit("Duplicate (batch plotting)", |p| {
                 p.batch_plot_sheets(graph, &sheets, by).inspect(|ids| names.apply(p, ids))
             }),
+            BatchOutcome::Books { graph, books, sheets, by, names } => {
+                self.doc.edit("Duplicate (batch plotting)", |p| {
+                    p.batch_plot_books(graph, &books, sheets, by).inspect(|ids| names.apply(p, ids))
+                })
+            }
             BatchOutcome::Columns { graph, columns, associated_x, names } => {
                 self.doc.edit("Duplicate (batch plotting)", |p| {
                     p.batch_plot_columns(graph, &columns, associated_x).inspect(|ids| names.apply(p, ids))

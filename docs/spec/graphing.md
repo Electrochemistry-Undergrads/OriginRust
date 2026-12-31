@@ -8566,7 +8566,8 @@ Argos's choice (`crates/core/src/format_clip/plot.rs`):
 
 - Symbol Size: the size. Symbol Shape: shape and interior. Line Connect: the connection and joining in X order. Line
   Style: the dashes. Line Width: the width. Plot Colors: line, symbol, symbol fill and error bars, and the colour of a fill
-  under the curve that both plots have. Transparency: that of the fill, the only one Argos has. Fill Area: the fill
+  under the curve that both plots have, each keeping the target's transparency; a line takes the colour the copied plot
+  shows (of the bars, not their outline). Transparency: that of the line, the symbols and the fill. Fill Area: the fill
   under the curve with its pattern. Drop Line: both drop lines. Data Label: the labels with their font. Fonts: the labels'
   font without its colour. All: all of these, and the symbol edge, Skip Points, line and symbol gaps and the look of error bars.
 - A line, scatter or line + symbol plot gets or loses its line with Line Connect and its symbols with Symbol Shape, as the
@@ -8574,7 +8575,8 @@ Argos's choice (`crates/core/src/format_clip/plot.rs`):
 - Never copied: columns (also a label column and the lower error column), row range, labelled rows, plot group,
   legend text, trendlines and styles of single points.
 - On an axis Color gives the line, ticks, tick labels and title the plot's colour (the symbols' for a scatter
-  plot), Line Width the line and ticks its width, Fonts tick labels and title the data labels' font. Argos axes have
+  plot, the bars' for a column plot), Line Width the line and ticks its width, Fonts tick labels and title the font of the
+  data labels, when the copied plot shows them. Argos axes have
   no line style, so Line Style changes nothing.
 - All Line Symbol Group Plots (with P) reaches every line, scatter and line + symbol plot of every layer, in a group or not. All
   (with the axis list) reaches the same plots and both axes of every layer.
@@ -8778,7 +8780,14 @@ Argos (`argos_core::batch_plot`, window `dialogs/batch_plot.rs`): the same two w
 (several sheets or columns at once, one copy each), Match Plot Columns by Column Index, Short Name or Long
 Name, and Use Associated X. The axes rescale without asking (Origin's default answer). One undo step
 covers all the copies. The graph page's right-click menu has the same submenu with Duplicate (a plain
-copy, as Window > Duplicate) first. Batch plotting with whole books remains open.
+copy, as Window > Duplicate) first.
+
+**Whole books (2026-12-31, not measured).** A graph whose plots take X or Y columns from several sheets of one book is
+copied with whole books when there is another book: the window is then Select Workbook, lists the other books (one copy each) and has Match Sheets
+by Sheet Index or Sheet Name above Match Plot Columns by. Every column of the source book, on whichever sheet, becomes
+the matching column of the matching sheet; what has no match, and columns of other books, stay. A book in which no plot
+finds its Y column is refused by name and nothing is made. Replace: One Sheet brings the list of sheets back. For a graph of
+one sheet the sheets are listed at once, as measured.
 
 **Graph Short Name and Graph Long Name (2026-11-29).** Both windows accept literal names and
 Argos's plot metadata substitutions, evaluated after each copy maps its plots to the new data.
@@ -8800,7 +8809,7 @@ Column copies use their existing first-Y/associated-X mapping for these referenc
 independent data sources retain their columns. Unmatched columns retain the existing source
 fallback. The same one-step batch history and project persistence apply. These are Argos
 data-consistency rules extending the existing replacement operation, with no fresh Origin
-2016 measurement or change to matching choices. Whole-book batching remains open.
+2016 measurement or change to matching choices.
 The existing default-width layout can overlap and clip long colour/bubble-scale titles in
 both the source and copy; this data-reference correction retains that geometry.
 

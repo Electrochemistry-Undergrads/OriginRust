@@ -36,6 +36,7 @@ pub enum PlotPart {
     LineWidth,
     /// Line, symbol, symbol fill and error bar colours, and the colour of a fill both plots have.
     PlotColors,
+    /// Of the line, the symbols and the fill.
     Transparency,
     /// The fill under the curve and its pattern, not its transparency.
     FillArea,
@@ -91,6 +92,19 @@ fn line_and_symbols(kind: PlotKind) -> Option<(bool, bool)> {
         PlotKind::LineSymbol => Some((true, true)),
         _ => None,
     }
+}
+
+/// Whether the plot is drawn in its line colour; scatter plots and bars show the symbol colour.
+fn shows_line_color(kind: PlotKind) -> bool {
+    matches!(
+        kind,
+        PlotKind::Line | PlotKind::LineSymbol | PlotKind::Area | PlotKind::StackedArea | PlotKind::Stacked100Area
+    )
+}
+
+/// `color` with the transparency of `old`.
+fn keep_alpha(old: Color, color: Color) -> Color {
+    Color { a: old.a, ..color }
 }
 
 /// Copy Format of one plot; `None` when it is not there.
@@ -154,8 +168,10 @@ fn paste(to: &mut Plot, f: &PlotFormat, part: PlotPart) {
         to.line.width_pt = f.line.width_pt;
     }
     if takes(PlotColors) {
-        to.line.color = f.line.color;
-        to.symbol.color = f.symbol.color;
+        // The line of a line or symbol plot takes the colour the copied plot shows, not the outline of its bars.
+        let shown = line_and_symbols(to.kind).is_none() || shows_line_color(f.kind);
+        to.line.color = keep_alpha(to.line.color, if shown { f.line.color } else { f.symbol.color });
+        to.symbol.color = keep_alpha(to.symbol.color, f.symbol.color);
         to.symbol.fill_color = f.symbol.fill_color;
         to.error.color = f.error.color;
         if let (Some(to), Some(from)) = (&mut to.decor.fill_under, f.fill_under) {
@@ -166,6 +182,8 @@ fn paste(to: &mut Plot, f: &PlotFormat, part: PlotPart) {
     }
     if takes(Transparency) {
         to.decor.fill.transparency_pct = f.fill.transparency_pct;
+        to.line.color.a = f.line.color.a;
+        to.symbol.color.a = f.symbol.color.a;
     }
     if takes(FillArea) {
         let transparency_pct = to.decor.fill.transparency_pct;
@@ -215,8 +233,8 @@ pub fn paste_line_symbol_plots(graph: &mut Graph, clip: &FormatClip, part: PlotP
 fn onto_axis(layer: &mut Layer, y: bool, f: &PlotFormat, kind: AllKind) {
     let axis = if y { &mut layer.y_axis } else { &mut layer.x_axis };
     if matches!(kind, AllKind::Color | AllKind::All) {
-        // A scatter plot shows no line: its colour is the symbols'.
-        let color = if f.kind == PlotKind::Scatter { f.symbol.color } else { f.line.color };
+        let color = if shows_line_color(f.kind) { f.line.color } else { f.symbol.color };
+        let color = Color { a: 255, ..color };
         axis.color = color;
         axis.tick_color = None;
         axis.tick_font.color = color;
@@ -228,14 +246,16 @@ fn onto_axis(layer: &mut Layer, y: bool, f: &PlotFormat, kind: AllKind) {
         axis.line_width_pt = f.line.width_pt;
         axis.tick_width_pt = None;
     }
-    if matches!(kind, AllKind::Fonts | AllKind::All) {
+    // A plot without data labels shows no font, so it has none to give.
+    if f.labels.enable && matches!(kind, AllKind::Fonts | AllKind::All) {
         paste_font(&mut axis.tick_font, &f.labels.font);
         paste_font(&mut axis.title_font, &f.labels.font);
     }
 }
 
 /// Paste Format To of a plot format onto one axis: Color gives the line, ticks, tick labels and title the plot's
-/// colour, Line Width the line and ticks its line width, Fonts the tick labels and title its data labels' font.
+/// colour, Line Width the line and ticks its line width, Fonts the tick labels and title the font of the data labels it
+/// shows.
 /// Argos axes have no line style, so that entry changes nothing. False for another clipboard type or a missing axis.
 pub fn paste_plot_onto_axis(graph: &mut Graph, layer: usize, y: bool, clip: &FormatClip, kind: AllKind) -> bool {
     let FormatClip::Plot(f) = clip else { return false };
@@ -430,6 +450,44 @@ mod tests {
         assert_eq!(&axis(AllKind::LineStyle), base);
         let a = axis(AllKind::All);
         assert_eq!((a.color, a.line_width_pt, a.title_font.size_pt), (Color::RED, 3.0, 20.0));
+    }
+
+    #[test]
+    fn a_column_plot_gives_the_colour_of_its_bars_not_of_their_outline() {
+        let (mut src, dst) = pair();
+        for kind in [PlotKind::Column, PlotKind::Scatter] {
+            let p = &mut src.layers[0].plots[0];
+            (p.kind, p.line.color, p.symbol.color) = (kind, Color::BLACK, Color::RED);
+            p.decor.labels.enable = false;
+            let clip = copy_plot(&src, 0, 0).unwrap();
+            let mut t = dst.clone();
+            t.layers[0].plots[0].line.color = Color::BLUE;
+            t.layers[0].plots[2].line.color = Color::BLUE;
+            paste_plot(&mut t, 0, 0, &clip, PlotPart::PlotColors);
+            assert_eq!(t.layers[0].plots[0].line.color, Color::RED, "{kind:?} onto a line");
+            paste_plot(&mut t, 0, 2, &clip, PlotPart::PlotColors);
+            let bars = &t.layers[0].plots[2];
+            assert_eq!((bars.line.color, bars.symbol.color), (Color::BLACK, Color::RED), "bars take both");
+            paste_plot_onto_axis(&mut t, 0, false, &clip, AllKind::All);
+            let axis = &t.layers[0].x_axis;
+            assert_eq!([axis.color, axis.tick_font.color, axis.title_font.color], [Color::RED; 3]);
+            assert_eq!(axis.tick_font.size_pt, dst.layers[0].x_axis.tick_font.size_pt, "no labels, no font");
+        }
+    }
+
+    #[test]
+    fn transparency_goes_with_its_own_entry_not_with_the_colours() {
+        let (mut src, dst) = pair();
+        src.layers[0].plots[0].line.color = Color { a: 128, ..Color::RED };
+        let clip = copy_plot(&src, 0, 0).unwrap();
+        let line = |part| {
+            let mut t = dst.clone();
+            paste_plot(&mut t, 0, 0, &clip, part);
+            t.layers[0].plots[0].line.color
+        };
+        assert_eq!(line(PlotPart::Transparency), Color { a: 128, ..Color::BLACK });
+        assert_eq!(line(PlotPart::PlotColors), Color::RED);
+        assert_eq!(line(PlotPart::All), Color { a: 128, ..Color::RED });
     }
 
     #[test]

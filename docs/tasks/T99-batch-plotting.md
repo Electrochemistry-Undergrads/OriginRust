@@ -2,7 +2,8 @@
 
 **Status:** both workflows shipped 2026-11-16 (Claude Windows "t30-origin", graphing.md 28).
 Graph Short Name and Graph Long Name followed 2026-11-29 with literal text and plot metadata
-substitutions. Names and copies share one undo step. Batch plotting with whole books remains open.
+substitutions. Names and copies share one undo step. Whole books done 2026-12-31 for graphs of several sheets
+(graphing 28, not measured).
 **Size:** M. **Source:** greyed inventory package B11 (Window > Duplicate (Batch Plotting) > With New
 Sheets/Books and With New Columns on a graph; the graph page menu's Duplicate (Batch Plotting) >
 Duplicate).
@@ -30,7 +31,7 @@ list. Matched colour, size, base, data-label and axis tick-label columns follow 
 as do plot-keyed offsets/follows, slope annotations and rug choices. Column copies retain their
 existing first-Y/associated-X scope. Unmatched columns and independent data sources keep the
 existing fallback; the source graph and worksheet data stay unchanged. Graphing 28 distinguishes
-these Argos consistency rules from the earlier Native measurements. Whole-book batching remains open.
+these Argos consistency rules from the earlier Native measurements. Whole books followed 2026-12-31.
 
 Regressions cover the three matching modes, auxiliary references, annotation links, unmatched and
 external negative controls, the actual sheet-choice dialog, target labels/scale titles in export,

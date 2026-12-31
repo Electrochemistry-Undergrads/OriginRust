@@ -204,3 +204,65 @@ fn batch_sheet_copy_uses_target_colour_size_and_labels_with_one_undo_step() {
     assert_eq!(serde_json::to_value(project(&h)).unwrap(), after);
     assert_eq!(argos_plot::render_svg(project(&h), copy_id).unwrap(), svg);
 }
+
+#[test]
+fn a_graph_of_two_sheets_is_copied_with_whole_books() {
+    let mut h = start(vec![data_file("batch-books")]);
+    let first = project(&h).workbooks().next().unwrap().id;
+    let original = project(&h).graphs().next().unwrap().id;
+    let mut new = Vec::new();
+    h.state_mut().doc.apply("Batch book fixture", |p| {
+        let columns = [Designation::X, Designation::Y, Designation::Y];
+        p.workbook_mut(first).unwrap().sheets.push(argos_core::worksheet::Worksheet::new("Second"));
+        let second = columns.map(|d| p.add_column(first, 1, d, ColumnData::numeric(vec![1.0, 2.0])).unwrap());
+        let plots = &mut p.graph_mut(original).unwrap().layers[0].plots;
+        let mut plot = plots[0].clone();
+        (plot.x, plot.y) = (Some(second[0]), second[1]);
+        plots.push(plot);
+        for _ in 0..2 {
+            let book = p.add_workbook("");
+            p.workbook_mut(book).unwrap().sheets.push(argos_core::worksheet::Worksheet::new("Second"));
+            for sheet in 0..2 {
+                new.push(columns.map(|d| p.add_column(book, sheet, d, ColumnData::numeric(vec![3.0, 4.0])).unwrap()));
+            }
+        }
+    });
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::BatchPlot { graph: original, columns: false }, &ctx);
+    settle(&mut h);
+    let names: Vec<String> = h.state().batch_plot.as_ref().unwrap().book_items.iter().map(|b| b.1.clone()).collect();
+    assert_eq!(names.len(), 2, "the other books: {names:?}");
+    // One Sheet offers the sheets as before.
+    click(&mut h, "One Sheet");
+    assert!(h.query_by_label("[Book1]Second").is_some());
+    click(&mut h, "Whole Books");
+    for d in &mut h.state_mut().batch_plot.as_mut().unwrap().book_items {
+        d.2 = true;
+    }
+    settle(&mut h);
+    click(&mut h, "OK");
+    let graphs: Vec<_> = project(&h).graphs().collect();
+    assert_eq!(graphs.len(), 3);
+    for (graph, sheets) in graphs[1..].iter().zip(new.chunks(2)) {
+        let plots = &graph.layers[0].plots;
+        let (first, last) = (&plots[0], plots.last().unwrap());
+        assert_eq!((first.x, first.y), (Some(sheets[0][0]), sheets[0][1]));
+        assert_eq!((last.x, last.y), (Some(sheets[1][0]), sheets[1][1]));
+    }
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), 1, "one undo step");
+}
+
+#[test]
+fn a_graph_of_one_sheet_lists_the_sheets_although_there_is_another_book() {
+    let mut h = start(vec![data_file("batch-one-sheet")]);
+    let graph = project(&h).graphs().next().unwrap().id;
+    h.state_mut().doc.apply("Second book", |p| p.add_workbook(""));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::BatchPlot { graph, columns: false }, &ctx);
+    settle(&mut h);
+    let d = h.state().batch_plot.as_ref().unwrap();
+    assert!(d.book_items.is_empty() && !d.sheet_items.is_empty());
+    assert!(h.query_by_label("Whole Books").is_none());
+}

@@ -399,6 +399,8 @@ pub enum ProjectError {
     StackedHistogramsNeedNumbers,
     #[error("column '{0}' was not found")]
     NoSuchColumnName(String),
+    #[error("workbook '{0}' has no column that matches the graph's")]
+    NoMatchingColumns(String),
     #[error("a Line Series needs two or more Y columns, not {0}")]
     LineSeriesNeedsTwoColumns(usize),
     #[error("the columns of a Line Series must all be of one sheet")]

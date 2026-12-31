@@ -14,7 +14,7 @@ use argos_core::condformat::heatmap::{self, Heatmap, LevelScale, LevelStep, Midd
 use argos_core::condformat::highlight::{self, Cond, Join};
 use argos_core::condformat::{self, Colours, CondFormat, CondRange, Direction, OutlierMethod, Rule};
 use argos_core::datetime::{DateOrder, DatePattern, TimePattern};
-use argos_core::format::NumberFormat;
+use argos_core::format::{Meaning, NumberFormat};
 use argos_core::graph::{Palette, PaletteMode};
 use argos_core::template::{ORIGIN_COLOR_LISTS, color_list};
 use argos_core::{Document, WindowId};
@@ -502,35 +502,105 @@ pub fn date_format(sheet: &argos_core::Worksheet, range: &CondRange) -> Option<N
 }
 
 /// The number a date column's typed text stands for, read in the column's own layout: day first
-/// for the day-first formats, the six digits of yymmdd, and mm:ss with the hour the value had.
-/// Text left as it was shown keeps the stored number. Otherwise a number is itself, and anything
-/// else is read as a date.
+/// for the day-first formats, the digits of yymmdd, HHmm, HHmmss and HH, and mm:ss with the hour
+/// the value had. Text left as it was shown keeps the stored number. Otherwise a number is itself,
+/// and anything else is read as a date.
 fn date_value(text: &str, shown: &str, value: f64, format: NumberFormat) -> Option<f64> {
     if text == shown {
         return Some(value);
     }
     let t = text.trim();
-    match format {
-        NumberFormat::Date(DatePattern::Yymmdd) if t.len() == 6 && t.bytes().all(|b| b.is_ascii_digit()) => {
-            // Two-digit years as the date reader has them: 00 to 29 are 2000 to 2029, the rest 19xx.
-            let yy: i64 = t[..2].parse().ok()?;
-            let year = if yy <= 29 { 2000 + yy } else { 1900 + yy };
-            return argos_core::datetime::date_value(year, t[2..4].parse().ok()?, t[4..].parse().ok()?);
+    let order = if day_first(format) { DateOrder::Dmy } else { DateOrder::Mdy };
+    let read = |t: &str| argos_core::datetime::parse(t, order).map(|p| p.value);
+    match standard(format) {
+        NumberFormat::Date(DatePattern::Yymmdd) | NumberFormat::DateTime(DatePattern::Yymmdd, _) if digits(t, 6) => {
+            return yymmdd(t);
         }
+        NumberFormat::Time(TimePattern::Hhmm) if digits(t, 4) => return clock_digits(t),
+        NumberFormat::Time(TimePattern::Hhmmss) if digits(t, 6) => return clock_digits(t),
+        NumberFormat::Time(TimePattern::H) if digits(t, 1) || digits(t, 2) => return clock_digits(t),
         NumberFormat::Time(TimePattern::Ms | TimePattern::MsCs) => {
             if let Some(v) = minutes_seconds(t, value) {
                 return Some(v);
             }
         }
+        NumberFormat::DateTime(date, time) => {
+            let compact = date == DatePattern::Yymmdd;
+            let split = if compact { t.split_once(' ') } else { t.rsplit_once(' ') };
+            if let Some((day, clock)) = split {
+                let day = if compact && digits(day, 6) { yymmdd(day) } else { read(day) };
+                let clock = match time {
+                    TimePattern::Hhmm if digits(clock, 4) => clock_digits(clock),
+                    TimePattern::Hhmmss if digits(clock, 6) => clock_digits(clock),
+                    TimePattern::H if digits(clock, 1) || digits(clock, 2) => clock_digits(clock),
+                    TimePattern::Ms | TimePattern::MsCs => {
+                        minutes_seconds(clock, value.rem_euclid(1.0)).or_else(|| read(clock))
+                    }
+                    _ => read(clock),
+                };
+                // A date and a time of day, not two times.
+                if let (Some(day), Some(clock)) = (day.filter(|d| *d >= 1.0), clock.filter(|c| (0.0..1.0).contains(c)))
+                {
+                    return Some(day + clock);
+                }
+            }
+        }
         _ => {}
     }
-    t.parse::<f64>().ok().filter(|v| v.is_finite()).or_else(|| {
-        let order = match format {
-            NumberFormat::Date(DatePattern::Dmy | DatePattern::DmyDash | DatePattern::DmyDot) => DateOrder::Dmy,
-            _ => DateOrder::Mdy,
-        };
-        argos_core::datetime::parse(t, order).map(|p| p.value)
-    })
+    t.parse::<f64>().ok().filter(|v| v.is_finite()).or_else(|| read(t))
+}
+
+/// Whether the format writes the day's number before the month's (asked of 22 November 2033, so
+/// custom formats answer too).
+fn day_first(format: NumberFormat) -> bool {
+    let shown = argos_core::datetime::date_value(2033, 11, 22).map(|v| format.format(v)).unwrap_or_default();
+    matches!((shown.find("22"), shown.find("11")), (Some(day), Some(month)) if day < month)
+}
+
+/// The standard format that writes the same text as a custom one (`yyMMdd`, `HHmm`), else the
+/// format itself.
+fn standard(format: NumberFormat) -> NumberFormat {
+    if !matches!(format, NumberFormat::Custom(_)) {
+        return format;
+    }
+    // 22 November 2033, 13:45:10.25.
+    let clock = 49_510.25 / 86_400.0;
+    let day = argos_core::datetime::date_value(2033, 11, 22).unwrap_or_default();
+    let same = |f: &NumberFormat, v: f64| f.format(v) == format.format(v);
+    let time = || TimePattern::ALL.into_iter().map(NumberFormat::Time).find(|f| same(f, clock));
+    let date = || DatePattern::ALL.into_iter().map(NumberFormat::Date).find(|f| same(f, day));
+    let both = || {
+        DatePattern::ALL
+            .into_iter()
+            .flat_map(|d| TimePattern::ALL.map(|t| NumberFormat::DateTime(d, t)))
+            .find(|f| same(f, day + clock))
+    };
+    match format.meaning() {
+        Meaning::Time { .. } => time(),
+        Meaning::Date => date(),
+        Meaning::DateTime => both(),
+        _ => None,
+    }
+    .unwrap_or(format)
+}
+
+/// True for exactly `n` digits.
+fn digits(t: &str, n: usize) -> bool {
+    t.len() == n && t.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The date of six digits yymmdd, the year as the date reader has it.
+fn yymmdd(t: &str) -> Option<f64> {
+    let year = argos_core::datetime::year_of(&t[..2])?;
+    argos_core::datetime::date_value(year, t[2..4].parse().ok()?, t[4..].parse().ok()?)
+}
+
+/// The time of the digits H, HH, HHmm or HHmmss. The hours may pass 23, as those columns show them.
+fn clock_digits(t: &str) -> Option<f64> {
+    let field = |at: usize| t.get(at..at + 2).map_or(Some(0), |f| f.parse::<u32>().ok());
+    let hours: u32 = t.get(..2).unwrap_or(t).parse().ok()?;
+    let (minutes, seconds) = (field(2)?, field(4)?);
+    (minutes < 60 && seconds < 60).then(|| f64::from(hours * 3600 + minutes * 60 + seconds) / 86_400.0)
 }
 
 /// `mm:ss` (or `mm:ss.cs`) typed in an mm:ss column: the minutes and seconds of the value's hour.
@@ -538,7 +608,8 @@ fn minutes_seconds(t: &str, value: f64) -> Option<f64> {
     let (mm, ss) = t.split_once(':')?;
     let minutes: u32 = mm.parse().ok().filter(|m| mm.len() <= 2 && *m < 60)?;
     let seconds: f64 = ss.parse().ok().filter(|s: &f64| (0.0..60.0).contains(s))?;
-    let hour = if value.is_finite() { (value * 24.0).floor() / 24.0 } else { 0.0 };
+    // A whole hour in a date number can lie a rounding below itself: add less than 4 ms.
+    let hour = if value.is_finite() { (value * 24.0 + 1e-6).floor() / 24.0 } else { 0.0 };
     Some(hour + (f64::from(minutes) * 60.0 + seconds) / 86_400.0)
 }
 
@@ -602,11 +673,11 @@ impl CondEdit {
             }
             Cond::Contains(t) => {
                 e.text = t.clone();
-                (7, 0.0)
+                (7, e.a)
             }
             Cond::Custom(t) => {
                 e.custom = t.clone();
-                (8, 0.0)
+                (8, e.a)
             }
         };
         e
@@ -827,10 +898,10 @@ impl CondFormatDialog {
                 d.extend = *extend;
                 let seed = if d.dates.is_some() { d.extent } else { None };
                 d.first = CondEdit::of(first, seed).dated(d.dates);
-                if let Some((join, c)) = second {
-                    d.join = Some(*join);
-                    d.second = CondEdit::of(c, seed).dated(d.dates);
-                }
+                // Also without a second condition: `new` seeded it from the active sheet, which may be another.
+                d.second = second.as_ref().map_or_else(|| CondEdit::new(seed), |(_, c)| CondEdit::of(c, seed));
+                d.second = d.second.dated(d.dates);
+                d.join = second.as_ref().map(|(join, _)| *join);
                 d.hit = ClassEdit::of(*colours, top);
             }
             Rule::Outliers { method, coef, colours } => {
@@ -1094,6 +1165,7 @@ impl CondFormatDialog {
 mod tests {
     use super::*;
     use argos_core::datetime::{DatePattern, TimePattern, date_value as day};
+    use argos_core::format::FormatCode;
 
     fn typed(text: &str, shown: &str, value: f64, format: NumberFormat) -> Option<f64> {
         date_value(text, shown, value, format)
@@ -1101,12 +1173,20 @@ mod tests {
 
     #[test]
     fn a_day_first_column_reads_the_typed_day_first() {
-        let jan3 = day(2024, 1, 3).unwrap();
+        let jan3 = day(2024, 1, 3);
         let dmy = NumberFormat::Date(DatePattern::Dmy);
-        assert_eq!(typed("03/01/2024", "05/01/2024", day(2024, 1, 5).unwrap(), dmy), Some(jan3));
+        assert_eq!(typed("03/01/2024", "05/01/2024", day(2024, 1, 5).unwrap(), dmy), jan3);
         // A month-first column reads the same text as 1 March.
         let mdy = NumberFormat::Date(DatePattern::Mdy);
         assert_eq!(typed("03/01/2024", "01/05/2024", 0.0, mdy), day(2024, 3, 1));
+        // A date with a time, and a custom format, are day first too.
+        let jan3_13h = jan3.map(|d| d + 13.0 / 24.0);
+        let codes = ["Ddd/MM/yyyy", "Dd.M.yyyy HH:mm"].map(|c| NumberFormat::Custom(FormatCode::new(c).unwrap()));
+        for f in [NumberFormat::DateTime(DatePattern::Dmy, TimePattern::Hm), codes[0], codes[1]] {
+            assert_eq!(typed("03/01/2024 13:00", "05/01/2024 13:00", 0.0, f), jan3_13h, "{f:?}");
+        }
+        let us = NumberFormat::Custom(FormatCode::new("DMM/dd/yyyy").unwrap());
+        assert_eq!(typed("03/01/2024", "01/05/2024", 0.0, us), day(2024, 3, 1));
         // Text left as it was shown keeps the stored number.
         assert_eq!(typed("05/01/2024", "05/01/2024", 45_299.0, dmy), Some(45_299.0));
     }
@@ -1116,12 +1196,45 @@ mod tests {
         let yymmdd = NumberFormat::Date(DatePattern::Yymmdd);
         assert_eq!(typed("240103", "240101", day(2024, 1, 1).unwrap(), yymmdd), day(2024, 1, 3));
         assert_eq!(typed("241340", "240101", 0.0, yymmdd), None, "month 13 is no date");
+        // Two-digit years are those of cell entry: 00 to 44 are 20xx, 45 to 99 are 19xx.
+        assert_eq!(typed("300102", "300101", 0.0, yymmdd), day(2030, 1, 2));
+        assert_eq!(typed("440101", "300101", 0.0, yymmdd), day(2044, 1, 1));
+        assert_eq!(typed("450101", "300101", 0.0, yymmdd), day(1945, 1, 1));
+        let custom = NumberFormat::Custom(FormatCode::new("DyyMMdd").unwrap());
+        assert_eq!(typed("240103", "240101", 0.0, custom), day(2024, 1, 3));
+        // With a time.
+        let with = |t| NumberFormat::DateTime(DatePattern::Yymmdd, t);
+        let at = |h: f64| day(2024, 1, 3).map(|d| d + h / 24.0);
+        assert_eq!(typed("240103", "240101 1300", 0.0, with(TimePattern::Hhmm)), at(0.0));
+        assert_eq!(typed("240103 1330", "240101 1300", 0.0, with(TimePattern::Hhmm)), at(13.5));
+        assert_eq!(typed("240103 01:30 PM", "240101 01:00 PM", 0.0, with(TimePattern::Hm12)), at(13.5));
+        assert_eq!(typed("240103 2460", "240101 1300", 0.0, with(TimePattern::Hhmm)), None);
+    }
+
+    #[test]
+    fn hour_columns_without_colons_read_their_digits_as_a_time() {
+        let hhmm = NumberFormat::Time(TimePattern::Hhmm);
+        assert_eq!(typed("1400", "1345", 0.0, hhmm), Some(14.0 / 24.0));
+        assert_eq!(typed("3630", "1345", 0.0, hhmm), Some(36.5 / 24.0), "such a column counts all the hours");
+        assert_eq!(hhmm.format(36.5 / 24.0), "3630");
+        assert_eq!(typed("1460", "1345", 0.0, hhmm), None, "minute 60 is no time, nor day 1460");
+        assert_eq!(typed("0.25", "1345", 0.0, hhmm), Some(0.25), "a number is the stored number");
+        let hhmmss = NumberFormat::Time(TimePattern::Hhmmss);
+        assert_eq!(typed("140030", "134510", 0.0, hhmmss), Some(50_430.0 / 86_400.0));
+        assert_eq!(typed("14", "13", 0.0, NumberFormat::Time(TimePattern::H)), Some(14.0 / 24.0));
+        let custom = NumberFormat::Custom(FormatCode::new("THHmm").unwrap());
+        assert_eq!(typed("1400", "1345", 0.0, custom), Some(14.0 / 24.0));
     }
 
     #[test]
     fn an_mm_ss_column_keeps_the_hour_of_the_value() {
         let ms = NumberFormat::Time(TimePattern::Ms);
         assert_eq!(typed("05:10", "12:00", 0.5, ms), Some(0.5 + 310.0 / 86_400.0));
+        // Beside a date it is the hour of the value's time of day.
+        let with_date = NumberFormat::DateTime(DatePattern::Dmy, TimePattern::Ms);
+        let at = |d, s: f64| day(2024, 1, d).unwrap() + s / 86_400.0;
+        let got = typed("03/01/2024 05:10", "05/01/2024 12:00", at(5, 13.0 * 3600.0 + 720.0), with_date).unwrap();
+        assert!((got - at(3, 13.0 * 3600.0 + 310.0)).abs() < 1e-8, "{got}");
     }
 
     #[test]

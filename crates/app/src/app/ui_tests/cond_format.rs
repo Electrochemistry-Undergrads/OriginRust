@@ -980,6 +980,54 @@ fn edit_rule_of_a_date_condition_shows_the_date_and_adds_no_step() {
 }
 
 #[test]
+fn edit_rule_of_a_text_or_custom_condition_starts_its_dates_at_the_range() {
+    use condformat::highlight::Cond;
+    for (tag, name, text) in [("contains", "Text that contains", "2024"), ("custom", "Custom", "x > 0")] {
+        let mut h = start(vec![dates_file(&format!("cf-highlight-dates-{tag}"))]);
+        show_window(&mut h, "Book1 - dates.csv");
+        date_condition(&mut h, name, text);
+        click(&mut h, "OK");
+        open_manager(&mut h);
+        click(&mut h, "Edit Rule");
+        h.get_by_value(name).click();
+        settle(&mut h);
+        click(&mut h, "After");
+        assert_eq!(value_boxes(&h).last().map(String::as_str), Some("2024-01-01"), "{name}");
+        click(&mut h, "OK");
+        let first = argos_core::datetime::date_value(2024, 1, 1).unwrap();
+        assert!(
+            matches!(&rules(&h)[0].rule, Rule::Highlight { first: Cond::Greater(v), .. } if *v == first),
+            "{:?}",
+            rules(&h)[0].rule
+        );
+    }
+}
+
+#[test]
+fn edit_rule_from_another_sheet_starts_the_second_condition_at_the_range_dates() {
+    let mut h = start(vec![dates_file("cf-highlight-dates-other-sheet")]);
+    show_window(&mut h, "Book1 - dates.csv");
+    date_condition(&mut h, "After", "2024-01-03");
+    click(&mut h, "OK");
+    open_manager(&mut h);
+    // The Manager stays on the first sheet when another one is chosen.
+    let book = project(&h).workbooks().next().unwrap().id;
+    h.state_mut().doc.apply("Second sheet", |p| {
+        let b = p.workbook_mut(book).unwrap();
+        b.sheets.push(argos_core::Worksheet::new("Sheet2"));
+        b.active_sheet = 1;
+    });
+    settle(&mut h);
+    click(&mut h, "Edit Rule");
+    h.get_by_value("None").click();
+    settle(&mut h);
+    click(&mut h, "And");
+    assert_eq!(value_boxes(&h).last().map(String::as_str), Some("2024-01-01"));
+    click(&mut h, "OK");
+    assert!(h.state().cond_format.is_none(), "OK closed the window");
+}
+
+#[test]
 fn pivot_table_counts_into_a_new_sheet_as_one_undo_step() {
     let mut h = start_book("pivot");
     // A(X) 1..4 as rows, B as columns: every combination appears once.

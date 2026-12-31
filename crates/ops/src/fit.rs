@@ -108,6 +108,8 @@ pub struct FitSpec {
     pub no_auto_init: bool,
     /// ROUT at this Q in percent (T535).
     pub rout: Option<f64>,
+    /// Mask the outliers that ROUT leaves out, in the Y column (T535; needs `rout`).
+    pub mask_outliers: bool,
     /// Y values to find X for on the fitted curve, and X values to find Y for (T779).
     pub find_x: Option<Vec<f64>>,
     pub find_y: Option<Vec<f64>>,
@@ -163,6 +165,7 @@ impl Default for FitSpec {
             tolerance: 1e-9,
             no_auto_init: false,
             rout: None,
+            mask_outliers: false,
             find_x: None,
             find_y: None,
             find_x_columns: 1,
@@ -505,6 +508,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         request.tolerance = a.tolerance;
         request.auto_init = !a.no_auto_init;
         request.rout = a.rout.map(|q| q / 100.0);
+        request.mask_outliers = a.mask_outliers;
         request.scale_errors = !a.no_scale_errors;
         request.covariance_matrix = a.covariance_matrix;
         request.correlation_matrix = a.correlation_matrix;

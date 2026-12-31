@@ -331,6 +331,10 @@ pub struct FitArgs {
     /// (nonlinear, unweighted fits).
     #[arg(long, value_name = "Q")]
     pub rout: Option<f64>,
+    /// Mask the outliers that --rout leaves out, in the Y column: graphs draw them in the mask colour and later
+    /// analyses leave them out (T535). Needs --rout.
+    #[arg(long, requires = "rout")]
+    pub mask_outliers: bool,
     /// Find X from Y on the fitted curve (a standard curve): the X values at which it has these Y values, for
     /// example --find-x 0.25,0.5. Written to a FindXfromY sheet, where more Y values can be typed later. For a
     /// curve that is not a straight line the Y values must lie within the Y range of the data.

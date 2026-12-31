@@ -26,6 +26,7 @@ use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, re
 use crate::color::Color;
 use crate::column::{Column, ColumnData, Designation};
 use crate::graph::{Dash, ErrorStyle, LineStyle, Plot, PlotKind};
+use crate::graph_data::DataCell;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::Project;
 use crate::worksheet::Worksheet;
@@ -194,6 +195,11 @@ pub struct FitRequest {
     /// Robust fit and outlier removal by ROUT at this false discovery rate Q, for example 0.01 (T535; nonlinear
     /// unweighted fits only, see [`argos_fit::rout`]). `None`: an ordinary fit.
     pub rout: Option<f64>,
+    /// Mask the Y cells of the outliers that ROUT leaves out (T535), so that graphs draw them in the mask colour and
+    /// later analyses leave them out. Needs `rout`; without it nothing is masked. The masks are added after the fit,
+    /// so the fit's numbers do not change. A rerun fits the unmasked rows only and adds its own masks; masks already
+    /// there stay.
+    pub mask_outliers: bool,
     /// Origin's "Find X from Y": a sheet that gives the X values for Y values on the fitted curve
     /// ([`find_xy`]). `None` makes none. Not for surface fits.
     pub find_x: Option<FindOptions>,
@@ -239,6 +245,7 @@ impl FitRequest {
             auto_init: true,
             surface: None,
             rout: None,
+            mask_outliers: false,
             find_x: None,
             find_y: None,
             residuals: ResidualOptions::default(),
@@ -324,6 +331,9 @@ pub struct FittedModel {
     pub saved: Option<find_xy::SavedCurve>,
     /// The points as the residual analysis needs them; `None` for an engine that knows the regular residuals only.
     pub points: Option<PointsFn>,
+    /// Indices (into the points of the fit, from its first row) of the outliers that ROUT left out; empty for
+    /// every other engine.
+    pub left_out: Vec<usize>,
 }
 
 /// One band column of the curve sheet.
@@ -347,6 +357,9 @@ pub struct FitOutcome {
     pub param_sheet: usize,
     pub stats_sheet: usize,
     pub curve_sheet: usize,
+    /// Sheet rows (0-based) of the outliers that ROUT left out, in increasing order; empty without ROUT. They are
+    /// masked in the Y column when [`FitRequest::mask_outliers`] is set.
+    pub outlier_rows: Vec<usize>,
     /// Indices of the sheets of Find X from Y and Find Y from X, when they were asked for.
     pub find_x_sheet: Option<usize>,
     pub find_y_sheet: Option<usize>,
@@ -786,7 +799,17 @@ impl Project {
         let part = self.gather_fit_input(request)?;
         // ----- fit (still no changes) ------------------------------------------------
         let fitted = engine(&part.data)?;
-        self.place_fit(request, std::slice::from_ref(&part), &part.data, fitted)
+        let outlier_rows: Vec<usize> = fitted.left_out.iter().map(|i| part.first + i).collect();
+        let mut outcome = self.place_fit(request, std::slice::from_ref(&part), &part.data, fitted)?;
+        outcome.outlier_rows = outlier_rows;
+        // The masks come after the fit, so the numbers above are those of the unmasked column (T535).
+        if request.mask_outliers && request.rout.is_some() && !outcome.outlier_rows.is_empty() {
+            let cells: Vec<DataCell> =
+                outcome.outlier_rows.iter().map(|&row| DataCell { column: request.y, row }).collect();
+            self.mask_data_cells(&cells, true).map_err(|e| FitRequestError::BadOption(e.to_string()))?;
+            outcome.message = format!("{}; {} outlier(s) masked", outcome.message, outcome.outlier_rows.len());
+        }
+        Ok(outcome)
     }
 
     /// Fits several Y columns of one sheet as one data set (Origin's "Concatenate Fit", T836): the points of the
@@ -1218,6 +1241,7 @@ impl Project {
             find_x_sheet,
             find_y_sheet,
             residuals,
+            outlier_rows: Vec::new(),
             fitted_column,
             residual_column,
             residual_columns: result_ids.iter().map(|(_, r)| *r).collect(),
@@ -1469,6 +1493,7 @@ impl Project {
                     argos_fit::bands::nl_bands(&for_bands, &view, xs, level, scaled)
                 })),
                 derived,
+                left_out: Vec::new(),
             };
             outcomes.push(self.fit_with(request, move |_| Ok(model))?);
         }
@@ -1883,6 +1908,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 curve: Box::new(move |x| curve.eval(x)),
                 bands: Some(Box::new(move |xs, level| for_bands.bands(xs, level))),
                 derived: Vec::new(),
+                left_out: Vec::new(),
             })
         }
         FitModel::LinearXError => {
@@ -1956,6 +1982,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                     Ok(Bands::from_variances(xs, &fit, &var, scatter, dof, level))
                 })),
                 derived: Vec::new(),
+                left_out: Vec::new(),
             })
         }
         FitModel::Polynomial { order } => {
@@ -1977,6 +2004,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 curve: Box::new(move |x| curve.eval(x)),
                 bands: Some(Box::new(move |xs, level| for_bands.bands(xs, level))),
                 derived: Vec::new(),
+                left_out: Vec::new(),
             })
         }
         FitModel::BuiltIn(_) | FitModel::Formula { .. } | FitModel::Fdf(_) => {
@@ -2016,7 +2044,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 None => (nlsf::fit(&func, &d.x, &d.y, &opts)?, Vec::new()),
             };
             let mut weights = weights(&report);
-            for i in left_out {
+            for &i in &left_out {
                 weights[i] = f64::NAN;
             }
             let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
@@ -2040,6 +2068,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                     argos_fit::bands::nl_bands(&func, &for_bands_report, xs, level, scaled)
                 })),
                 derived,
+                left_out,
             })
         }
     }
@@ -2125,6 +2154,7 @@ mod tests {
             points: None,
             bands: None,
             derived: vec![("Twice the slope".into(), 2.0 * slope)],
+            left_out: Vec::new(),
         })
     }
 
@@ -2766,6 +2796,78 @@ mod tests {
         let mut line = FitRequest::new(y, FitModel::Linear);
         line.rout = Some(0.01);
         assert!(p.fit(&line).is_err());
+    }
+
+    /// The decay of [`rout_leaves_planted_outliers_out_of_a_nonlinear_fit`]: outliers at x = 5 (sheet row 20) and
+    /// x = 20 (sheet row 80); `clean` true leaves them out.
+    fn decay_with_two_outliers(x: f64, clean: bool) -> f64 {
+        let shift = |at: f64, by: f64| if !clean && (x - at).abs() < 1e-9 { by } else { 0.0 };
+        2.0 + 3.0 * (-x / 6.0).exp() + 0.01 * (5.0 * x).sin() + shift(5.0, 2.0) + shift(20.0, -1.5)
+    }
+
+    #[test]
+    fn rout_masks_the_outliers_it_leaves_out() {
+        // T535: the planted outliers are masked in the Y column at their sheet rows, after the fit, which keeps
+        // its numbers. Nothing is masked unless the request asks for it and ROUT is on.
+        let (mut p, y) = sheet_with(|x| decay_with_two_outliers(x, false));
+        let mut req = FitRequest::new(y, FitModel::BuiltIn("ExpDec1".into()));
+        req.add_to_graphs = false;
+        req.rout = Some(0.01);
+        req.mask_outliers = true;
+        let masked = p.fit(&req).unwrap();
+        assert_eq!(masked.outlier_rows, vec![20, 80]);
+        let mask: Vec<usize> = p.column(y).unwrap().mask.iter().copied().collect();
+        assert_eq!(mask, vec![20, 80]);
+        assert!(masked.message.ends_with("2 outlier(s) masked"), "{}", masked.message);
+
+        // The same fit without masking has the same numbers and no masks.
+        let (mut q, yq) = sheet_with(|x| decay_with_two_outliers(x, false));
+        let mut plain = req.clone();
+        plain.y = yq;
+        plain.mask_outliers = false;
+        let unmasked = q.fit(&plain).unwrap();
+        assert_eq!(unmasked.outlier_rows, vec![20, 80]);
+        assert!(q.column(yq).unwrap().mask.is_empty());
+        assert_eq!(value(&masked, "t1"), value(&unmasked, "t1"));
+        assert_eq!(masked.report.fitted, unmasked.report.fitted);
+        assert_eq!(masked.report.residuals, unmasked.report.residuals);
+
+        // A row range that starts after the first outlier keeps the sheet rows, not the rows of the range.
+        let (mut r, yr) = sheet_with(|x| decay_with_two_outliers(x, false));
+        let mut ranged = req.clone();
+        ranged.y = yr;
+        ranged.rows = RowRange::Rows(11, 161);
+        let o = r.fit(&ranged).unwrap();
+        assert_eq!(o.outlier_rows, vec![20, 80]);
+        let mask: Vec<usize> = r.column(yr).unwrap().mask.iter().copied().collect();
+        assert_eq!(mask, vec![20, 80]);
+
+        // A second run on the masked column fits the unmasked rows only: its masks add to the old ones.
+        p.fit(&req).unwrap();
+        assert!(p.column(y).unwrap().mask.contains(&20) && p.column(y).unwrap().mask.contains(&80));
+
+        // Without the request, or without ROUT, no cell is masked.
+        let (mut off, yo) = sheet_with(|x| decay_with_two_outliers(x, false));
+        let mut no_flag = req.clone();
+        no_flag.y = yo;
+        no_flag.mask_outliers = false;
+        off.fit(&no_flag).unwrap();
+        assert!(off.column(yo).unwrap().mask.is_empty());
+        let (mut no_rout, yn) = sheet_with(|x| decay_with_two_outliers(x, false));
+        let mut without = req.clone();
+        without.y = yn;
+        without.rout = None;
+        let plain_fit = no_rout.fit(&without).unwrap();
+        assert!(plain_fit.outlier_rows.is_empty());
+        assert!(no_rout.column(yn).unwrap().mask.is_empty());
+
+        // Clean data: ROUT finds nothing, so nothing is masked even when asked.
+        let (mut clean, yc) = sheet_with(|x| decay_with_two_outliers(x, true));
+        let mut clean_req = req.clone();
+        clean_req.y = yc;
+        let c = clean.fit(&clean_req).unwrap();
+        assert!(c.outlier_rows.is_empty());
+        assert!(clean.column(yc).unwrap().mask.is_empty());
     }
 
     /// X, Y, Y error, X error: Pearson's data with York's weights (York 1966).

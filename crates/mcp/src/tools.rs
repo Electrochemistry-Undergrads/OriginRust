@@ -1791,6 +1791,7 @@ struct FitArgs {
     max_iterations: Option<usize>,
     tolerance: Option<f64>,
     rout: Option<f64>,
+    mask_outliers: Option<bool>,
     scale_errors: Option<bool>,
     covariance_matrix: Option<bool>,
     correlation_matrix: Option<bool>,
@@ -1889,6 +1890,7 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
         spec.tolerance = t;
     }
     spec.rout = a.rout;
+    spec.mask_outliers = a.mask_outliers == Some(true);
     spec.y = a.y.clone();
     spec.book = book_name(project, a.book.as_deref())?;
     check_names(project, spec.book.as_deref(), a.sheet.as_deref(), &a.y)?;

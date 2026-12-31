@@ -531,6 +531,36 @@ fn rout_leaves_an_outlier_out_of_the_fit() {
     assert!(all.contains("1 outlier(s)") && all.contains("point(s) 10"), "{all}");
     let (ok, _, stderr) = argos(&["fit", d, "--y", "y", "-m", "Linear", "--rout", "1"]);
     assert!(!ok && stderr.contains("ROUT"), "{stderr}");
+    // --mask-outliers (T535): the outlier's Y cell (row 10, counted from 0 as the project keeps it) is masked in the
+    // saved project; without the option no cell is masked; without --rout the option is refused.
+    let masked_rows = |file: &std::path::Path| -> Vec<usize> {
+        let p = argos_io::project_file::load(file).unwrap();
+        let sheet = &p.workbooks().next().unwrap().sheets[0];
+        sheet.column_by_name("y").unwrap().mask.iter().copied().collect()
+    };
+    let saved = dir.join("masked.argos");
+    let (ok, _, stderr) = argos(&[
+        "fit",
+        d,
+        "--y",
+        "y",
+        "-m",
+        "ExpDec1",
+        "--rout",
+        "1",
+        "--mask-outliers",
+        "--save",
+        saved.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert_eq!(masked_rows(&saved), vec![9]);
+    let plain = dir.join("plain.argos");
+    let (ok, _, stderr) =
+        argos(&["fit", d, "--y", "y", "-m", "ExpDec1", "--rout", "1", "--save", plain.to_str().unwrap()]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(masked_rows(&plain).is_empty());
+    let (ok, _, stderr) = argos(&["fit", d, "--y", "y", "-m", "ExpDec1", "--mask-outliers"]);
+    assert!(!ok && stderr.contains("rout"), "{stderr}");
 }
 
 /// `fit --regress ... --best-subsets` (T347): the table of every subset with the preferred ones.

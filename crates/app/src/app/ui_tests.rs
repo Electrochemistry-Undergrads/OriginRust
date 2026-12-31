@@ -1284,6 +1284,48 @@ fn the_fit_window_fits_with_errors_in_x_and_y() {
     assert!(has("Orthogonal Distance Regression"));
 }
 
+/// T535: "Mask the outliers" under ROUT masks the outlier cells of the Y column in the same Fit step, so one Undo takes
+/// the fit sheets and the masks back together. "1 Iteration" makes a trial on a copy and masks nothing.
+#[test]
+fn the_fit_window_masks_the_rout_outliers_and_one_undo_takes_them_back() {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-routmask-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("outlier.csv");
+    let mut csv = String::from("x,y\n");
+    for i in 0..60 {
+        let x = i as f64 * 0.25;
+        let off = if i == 20 { 2.0 } else { 0.0 };
+        csv += &format!("{x},{}\n", 2.0 + 3.0 * (-x / 6.0).exp() + 0.01 * (5.0 * x).sin() + off);
+    }
+    std::fs::write(&path, csv).unwrap();
+    let mut h = start(vec![path]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheets_before = project(&h).workbooks().next().unwrap().sheets.len();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
+    settle(&mut h);
+    h.state_mut().fit.as_mut().unwrap().choose_for_test("ExpDec1");
+    settle(&mut h);
+    click(&mut h, "Parameters");
+    click(&mut h, "Robust fit, leave out outliers (ROUT)");
+    click(&mut h, "Mask the outliers");
+    let y_masked = |h: &Harness<'static, ArgosApp>| {
+        let ws = &project(h).workbooks().next().unwrap().sheets[0];
+        ws.column_by_name("y").unwrap().mask.iter().copied().collect::<Vec<usize>>()
+    };
+    // A trial changes the copy only.
+    click(&mut h, "1 Iteration");
+    assert!(y_masked(&h).is_empty(), "{:?}", y_masked(&h));
+    click(&mut h, "Fit");
+    assert!(h.state().fit.is_none());
+    assert_eq!(y_masked(&h), vec![20]);
+    // One step takes back the fit sheets and the mask together.
+    menu(&mut h, "Edit", "Undo Fit");
+    assert!(y_masked(&h).is_empty());
+    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), sheets_before);
+}
+
 #[test]
 fn multiple_regression_compare_models_and_rank_models_are_in_the_fitting_menu() {
     let mut h = start(vec![decays_file("fitmore")]);

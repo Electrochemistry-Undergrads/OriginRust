@@ -431,6 +431,7 @@ impl Project {
         );
         Ok(FitOutcome {
             report,
+            outlier_rows: Vec::new(),
             book: book_id,
             sheet: sheet_index,
             param_sheet,

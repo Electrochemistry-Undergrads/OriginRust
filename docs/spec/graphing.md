@@ -9868,10 +9868,10 @@ curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
   points are needed. The functions the fitting library lacks (Slogistic1 to 3, BiPhasic) are grey.
 - **What it draws:** the blue fit curve, the red asymptote lines (A1, A2 or Vmax) and the label above, as measured.
   The label reads "Sigmoidal fit failed in the range" when there is no fit.
-- **Menu:** Origin's list; New Output (O) and Change Function work (the current function ticked), the rest is grey.
+- **Menu:** Origin's list; New Output (O), Change Function (the current function ticked), Change Data, Expand to
+  Full Plot(s) Range and Fix ROI Position work (T142, below), the rest is grey.
   New Output adds the two fit curve columns to the plot's sheet and the report to the Results Log (one undo step
-  "Quick Sigmoidal Fit"). Change Data, Expand to Full Plot(s) Range and Fix ROI Position work (T142, below); Delete
-  (Esc) closes the gadget.
+  "Quick Sigmoidal Fit"). Delete (Esc) closes the gadget.
 - **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, Show
   Asymptote off, the Parameters, Fit Control and Fit Curve options.
 
@@ -10114,13 +10114,17 @@ instead); OK starts the gadget.
 - **Not done:** the plot added to the graph by New Output, Fit Limits To, Y at Specified X, line colour and width,
   Keep Derivative Graph, the wDerivative workbook, All Plots and Select..., themes.
 
-**Range gadgets (T142, 2026-12-31; not measured in Origin):** on every range gadget whose menu offers them, Change Data
-lists the visible plots of the gadget's layer as `Plot(n): name` with the measured one ticked, and switches the input
-with no undo step. The range keeps its X values (Argos's choice; not measured) and the gadget keeps its own settings:
+**Range gadgets (T142, 2026-12-31; not measured in Origin):** on every range gadget whose menu offers them (FFT,
+Differentiate, Interpolate, Quick Sigmoidal Fit and Quick Peaks; Rise Time, Statistics and Quick Fit have them too;
+Integrate has neither), Change Data lists the visible plots of the gadget's layer as `Plot(n): name` with the measured
+one ticked, and switches the input with no undo step. A plot whose Y column holds no numbers is not listed. The range
+keeps its place on the page: Rise Time recalculates its X values from each plot's X offset, and the other gadgets keep
+their X values, so they differ only with an X offset (Argos's choice; not measured). The gadget keeps its own settings:
 Quick Sigmoidal Fit keeps its function, the peaks and the derivative are found again on the new curve, and every
-number, label, output and Go To uses it. Fix ROI Position (ticked while on) stops dragging the range; Expand to Full
-Plot(s) Range still moves it, and a typed range in Preferences still works. Neither makes an undo step. Pinned by
-`crates/app/src/app/ui_tests/range_gadgets.rs`.
+number, label and output uses it. Go to Report Worksheet is working only in Rise Time, and it reports the new curve.
+Fix ROI Position (ticked while on) stops dragging the range; Expand to Full Plot(s) Range still moves it, and a typed
+range in Preferences still works. Neither makes an undo step. On a logarithmic X axis Expand pads both ends by 4 % of
+the decades, so they stay positive (Argos's choice; not measured). Pinned by `crates/app/src/app/ui_tests/range_gadgets.rs`.
 
 ## Cluster gadget: Gadgets > Cluster... (T146, 2026-11-19; measured 2026-12-11)
 

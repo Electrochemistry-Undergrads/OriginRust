@@ -2,7 +2,7 @@
 //! "Gadget menus"). Each gadget is opened on two curves of one layer, "v" (plot 1) and "w" (plot 2).
 
 use super::*;
-use crate::gadget::{GadgetKind, Integrator};
+use crate::gadget::{GadgetKind, GadgetOp, Integrator};
 
 type App = Harness<'static, ArgosApp>;
 
@@ -135,4 +135,50 @@ fn sigmoid_change_data_keeps_the_function_and_expand_takes_every_row() {
     gadget_menu(&mut h, graph, "Expand to Full Plot(s) Range");
     let g = gadget(&h, graph);
     assert!(g.x0 < 0.0 && g.x1 > 12.0, "{g:?}");
+}
+
+/// Change Data lists only the plots whose Y column holds numbers: "w" turned to text is not offered, and the
+/// command for it (given anyway) leaves the measured plot as it is and keeps the gadget on the page.
+#[test]
+fn change_data_does_not_offer_or_switch_to_a_plot_without_numbers() {
+    let (mut h, graph) = two_curves("text-range");
+    h.state_mut().doc.apply("Test edit", move |p| {
+        let id = p.graph(graph).unwrap().layers[0].plots[1].y;
+        let texts = (0..121).map(|i| format!("cell {i}")).collect();
+        p.column_mut(id).unwrap().data = argos_core::ColumnData::Text(std::sync::Arc::new(texts));
+    });
+    settle(&mut h);
+    open_gadget(&mut h, graph, |graph| Action::StartFft { graph });
+    h.state_mut().focus(graph);
+    settle(&mut h);
+    pause(&mut h);
+    let c = range_center(&h, graph);
+    right_click_at(&mut h, c);
+    click(&mut h, "Change Data \u{23f5}");
+    assert!(!not_toolbar(&h, "Plot(1)").is_empty(), "the numeric plot is offered");
+    assert!(not_toolbar(&h, "Plot(2)").is_empty(), "a plot without numbers is not offered");
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Gadget { graph, op: GadgetOp::ChangeData(1) }, &ctx);
+    settle(&mut h);
+    assert_eq!(gadget(&h, graph).plot, 0, "the measured plot is kept");
+}
+
+/// Expand on a logarithmic X axis (x = 1 ... 1000): the ends stay positive and beyond the data, where a linear
+/// 4 % pad would take x0 below zero and the range would collapse on the axis.
+#[test]
+fn expand_on_a_log_x_axis_keeps_both_ends_on_the_axis() {
+    let mut text = String::from("x,y\n");
+    for i in 1..=1000 {
+        let x = f64::from(i);
+        text.push_str(&format!("{x},{}\n", 10.0 + 90.0 * x / (x + 30.0)));
+    }
+    let mut h = start(vec![csv_file("range-log", "dose", &text)]);
+    show_window(&mut h, "Graph1 - dose");
+    let graph = graph(&h).id;
+    edit_graph(&mut h, |g| g.layers[0].x_axis.scale = ScaleKind::Log10);
+    open_gadget(&mut h, graph, |graph| Action::StartSigmoid { graph });
+    gadget_menu(&mut h, graph, "Expand to Full Plot(s) Range");
+    let g = gadget(&h, graph);
+    assert!(g.x0 > 0.0 && g.x0 < 1.0, "the start is a positive value below the first X: {g:?}");
+    assert!(g.x1 > 1000.0 && g.x1.is_finite(), "the end is above the last X: {g:?}");
 }

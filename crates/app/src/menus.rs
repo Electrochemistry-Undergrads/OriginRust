@@ -2734,8 +2734,8 @@ fn change_data_menu(plots: &[(usize, String)], current: usize) -> Entry {
     sub("Change Data", change_data_entries(plots, current))
 }
 
-/// Change Data of the menus that also list "All Plots" and "Select..." below a separator (Origin's list; those two
-/// are not done yet).
+/// Change Data of the menus that also list "All Plots" and "Select..." (Origin's list; both are not done yet): "All Plots"
+/// follows the plots, "Select..." sits below a separator.
 fn change_data_with_greys(plots: &[(usize, String)], current: usize) -> Entry {
     let mut entries = change_data_entries(plots, current);
     entries.extend([grey("All Plots"), sep(), grey("Select...")]);
@@ -2806,7 +2806,8 @@ pub fn quick_fit_gadget_menu(plots: &[(usize, String)], current: usize, order: u
     ]
 }
 
-/// The FFT gadget's menu (T142, measured): Origin's list; Expand and Preferences work, the rest is not done yet.
+/// The FFT gadget's menu (T142, measured): Origin's list; Change Data, Fix ROI Position, Expand and Preferences work,
+/// the rest is not done yet.
 /// `plots` are the visible plots of the layer; `plot` is the one measured.
 pub fn fft_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     vec![
@@ -2823,8 +2824,8 @@ pub fn fft_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bool) -> V
     ]
 }
 
-/// The Differentiate gadget's menu (T145, measured): Origin's list; Show 1st and 2nd Derivative, Expand and Preferences
-/// work (the shown order is grey), the rest is not done yet.
+/// The Differentiate gadget's menu (T145, measured): Origin's list; Show 1st and 2nd Derivative, Change Data, Fix ROI
+/// Position, Expand and Preferences work (the shown order is grey), the rest is not done yet.
 /// `plots` and `plot` are the visible plots of the layer and the one measured; `fixed` is Fix ROI Position.
 pub fn differentiate_gadget_menu(order: usize, plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     let show = |n: usize, label: &str| {
@@ -2849,7 +2850,8 @@ pub fn differentiate_gadget_menu(order: usize, plots: &[(usize, String)], plot: 
     ]
 }
 
-/// The Interpolate gadget's menu (T145, measured): Origin's list; New Output (O), Expand and Preferences work.
+/// The Interpolate gadget's menu (T145, measured): Origin's list; New Output (O), Change Data, Fix ROI Position, Expand
+/// and Preferences work.
 /// `plots` and `plot` are the visible plots of the layer and the one measured; `fixed` is Fix ROI Position.
 pub fn interpolate_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     vec![
@@ -2904,7 +2906,8 @@ pub fn integrate_gadget_menu(end_point_baseline: bool) -> Vec<Entry> {
     ]
 }
 
-/// The Quick Peaks gadget's menu (T140): Origin's list; New Output works, the rest is not done yet.
+/// The Quick Peaks gadget's menu (T140): Origin's list; New Output, Change Data, Fix ROI Position and Expand work, the
+/// rest is not done yet.
 /// `plots` and `plot` are the visible plots of the layer and the one measured; `fixed` is Fix ROI Position.
 pub fn quick_peaks_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     vec![
@@ -2934,9 +2937,9 @@ pub fn quick_peaks_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bo
     ]
 }
 
-/// The Quick Sigmoidal Fit gadget's menu (T141, measured): Origin's list; New Output and Change Function work,
-/// the rest is not done yet. `current` is the function in use (ticked).
-/// `function` is the fit's function; `plots` and `plot` are the visible plots of the layer and the one measured.
+/// The Quick Sigmoidal Fit gadget's menu (T141, measured): Origin's list; New Output, Change Function, Change Data,
+/// Fix ROI Position and Expand work, the rest is not done yet.
+/// `function` is the fit's function (ticked in Change Function); `plots` and `plot` are the visible plots of the layer and the one measured.
 pub fn sigmoid_gadget_menu(function: &str, plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
     let functions = crate::gadget::SIGMOID_FUNCTIONS
         .iter()

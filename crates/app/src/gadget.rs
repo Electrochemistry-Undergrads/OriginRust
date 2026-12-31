@@ -961,9 +961,10 @@ pub enum GadgetOp {
     NewOutputGraph,
     /// Rise Time (T788): bring the workbook with the results forward.
     GoToReport,
-    /// Rise Time (T788): measure this plot (its index in the layer) instead.
+    /// Change Data of every range gadget (Rise Time T788, then T142; Statistics and Quick Fit T143): measure this
+    /// plot (its index in the layer) instead.
     ChangeData(usize),
-    /// Rise Time (T788), Statistics and Quick Fit: Fix ROI Position.
+    /// Fix ROI Position of every range gadget (Rise Time T788; T142 for the others): the range stops following the mouse.
     ToggleFixed,
     /// Quick Fit only: Change Function to the polynomial of this order (1 Linear to 7 7th Order).
     FitOrder(u8),
@@ -971,8 +972,8 @@ pub enum GadgetOp {
     Preferences,
     /// Quick Sigmoidal Fit: Change Function, the 0-based index in [`SIGMOID_FUNCTIONS`].
     SigmoidFunction(usize),
-    /// FFT only (T142): widen the range to take in every row of the plot, with 4 % of the X extent to spare at
-    /// each end.
+    /// Expand to Full Plot(s) Range of the range gadgets (T142): widen the range to take in every row of the plot,
+    /// with 4 % of the X extent to spare at each end (in decades on a logarithmic X axis).
     ExpandRange,
     /// Differentiate only (T145): Show 1st Derivative or Show 2nd Derivative.
     DerivOrder(usize),
@@ -988,6 +989,15 @@ pub fn plot_xy(project: &Project, graph: WindowId, layer: usize, plot: usize) ->
         None => (1..=y.len()).map(|i| i as f64).collect(),
     };
     Some((x, y))
+}
+
+/// Whether a gadget can measure the plot: its Y column holds numbers (T142). A plot whose column became text
+/// after plotting is not offered by Change Data, as `plot_xy` returns nothing for it.
+pub fn plot_has_numbers(project: &Project, graph: WindowId, layer: usize, plot: usize) -> bool {
+    let Some(p) = project.graph(graph).and_then(|g| g.layers.get(layer)).and_then(|l| l.plots.get(plot)) else {
+        return false;
+    };
+    project.column(p.y).is_some_and(|c| c.numeric().is_some())
 }
 
 /// The X and Y values a gadget measures (T209): of the plot's rows, those inside its row range that
@@ -1395,7 +1405,11 @@ impl Integrator {
     fn visible_plots(&self, project: &Project, graph: WindowId) -> Vec<(usize, String)> {
         let layer = project.graph(graph).and_then(|g| g.layers.get(self.layer));
         layer
-            .map(|l| (0..l.plots.len()).filter(|&i| l.plots[i].visible).collect::<Vec<_>>())
+            .map(|l| {
+                (0..l.plots.len())
+                    .filter(|&i| l.plots[i].visible && plot_has_numbers(project, graph, self.layer, i))
+                    .collect::<Vec<_>>()
+            })
             .unwrap_or_default()
             .into_iter()
             .map(|i| (i, plot_name(project, graph, self.layer, i)))

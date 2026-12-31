@@ -537,6 +537,129 @@ fn mark_pos(
     to_screen(page_of(geom, placement, shift, x, y))
 }
 
+/// The straight line between two picked points as it is drawn on the page (T353): it is straight in the
+/// data, so it bends on a log, reciprocal or other scale.
+struct MarkLine<'a> {
+    geom: &'a LayerGeometry,
+    placement: &'a Place,
+    shift: (f64, f64),
+    to_screen: &'a dyn Fn((f64, f64)) -> Pos2,
+    /// The clip rectangle on the screen: a piece outside it need not follow the bend.
+    clip: Rect,
+}
+
+/// A point of a [`MarkLine`]: its axis positions and its place on the screen.
+#[derive(Copy, Clone)]
+struct LineSample {
+    unit: (f64, f64),
+    at: Pos2,
+}
+
+impl MarkLine<'_> {
+    /// The number of equal steps along the line, before the bent ones are halved.
+    const STEPS: u32 = 50;
+    /// How often a step may be halved: enough to reach the edge of a break or of a log axis' domain.
+    const HALVINGS: u32 = 40;
+    /// A step is halved while its middle lies further than this from the chord, in screen points.
+    const TOLERANCE: f32 = 0.5;
+
+    /// The drawn pieces from `a` to `b`, without the parts that have no place on the axes.
+    fn pieces(&self, a: (f64, f64), b: (f64, f64)) -> Vec<[Pos2; 2]> {
+        let axis = &self.geom.x;
+        let (ua, ub) = (axis.to_unit(self.placement.x(a.0)), axis.to_unit(self.placement.x(b.0)));
+        let x_of = |k: f64| self.placement.source_x(axis.from_unit(ua + (ub - ua) * k));
+        let in_break = |u: f64| axis.gaps.iter().map(|g| g.span(axis.reversed)).any(|(from, to)| u > from && u < to);
+        // Even steps on the page, so that none is a long chord. Even steps in the data X where an end has no
+        // place, the line is vertical, or the scale cannot be read back.
+        let on_page = ua.is_finite()
+            && ub.is_finite()
+            && ua != ub
+            && (1..Self::STEPS).all(|k| {
+                let k = f64::from(k) / f64::from(Self::STEPS);
+                let u = ua + (ub - ua) * k;
+                in_break(u) || (axis.to_unit(self.placement.x(x_of(k))) - u).abs() <= 1e-6 * u.abs().max(1.0)
+            });
+        let sample = |k: f64| -> Option<LineSample> {
+            let v = if k <= 0.0 {
+                a
+            } else if k >= 1.0 {
+                b
+            } else if on_page {
+                if in_break(ua + (ub - ua) * k) {
+                    return None;
+                }
+                let x = x_of(k);
+                (x, a.1 + (b.1 - a.1) * ((x - a.0) / (b.0 - a.0)))
+            } else {
+                (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k)
+            };
+            let unit = (axis.to_unit(self.placement.x(v.0)), self.geom.y.to_unit(self.placement.y(v.1)));
+            let at = mark_pos(self.geom, self.placement, self.shift, self.to_screen, v);
+            (at.x.is_finite() && at.y.is_finite()).then_some(LineSample { unit, at })
+        };
+        let mut out = Vec::new();
+        let mut from = (0.0, sample(0.0));
+        for k in 1..=Self::STEPS {
+            let k = f64::from(k) / f64::from(Self::STEPS);
+            let to = (k, sample(k));
+            self.add_step(&sample, from, to, Self::HALVINGS, &mut out);
+            from = to;
+        }
+        out
+    }
+
+    /// Adds the step between two samples, halved until it follows the line and ends where the line does.
+    fn add_step(
+        &self,
+        sample: &dyn Fn(f64) -> Option<LineSample>,
+        from: (f64, Option<LineSample>),
+        to: (f64, Option<LineSample>),
+        halvings: u32,
+        out: &mut Vec<[Pos2; 2]>,
+    ) {
+        let middle = (from.0 + to.0) / 2.0;
+        let mid = (middle, sample(middle));
+        let halve = match (from.1, mid.1, to.1) {
+            (None, None, None) => return,
+            (Some(a), Some(m), Some(b)) => self.over_break(a, b) || self.bends(a.at, m.at, b.at),
+            _ => true,
+        };
+        if halve && halvings > 0 {
+            self.add_step(sample, from, mid, halvings - 1, out);
+            self.add_step(sample, mid, to, halvings - 1, out);
+        } else if let (Some(a), Some(b)) = (from.1, to.1)
+            && !self.over_break(a, b)
+        {
+            out.push([a.at, b.at]);
+        }
+    }
+
+    /// Whether a break of an axis lies between two samples.
+    fn over_break(&self, a: LineSample, b: LineSample) -> bool {
+        let over = |axis: &argos_plot::ticks::ResolvedAxis, a: f64, b: f64| {
+            axis.gaps.iter().map(|g| g.span(axis.reversed)).any(|(from, to)| a.min(b) <= from && a.max(b) >= to)
+        };
+        over(&self.geom.x, a.unit.0, b.unit.0) || over(&self.geom.y, a.unit.1, b.unit.1)
+    }
+
+    /// Whether the middle `m` of a step lies visibly beside the chord from `a` to `b`.
+    fn bends(&self, a: Pos2, m: Pos2, b: Pos2) -> bool {
+        let c = self.clip;
+        let all = |outside: &dyn Fn(Pos2) -> bool| outside(a) && outside(m) && outside(b);
+        if all(&|p| p.x < c.left())
+            || all(&|p| p.x > c.right())
+            || all(&|p| p.y < c.top())
+            || all(&|p| p.y > c.bottom())
+        {
+            return false;
+        }
+        let (chord, to_m) = (b - a, m - a);
+        let length = chord.length();
+        let distance = if length > 0.0 { (chord.x * to_m.y - chord.y * to_m.x).abs() / length } else { to_m.length() };
+        distance > Self::TOLERANCE
+    }
+}
+
 /// Draws the picks of a picking window on its graph (T353): squares at the points, the line through
 /// two points, a vertical line at each limit and a band for each range. Clipped to the layer's clip
 /// rectangle, so a waterfall's moved curves are marked where they are drawn.
@@ -568,12 +691,10 @@ pub fn draw_marks(
         to_screen((page_x, f.y)).x
     };
     let finite = |p: Pos2| p.x.is_finite() && p.y.is_finite();
-    for [a, b] in &marks.lines {
-        // Sampled along X: a straight line in the data bends on a log or reciprocal axis.
-        let curve: Vec<Pos2> =
-            (0..=50).map(|k| f64::from(k) / 50.0).map(|t| at((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))).collect();
-        for pair in curve.windows(2).filter(|w| finite(w[0]) && finite(w[1])) {
-            painter.line_segment([pair[0], pair[1]], stroke);
+    let line = MarkLine { geom, placement: &placement, shift, to_screen, clip };
+    for &[a, b] in &marks.lines {
+        for piece in line.pieces(a, b) {
+            painter.line_segment(piece, stroke);
         }
     }
     for [a, b] in &marks.bands {
@@ -762,6 +883,131 @@ mod pick_mark_tests {
         assert!(segments.len() > 1, "the line is sampled along X");
         assert!(close(segments[0][0], at(2)), "the line starts at the first point");
         assert!(close(segments[segments.len() - 1][1], at(18)), "the line ends at the second point");
+    }
+
+    /// The pieces painted for the line from `a` to `b` on [`line_plot`] after `change` set up its axes.
+    fn painted_line(
+        a: (f64, f64),
+        b: (f64, f64),
+        change: impl Fn(&mut argos_core::graph::Layer),
+    ) -> (LayerGeometry, Vec<[Pos2; 2]>) {
+        let (mut p, g, _) = line_plot();
+        change(&mut p.graph_mut(g).unwrap().layers[0]);
+        let geometry = argos_plot::layout_geometry(&p, g).unwrap();
+        let marks = PickMarks { lines: vec![[a, b]], ..Default::default() };
+        let pieces = painted(&p, g, &geometry, &marks)
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::LineSegment { points, .. } => Some(*points),
+                _ => None,
+            })
+            .collect();
+        (geometry[0].clone(), pieces)
+    }
+
+    fn set_axis(axis: &mut argos_core::graph::Axis, scale: argos_core::graph::ScaleKind, min: f64, max: f64) {
+        axis.scale = scale;
+        (axis.min, axis.max) = (Some(min), Some(max));
+    }
+
+    /// The largest distance from the true line to the painted pieces, over 2000 places along the X axis
+    /// between the data values `from` and `to`.
+    fn worst_error(geom: &LayerGeometry, pieces: &[[Pos2; 2]], line: impl Fn(f64) -> f64, from: f64, to: f64) -> f32 {
+        let (ua, ub) = (geom.x.to_unit(from), geom.x.to_unit(to));
+        (0..=2000)
+            .map(|k| {
+                let x = geom.x.from_unit(ua + (ub - ua) * f64::from(k) / 2000.0);
+                let (px, py) = geom.data_to_page(x, line(x));
+                let p = egui::pos2(px as f32, py as f32);
+                let to_piece = |&[a, b]: &[Pos2; 2]| {
+                    let along = (b - a).dot(p - a) / (b - a).length_sq().max(1e-9);
+                    p.distance(a + (b - a) * along.clamp(0.0, 1.0))
+                };
+                pieces.iter().map(to_piece).fold(f32::INFINITY, f32::min)
+            })
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn a_line_over_many_decades_follows_the_true_line_on_a_log_log_graph() {
+        use argos_core::graph::ScaleKind::Log10;
+        let (a, b) = ((1.0, 1.0), (1e6, 1000.0));
+        let line = |x: f64| 1.0 + 999.0 * (x - 1.0) / 999_999.0;
+        let (geom, pieces) = painted_line(a, b, |l| {
+            set_axis(&mut l.x_axis, Log10, 1.0, 1e6);
+            set_axis(&mut l.y_axis, Log10, 1.0, 1000.0);
+        });
+        let pos = |x: f64, y: f64| {
+            let (x, y) = geom.data_to_page(x, y);
+            egui::pos2(x as f32, y as f32)
+        };
+        assert!(close(pieces[0][0], pos(1.0, 1.0)) && close(pieces[pieces.len() - 1][1], pos(1e6, 1000.0)));
+        // The middle of the axis is x = 1000, where the line has y = 2.0.
+        let middle = pos(1000.0, line(1000.0));
+        assert!(pieces.iter().any(|s| close(s[1], middle)), "a vertex at {middle:?}: {pieces:?}");
+        let worst = worst_error(&geom, &pieces, line, 1.0, 1e6);
+        assert!(worst < 1.0, "{worst} points beside the line");
+    }
+
+    #[test]
+    fn a_line_on_a_log_y_axis_follows_the_bend_and_is_painted_only_where_y_is_positive() {
+        use argos_core::graph::ScaleKind::{Linear, Log10};
+        let axes = |l: &mut argos_core::graph::Layer| {
+            set_axis(&mut l.x_axis, Linear, 0.0, 21.0);
+            set_axis(&mut l.y_axis, Log10, 1e-3, 1e3);
+        };
+        // Strongly bent at the left end.
+        let (geom, pieces) = painted_line((1.0, 1e-3), (20.0, 1000.0), axes);
+        let line = |x: f64| 1e-3 + (1000.0 - 1e-3) * (x - 1.0) / 19.0;
+        let worst = worst_error(&geom, &pieces, line, 1.0, 20.0);
+        assert!(worst < 1.0, "{worst} points beside the line");
+        assert!(pieces.len() > 50, "the bent steps are halved");
+        // Y is 0 at x = 5: nothing left of it, and the line comes up from below the frame there.
+        let (geom, pieces) = painted_line((1.0, -4.0), (20.0, 15.0), axes);
+        let zero = geom.data_to_page(5.0, 1.0).0 as f32;
+        assert!(pieces.iter().flatten().all(|p| p.x >= zero - 1e-3), "{pieces:?}");
+        assert!((pieces[0][0].x - zero).abs() < 0.1, "{:?} starts at {zero}", pieces[0]);
+        assert!(f64::from(pieces[0][0].y) > geom.frame.y + geom.frame.h, "it leaves through the bottom");
+        let worst = worst_error(&geom, &pieces, |x| x - 5.0, 5.001, 20.0);
+        assert!(worst < 1.0, "{worst} points beside the line");
+    }
+
+    #[test]
+    fn a_line_on_linear_axes_has_fifty_equal_steps_and_a_vertical_one_is_painted() {
+        let (a, b) = ((2.0, 1.0), (18.0, 9.0));
+        let (geom, pieces) = painted_line(a, b, |_| {});
+        assert_eq!(pieces.len(), 50);
+        for (k, piece) in pieces.iter().enumerate() {
+            let t = (k + 1) as f64 / 50.0;
+            let (x, y) = geom.data_to_page(2.0 + 16.0 * t, 1.0 + 8.0 * t);
+            assert!(close(piece[1], egui::pos2(x as f32, y as f32)), "vertex {k}");
+        }
+        let (geom, pieces) = painted_line((5.0, 1.0), (5.0, 9.0), |_| {});
+        let end = |y: f64| {
+            let (x, y) = geom.data_to_page(5.0, y);
+            egui::pos2(x as f32, y as f32)
+        };
+        assert!(close(pieces[0][0], end(1.0)) && close(pieces[pieces.len() - 1][1], end(9.0)));
+    }
+
+    #[test]
+    fn a_line_is_cut_at_an_axis_break() {
+        for vertical in [false, true] {
+            let (geom, pieces) = painted_line((2.0, 1.0), (18.0, 10.0), |l| {
+                let axis = if vertical { &mut l.y_axis } else { &mut l.x_axis };
+                axis.axis_breaks = vec![argos_core::graph::AxisBreak::new(8.0, if vertical { 8.5 } else { 12.0 })];
+            });
+            let (axis, start, length) =
+                if vertical { (&geom.y, geom.frame.y, geom.frame.h) } else { (&geom.x, geom.frame.x, geom.frame.w) };
+            let (from, to) = axis.gaps[0].span(axis.reversed);
+            let unit = |p: Pos2| {
+                if vertical { 1.0 - (f64::from(p.y) - start) / length } else { (f64::from(p.x) - start) / length }
+            };
+            let below = pieces.iter().filter(|s| unit(s[1]) <= from + 1e-4).count();
+            let above = pieces.iter().filter(|s| unit(s[0]) >= to - 1e-4).count();
+            assert!(below > 0 && above > 0);
+            assert_eq!(below + above, pieces.len(), "no piece crosses the break");
+        }
     }
 
     #[test]

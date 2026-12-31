@@ -7483,6 +7483,17 @@ fn subtract_straight_line_on_a_graph_picks_the_two_points() {
     h.state_mut().graphs.get_mut(&gid).unwrap().reader_point = None;
     settle(&mut h);
     assert_eq!(painted_pick_marks(&h), (2, 50, 0), "two squares and the line are painted on the graph");
+    // While another graph is the active window the marks are away; they come back with the picked graph.
+    menu_path(&mut h, &["File", "New", "Graph"]);
+    settle(&mut h);
+    let other = h.state().workspace.active().expect("the new graph is active");
+    assert!(other != gid && project(&h).graph(other).is_some());
+    assert!(h.state().subtract_pick.is_some(), "the picking window stays open");
+    assert!(h.state().graphs[&gid].pick_marks.is_none(), "no marks while another graph is active");
+    h.state_mut().focus(gid);
+    settle(&mut h);
+    let marks = h.state().graphs[&gid].pick_marks.clone().expect("the marks are back");
+    assert_eq!((marks.points.len(), marks.lines.len()), (2, 1));
     click(&mut h, "Subtract");
     settle(&mut h);
     assert_eq!(painted_pick_marks(&h), (0, 0, 0), "nothing is painted after Subtract");

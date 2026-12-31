@@ -645,8 +645,40 @@ fn draw_bands(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
     let mut paths: Vec<String> = vec![String::new(); n];
     let mut over = String::new();
     let mut holes = String::new();
+    let straight = geom.polar.is_none() && geom.ternary.is_none();
     for r in 0..grid.rows.saturating_sub(1) {
+        // Neighbours of a row that lie in one band as a whole are drawn as one block: the band and the first cell.
+        let mut block: Option<(usize, usize)> = None;
+        let whole = |paths: &mut [String], block: Option<(usize, usize)>, end: usize| {
+            if let Some((k, from)) = block {
+                let (x0, x1, y0, y1) = (grid.x_at(from), grid.x_at(end), grid.y_at(r), grid.y_at(r + 1));
+                push_poly(&mut paths[k], &[(x0, y0), (x1, y0), (x1, y1), (x0, y1)], geom);
+            }
+        };
         for c in 0..grid.cols.saturating_sub(1) {
+            let z = [grid.at(r, c), grid.at(r, c + 1), grid.at(r + 1, c + 1), grid.at(r + 1, c)];
+            let (least, most) =
+                (z.iter().fold(f64::INFINITY, |a, z| a.min(*z)), z.iter().fold(f64::NEG_INFINITY, |a, z| a.max(*z)));
+            // A cell at or below 0 has no place on a logarithmic axis and must not take its neighbours with it.
+            let placed = || {
+                [(c, r), (c + 1, r + 1)].iter().all(|&(c, r)| {
+                    let (x, y) = page(geom, (grid.x_at(c), grid.y_at(r)));
+                    x.is_finite() && y.is_finite()
+                })
+            };
+            let inside = straight && !z.iter().any(|z| z.is_nan()) && least >= lv.lo && most <= lv.hi && placed();
+            let band = if inside {
+                lv.band(least).ok().filter(|k| lv.band(most) == Ok(*k) && lv.boundary(*k) <= least)
+            } else {
+                None
+            };
+            if block.map(|b| b.0) != band {
+                whole(&mut paths, block.take(), c);
+                block = band.map(|k| (k, c));
+            }
+            if band.is_some() {
+                continue;
+            }
             let mut corners = vec![
                 (grid.x_at(c), grid.y_at(r)),
                 (grid.x_at(c + 1), grid.y_at(r)),
@@ -696,6 +728,7 @@ fn draw_bands(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
                 cut(path, a, b);
             }
         }
+        whole(&mut paths, block, grid.cols.saturating_sub(1));
     }
     let bands = paths.into_iter().enumerate().map(|(k, d)| (d, Some(lv.color(field.palette, k))));
     let first = [(holes, lv.color_missing(field)), (under, below)];

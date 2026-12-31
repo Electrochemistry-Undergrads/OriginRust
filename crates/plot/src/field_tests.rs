@@ -115,6 +115,39 @@ fn the_colour_scale_has_a_label_at_every_major_level_and_a_cell_beyond_each_end(
     assert!(t.contains(&"Potential (V)".to_string()) && t.contains(&"Time (s)".to_string()), "{t:?}");
 }
 
+/// Cells that lie in one band as a whole are one block with their neighbours: a large smooth map would otherwise be
+/// hundreds of megabytes of small squares.
+#[test]
+fn a_smooth_contour_is_not_drawn_cell_by_cell() {
+    let n = 300;
+    let mut p = Project::new();
+    let m = p.add_matrix_book("smooth");
+    let s = &mut p.matrix_book_mut(m).unwrap().sheets[0];
+    s.set_dimensions(n, n, Some((0.0, 2.0, 0.0, 2.0))).unwrap();
+    s.set_values("x*x - y").unwrap();
+    let g = p.plot_matrix(FieldTemplate::ContourFill, m, 0).unwrap();
+    let text = svg(&p, g);
+    assert!(text.len() < n * n * 40, "{} bytes", text.len());
+}
+
+/// The first column, at X = 0, has no place on a logarithmic axis: its cells stay on their own and spoil no block.
+#[test]
+fn a_column_without_a_place_on_the_axis_is_not_part_of_a_block() {
+    let polygons = |scale| {
+        let mut p = Project::new();
+        let m = p.add_matrix_book("log");
+        let s = &mut p.matrix_book_mut(m).unwrap().sheets[0];
+        s.set_dimensions(100, 20, Some((0.0, 2.0, 0.0, 2.0))).unwrap();
+        s.set_values("y").unwrap();
+        let g = p.plot_matrix(FieldTemplate::ContourFill, m, 0).unwrap();
+        let x = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+        (x.scale, x.min, x.max) = (scale, Some(0.1), Some(2.0));
+        svg(&p, g).matches('Z').count()
+    };
+    let (linear, log) = (polygons(argos_core::graph::ScaleKind::Linear), polygons(argos_core::graph::ScaleKind::Log10));
+    assert!(log > linear + 50, "{log} polygons, {linear} on a linear axis");
+}
+
 #[test]
 fn contour_fill_paints_one_path_per_band_and_one_path_of_lines() {
     let (p, g) = graph_of(FieldTemplate::ContourFill);

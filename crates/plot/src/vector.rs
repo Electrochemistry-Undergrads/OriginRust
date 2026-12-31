@@ -173,13 +173,13 @@ pub(crate) fn flatten(color: Color, under: Color) -> Color {
 /// The dots of a picture over `rect` as rectangles, neighbours of one colour in a row together, without the clear ones:
 /// for a picture with holes in a format whose bitmaps have none. `None` when no dot is clear.
 pub(crate) fn painted_dots(rect: Rect, w: u32, h: u32, rgba: &[u8]) -> Option<Vec<Item>> {
-    if rgba.chunks_exact(4).all(|p| p[3] > 0) {
+    if rgba.as_chunks::<4>().0.iter().all(|p| p[3] > 0) {
         return None;
     }
     let (dx, dy) = (rect.w / f64::from(w), rect.h / f64::from(h));
     let mut out = Vec::new();
     for (r, row) in rgba.chunks_exact(w as usize * 4).enumerate() {
-        let dots: Vec<&[u8]> = row.chunks_exact(4).collect();
+        let dots = row.as_chunks::<4>().0;
         let mut from = 0;
         for run in dots.chunk_by(|a, b| a == b) {
             let c = run[0];

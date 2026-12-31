@@ -246,7 +246,7 @@ impl Writer {
             self.body,
             "{w} {h} 8 [{w} 0 0 -{h} 0 {h}] {{currentfile row readhexstring pop}} false 3 colorimage"
         );
-        for (i, p) in rgba.chunks_exact(4).enumerate() {
+        for (i, p) in rgba.as_chunks::<4>().0.iter().enumerate() {
             let c = flatten(Color { r: p[0], g: p[1], b: p[2], a: p[3] }, self.background);
             let end = if i % 32 == 31 { "\n" } else { "" };
             let _ = write!(self.body, "{:02x}{:02x}{:02x}{end}", c.r, c.g, c.b);

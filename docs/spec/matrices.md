@@ -519,7 +519,7 @@ when something is left out, such as those labels.
   rows to 8 points), so a small turn of the wheel may move by more or not at all; the rows and columns
   shown are evenly spaced and the last ones are reached.
 - Not yet in the app: the Matrix menu (Set Values, Set Dimensions, Transpose, ...), X/Y coordinate
-  headers, selection and copy, Plot > Contour/Heat Map from a matrix window, and Convert to Matrix in
+  headers, Plot > Contour/Heat Map from a matrix window, and Convert to Matrix in
   the Worksheet menu. The command line already has all of these (section 7).
 
 ## 7b. The Matrix menu and Plot > Contour/Heat Map in the app (T192 slice 3, 2026-11-19, not measured)
@@ -541,6 +541,20 @@ when something is left out, such as those labels.
   three selected columns, in selection order, as X, Y and Z: a contour from scattered or gridded
   points, and a heat map only from points on a regular grid. Gray Scale Map, the polar and ternary
   contours and the profiles stay grey.
+
+## 7d. Selection and copy in the matrix window (T192, 2026-12-31, not measured)
+
+- A click selects a cell; Shift+click, or a drag from one cell over others, selects the block between them.
+  A click on a column number selects the whole column, on a row number the whole row, on the corner above the
+  row numbers the whole sheet; Shift+click extends the block from its anchor. A double click still edits.
+  The selected cells are filled, and a single cell is framed. Argos's choice, not measured in Origin.
+- The selection is kept while its sheet is shown and keeps the sheet's size: switching sheets, an undo or a
+  resize that changes the size drops it. It is not saved and has no undo step.
+- Ctrl+C and Edit > Copy copy the block. The text has one line per row and a tab between cells; a missing cell is
+  `--`. Inside Argos each number has the fewest digits that read back to the same value; other programs get the
+  digits the window shows, with CRLF between the rows. Blocks of more than 5,000,000 cells are refused. Paste
+  of matrix cells is not in this copy.
+- Argos's choices, not measured: the copy's line endings and the refusal of blocks of that size.
 
 ## 7c. Worksheet > Convert to Matrix in the app (T192 slice 4, 2026-11-19, not measured)
 

@@ -1,4 +1,4 @@
-//! XYZ Surface Area (Analysis > Mathematics > XYZ Surface Area): the area of the surface through scattered
+//! XYZ Surface Area (Analysis > Mathematics > XYZ > XYZ Surface Area): the area of the surface through scattered
 //! (X, Y, Z) points, measured in Origin 2016 (`docs/spec/analysis-tools.md`, section 18).
 //!
 //! The surface is the Delaunay triangulation of the points projected on the XY plane, lifted to the Z values;

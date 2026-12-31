@@ -295,6 +295,8 @@ pub struct ArgosApp {
     /// Worksheet > Convert to Matrix > Expand's window (T818).
     expand_to_matrix: Option<crate::dialogs::expand_to_matrix::ExpandToMatrixDialog>,
     xyz_gridding: Option<crate::dialogs::xyz_gridding::XyzGriddingDialog>,
+    /// Analysis > Mathematics > XYZ > Interpolate Z from XY (T789).
+    interp_z: Option<crate::dialogs::interp_z::InterpZDialog>,
     axis3d: Option<crate::dialogs::axis3d::Axis3dDialog>,
     plot_setup: Option<crate::dialogs::plot_setup::PlotSetupDialog>,
     error_bars: Option<ErrorBarsDialog>,
@@ -578,6 +580,7 @@ impl ArgosApp {
             matrix_dialog: None,
             expand_to_matrix: None,
             xyz_gridding: None,
+            interp_z: None,
             import_bin2d: None,
             axis3d: None,
             plot_setup: None,
@@ -1309,6 +1312,7 @@ impl ArgosApp {
         self.estimation_size = None;
         self.rise_prefs = None;
         self.xyz_gridding = None;
+        self.interp_z = None;
         self.layout_add_graph = None;
         self.layout_page_setup = None;
         self.layout_text = None;
@@ -2864,6 +2868,16 @@ impl ArgosApp {
                 {
                     Ok(_) => self.say("Converted to a matrix".to_string()),
                     Err(e) => self.warn(format!("Convert to Matrix: {e}")),
+                }
+            }
+            Action::InterpolateZ { book, columns } => {
+                use crate::dialogs::interp_z::InterpZDialog;
+                self.interp_z = InterpZDialog::new(&self.doc, book, &columns);
+                if self.interp_z.is_none() {
+                    self.warn(
+                        "Interpolate Z from XY: the sheet needs five numeric columns: X, Y and Z, then X and Y"
+                            .to_string(),
+                    );
                 }
             }
             Action::XyzGridding { book, columns } => {
@@ -9395,6 +9409,7 @@ impl ArgosApp {
             || self.wind_rose.is_some()
             || self.rise_prefs.is_some()
             || self.xyz_gridding.is_some()
+            || self.interp_z.is_some()
             || self.layout_add_graph.is_some()
             || self.layout_page_setup.is_some()
             || self.layout_text.is_some()
@@ -9915,6 +9930,17 @@ impl ArgosApp {
                         notes if notes.is_empty() => self.say("Converted to a matrix"),
                         notes => self.warn(format!("Converted to a matrix: {}", notes.join("; "))),
                     }
+                }
+            }
+        }
+        if let Some(d) = &mut self.interp_z {
+            use crate::dialogs::interp_z::Outcome;
+            match d.show(ctx, &mut self.doc) {
+                Outcome::Open => {}
+                Outcome::Closed => self.interp_z = None,
+                Outcome::Done => {
+                    self.interp_z = None;
+                    self.say("Interpolated Z from XY: the column is at the end of the sheet".to_string());
                 }
             }
         }

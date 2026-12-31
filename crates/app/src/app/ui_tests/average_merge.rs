@@ -85,7 +85,7 @@ fn xyz_trace_interpolation_runs_from_the_mathematics_menu() {
     let data = csv_file("xyztrace", "path", "x,y,z\n0,0,0\n1,2,2\n3,6,6\n");
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - path.csv");
-    menu_path(&mut h, &["Analysis", "Mathematics", "XYZ Trace Interpolation..."]);
+    menu_path(&mut h, &["Analysis", "Mathematics", "XYZ", "XYZ Trace Interpolation..."]);
     assert!(has_label(&h, "Number of Points") && has_label(&h, "Method"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());

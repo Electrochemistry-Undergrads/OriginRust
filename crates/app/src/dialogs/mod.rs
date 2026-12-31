@@ -77,6 +77,7 @@ pub mod import_menu;
 pub mod import_theme;
 pub mod import_wizard;
 pub mod insert_variable;
+pub mod interp_z;
 pub mod kde2d;
 pub mod label_panels;
 pub mod layer_contents;

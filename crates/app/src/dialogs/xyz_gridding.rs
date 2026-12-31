@@ -75,7 +75,7 @@ fn starting_columns(sheet: &Worksheet, selected: &[ColumnId]) -> Option<[ColumnI
 }
 
 /// A named text box in a row of the grid; whether it was typed in.
-fn text_row(ui: &mut egui::Ui, name: &str, text: &mut String, hint: &str) -> bool {
+pub(super) fn text_row(ui: &mut egui::Ui, name: &str, text: &mut String, hint: &str) -> bool {
     let label = ui.label(name);
     let edit = egui::TextEdit::singleline(text).desired_width(90.0).hint_text(hint);
     let changed = ui.add(edit).labelled_by(label.id).changed();
@@ -84,7 +84,7 @@ fn text_row(ui: &mut egui::Ui, name: &str, text: &mut String, hint: &str) -> boo
 }
 
 /// A box that may be left empty.
-fn parsed<T: std::str::FromStr>(text: &str, what: &str) -> Result<Option<T>, String> {
+pub(super) fn parsed<T: std::str::FromStr>(text: &str, what: &str) -> Result<Option<T>, String> {
     let text = text.trim();
     if text.is_empty() {
         return Ok(None);

@@ -788,6 +788,40 @@ pub struct XyzArea {
     pub target: TargetArgs,
 }
 
+/// Interpolate Z from XY (Origin's `interp2`, T789): the Z of the surface through XYZ points, read at the places of
+/// two more columns. Name the five columns with --y X,Y,Z,XN,YN: the points' X, Y and Z, then the places' X and Y.
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct InterpolateZ {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// How the surface is made (default: renka-cline). Automatic, regular and sparse have no value between nodes.
+    #[arg(long, value_enum, default_value_t = GridMethodArg::RenkaCline)]
+    pub method: GridMethodArg,
+    /// Shepard: the number of neighbours that sets the radius of the local quadratic fits (default 13).
+    #[arg(long, value_name = "N")]
+    pub quadratic_factor: Option<usize>,
+    /// Shepard: the number of neighbours that sets the radius of the weights (default 19).
+    #[arg(long, value_name = "N")]
+    pub weight_factor: Option<usize>,
+    /// Kriging: the exponent of the variogram, between 0 and 2 (default 1). Thin plate spline: the smoothing factor
+    /// (default 0.5; 0 goes through the points).
+    #[arg(long)]
+    pub smoothing: Option<f64>,
+    /// The search radius, with X and Y scaled to 0 to 1 (default 2). Weighted average: a distance there.
+    #[arg(long)]
+    pub radius: Option<f64>,
+    /// Kriging: the fewest points in each quarter round a node (default 10).
+    #[arg(long, value_name = "N")]
+    pub min_points: Option<usize>,
+    /// What several Z values at one place become (default mean).
+    #[arg(long, value_enum)]
+    pub duplicates: Option<DuplicatesArg>,
+    /// Places outside the border of the points get no value.
+    #[arg(long)]
+    pub no_extrapolation: bool,
+}
+
 #[derive(Args, Debug)]
 #[group(skip)]
 pub struct SubtractLine {

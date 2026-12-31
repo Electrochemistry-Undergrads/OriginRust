@@ -734,6 +734,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         }
         AnalyzeTool::PolygonArea(tool::PolygonArea { target }) => (target, Job::Tool(Tool::PolygonArea)),
         AnalyzeTool::XyzArea(tool::XyzArea { target }) => (target, Job::Tool(Tool::XyzArea)),
+        AnalyzeTool::InterpolateZ(a) => {
+            let options = interp_z_options(&a)?;
+            (a.target, Job::Tool(Tool::InterpolateZ(options)))
+        }
         AnalyzeTool::SubtractLine(tool::SubtractLine { target, x1, x2, y1, y2 }) => (
             target,
             Job::Tool(Tool::SubtractLine(analysis::SubtractLineSpec {
@@ -3181,4 +3185,54 @@ fn scores_of(s: ScoresArg) -> analysis::PlotScores {
         ScoresArg::VanDerWaerden => analysis::PlotScores::VanDerWaerden,
         ScoresArg::KaplanMeier => analysis::PlotScores::KaplanMeier,
     }
+}
+
+/// The gridding settings of Interpolate Z from XY. A setting the method does not use is refused, as the matrix
+/// conversion refuses it; the method itself is checked by the core (Automatic, regular and sparse are refused).
+fn interp_z_options(a: &tool::InterpolateZ) -> Result<argos_core::matrix_grid::GridOptions> {
+    use argos_core::matrix_grid::{Duplicates, GridMethod as M, GridOptions};
+    let method = match a.method {
+        GridMethodArg::Auto => M::Auto,
+        GridMethodArg::Regular => M::Regular,
+        GridMethodArg::Sparse => M::Sparse,
+        GridMethodArg::RenkaCline => M::RenkaCline,
+        GridMethodArg::Shepard => M::Shepard,
+        GridMethodArg::ThinPlateSpline => M::ThinPlateSpline,
+        GridMethodArg::Kriging => M::Kriging,
+        GridMethodArg::WeightedAverage => M::WeightedAverage,
+        GridMethodArg::Nearest => M::Nearest,
+    };
+    let smoothed_tps = method == M::ThinPlateSpline && a.smoothing != Some(0.0);
+    for (name, given, used) in [
+        ("--quadratic-factor", a.quadratic_factor.is_some(), method == M::Shepard),
+        ("--weight-factor", a.weight_factor.is_some(), method == M::Shepard),
+        ("--smoothing", a.smoothing.is_some(), matches!(method, M::Kriging | M::ThinPlateSpline)),
+        ("--radius", a.radius.is_some(), matches!(method, M::Kriging | M::WeightedAverage)),
+        ("--min-points", a.min_points.is_some(), method == M::Kriging),
+        ("--duplicates", a.duplicates.is_some(), !smoothed_tps),
+    ] {
+        if given && !used {
+            let hint = if name == "--duplicates" { " with smoothing (it takes the points as they are)" } else { "" };
+            bail!("the {} method does not use {name}{hint}", method.label());
+        }
+    }
+    let d = GridOptions::default();
+    Ok(GridOptions {
+        method,
+        q: a.quadratic_factor.unwrap_or(d.q),
+        w: a.weight_factor.unwrap_or(d.w),
+        lambda: a.smoothing.unwrap_or(d.lambda),
+        tps_smoothing: a.smoothing.unwrap_or(d.tps_smoothing),
+        radius: a.radius.unwrap_or(d.radius),
+        min_points: a.min_points.unwrap_or(d.min_points),
+        duplicates: match a.duplicates {
+            None | Some(DuplicatesArg::Mean) => Duplicates::Mean,
+            Some(DuplicatesArg::Median) => Duplicates::Median,
+            Some(DuplicatesArg::Max) => Duplicates::Maximum,
+            Some(DuplicatesArg::Min) => Duplicates::Minimum,
+            Some(DuplicatesArg::Sum) => Duplicates::Sum,
+        },
+        no_extrapolation: a.no_extrapolation,
+        ..d
+    })
 }

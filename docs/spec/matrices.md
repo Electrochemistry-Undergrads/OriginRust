@@ -243,6 +243,15 @@ without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
 - Limits: 20 000 points (thin plate spline and Kriging 3 000), and very large jobs are refused (for Kriging counted
   from the points each node really uses).
 
+**Interpolate Z from XY** (Analysis > Mathematics > XYZ, T789, Origin's `interp2`) reads the same surfaces at the places
+of two more columns, X and Y: one value per row of the places, empty where the place has no X or Y. Rows of the points
+with a missing X, Y or Z are left out; for the thin plate spline too, unlike the gridding above, which takes a missing
+Z as 0. Duplicates are merged as in the gridding, and the smoothing thin plate spline takes the points as they are.
+Automatic, Regular and Sparse are refused (no value between their nodes); the window starts with Renka-Cline, the
+command line too (`argos analyze interpolate-z FILE --y X,Y,Z,XN,YN [--method ...]`). The result is a new column at
+the end of the sheet, one undo step. It is not measured: its numbers were not compared with Origin's `interp2`, and
+its Spline method (a smoothing bicubic spline on scattered data) is not in Argos.
+
 ### Matrix to worksheet (Origin's `m2w`)
 
 - Direct, no coordinates (default): sheet column `c` is matrix column `c`, same row order.
@@ -929,7 +938,7 @@ spline details, and the exported file's XY layout. Which tolerance `<=` and `>=`
 - Not run in Origin: Origin's minor-tick, line-label and
   colour-scale-title details; the picture of a contour plot with missing values (only its level range was
   measured, section 6); reversed-axis matrices in plots (their numbers were measured, not their graphs).
-- Gridding: what was not compared is listed in section 5b. XYZ Log Gridding and Interpolate Z from XY are not built.
+- Gridding: what was not compared is listed in section 5b. XYZ Log Gridding is not built.
 - Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix
   windows (Matrix, Plot > Contour, Image), dialogs (Set Values, Dimensions, Convert, Plot Details levels tab),
   New > Matrix, explorer type "Matrix", copy and paste of cells.

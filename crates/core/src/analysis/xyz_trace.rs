@@ -1,4 +1,4 @@
-//! XYZ Trace Interpolation (Analysis > Mathematics, Origin's `interpxyz`): three columns resampled at
+//! XYZ Trace Interpolation (Analysis > Mathematics > XYZ, Origin's `interpxyz`): three columns resampled at
 //! evenly spaced points along the path through them in space. The numbers come from
 //! `argos_calc::trace_interp_xyz`; `docs/spec/analysis-tools.md`, section 16.1.
 

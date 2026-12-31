@@ -2006,7 +2006,7 @@ window's Output still writes them to a sheet of their own. Command line:
 
 ### 16.1 XYZ Trace Interpolation (`interpxyz`; T804, not measured)
 
-Analysis > Mathematics > XYZ Trace Interpolation. Input: an X, a Y and a Z column (boxes as XYZ Surface Area).
+Analysis > Mathematics > XYZ > XYZ Trace Interpolation. Input: an X, a Y and a Z column (boxes as XYZ Surface Area).
 Methods as above, each of X, Y and Z against the path length, which is the chord length in space. Rows with a
 missing value are dropped, and neighbouring rows that are the same point (within 1e-8 of the range in all three
 columns) count once. The merging of neighbours with one equal coordinate (above) is not applied, since a constant
@@ -2250,7 +2250,7 @@ filter as an app, so its menu place is not known). Command line: `argos analyze 
 
 ## 18. XYZ Surface Area (`xyzarea`; T91)
 
-Analysis > Mathematics > XYZ Surface Area... gives the area of the surface through scattered (X, Y, Z) points. Measured in Origin 2016 on 2026-11-16 (`tools/origin-ref/t91/xyzarea.lines.txt`, cases in `xyzarea-cases.json`, raw output in `re-workspace/scratch/t91/xyzarea.out.txt`); `xyzarea` runs from a script.
+Analysis > Mathematics > XYZ > XYZ Surface Area... gives the area of the surface through scattered (X, Y, Z) points. Measured in Origin 2016 on 2026-11-16 (`tools/origin-ref/t91/xyzarea.lines.txt`, cases in `xyzarea-cases.json`, raw output in `re-workspace/scratch/t91/xyzarea.out.txt`); `xyzarea` runs from a script.
 
 - The X-Function: `xyzarea iz:=(1,2,3) area:=aa` (input XYZ range of three columns; output `area`, a number). It writes **no sheet and no report**: only the number, returned in the variable (the Messages Log was not read). The window was not opened.
 - **Method (checked with scipy, not Origin's code): the Delaunay triangulation of the points projected on the XY plane, the surface area is the sum of the areas of the 3D triangles** `0.5 |(p2 - p1) x (p3 - p1)|`. Origin equals `scipy.spatial.Delaunay` + that sum to 1e-15 relative in every case that has a unique triangulation:
@@ -2271,7 +2271,7 @@ Analysis > Mathematics > XYZ Surface Area... gives the area of the surface throu
 
 **Built (T91).** `argos_calc::xyzarea` (Delaunay by Bowyer-Watson with exact tests since T784, before that checked against the convex hull area; `tests/origin_xyzarea.rs` reproduces the seven measured areas to 1e-12), tool `Tool::XyzArea`, window and `argos analyze xyz-area`.
 
-**Argos's choice** until the window is measured: Analysis > Mathematics > XYZ Surface Area... uses the XYZ columns of the active sheet (X, Y, Z designations as the surface fits do, fitting.md 14), runs the Delaunay triangulation (`argos-calc`, new module, one triangulation also usable by the gridding work that other packages plan) and writes a small results sheet or log line with the area, the number of points used and of triangles, and the number of merged duplicates; `argos analyze xyz-area` prints the number; rows with a missing X, Y or Z are skipped and counted.
+**Argos's choice** until the window is measured: Analysis > Mathematics > XYZ > XYZ Surface Area... uses the XYZ columns of the active sheet (X, Y, Z designations as the surface fits do, fitting.md 14), runs the Delaunay triangulation (`argos-calc`, new module, one triangulation also usable by the gridding work that other packages plan) and writes a small results sheet or log line with the area, the number of points used and of triangles, and the number of merged duplicates; `argos analyze xyz-area` prints the number; rows with a missing X, Y or Z are skipped and counted.
 
 ## 19. Wavelets (`dwt`, `idwt`, `wtdenoise`, `wtsmooth`, `cwt`; T96)
 

@@ -644,6 +644,8 @@ pub enum Cmd {
     InterpolateWith(argos_core::analysis::InterpMethod),
     /// Mathematics > Interpolate/Extrapolate Y from X: Interpolate at the X values of a column.
     InterpolateFromColumn,
+    /// Analysis > Mathematics > XYZ > Interpolate Z from XY (T789): its window for the selected columns.
+    InterpolateZ,
     Fit(FitKind),
     FitMore(FitMoreKind),
     /// Analysis > Fitting > Simulate Curve...
@@ -2225,7 +2227,15 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Interpolate/Extrapolate...", Cmd::Analyze(AnalysisKind::Interpolate)),
                 item("Interpolate/Extrapolate Y from X...", Cmd::InterpolateFromColumn),
                 item("Trace Interpolation...", Cmd::Analyze(AnalysisKind::TraceInterp)),
-                item("XYZ Trace Interpolation...", Cmd::Analyze(AnalysisKind::XyzTrace)),
+                // The XYZ entries in a submenu: the Alt letters of this flat list run out otherwise.
+                sub(
+                    "XYZ",
+                    vec![
+                        item("XYZ Trace Interpolation...", Cmd::Analyze(AnalysisKind::XyzTrace)),
+                        item("Interpolate Z from XY...", Cmd::InterpolateZ),
+                        item("XYZ Surface Area...", Cmd::Analyze(AnalysisKind::XyzArea)),
+                    ],
+                ),
                 item("Linear Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::Linear)),
                 item("Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::CubicSpline)),
                 item("B-Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::BSpline)),
@@ -2236,9 +2246,8 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Normalize Columns...", Cmd::Analyze(AnalysisKind::Normalize)),
                 item("Average/Merge M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
                 item("Polygon Area...", Cmd::Analyze(AnalysisKind::PolygonArea)),
-                item("XYZ Surface Area...", Cmd::Analyze(AnalysisKind::XyzArea)),
                 item("Median Filter...", Cmd::Analyze(AnalysisKind::MedianFilter)),
-                // Marked, with the "u" of Average/Merge Multiple Curves: the automatic letters run out here.
+                // Marked by hand: without the marks, the automatic letters leave Special Filter and Inverse none.
                 item("Speci&al Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
                 item("In&verse...", Cmd::Matrix(MatrixCmd::Inverse)),
             ],
@@ -4668,6 +4677,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             (None, _) if c.kind == WindowKind::Graph => return Err(ANALYSIS_ON_BOOK),
             (None, _) => return Err(NEED_BOOK),
         },
+        Cmd::InterpolateZ => Action::InterpolateZ { book: c.book.ok_or(NEED_BOOK)?, columns: c.selected.to_vec() },
         Cmd::InterpolateFromColumn => match (c.book, c.curve) {
             (Some(book), _) => Action::InterpolateFromColumn { book, columns: c.selected.to_vec() },
             (None, Some((book, y))) if c.kind == WindowKind::Graph => {

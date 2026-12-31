@@ -1,4 +1,4 @@
-//! The input of Analysis > Mathematics > XYZ Surface Area (T91): the X, Y and Z columns of the sheet. Origin's
+//! The input of Analysis > Mathematics > XYZ > XYZ Surface Area (T91): the X, Y and Z columns of the sheet. Origin's
 //! `xyzarea` takes one range of three columns (`iz`); its window was not measured (`docs/spec/analysis-tools.md`,
 //! section 18), so the three boxes are Argos's layout.
 

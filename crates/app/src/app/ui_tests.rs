@@ -65,6 +65,7 @@ mod grouped_indexed;
 mod hexbin;
 mod import_columns;
 mod import_themes;
+mod interp_z;
 mod kde2d;
 mod label_frames;
 mod label_whiteout;
@@ -7833,7 +7834,7 @@ fn the_polygon_area_window_measures_a_closed_loop() {
     assert_eq!(result_column(&h, "Perimeter").1, vec![10.0]);
 }
 
-/// Analysis > Mathematics > XYZ Surface Area...: three columns X, Y, Z, taken from the sheet when nothing is
+/// Analysis > Mathematics > XYZ > XYZ Surface Area...: three columns X, Y, Z, taken from the sheet when nothing is
 /// selected. A tilted plane z = 2x + 3y over a unit square has the area sqrt(14).
 #[test]
 fn the_xyz_surface_area_window_measures_a_tilted_plane() {
@@ -7849,7 +7850,7 @@ fn the_xyz_surface_area_window_measures_a_tilted_plane() {
     );
     let mut h = start(vec![plane]);
     show_window(&mut h, "Book1 - plane.csv");
-    menu_path(&mut h, &["Analysis", "Mathematics", "XYZ Surface Area..."]);
+    menu_path(&mut h, &["Analysis", "Mathematics", "XYZ", "XYZ Surface Area..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());

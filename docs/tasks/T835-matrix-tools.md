@@ -151,4 +151,3 @@ value `le`/`ge` use the tolerance on.
 - "Interpolate for Missing Value" of integ2: the help does not say how.
 - "Look In" scopes of mreplace (several sheets and books): more UI, little use.
 - Export encodings other than UTF-8, image export (`expImage`), Matrix Surface Area (`marea`), `Cell(i,j)` in formulas.
-- Interpolate Z from XY (`interp2`): a worksheet tool, listed as left by T789.

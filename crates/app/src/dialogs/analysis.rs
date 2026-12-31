@@ -249,9 +249,10 @@ pub enum AnalysisKind {
     AverageCurves,
     Intersect,
     PolygonArea,
-    /// Analysis > Mathematics > XYZ Surface Area (T91; options in `xyz_options.rs`).
+    /// Analysis > Mathematics > XYZ > XYZ Surface Area (T91; options in `xyz_options.rs`).
     XyzArea,
-    /// Analysis > Mathematics > XYZ Trace Interpolation (options as Trace Interpolation, columns as XYZ Surface Area).
+    /// Analysis > Mathematics > XYZ > XYZ Trace Interpolation (options as Trace Interpolation, columns as
+    /// XYZ Surface Area).
     XyzTrace,
     /// Data Manipulation (options in `manip_options.rs`) and Mathematics > Median Filter.
     SubtractLine,

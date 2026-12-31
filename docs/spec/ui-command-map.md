@@ -262,6 +262,8 @@ Labels by folder (paraphrased lists of the English labels, P-tags in brackets):
   Special Filter, Inverse. [P1]
   Argos: Intersect, Average/Merge Multiple Curves, Polygon Area, Trace and XYZ Trace Interpolation are
   live (rules in `analysis-curve-math.md` and `analysis-tools.md` 16, not all measured); the others of this folder not named in their own task stay grey.
+  Argos groups XYZ Trace Interpolation, Interpolate Z from XY and XYZ Surface Area in a submenu, Mathematics > XYZ,
+  because the Alt letters of the flat list run out. The submenu is Argos's own choice, not Origin's menu.
 - **Signal Processing**: Smooth [P0], FFT Filters, FFT (submenu FFT: FFT, IFFT, 2D FFT, 2D IFFT),
   Convolution, Deconvolution, Correlation, 2D Correlation, Coherence, Decimation, Envelope,
   Hilbert Transform, IIR Filter (live, T55; Argos adds Apply IIR Filter, Origin's `dfilterapply` (T802), and FIR Filter after it, the FIR app's own menu place unknown), STFT, Wavelet submenu (Decompose, Reconstruction, Denoise,

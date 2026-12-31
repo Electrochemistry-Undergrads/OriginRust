@@ -2857,6 +2857,10 @@ pub enum AnalyzeTool {
     /// in this order (default: the sheet's first Z column with its Y and X). One row: area, projected area, points,
     /// triangles, merged and skipped rows.
     XyzArea(tool::XyzArea),
+    /// Interpolate Z from XY (Origin's interp2): the Z of the surface through scattered X, Y, Z points at the places
+    /// (X, Y) of two more columns. Name the five columns with --y X,Y,Z,XN,YN. The result is one column at the end
+    /// of the sheet, one row per place; a place without a value (missing X or Y) gives an empty cell.
+    InterpolateZ(tool::InterpolateZ),
     /// Subtract the straight line through two points from each curve. The points are X values;
     /// their Y values are read from the curve (straight lines between data points) unless
     /// --y1 / --y2 give them.

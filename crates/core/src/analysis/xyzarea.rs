@@ -1,4 +1,4 @@
-//! XYZ Surface Area (Analysis > Mathematics > XYZ Surface Area): the area of the surface through the points of
+//! XYZ Surface Area (Analysis > Mathematics > XYZ > XYZ Surface Area): the area of the surface through the points of
 //! three columns X, Y and Z. The numbers come from `argos_calc::xyz_surface_area`; Origin 2016 returns the
 //! number only, so the sheet (area, the points, triangles and merged and skipped rows) is Argos's own layout
 //! (`docs/spec/analysis-tools.md`, section 18).

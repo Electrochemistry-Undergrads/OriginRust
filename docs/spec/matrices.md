@@ -421,7 +421,8 @@ over the fill and the level lines, on every contour plot of XYZ columns, of a ma
   edge is not drawn (Argos's choice).
 - on a matrix or a full grid: the sides of the polygons of the cells with at least three values that no other such
   polygon shares. A missing value leaves a triangle round it, so its outline is drawn too. A polar grid closed round
-  the circle (angles 0 to 330 in steps of 30, say) has no line at its seam: its copy of the first angle is the first one.
+  the circle (angles 0 to 330 in steps of 30, say, or 0 to 360 with both ends in the data) has no line at its seam: its
+  last angle counts as the first one. Where only one of the two cells at the seam is drawn, the seam is border.
 - the sides are joined into lines before they are written (a closed outline is one closed subpath), so a dash runs on
   along the border instead of restarting at every side. Argos's choice; whether Origin dashes it the same is not measured.
 - a heat map has no boundary line. Origin's published pictures show none; whether Origin draws one is not measured.

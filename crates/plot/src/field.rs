@@ -38,8 +38,9 @@ pub(crate) struct FieldGrid {
     /// A contour drawn on triangles: there are no rows and columns then, and the coordinates above are the range
     /// of the points.
     pub mesh: Option<Box<ContourMesh>>,
-    /// Set when `wrap_full_circle` closed the grid round a circle: `Some(true)` for the columns (angles on X), `Some(false)`
-    /// for the rows. The last column (row) is then a copy of the first.
+    /// Set by `wrap_full_circle` when the grid goes once round a circle: `Some(true)` for the columns (angles on X),
+    /// `Some(false)` for the rows. The last column (row) is then at the same place as the first: a copy of it, or the
+    /// data's own values a full turn on.
     pub wrapped: Option<bool>,
 }
 
@@ -47,10 +48,16 @@ impl FieldGrid {
     /// Closes a polar grid round the circle (T399): when the angles (the columns when `angle_on_x`, else
     /// the rows) are even steps in degrees that stop one step short of a full turn, the first column (row)
     /// is repeated one step past the last, so the wedge from the last angle back to the first is filled.
-    pub fn wrap_full_circle(&mut self, angle_on_x: bool) {
+    /// Angles that already go a full turn (`circle` in the layer's unit: 0 to 360) keep their values and are only
+    /// marked as closed.
+    pub fn wrap_full_circle(&mut self, angle_on_x: bool, circle: f64) {
         let (from, to, n) =
             if angle_on_x { (self.x_from, self.x_to, self.cols) } else { (self.y_from, self.y_to, self.rows) };
         if n < 2 {
+            return;
+        }
+        if ((to - from).abs() - circle).abs() < 1e-6 * circle {
+            self.wrapped = Some(angle_on_x);
             return;
         }
         let step = (to - from) / (n - 1) as f64;
@@ -124,7 +131,7 @@ pub(crate) fn drawn_grid(project: &Project, field: &FieldPlot, layer: &argos_cor
     if let Some(polar) = layer.coords.polar()
         && !polar.radar
     {
-        grid.wrap_full_circle(polar.radius == argos_core::graph::RadiusColumn::Y);
+        grid.wrap_full_circle(polar.radius == argos_core::graph::RadiusColumn::Y, polar.angle_unit.circle());
     }
     Some(grid)
 }
@@ -1025,9 +1032,27 @@ fn lines_at(grid: &FieldGrid, level: f64, geom: &LayerGeometry) -> Vec<(Vec<P>, 
     }
 }
 
-/// Joins pieces of line that share an end (bit for bit) into polylines, each closed when it comes back to its
-/// start. A dash runs on along a polyline, but restarts at every piece, so the border is joined before it is drawn.
+/// Moves each end of the pieces that is less than about a millionth of a point from an earlier end onto that one: the
+/// same corner worked out along two different lines differs in its last digits.
+fn weld_ends(segs: &[(P, P)]) -> Vec<(P, P)> {
+    const NEAR_PT: f64 = 1e-6;
+    let mut seen: HashMap<(i64, i64), P> = HashMap::new();
+    let mut weld = |p: P| -> P {
+        let (i, j) = ((p.0 / NEAR_PT).round() as i64, (p.1 / NEAR_PT).round() as i64);
+        // Two near ends can be on both sides of the edge between two squares, so the squares around are searched too.
+        let near = (-1..=1)
+            .flat_map(|di| (-1..=1).map(move |dj| (i.saturating_add(di), j.saturating_add(dj))))
+            .find_map(|square| seen.get(&square).copied());
+        near.unwrap_or_else(|| *seen.entry((i, j)).or_insert(p))
+    };
+    segs.iter().map(|&(a, b)| (weld(a), weld(b))).collect()
+}
+
+/// Joins pieces of line on the page that share an end (but for rounding) into polylines, each closed when it comes
+/// back to its start. A dash runs on along a polyline, but restarts at every piece, so the border is joined before it
+/// is drawn.
 pub(crate) fn join_segments(segs: &[(P, P)]) -> Vec<(Vec<P>, bool)> {
+    let segs = weld_ends(segs);
     let key = |p: P| (p.0.to_bits(), p.1.to_bits());
     let mut by_end: HashMap<(u64, u64), Vec<usize>> = HashMap::new();
     for (i, (a, b)) in segs.iter().enumerate() {
@@ -1098,11 +1123,11 @@ pub(crate) fn write_polylines(d: &mut String, lines: &[(Vec<P>, bool)]) {
 
 /// The line along the border of the drawn cells of a grid: the sides of the polygons of the cells with at least
 /// three values that no other such polygon shares, joined into lines. A cell with a missing value is a triangle of the
-/// other three, so its diagonal is border too. A grid closed round a circle has its copy of the first column (row)
-/// read as the first one, so the seam is not border.
+/// other three, so its diagonal is border too. A grid that goes once round a circle has its last column (row) read as
+/// the first one, so the seam is border only where one of the cells beside it is not drawn.
 fn grid_border_path(grid: &FieldGrid, geom: &LayerGeometry) -> String {
     use std::collections::BTreeMap;
-    // The place of a corner, with the copy of the first column (row) moved to the first one.
+    // The place of a corner, with the last column (row) of a closed grid moved to the first one.
     let node = |(r, c): (usize, usize)| -> (usize, usize) {
         match grid.wrapped {
             Some(true) if c + 1 == grid.cols => (r, 0),

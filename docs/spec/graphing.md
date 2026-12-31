@@ -10478,7 +10478,11 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
     is down only the outline of the box follows the pointer (the picture is not drawn again); letting go
     makes one undo step, "Rotate 3D view", to a tenth of a degree. No step when nothing changed, and
     Escape during the drag gives it up. R over a 2D layer, or over an imported 3D graph with its own
-    camera, does nothing. The 3D Axis window says so under Tilt. Not measured against Origin.
+    camera, does nothing. R typed while a text field has the keyboard does nothing, and so does R while
+    another tool of the graph is on (Pan, Zoom In, Scale In or Out, drawing, text, data, reader, slope).
+    A secondary button let go during the drag ends the turn with no step (egui ends a drag on any
+    release). An open 3D Axis window follows a turn made this way, so OK keeps it. The 3D Axis window
+    says so under Tilt. Not measured against Origin.
 - **3D Surface from XYZ columns (T166, not measured):** Color Map Surface (`3d-colormap-surface`),
   Color Fill Surface (`3d-color-fill-surface`), Wire Frame (`3d-wire-frame`) and Wire Surface
   (`3d-wire-surface`) set `Space3dCoords::surface`. They read X, Y and Z columns as 3D Scatter does

@@ -159,6 +159,137 @@ fn held_r_and_a_drag_turn_the_3d_view_in_one_undo_step() {
     h.key_up(egui::Key::R);
     assert_eq!(view(&h), (40.0, 25.0));
     assert_eq!(h.state().doc.revision(), revision);
+    assert!(h.state().graphs[&g].rotate_drag.is_none(), "the drag is given up, not kept");
+    h.step();
+    assert_eq!(h.state().graphs[&g].tool(), crate::actions::GraphTool::Pointer);
+}
+
+/// A press or a release of `button` at `pos`.
+fn button_at(h: &mut Harness<'static, ArgosApp>, pos: egui::Pos2, button: egui::PointerButton, pressed: bool) {
+    h.event(egui::Event::PointerButton { pos, button, pressed, modifiers: egui::Modifiers::NONE });
+    h.step();
+}
+
+#[test]
+fn a_secondary_click_during_a_turn_ends_the_drag_and_nothing_stays_stuck() {
+    // egui ends a drag when any button is let go. The turn must not stay on (the tool would stay Rotate 3D).
+    let mut h = start(vec![data_file("axis3d")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    apply_cmd(&mut h, menus::Cmd::Plot(Template::Scatter3d));
+    let g = project(&h).graphs().last().unwrap().id;
+    let view = |h: &Harness<'static, ArgosApp>| {
+        let c = *project(h).graph(g).unwrap().layers[0].coords.space3d().unwrap();
+        (c.azimuth_deg, c.elevation_deg)
+    };
+    let frame = h.state().graphs[&g].layer_screen_rect(0).expect("the layer is drawn");
+    let (w, centre) = (frame.width(), frame.center());
+    let to = centre + egui::vec2(w * 0.25, w * 0.1);
+    let revision = h.state().doc.revision();
+    h.key_down(egui::Key::R);
+    h.step();
+    button_at(&mut h, centre, egui::PointerButton::Primary, true);
+    h.event(egui::Event::PointerMoved(centre.lerp(to, 0.5)));
+    h.step();
+    h.event(egui::Event::PointerMoved(to));
+    h.step();
+    assert!(h.state().graphs[&g].rotate_drag.is_some(), "the turn is under way");
+    // The right button goes down and up while the left one is still held.
+    button_at(&mut h, to, egui::PointerButton::Secondary, true);
+    button_at(&mut h, to, egui::PointerButton::Secondary, false);
+    assert!(h.state().graphs[&g].rotate_drag.is_none(), "the secondary release ends the turn");
+    // Letting go of the left button now finishes whatever is left: no stuck turn, and the tool is the pointer again.
+    button_at(&mut h, to, egui::PointerButton::Primary, false);
+    h.key_up(egui::Key::R);
+    settle(&mut h);
+    assert!(h.state().graphs[&g].rotate_drag.is_none());
+    assert_eq!(h.state().graphs[&g].tool(), crate::actions::GraphTool::Pointer);
+    // The ended turn made no step: egui does not start the drag again from the still-held left button.
+    assert_eq!(view(&h), (40.0, 25.0));
+    assert_eq!(h.state().doc.revision(), revision);
+}
+
+#[test]
+fn r_does_not_turn_while_another_graph_tool_is_on() {
+    // Pan (and Zoom In, Scale In and the others) take the drag: R with them over a 3D layer turns nothing.
+    let mut h = start(vec![data_file("axis3d")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    apply_cmd(&mut h, menus::Cmd::Plot(Template::Scatter3d));
+    let g = project(&h).graphs().last().unwrap().id;
+    let view = |h: &Harness<'static, ArgosApp>| {
+        let c = *project(h).graph(g).unwrap().layers[0].coords.space3d().unwrap();
+        (c.azimuth_deg, c.elevation_deg)
+    };
+    let frame = h.state().graphs[&g].layer_screen_rect(0).expect("the layer is drawn");
+    let (w, centre) = (frame.width(), frame.center());
+    h.state_mut().graphs.get_mut(&g).unwrap().pan_tool = true;
+    let revision = h.state().doc.revision();
+    h.key_down(egui::Key::R);
+    h.step();
+    drag(&mut h, centre, centre + egui::vec2(w * 0.25, w * 0.1));
+    h.key_up(egui::Key::R);
+    assert_eq!(view(&h), (40.0, 25.0));
+    assert_eq!(h.state().doc.revision(), revision);
+    assert!(h.state().graphs[&g].rotate_drag.is_none());
+}
+
+#[test]
+fn r_typed_into_a_text_field_turns_nothing() {
+    // A text field has the keyboard: the R in it is text, not a turn.
+    let mut h = start(vec![data_file("axis3d")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    apply_cmd(&mut h, menus::Cmd::Plot(Template::Scatter3d));
+    let g = project(&h).graphs().last().unwrap().id;
+    let view = |h: &Harness<'static, ArgosApp>| {
+        let c = *project(h).graph(g).unwrap().layers[0].coords.space3d().unwrap();
+        (c.azimuth_deg, c.elevation_deg)
+    };
+    let frame = h.state().graphs[&g].layer_screen_rect(0).expect("the layer is drawn");
+    let (w, centre) = (frame.width(), frame.center());
+    // The Title field of the 3D Axis window (Auto off) takes the keyboard.
+    apply_cmd(&mut h, menus::Cmd::ZAxis);
+    h.state_mut().axis3d.as_mut().unwrap().titles[2] = Some(String::new());
+    settle(&mut h);
+    h.get(By::new().role(egui::accesskit::Role::TextInput).label("Title")).click();
+    settle(&mut h);
+    assert!(h.ctx.wants_keyboard_input(), "the Title field has the keyboard");
+    let revision = h.state().doc.revision();
+    h.key_down(egui::Key::R);
+    h.step();
+    drag(&mut h, centre, centre + egui::vec2(w * 0.25, w * 0.1));
+    h.key_up(egui::Key::R);
+    assert_eq!(view(&h), (40.0, 25.0), "R typed in the field turns nothing");
+    assert_eq!(h.state().doc.revision(), revision);
+    assert!(h.state().graphs[&g].rotate_drag.is_none());
+    // Once the window is closed (no field has the keyboard) the same drag over the graph turns it: the drag reaches it.
+    click(&mut h, "Cancel");
+    h.key_down(egui::Key::R);
+    h.step();
+    drag(&mut h, centre, centre + egui::vec2(w * 0.25, w * 0.1));
+    h.key_up(egui::Key::R);
+    assert_eq!(view(&h), (85.0, 43.0));
+}
+
+#[test]
+fn a_turn_made_with_the_mouse_is_kept_by_the_open_3d_axis_window() {
+    // The 3D Axis window was open with the angles it opened with; OK must keep the turn made meanwhile.
+    let mut h = start(vec![data_file("axis3d")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    apply_cmd(&mut h, menus::Cmd::Plot(Template::Scatter3d));
+    let g = project(&h).graphs().last().unwrap().id;
+    apply_cmd(&mut h, menus::Cmd::ZAxis);
+    assert!(h.state().axis3d.is_some());
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Rotate3d { graph: g, layer: 0, azimuth: 85.0, elevation: 43.0 }, &ctx);
+    settle(&mut h);
+    let d = h.state().axis3d.as_ref().unwrap();
+    assert_eq!((d.azimuth, d.elevation), (85.0, 43.0), "the window follows the turn");
+    click(&mut h, "OK");
+    let c = *project(&h).graph(g).unwrap().layers[0].coords.space3d().unwrap();
+    assert_eq!((c.azimuth_deg, c.elevation_deg), (85.0, 43.0));
 }
 
 #[test]

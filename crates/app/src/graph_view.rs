@@ -1021,7 +1021,10 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     // (a straight line that is not Selectable has no hit object, so clicks pass through it)
     let pick_raw = |p: Pos2| hit_test(&t.scene, to_page(p), f64::from(PICK_TOLERANCE / fit));
     // Turn with R (T172): a drag over a 3D layer turns its view while R is held.
-    let menus_open = state.gadget.is_some() || state.menu_on.is_some();
+    // Another tool of the graph (Zoom In, Pan, Scale In or Out, draw, text, data, reader, slope) takes the gesture,
+    // so R does not turn the view under it.
+    let other_tool = !matches!(state.tool(), GraphTool::Pointer | GraphTool::Rotate3d);
+    let menus_open = state.gadget.is_some() || state.menu_on.is_some() || other_tool;
     let turn = crate::graph_rotate::View {
         doc,
         graph: graph_id,

@@ -150,6 +150,15 @@ impl Axis3dDialog {
         })
     }
 
+    /// Follows a turn made with the mouse on the same layer (T172): the window then shows the new angles, so that
+    /// OK or Apply keeps them instead of writing back the ones it opened with.
+    pub fn turned_to(&mut self, graph: WindowId, layer: usize, (azimuth, elevation): (f64, f64)) {
+        if self.graph == graph && self.layer == layer {
+            self.azimuth = azimuth;
+            self.elevation = elevation;
+        }
+    }
+
     pub fn show(&mut self, ctx: &egui::Context, doc: &mut Document) -> Outcome {
         let alive = doc.project().graph(self.graph).and_then(|g| g.layers.get(self.layer)).is_some();
         if !alive || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {

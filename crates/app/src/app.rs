@@ -4181,6 +4181,9 @@ impl ArgosApp {
             Action::Axis3d { graph, layer, dim } => self.open_axis3d(graph, layer, dim),
             Action::Rotate3d { graph, layer, azimuth, elevation } => {
                 if crate::dialogs::axis3d::set_view(&mut self.doc, graph, layer, (azimuth, elevation)).is_ok() {
+                    if let Some(d) = &mut self.axis3d {
+                        d.turned_to(graph, layer, (azimuth, elevation));
+                    }
                     self.say("Rotate 3D view");
                 }
             }

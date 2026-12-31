@@ -84,7 +84,8 @@ pub fn rounded((azimuth, elevation): (f64, f64)) -> (f64, f64) {
 }
 
 /// Handles the R key and the drag of one frame. Returns whether R turns the view now (the graph then takes no other
-/// gesture). `menus_open` is true while a gadget or a menu of the graph is open.
+/// gesture). `menus_open` is true while a gadget or a menu of the graph is open, or another tool of the graph is in
+/// use: a turn does not start then, but a drag that is under way goes on.
 pub fn update(
     ui: &egui::Ui,
     response: &egui::Response,
@@ -96,10 +97,12 @@ pub fn update(
     let doc = view.doc;
     let project = doc.project();
     let turn = response.hover_pos().and_then(|p| turnable(project, view.graph, view.geometry, (view.to_page)(p)));
-    // A text field or a dialog cannot be under a pointer that hovers the graph, and the graph's own text editor is a
-    // gadget (menus_open). Keyboard focus is not used: a widget that merely has it (a click target out of view) is
-    // not typing, so R still turns the graph.
-    let key = turn.is_some() && !menus_open && ui.input(|i| i.key_down(KEY) && i.modifiers.is_none());
+    // R typed into a text field (a floating window's, a panel's, a cell) turns nothing: egui sets its text-input
+    // output only for an editable text field that has the keyboard. A focused button or other widget does not count,
+    // so R still turns the graph after a click on the toolbar. `menus_open` covers the graph's own gadgets and every
+    // other tool of the graph.
+    let typing = ui.ctx().output(|o| o.ime.is_some());
+    let key = turn.is_some() && !menus_open && !typing && ui.input(|i| i.key_down(KEY) && i.modifiers.is_none());
     if key || drag.is_some() {
         ui.ctx().set_cursor_icon(if drag.is_some() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
     }
@@ -113,25 +116,29 @@ pub fn update(
             *drag = None;
             return key;
         };
+        // egui ends a drag when any button is let go, not only the primary one, and on Escape. The drag goes on
+        // while the primary button is held; a release of the primary button is its end and makes the step.
+        let released = response.drag_stopped_by(egui::PointerButton::Primary);
+        let alive = response.dragged() || released;
         let angles = match response.interact_pointer_pos() {
-            Some(pos) => {
+            Some(pos) if alive => {
                 let delta = (pos - d.press) / view.fit;
                 turned(d.start, (f64::from(delta.x), f64::from(delta.y)), geo.frame.w)
             }
-            None => d.angles,
+            _ => d.angles,
         };
-        if let Some(c) = still {
+        if let (true, Some(c)) = (response.dragged(), still) {
             paint(ui.painter(), geo, &c, angles, view.to_screen);
         }
-        *drag = Some(Drag { angles, ..d });
-        if response.drag_stopped_by(egui::PointerButton::Primary) {
+        if released {
             let (now, was) = (rounded(angles), rounded(d.start));
             if now != was {
                 actions.push(Action::Rotate3d { graph: view.graph, layer: d.layer, azimuth: now.0, elevation: now.1 });
             }
-            *drag = None;
         }
+        *drag = response.dragged().then_some(Drag { angles, ..d });
     } else if !menus_open
+        && !typing
         && ui.input(|i| i.key_down(KEY) && i.modifiers.is_none())
         && response.drag_started_by(egui::PointerButton::Primary)
     {

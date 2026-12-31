@@ -34,9 +34,15 @@ Same machine for before and after (Linux, 4 cores), unless it says Windows. A si
 | | `apply_cell_format` copies no list: unit tests of `core` | 5.6 s | 2.1 s |
 | | Starting values of the fitting functions: `Curve` in `argos-expr` computes only what a changed parameter changes. All 235 functions on 32 small data sets each, in the release build; the slowest call (ECS, 14 points) | 64.6 s; 1.57 s | 6.4 s; 0.08 s |
 | 10 | Thin lines are blended without the pipeline of `tiny-skia` (`third-party/tiny-skia`): one line of 200,000 points, same pixels | 616 ms | 85 ms |
+| | Lowess and Loess of 20,000 points: the nearest points come from a window in X order, on all cores (same bits); 100,000 points took over 80 s | 3.1 s; 3.4 s | 0.2 s; 0.2 s |
+| | Intersections of two curves of 100,000 points: groups of segments that lie elsewhere are passed over (same points) | 17.9 s | 0.13 s |
+| | Smoothing B-spline: 3,000 points; 10,000 points (rows of the penalty in the order of their first column; the last digit can differ) | 2.3 s; over 120 s | 0.03 s; 0.15 s |
+| | Fits of many points on all cores: ExpDec3, 100,000 points; Voigt, 10,000 points (same report) | 17.5 s; 0.53 s | 1.4 s; 0.25 s |
+| | Contour of a smooth 2000 x 2000 matrix: cells of a row in one band are one block. PNG; PDF; size of the PDF (0.02 % of the pixels differ, by 1 of 255) | 6.6 s; 18.1 s; 43.6 MB | 1.8 s; 3.8 s; 8.8 MB |
 | | Our own crates are not optimised in the dev profile, but `calc`, `expr`, `fft` and `fit` are: the tests of `core` ready after an edit there; of `plot` | 18 s; 4.3 s | 8 s; 1.9 s |
 | | The same: the app and the tests of `core`, `io`, `plot`, `ops` and `app` for the first time | 628 s | 337 s |
 | | The same, the price: all tests of the app, all tests of `core` (GitHub, which runs them all, keeps optimising) | 171 s; 8.6 s | 283 s; 12.8 s |
+| | `check.py` after an edit in the app, tests compiled too: only the changed files are formatted | 13.0 s | 5.5 s |
 | | One named test (`features` kept equal for all test programs) | 30 s | 9 s |
 | | GitHub before a merge: tests in five jobs at the same time | 10 to 11 min | 6.5 min |
 | | The finished app (`dist` profile, zip): Windows; Mac with an Apple chip; with an Intel chip | not measured (Linux: 24.9, now 22.8 MB) | 22.5; 19.5; 21.7 MB |
@@ -53,7 +59,10 @@ app crate in the release build: 4.7 MB less to download, but redrawing a line of
 
 Windows (GitHub's machine, incremental): the app from nothing 836 s; the app after an edit in `core` 26 to 36 s, `ops` 10 to 36 s, `app` 7 to 10 s.
 
-What is open, with plans: [wip](wip/README.md).
+What is open, by the time it takes in the release build (100,000 points, 4 cores): column graphs with many bars as PNG (18 s; the painter walks all bars on
+every scan line), random forest (20 s, one thread), the Dickey-Fuller test (16 s), parallel plots (7.6 s), orthogonal regression (6.5 s), gridding of
+20,000 points with Shepard and Renka-Cline (9 and 8 s), noisy contour maps. A noisy heat map of 2000 x 2000 cells cannot be drawn at all ("nodes limit
+reached": it should be one picture). Updates as a patch from the previous version would be 5 to 17 times smaller (0.7 instead of 12.7 MB for the command line).
 
 ## The short version (before)
 

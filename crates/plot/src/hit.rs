@@ -294,7 +294,9 @@ pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
         for (layer, o) in all(wanted) {
             let under_data =
                 o.kind == ObjectKind::Legend && o.list == ItemList::Overlay && o.items.start < layer.underlay_len;
-            let rank = if under_data { 5 } else { rank(layer, o.kind) };
+            // A shape behind the data (a Zoom region) is painted before the curves: the curves are tried first.
+            let behind = matches!(o.kind, ObjectKind::Shape(_)) && o.list == ItemList::Plots;
+            let rank = if under_data || behind { 5 } else { rank(layer, o.kind) };
             if rank != wanted || !contains(o.bounds, p, tol) {
                 continue;
             }

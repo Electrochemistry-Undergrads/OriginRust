@@ -91,6 +91,21 @@ fn the_region_is_painted_behind_the_curve_and_picked_inside() {
     let f = scene.layers[0].clip;
     let at = (f.x + (s.x2 - 0.01) * f.w, f.y + (s.y2 - 0.01) * f.h);
     assert_eq!(hit::hit_test(&scene, at, 1.0), hit::Hit::Object { layer: 0, kind: scene::ObjectKind::Shape(0) });
+    // A vertex of the curve inside the region is on the curve: the curve is picked, not the region.
+    let curve_d = match &plots[curve] {
+        scene::Item::Path { d, .. } => d.clone(),
+        _ => unreachable!("the curve is a path"),
+    };
+    let (x_lo, x_hi) = (s.x1.min(s.x2), s.x1.max(s.x2));
+    let (y_lo, y_hi) = (s.y1.min(s.y2), s.y1.max(s.y2));
+    let on_curve = hit::path_points(&curve_d)
+        .into_iter()
+        .find(|&(x, y)| {
+            let (u, v) = ((x - f.x) / f.w, (y - f.y) / f.h);
+            u > x_lo && u < x_hi && v > y_lo && v < y_hi
+        })
+        .expect("the curve runs through the region");
+    assert_eq!(hit::hit_test(&scene, on_curve, 1.0), hit::Hit::Object { layer: 0, kind: scene::ObjectKind::Plot(0) });
 }
 
 /// Data > Analysis Markers (T135): Hide removes the markers, Show Partial Ranges keeps only markers that

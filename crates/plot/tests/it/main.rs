@@ -7,6 +7,7 @@ mod cwt_heat_map;
 mod drawn_from;
 mod gage_graphs;
 mod graph_summary;
+mod hairline_pixels;
 mod label_links;
 mod origin_cases;
 mod picture;

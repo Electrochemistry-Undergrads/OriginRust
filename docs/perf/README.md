@@ -32,6 +32,8 @@ Same machine for before and after (Linux, 4 cores), unless it says Windows. A si
 | | `analyze_bridge`: command line and tool list built once per process | 112 to 139 s | 1.3 s |
 | | Origin cases of `core` on all cores | 35 s | 3.3 s |
 | | `apply_cell_format` copies no list: unit tests of `core` | 5.6 s | 2.1 s |
+| | Starting values of the fitting functions: `Curve` in `argos-expr` computes only what a changed parameter changes. All 235 functions on 32 small data sets each, in the release build; the slowest call (ECS, 14 points) | 64.6 s; 1.57 s | 6.4 s; 0.08 s |
+| 10 | Thin lines are blended without the pipeline of `tiny-skia` (`third-party/tiny-skia`): one line of 200,000 points, same pixels | 616 ms | 85 ms |
 | 7 | Only columns in view are drawn (T828) | 208 ms per frame at 500 columns | not measured yet |
 
 `tools/check.py` (issue 5) checks only the crates that changed and prints a few lines instead of up to 1.6 MB.
@@ -39,6 +41,9 @@ Same machine for before and after (Linux, 4 cores), unless it says Windows. A si
 What did not help, so nobody tries it again: threads round the automatic search in the `expsmooth` test (13.1 s, then 13.2 to 13.6 s); a tool that
 picks the tests by the functions that changed (dropped for `check.py`). One program per crate costs a second when one test file of `calc` changes
 (0.2 s before, 1.2 s after).
+`lto = "off"` for the dev profile (the widest bar in the build graph of `argos-ops`): an edit in `core` 21 to 26 s, then 15 to 16 s until the app is built,
+but the test program of the app after an edit 16 s, then 23 to 27 s, and the tests of `core` from nothing 138 s, then 213 s. `opt-level = "s"` for the
+app crate in the release build: 4.7 MB less to download, but redrawing a line of 50,000 points took 417 ms instead of 221.
 
 Windows (GitHub's machine, incremental): the app from nothing 836 s; the app after an edit in `core` 26 to 36 s, `ops` 10 to 36 s, `app` 7 to 10 s.
 

@@ -6,15 +6,13 @@ iterate; with values far from the rest Origin's stopping rule could settle there
 short. Such data are now fitted on covariates made orthogonal within the strata, the rule settles only where the next
 step promises little as well, and what still cannot be trusted is refused with advice. Fits without this trouble keep
 their numbers to the last bit, and the measured Origin cases their results (statistics 52, "Covariates close to
-redundant", with counts before and after).
+redundant", with counts before and after). The life regression (`argos_calc::lifereg`, statistics 48) had the same
+fault and is fixed the same way (`crates/calc/tests/it/lifereg_redundant.rs`).
 **Size:** S. **Source:** "Left" of `docs/tasks/T822-cox-speed.md`. **Spec:** statistics 52.
 
 ## Left
 
-- **Life regression** (`argos_calc::lifereg`) has the same fault and is not fixed. With a year, its square and its cube
-  (300 sets of 100 cases) against the fit in centred powers: Weibull and exponential wrong in 300 sets (log-likelihood
-  off by up to 23), lognormal in 290 (up to 1.0), none refused or warned. A year and its square, two times in
-  microseconds and ordinary data were right. `argos-calc` has no logistic or probit regression.
+- `argos-calc` has no logistic or probit regression.
 - Argos still refuses data that a 45-digit fit answers: 173 of the 300 sets of shares, 55 of the time sets and 27 of
   the pairs (the checks of T822 at `b = 0`, or a second fit that does not end at the maximum; the sweep did not count
   which).
@@ -32,6 +30,9 @@ redundant", with counts before and after).
 
 ## Tests
 
+- `crates/calc/tests/it/lifereg_redundant.rs`: a year, its square and its cube for Weibull, exponential and lognormal (20 sets
+  each) against centred powers, log-likelihood, cube and median with limits; a covariate that is a sum of two others is
+  refused (5 sets).
 - `crates/calc/tests/it/cox_redundant.rs`: year, square and cube against centred powers, and start and end in Unix
   microseconds against start and duration (20 sets each, at both stopping rules); strata at levels far apart; the
   refusal and its advice; five sets with far values beside near copies: two refused, one that the stopping rule ended

@@ -43,10 +43,13 @@ pub struct LifeRegression {
 }
 
 /// The fit on the covariates minus their means and over their sizes: predictions far from 0 keep their digits there.
+/// When the covariates are nearly redundant they are also made orthogonal (T830): `weights[i][j]` is the weight of the
+/// standardized covariate `i` in the fitted column `j`, and `theta` and `cov` are in those columns.
 #[derive(Debug, Clone, PartialEq)]
 struct Centred {
     means: Vec<f64>,
     sizes: Vec<f64>,
+    weights: Option<Vec<Vec<f64>>>,
     /// `(b, ln sigma)` and its covariance.
     theta: Vec<f64>,
     cov: Vec<Vec<f64>>,
@@ -55,8 +58,12 @@ struct Centred {
 impl Centred {
     /// `1` and the covariates `x` in this frame.
     fn row(&self, x: &[f64]) -> Vec<f64> {
-        let near = x.iter().zip(&self.means).zip(&self.sizes).map(|((v, m), s)| (v - m) / s);
-        std::iter::once(1.0).chain(near).collect()
+        let near: Vec<f64> = x.iter().zip(&self.means).zip(&self.sizes).map(|((v, m), s)| (v - m) / s).collect();
+        let fitted: Vec<f64> = match &self.weights {
+            None => near,
+            Some(w) => (0..near.len()).map(|j| (0..near.len()).map(|i| near[i] * w[i][j]).sum()).collect(),
+        };
+        std::iter::once(1.0).chain(fitted).collect()
     }
 
     /// The fitted log time (location) at a row of [`Centred::row`].
@@ -410,10 +417,28 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
     if sizes.iter().any(|v| *v <= 0.0) {
         return Err(LifeRegError::NoConvergence);
     }
-    let data = Data { x: &scaled, ..data };
-    let (x, dist) = (data.x, data.dist);
     let n = data.lt.len();
-    let p = x[0].len();
+    let p = sizes.len();
+    // Nearly redundant covariates (T830) are fitted on orthogonal columns, as Cox does: the same model, but the
+    // maximum is found from well-conditioned columns. A covariate that is a combination of the others is refused.
+    let (fitted, weights) = if p >= 2 {
+        let everything = vec![((0..n).collect::<Vec<usize>>(), Vec::new())];
+        let (orth, least) =
+            crate::cox::orthogonal_weights(data.x, &scaled, &sizes, &everything).ok_or(LifeRegError::NoConvergence)?;
+        if least >= 1e-3 {
+            (scaled, None)
+        } else {
+            let root = (n as f64).sqrt();
+            let w: Vec<Vec<f64>> = (0..p).map(|i| (0..p).map(|j| orth[j][i] * root).collect()).collect();
+            let q: Vec<Vec<f64>> =
+                scaled.iter().map(|r| (0..p).map(|j| (0..p).map(|i| r[i] * w[i][j]).sum()).collect()).collect();
+            (q, Some(w))
+        }
+    } else {
+        (scaled, None)
+    };
+    let data = Data { x: &fitted, ..data };
+    let (x, dist) = (data.x, data.dist);
     let k = p + 1;
     let failures = used.iter().filter(|f| **f).count();
     let free = if dist == LifeDist::Exponential { k } else { k + 1 };
@@ -460,13 +485,17 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
     };
     let (near_theta, ll, near) =
         climb(ls_fit(&rows).or_else(|| ls_fit(&all))).or_else(|| climb(flat())).ok_or(LifeRegError::NoConvergence)?;
-    // b_j = g_j / s_j and b_0 = g_0 - sum g_j m_j / s_j.
+    // The weight of standardized covariate r in fitted column j (the identity without orthogonal columns).
+    let w_at = |r: usize, j: usize| weights.as_ref().map_or(f64::from(u8::from(r == j)), |w| w[r][j]);
+    // The fitted coefficients g_j on the columns: the covariate coefficients are b_r = sum_j w_rj g_j / s_r and the
+    // intercept is b_0 = g_0 - sum_r m_r b_r.
     let back: Vec<Vec<f64>> = (0..free)
         .map(|i| {
             (0..free)
                 .map(|j| match (i, j) {
-                    (0, j) if j > 0 && j < k => -means[j - 1] / sizes[j - 1],
-                    (i, j) if i == j && i > 0 && i < k => 1.0 / sizes[i - 1],
+                    (0, 0) => 1.0,
+                    (0, j) if j < k => -(0..p).map(|r| means[r] * w_at(r, j - 1) / sizes[r]).sum::<f64>(),
+                    (i, j) if i < k && j < k && i > 0 && j > 0 => w_at(i - 1, j - 1) / sizes[i - 1],
                     (i, j) => f64::from(u8::from(i == j)),
                 })
                 .collect()
@@ -500,7 +529,7 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
         n,
         failures,
         cov,
-        centred: Centred { means, sizes, theta: near_theta, cov: near },
+        centred: Centred { means, sizes, weights, theta: near_theta, cov: near },
     })
 }
 

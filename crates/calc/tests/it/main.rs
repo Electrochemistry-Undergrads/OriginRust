@@ -41,6 +41,7 @@ mod independent_tests_anova;
 mod interval_censor_reference;
 mod lifedata_reference;
 mod lifereg_interval_reference;
+mod lifereg_redundant;
 mod lifereg_reference;
 mod many_points;
 mod mpl_hexbin;

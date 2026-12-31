@@ -436,11 +436,14 @@ pub fn rule_text(rule: &Rule) -> String {
             LevelStep::Increment(d) => format!("Heatmap, increment {}", num(d)),
         },
         Rule::Outliers { method: OutlierMethod::Iqr, coef, .. } => format!("Outliers, IQR x {}", num(*coef)),
-        Rule::Highlight { first, second, .. } => {
+        Rule::Highlight { first, second, extend, .. } => {
             let mut text = format!("Highlight {}", cond_text(first));
             if let Some((join, c)) = second {
                 text += if *join == Join::And { " and " } else { " or " };
                 text += &cond_text(c);
+            }
+            if *extend {
+                text += ", whole row";
             }
             text
         }
@@ -619,6 +622,8 @@ pub struct CondFormatDialog {
     second: CondEdit,
     /// Why OK did not close the window.
     problem: Option<String>,
+    /// Conditional Highlight's Color Whole Row: a match colours its row in every column.
+    extend: bool,
 }
 
 impl CondFormatDialog {
@@ -648,6 +653,7 @@ impl CondFormatDialog {
             join: None,
             second: CondEdit::new(),
             problem: None,
+            extend: false,
         })
     }
 
@@ -680,7 +686,8 @@ impl CondFormatDialog {
                 d.hit = ClassEdit::of(*colours, if *t { top } else { bottom });
             }
             Rule::Heatmap(heat) => d.heat = HeatEdit::of(heat, d.extent),
-            Rule::Highlight { first, second, colours } => {
+            Rule::Highlight { first, second, colours, extend } => {
+                d.extend = *extend;
                 d.first = CondEdit::of(first);
                 if let Some((join, c)) = second {
                     d.join = Some(*join);
@@ -715,6 +722,7 @@ impl CondFormatDialog {
                 first: self.first.cond(),
                 second: self.join.map(|j| (j, self.second.cond())),
                 colours: self.hit.colours(),
+                extend: self.extend,
             },
         }
     }
@@ -852,6 +860,7 @@ impl CondFormatDialog {
                         }
                         ui.add_space(4.0);
                         self.hit.show(ui, "Highlighted cells");
+                        ui.checkbox(&mut self.extend, "Color Whole Row");
                         ui.weak("Custom: an expression in x, the cell's value, e.g. x > 0 && x < 1.");
                         if let Some(p) = &self.problem {
                             ui.colored_label(egui::Color32::from_rgb(200, 40, 40), p);

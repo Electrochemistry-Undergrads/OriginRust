@@ -77,6 +77,10 @@ pub enum Rule {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         second: Option<(highlight::Join, highlight::Cond)>,
         colours: Colours,
+        /// Origin's `extend`: a row with a matching cell gets the colours in every column of the
+        /// sheet (Argos's whole-row option, see [`evaluate`]). Unticked rules save as before.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        extend: bool,
     },
 }
 
@@ -111,6 +115,7 @@ impl Rule {
             first: highlight::Cond::default(),
             second: None,
             colours: Colours { fill: Some(MAX_FILL), font: Some(MAX_FONT) },
+            extend: false,
         }
     }
 
@@ -367,9 +372,12 @@ pub fn evaluate(sheet: &Worksheet, rules: &[CondFormat]) -> CellStyles {
                     }
                 }
             }
-            Rule::Highlight { first, second, colours } => {
+            Rule::Highlight { first, second, colours, extend } => {
                 let mut tester = highlight::Tester::new(first, second.as_ref().map(|(j, c)| (*j, c)));
                 let text = tester.needs_text();
+                // With `extend`, the rows that had a match are recorded and painted after the
+                // loop, once per row, in every column of the sheet.
+                let mut whole = vec![false; if *extend { row_count } else { 0 }];
                 for c in sheet.columns.iter().filter(|c| rule.range.columns.contains(&c.id)) {
                     let mask = c.active_mask();
                     let numbers = c.numeric();
@@ -384,6 +392,17 @@ pub fn evaluate(sheet: &Worksheet, rules: &[CondFormat]) -> CellStyles {
                         };
                         let shown = if text { c.shown_text(r) } else { String::new() };
                         if tester.matches(highlight::Cell { number, text: &shown }) {
+                            if *extend {
+                                whole[r] = true;
+                            } else {
+                                painter.paint(c.id, r, index, 0, *colours);
+                            }
+                        }
+                    }
+                }
+                if *extend {
+                    for r in rows.clone().filter(|r| whole[*r]) {
+                        for c in &sheet.columns {
                             painter.paint(c.id, r, index, 0, *colours);
                         }
                     }
@@ -978,6 +997,7 @@ mod tests {
             first: Cond::Greater(1.0),
             second: Some((Join::And, Cond::LessOrEqual(4.0))),
             colours: Colours { fill: Some(MAX_FILL), font: None },
+            extend: false,
         };
         let st = evaluate(&s, &[rule(&s, between)]);
         let marked = |col: u64| (0..4).filter(|r| fill_of(&st, col, *r).is_some()).collect::<Vec<_>>();
@@ -992,6 +1012,7 @@ mod tests {
                     first: Cond::Contains("pan".into()),
                     second: None,
                     colours: Colours { fill: Some(MIN_FILL), font: None },
+                    extend: false,
                 },
             )],
         );
@@ -1012,6 +1033,7 @@ mod tests {
                     first: Cond::Custom("x >= 5".into()),
                     second: None,
                     colours: Colours { fill: Some(MAX_FILL), font: None },
+                    extend: false,
                 },
             )],
         );
@@ -1029,11 +1051,71 @@ mod tests {
                 first: Cond::Between(1.0, 2.0),
                 second: Some((Join::Or, Cond::Custom("x < 0".into()))),
                 colours: Colours::default(),
+                extend: false,
             },
         ] {
             let r = rule(&s, r);
             let json = serde_json::to_string(&r).unwrap();
             assert_eq!(serde_json::from_str::<CondFormat>(&json).unwrap(), r);
         }
+    }
+
+    #[test]
+    fn extend_colours_the_whole_row_of_a_match() {
+        use highlight::Cond;
+        let s = sheet(&[&[1.0, 9.0, 2.0], &[0.0, 9.0, 0.0], &[0.0, 0.0, 0.0]]);
+        let on_first = |extend: bool, colours: Colours| {
+            CondFormat::new(
+                &s,
+                CondRange::whole_columns(vec![ColumnId(1)]),
+                Rule::Highlight { first: Cond::Greater(5.0), second: None, colours, extend },
+            )
+        };
+        let red = Colours { fill: Some(MAX_FILL), font: None };
+        // Every column of the sheet gets the colour in the matching row only.
+        let st = evaluate(&s, &[on_first(true, red)]);
+        for col in 1..=3 {
+            assert_eq!(fill_of(&st, col, 1), Some(MAX_FILL), "column {col}");
+            assert_eq!(fill_of(&st, col, 0), None, "column {col}");
+            assert_eq!(fill_of(&st, col, 2), None, "column {col}");
+        }
+        // Without extend only the range's column is coloured.
+        let st = evaluate(&s, &[on_first(false, red)]);
+        assert_eq!(fill_of(&st, 1, 1), Some(MAX_FILL));
+        assert_eq!(fill_of(&st, 2, 1), None);
+        assert_eq!(fill_of(&st, 3, 1), None);
+        // An earlier rule keeps the cell it coloured in an extended row.
+        let earlier = CondFormat::new(
+            &s,
+            CondRange::whole_columns(vec![ColumnId(2)]),
+            Rule::Highlight {
+                first: Cond::Greater(5.0),
+                second: None,
+                colours: Colours { fill: Some(MIN_FILL), font: None },
+                extend: false,
+            },
+        );
+        let st = evaluate(&s, &[earlier, on_first(true, red)]);
+        assert_eq!(fill_of(&st, 2, 1), Some(MIN_FILL));
+        assert_eq!(fill_of(&st, 1, 1), Some(MAX_FILL));
+        assert_eq!(fill_of(&st, 3, 1), Some(MAX_FILL));
+    }
+
+    #[test]
+    fn an_unticked_extend_is_not_saved_and_old_rules_load_without_it() {
+        use highlight::Cond;
+        let s = sheet(&[&[1.0]]);
+        let plain = rule(&s, Rule::highlight());
+        let json = serde_json::to_string(&plain).unwrap();
+        assert!(!json.contains("extend"), "{json}");
+        // A rule saved before the option existed has no `extend` key and loads unticked.
+        assert_eq!(serde_json::from_str::<CondFormat>(&json).unwrap(), plain);
+        let ticked = rule(
+            &s,
+            Rule::Highlight { first: Cond::default(), second: None, colours: Colours::default(), extend: true },
+        );
+        let json = serde_json::to_string(&ticked).unwrap();
+        assert!(json.contains("\"extend\":true"), "{json}");
+        assert_eq!(serde_json::from_str::<CondFormat>(&json).unwrap(), ticked);
     }
 }

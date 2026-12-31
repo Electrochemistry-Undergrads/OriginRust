@@ -815,6 +815,41 @@ fn conditional_highlight_defaults_are_origins() {
 }
 
 #[test]
+fn conditional_highlight_colours_the_whole_row_of_a_match() {
+    let mut h = start_book("cf-highlight-row");
+    // Column up (B) is 2.5, 4.5, 6.5, 8.5: x > 5 matches the last two rows.
+    click_text(&mut h, "B(Y1)");
+    menu_path(&mut h, &["Worksheet", "Conditional Formatting", "Conditional Highlight..."]);
+    h.get_by_value("Equal to").click();
+    settle(&mut h);
+    click(&mut h, "Custom");
+    h.query_all_by_role(egui::accesskit::Role::TextInput).last().expect("the Custom box").click();
+    settle(&mut h);
+    h.event(egui::Event::Text("x > 5".to_string()));
+    settle(&mut h);
+    click(&mut h, "Color Whole Row");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional highlight"));
+    assert!(matches!(&rules(&h)[0].rule, Rule::Highlight { extend: true, .. }), "{:?}", rules(&h)[0].rule);
+    // The rows of 6.5 and 8.5 are coloured in every column, the rows of 2.5 and 4.5 are not.
+    // Column up stays selected, so its cells show the selection, not the colour: check down.
+    settle(&mut h);
+    assert_eq!(fill_behind(&h, "10.5"), Some(rgb(condformat::MAX_FILL)), "down, the other column");
+    assert_eq!(fill_behind(&h, "0.5"), Some(rgb(condformat::MAX_FILL)), "the row of 8.5");
+    assert_eq!(fill_behind(&h, "30.5"), None, "the row of 2.5 does not match");
+    assert_eq!(fill_behind(&h, "20.5"), None, "the row of 4.5 does not match");
+    // Edit Rule loads the box as ticked: OK without a change adds no undo step.
+    open_manager(&mut h);
+    click(&mut h, "Edit Rule");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional highlight"), "no second step");
+    assert!(matches!(&rules(&h)[0].rule, Rule::Highlight { extend: true, .. }));
+    // One undo removes the rule.
+    h.state_mut().doc.undo();
+    assert!(rules(&h).is_empty());
+}
+
+#[test]
 fn pivot_table_counts_into_a_new_sheet_as_one_undo_step() {
     let mut h = start_book("pivot");
     // A(X) 1..4 as rows, B as columns: every combination appears once.

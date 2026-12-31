@@ -638,8 +638,16 @@ Argos's choices, all **unmeasured**:
   zero (`x > 2 && mod(x, 2) == 0`); it may use functions and constants but no other names and no
   columns, and OK refuses one that does not parse or uses another name, saying why. Text values in
   custom conditions (`x == "Male"`) are not supported: text cells never match Custom.
+- Color Whole Row (Origin's `extend`; Argos's choice, not measured): a ticked box colours, in every
+  row where a cell of the range matches, each column of the sheet, hidden columns included, with the
+  rule's colours. Masked cells of the range never match, but masked cells of other columns are
+  coloured too. Where two rules colour a cell, the rule listed first (the newest) keeps it, as
+  without the box, so an extended row keeps the colours that an earlier rule gave its cells. An
+  unticked rule is saved as before, without the key; a rule saved before the box existed loads
+  unticked. The Manager's rule text ends in ", whole row". The sheet is evaluated once per change
+  of the document, not per frame.
 - **Left out:** Date/Time names and date entry (dates compare as their stored numbers), statistics
-  functions as values, extending the colour to the whole row (`extend`).
+  functions as values.
 
 ### Cell notes (T36)
 

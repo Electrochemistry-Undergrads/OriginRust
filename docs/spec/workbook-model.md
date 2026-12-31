@@ -1541,13 +1541,15 @@ takes it out. It follows both columns when they get new ids and goes when either
 several at once and pick rows) was not measured.
 
 **Pictures in cells (T202, 2026-11-20, not measured).** A data cell's right-click Insert Images from Files...
-opens the system file picker for a PNG file; the picture is kept in the project (the sheet's `cell_images`,
-the file's bytes written as base64 text in `project.json`, so window files and templates carry it too) and
-drawn fitted into the cell on white, one undo step ("Insert Image"). A file that is not a readable PNG is
-refused with a status message. One picture per cell; Remove Image takes it out ("Remove Image"). It
+opens the system file picker for one picture file (PNG, JPEG, GIF or BMP, the formats of the layout page's
+picture import, one filter); the picture is kept in the project (the sheet's `cell_images`, base64 text in
+`project.json`, so window files and templates carry it too) as PNG: a PNG keeps its bytes, the others are
+decoded and stored as PNG (2026-12-31, T202). It is drawn fitted into the cell on white, one undo step ("Insert
+Image"). A file that cannot be read or is no picture is refused with a status message that names it. One
+picture per cell; the dialog takes one file. Remove Image takes it out ("Remove Image"). It
 follows its column when columns get new ids and goes with a deleted column; it is not written to `.opj`
-and not printed. Only PNG (Origin also reads JPEG, BMP and others); Origin's sizing options were not
-measured.
+and not printed. Origin also reads other formats (TIF and more) and its sizing options were not measured;
+Argos does not read them here.
 
 **Arrows in cells and the row number's Insert Graph (T205, 2026-11-20, not measured).** A data cell's
 right-click Insert Arrow > Arrow draws a black arrow across the cell from left to right (head at the right

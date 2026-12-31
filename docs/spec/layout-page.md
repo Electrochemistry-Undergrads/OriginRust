@@ -92,9 +92,15 @@ a graph's Copy Page (graphing 9.6); on Windows the metafile beside the bitmap ho
 **Insert Images From Files...** OriginLab: a picture goes where the page was right-clicked; PNG, SVG, JPG, TIF,
 BMP and others can be read; a file over 800 KB is linked instead of stored by default. Argos:
 
-- PNG, JPEG, GIF and BMP, one file at a time, always stored in the project. No SVG, TIF or linked files.
+- PNG, JPEG, GIF and BMP, several files at a time (2026-12-31, T823), always stored in the project. No SVG, TIF
+  or linked files.
 - The top left corner goes where the menu was opened. From the grey ground's menu, the next click on the page
-  places it (a drag gives it the drag's width).
+  places one picture (a drag gives it the drag's width). Several files go in one undo step ("Insert Images"),
+  the first with its top left corner at the clicked point (or at the last click, or in the middle of the page
+  when there was none), each next one 3 % of the page's width and height further right and down (Argos's choice,
+  so that they do not cover each other fully; a step turns back at the page's edge and a corner already taken is
+  passed, as for a paste); the last one is selected. A picture that failed is named in the same status message as
+  the click instruction of a single picture from the ground's menu.
 - 96 pixels to the inch, made smaller with its shape kept to fit two thirds of the page, as on a graph page.
 - The project keeps the bytes of a PNG or JPEG file as they are, so it grows by about the size of the file. A
   GIF (its first frame) and a BMP are stored as PNG. A photo whose EXIF data says the camera was turned is

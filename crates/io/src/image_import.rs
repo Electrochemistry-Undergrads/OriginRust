@@ -106,7 +106,7 @@ pub fn page_picture(bytes: Vec<u8>) -> Result<LayoutPicture, String> {
     use image::{DynamicImage, ImageDecoder as _, ImageFormat, ImageReader};
     let unreadable = |e: image::ImageError| format!("not a picture Argos can read: {e}");
     let reader = ImageReader::new(Cursor::new(&bytes)).with_guessed_format().map_err(|e| e.to_string())?;
-    let format = reader.format().ok_or("not a PNG, JPEG, GIF or BMP picture")?;
+    let format = reader.format().ok_or("not a picture Argos can read: no PNG, JPEG, GIF or BMP header")?;
     let mut decoder = reader.into_decoder().map_err(unreadable)?;
     let (w, h) = decoder.dimensions();
     if w == 0 || h == 0 {
@@ -152,6 +152,35 @@ pub fn page_picture_of_pixels(width: u32, height: u32, rgba: Vec<u8>) -> Result<
     // A picture without transparency takes less room without the alpha channel.
     let img = if opaque { image::DynamicImage::from(img.to_rgb8()) } else { img };
     Ok(LayoutPicture { file: Arc::new(encoded_png(&img)?), width_px: width, height_px: height })
+}
+
+/// A picture for a graph page or a data cell (T202, T216): the bytes of a PNG file kept as they are; a JPEG,
+/// GIF or BMP is stored as PNG, the one format those pictures are kept and drawn in. Otherwise as [`page_picture`].
+pub fn png_picture(bytes: Vec<u8>) -> Result<LayoutPicture, String> {
+    const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    let picture = page_picture(bytes)?;
+    if picture.file.starts_with(&SIGNATURE) {
+        return Ok(picture);
+    }
+    let img = image::load_from_memory(&picture.file).map_err(|e| format!("not a picture Argos can read: {e}"))?;
+    Ok(LayoutPicture { file: Arc::new(encoded_png(&img)?), width_px: picture.width_px, height_px: picture.height_px })
+}
+
+/// Reads the chosen picture files, each through `convert` ([`page_picture`] or [`png_picture`]). The pictures
+/// come in the order chosen. A file that cannot be read or is no picture is named, with the reason, in the one
+/// message returned for all of them; the others still come.
+pub fn read_files(
+    paths: &[std::path::PathBuf],
+    convert: impl Fn(Vec<u8>) -> Result<LayoutPicture, String>,
+) -> (Vec<LayoutPicture>, Option<String>) {
+    let (mut pictures, mut failed) = (Vec::new(), Vec::new());
+    for path in paths {
+        match std::fs::read(path).map_err(|e| e.to_string()).and_then(&convert) {
+            Ok(picture) => pictures.push(picture),
+            Err(e) => failed.push(format!("{}: {e}", path.display())),
+        }
+    }
+    (pictures, (!failed.is_empty()).then(|| failed.join("; ")))
 }
 
 fn encoded_png(img: &image::DynamicImage) -> Result<Vec<u8>, String> {
@@ -326,5 +355,57 @@ mod tests {
         let p = page_picture_of_pixels(1, 1, vec![1, 2, 3, 0]).unwrap();
         assert_eq!(image::load_from_memory(&p.file).unwrap().to_rgba8().into_raw(), [1, 2, 3, 0]);
         assert!(page_picture_of_pixels(2, 2, vec![0; 4]).is_err() && page_picture_of_pixels(0, 0, vec![]).is_err());
+    }
+
+    #[test]
+    fn a_jpeg_or_bmp_becomes_a_png_for_a_graph_or_a_cell_and_a_png_stays() {
+        let img =
+            image::DynamicImage::from(image::RgbImage::from_fn(40, 20, |x, _| image::Rgb([x as u8 * 6, 90, 200])));
+        let png_bytes = file(&img, image::ImageFormat::Png);
+        for (bytes, format) in [
+            (file(&img, image::ImageFormat::Jpeg), "JPEG"),
+            (file(&img, image::ImageFormat::Bmp), "BMP"),
+            (png_bytes.clone(), "PNG"),
+        ] {
+            let p = png_picture(bytes).unwrap();
+            assert!(p.file.starts_with(&[0x89, b'P', b'N', b'G']), "{format} is kept as PNG");
+            assert_eq!((p.width_px, p.height_px), (40, 20), "{format}");
+            let back = image::load_from_memory_with_format(&p.file, image::ImageFormat::Png).unwrap();
+            assert_eq!((back.width(), back.height()), (40, 20), "{format} drawn as PNG");
+        }
+        assert_eq!(*png_picture(png_bytes.clone()).unwrap().file, png_bytes, "a PNG keeps its bytes");
+        assert!(png_picture(b"not a picture".to_vec()).is_err());
+    }
+
+    #[test]
+    fn several_chosen_files_give_their_pictures_and_one_message_for_the_broken_ones() {
+        let dir = std::env::temp_dir().join(format!("argos-io-read-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let img = image::DynamicImage::from(image::RgbImage::from_pixel(8, 4, image::Rgb([1, 2, 3])));
+        let good = |name: &str, format| {
+            let path = dir.join(name);
+            std::fs::write(&path, file(&img, format)).unwrap();
+            path
+        };
+        let broken = dir.join("broken.jpg");
+        std::fs::write(&broken, b"not a picture").unwrap();
+        let paths =
+            vec![good("a.bmp", image::ImageFormat::Bmp), broken.clone(), good("c.png", image::ImageFormat::Png)];
+        let (pictures, failed) = read_files(&paths, png_picture);
+        assert_eq!(pictures.len(), 2, "the good files still come");
+        assert_eq!(pictures[0].width_px, 8);
+        let failed = failed.expect("the broken file is named");
+        assert!(
+            failed.contains(&broken.display().to_string()) && failed.contains("not a picture Argos can read"),
+            "{failed}"
+        );
+        assert!(!failed.contains("a.bmp") && !failed.contains("c.png"));
+        let missing = dir.join("missing.png");
+        let (none, failed) = read_files(&[missing.clone()], page_picture);
+        assert!(none.is_empty() && failed.unwrap().starts_with(&missing.display().to_string()));
+        let (none, failed) = read_files(&[], png_picture);
+        assert!(none.is_empty() && failed.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

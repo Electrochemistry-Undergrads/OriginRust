@@ -145,6 +145,7 @@ mod graph_paste_link;
 mod insert_variable;
 mod layout_paste;
 mod no_data;
+mod pictures;
 mod rise_time;
 mod row_height;
 mod safety_nets;
@@ -2807,7 +2808,7 @@ impl ArgosApp {
             Action::LayoutPasteLink { layout, at, transpose } => self.layout_paste_link(layout, at, transpose),
             Action::LayoutCopyItem { layout, index, cut } => self.layout_copy_item(layout, index, cut, ctx),
             Action::LayoutPickImage { layout, at } => self.layout_pick_image(layout, at, ctx),
-            Action::LayoutInsertImage { layout, at, file } => self.layout_insert_image(layout, at, file),
+            Action::LayoutInsertImage { layout, at, pictures } => self.layout_insert_image(layout, at, pictures),
             Action::LayoutTable { layout, index, at } => self.open_layout_table(layout, index, at),
             Action::LayoutHolder { layout, index, on } => {
                 self.doc.apply(if on { "Set Picture Holder" } else { "Clear Picture Holder" }, |p| {
@@ -3076,21 +3077,7 @@ impl ArgosApp {
                     graphs,
                 ));
             }
-            Action::PickCellImage { column, row } => {
-                let picked = crate::file_dialog::FileDialog::new()
-                    .set_title("Insert Images from Files")
-                    .add_filter("PNG image", &["png"])
-                    .pick_file();
-                let Some(path) = picked else { return };
-                match std::fs::read(&path) {
-                    Ok(bytes) if image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).is_ok() => {
-                        let png = Some(std::sync::Arc::new(bytes));
-                        self.apply(Action::SetCellImage { column, row, png }, ctx);
-                    }
-                    Ok(_) => self.warn(format!("{} is not a PNG picture Argos can read", path.display())),
-                    Err(e) => self.warn(format!("{}: {e}", path.display())),
-                }
-            }
+            Action::PickCellImage { column, row } => self.pick_cell_image(column, row, ctx),
             Action::SetRichText { book, on } => {
                 self.apply_data_style(book, CellFormat { rich_text: Some(on), ..Default::default() });
             }
@@ -4863,38 +4850,9 @@ impl ArgosApp {
                     self.edit_graph(graph, crate::actions::GraphOp::DeleteLabel { layer, label });
                 }
             }
-            Action::PickGraphImage { graph, layer, page } => {
-                let picked = crate::file_dialog::FileDialog::new()
-                    .set_title("Insert Images From Files")
-                    .add_filter("PNG image", &["png"])
-                    .pick_file();
-                let Some(path) = picked else { return };
-                match std::fs::read(&path) {
-                    Ok(bytes) => {
-                        let png = std::sync::Arc::new(bytes);
-                        self.apply(Action::InsertGraphImage { graph, layer, page, png }, ctx);
-                    }
-                    Err(e) => self.warn(format!("{}: {e}", path.display())),
-                }
-            }
-            Action::InsertGraphImage { graph, layer, page, png } => {
-                let Ok(img) = image::load_from_memory_with_format(&png, image::ImageFormat::Png) else {
-                    self.warn("That file is not a PNG picture Argos can read".to_string());
-                    return;
-                };
-                let picture = argos_core::shape::Picture { png, width_px: img.width(), height_px: img.height() };
-                let shape = self
-                    .doc
-                    .project()
-                    .graph(graph)
-                    .and_then(|g| crate::shape_clip::picture_at(g, layer, page, picture));
-                if let Some(shape) = shape {
-                    self.doc.apply("Insert Image", |p| {
-                        if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
-                            l.shapes.push(shape);
-                        }
-                    });
-                }
+            Action::PickGraphImage { graph, layer, page } => self.pick_graph_images(graph, layer, page, ctx),
+            Action::InsertGraphImage { graph, layer, page, pictures } => {
+                self.put_graph_pictures(graph, layer, page, pictures)
             }
             Action::PasteShape { graph, layer, page } => {
                 use crate::shape_clip::Pasted;

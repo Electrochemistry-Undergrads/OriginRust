@@ -10,11 +10,46 @@ use argos_core::WindowId;
 use argos_core::graph::table_text;
 use argos_core::layout_page::{LayoutContent, LayoutPicture};
 use eframe::egui;
+use std::path::PathBuf;
 
 /// The letters of a pasted or new table, in points (Argos's choice; Origin's were not measured).
 pub(super) const TABLE_SIZE: u16 = 12;
 /// The resolution of the pictures that are copied.
 const COPY_DPI: f64 = 300.0;
+/// The distance between two pictures put on a page by one choice, as a fraction of the page's width and height.
+const LAYOUT_STEP: f64 = 0.03;
+/// The bounds of a layout page's corners: the whole page, in fractions.
+const PAGE: (f64, f64) = (1.0, 1.0);
+
+/// The corner of the next copy: one `step` further right and down from `corner`. The step turns back on an axis where
+/// it would carry the corner past `bounds` (the far edge), each direction by itself, so that copies stay on the page.
+/// A corner at the near edge turns the same way: a text clicked near the top starts above the page and goes down.
+pub(super) fn step_corner(corner: (f64, f64), step: &mut (f64, f64), bounds: (f64, f64)) -> (f64, f64) {
+    let turned =
+        |at: f64, by: f64, far: f64| if (by > 0.0 && at + by >= far) || (by < 0.0 && at + by < 0.0) { -by } else { by };
+    step.0 = turned(corner.0, step.0, bounds.0);
+    step.1 = turned(corner.1, step.1, bounds.1);
+    (corner.0 + step.0, corner.1 + step.1)
+}
+
+/// `corner`, or the first corner after it, step by step, on which no item of `taken` stands (within 1e-6). When
+/// both directions turn at once the path runs back over itself, and it can cross itself too: one place comes up to four
+/// times, once for each pair of directions. So the search takes four steps for each taken corner, which passes them all
+/// unless the whole path is taken; then the last place is used as it is.
+pub(super) fn free_corner(
+    taken: &[(f64, f64)],
+    mut corner: (f64, f64),
+    step: &mut (f64, f64),
+    bounds: (f64, f64),
+) -> (f64, f64) {
+    for _ in 0..4 * taken.len() {
+        if !taken.iter().any(|t| (t.0 - corner.0).abs() < 1e-6 && (t.1 - corner.1).abs() < 1e-6) {
+            break;
+        }
+        corner = step_corner(corner, step, bounds);
+    }
+    corner
+}
 
 impl ArgosApp {
     /// What the menus of the active layout page can work on. Only the right-click menu reads the clipboard.
@@ -188,31 +223,104 @@ impl ArgosApp {
         }
     }
 
+    /// Insert Images From Files... on a layout page: the file picker, several files at once (T823).
     pub(super) fn layout_pick_image(&mut self, layout: WindowId, at: Option<(f64, f64)>, ctx: &egui::Context) {
-        let picked = crate::file_dialog::FileDialog::new()
-            .set_title("Insert Images From Files")
-            .add_filter("Pictures", &argos_io::image_import::EXTENSIONS)
-            .pick_file();
-        let Some(path) = picked else { return };
-        match std::fs::read(&path) {
-            Ok(file) => self.apply(Action::LayoutInsertImage { layout, at, file }, ctx),
-            Err(e) => self.warn(format!("{}: {e}", path.display())),
+        let picked = crate::file_dialog::pictures().set_title("Insert Images From Files").pick_files();
+        if let Some(paths) = picked {
+            self.layout_insert_images_from(layout, at, &paths, ctx);
         }
     }
 
-    /// Puts a picture file on the page with its top left corner at `at`; without a point it waits for a click.
-    pub(super) fn layout_insert_image(&mut self, layout: WindowId, at: Option<(f64, f64)>, file: Vec<u8>) {
-        let picture: LayoutPicture = match argos_io::image_import::page_picture(file) {
-            Ok(picture) => picture,
-            Err(e) => return self.warn(format!("The picture was not inserted: {e}")),
-        };
-        let content = LayoutContent::Image { picture };
-        if at.is_some() {
-            self.put_on_page(layout, at, content, None, "Insert Image");
-        } else {
-            self.layouts.entry(layout).or_default().placing = Some(content);
-            self.say("Click on the page where the picture's top left corner goes, or drag its width");
+    /// Reads the chosen picture files as they are (see `page_picture`). A file that cannot be read or is no picture is
+    /// named in one message; the others are still put on the page.
+    pub(super) fn layout_insert_images_from(
+        &mut self,
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+        paths: &[PathBuf],
+        ctx: &egui::Context,
+    ) {
+        let (pictures, failed) = argos_io::image_import::read_files(paths, argos_io::image_import::page_picture);
+        if pictures.is_empty() {
+            if let Some(message) = failed {
+                self.warn(message);
+            }
+            return;
         }
+        self.apply(Action::LayoutInsertImage { layout, at, pictures }, ctx);
+        // A single picture from the ground's menu says what to do next (a click places it) and replaces the status:
+        // the names of the files that failed go in front of it, in the same message.
+        if let Some(message) = failed {
+            let said = self.status_revision == self.doc.revision() && !self.status.is_empty();
+            self.warn(if said { format!("{message}; {}", self.status) } else { message });
+        }
+    }
+
+    /// Puts the picture files on the page. One picture with no point waits for a click; with a point it goes there.
+    /// Several go in one undo step, the first at the point, the others stepped from it.
+    pub(super) fn layout_insert_image(
+        &mut self,
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+        pictures: Vec<LayoutPicture>,
+    ) {
+        if let [picture] = pictures.as_slice() {
+            let content = LayoutContent::Image { picture: picture.clone() };
+            if at.is_some() {
+                self.put_on_page(layout, at, content, None, "Insert Image");
+            } else {
+                self.layouts.entry(layout).or_default().placing = Some(content);
+                self.say("Click on the page where the picture's top left corner goes, or drag its width");
+            }
+            return;
+        }
+        let contents = pictures.into_iter().map(|picture| LayoutContent::Image { picture }).collect();
+        self.put_all_on_page(layout, at, contents, "Insert Images");
+    }
+
+    /// Several items at once: each as large as it is by itself, the first with its top left corner at `at` (or where
+    /// the page was clicked last, or in the middle), each next one `LAYOUT_STEP` further right and down. Each one
+    /// keeps off the corners already taken (the page's items and the ones of this choice) and turns back at the
+    /// page's edge (`step_corner`). One undo step; the last item is selected.
+    fn put_all_on_page(&mut self, layout: WindowId, at: Option<(f64, f64)>, contents: Vec<LayoutContent>, label: &str) {
+        let clicked = at.or_else(|| self.layouts.get(&layout)?.last_click);
+        let rects: Option<Vec<(f64, f64, f64, f64)>> = {
+            let project = self.doc.project();
+            project.layout(layout).and_then(|page| {
+                let sizes: Vec<(f64, f64)> = contents
+                    .iter()
+                    .map(|c| {
+                        let (_, _, w, h) = crate::layout_view::natural_rect(project, page, c, (0.0, 0.0));
+                        (w, h)
+                    })
+                    .collect();
+                let &(w0, h0) = sizes.first()?;
+                let start = clicked.unwrap_or((0.5 - w0 / 2.0, 0.5 - h0 / 2.0));
+                let mut taken: Vec<(f64, f64)> = page.items.iter().map(|i| (i.x, i.y)).collect();
+                let mut step = (LAYOUT_STEP, LAYOUT_STEP);
+                let mut corner = start;
+                let mut rects = Vec::with_capacity(sizes.len());
+                for (i, &(w, h)) in sizes.iter().enumerate() {
+                    if i > 0 {
+                        corner = step_corner(corner, &mut step, PAGE);
+                    }
+                    corner = free_corner(&taken, corner, &mut step, PAGE);
+                    taken.push(corner);
+                    rects.push((corner.0, corner.1, w, h));
+                }
+                Some(rects)
+            })
+        };
+        let Some(rects) = rects else { return };
+        let mut last = None;
+        self.doc.apply(label, |p| {
+            if let Some(l) = p.layout_mut(layout) {
+                for (content, rect) in contents.into_iter().zip(rects) {
+                    last = Some(l.add_at(content, rect));
+                }
+            }
+        });
+        self.layouts.entry(layout).or_default().selected = last;
     }
 
     /// Puts `content` on the page with its top left corner (of a text, the left end of its first line) at `at`,
@@ -240,21 +348,10 @@ impl ArgosApp {
         if clicked.is_none() {
             (x, y) = (0.5 - w / 2.0, 0.5 - h / 2.0);
         }
-        // Pasted twice at one place, the second copy would hide the first: it goes down and to the right. The
-        // copies turn back at the edge they would cross, each direction by itself, so that they stay on the
-        // page. After as many steps as there are objects the place is taken as it is.
-        let (mut dx, mut dy) = (0.02, 0.02);
-        for _ in 0..page.items.len() {
-            if !page.items.iter().any(|i| (i.x - x).abs() < 1e-6 && (i.y - y).abs() < 1e-6) {
-                break;
-            }
-            // Only at the edge the step points to: a text clicked near the top starts above the page and goes down.
-            let turned = |at: f64, step: f64| {
-                if (step > 0.0 && at + step >= 1.0) || (step < 0.0 && at + step < 0.0) { -step } else { step }
-            };
-            (dx, dy) = (turned(x, dx), turned(y, dy));
-            (x, y) = (x + dx, y + dy);
-        }
+        // Pasted twice at one place, the second copy would hide the first: it goes down and to the right.
+        let taken: Vec<(f64, f64)> = page.items.iter().map(|i| (i.x, i.y)).collect();
+        let mut step = (0.02, 0.02);
+        (x, y) = free_corner(&taken, (x, y), &mut step, PAGE);
         self.add_layout_item(layout, content, (x, y, w, h), label);
     }
 

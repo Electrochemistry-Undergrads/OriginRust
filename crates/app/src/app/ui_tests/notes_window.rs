@@ -268,6 +268,18 @@ fn set_data_style_float_turns_on_for_the_selected_cells() {
     assert!(sheet.format_index().resolve(sheet, b, 0).float);
 }
 
+/// Writes a picture file of `format` (`w` x `h` pixels) into a folder of this test and returns its path.
+fn picture_path(tag: &str, name: &str, w: u32, h: u32, format: image::ImageFormat) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("argos-app-pictures-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(name);
+    let img = image::DynamicImage::from(image::RgbImage::from_fn(w, h, |x, _| image::Rgb([x as u8, 90, 200])));
+    let mut bytes = Vec::new();
+    img.write_to(&mut std::io::Cursor::new(&mut bytes), format).unwrap();
+    std::fs::write(&path, bytes).unwrap();
+    path
+}
+
 #[test]
 fn insert_images_from_files_puts_a_picture_object_on_the_graph() {
     let entries = menus::graph_page_menu(0, (100.0, 80.0));
@@ -276,28 +288,114 @@ fn insert_images_from_files_puts_a_picture_object_on_the_graph() {
             && i.cmd == Some(menus::Cmd::InsertGraphImage { layer: 0, page: (100.0, 80.0) }))));
     let mut h = start(vec![data_file("graph-picture")]);
     let graph = project(&h).graphs().next().unwrap().id;
-    let mut png = Vec::new();
-    image::RgbaImage::from_raw(40, 20, vec![0u8; 40 * 20 * 4])
-        .unwrap()
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .unwrap();
     let ctx = h.ctx.clone();
     let shapes = project(&h).graph(graph).unwrap().layers[0].shapes.len();
-    h.state_mut()
-        .apply(Action::InsertGraphImage { graph, layer: 0, page: (100.0, 80.0), png: std::sync::Arc::new(png) }, &ctx);
+    // A PNG, a JPEG and a BMP chosen together: each is a picture object, stored as PNG and drawn at its size.
+    let paths = [
+        picture_path("graph", "a.png", 40, 20, image::ImageFormat::Png),
+        picture_path("graph", "b.jpg", 30, 10, image::ImageFormat::Jpeg),
+        picture_path("graph", "c.bmp", 12, 8, image::ImageFormat::Bmp),
+    ];
+    h.state_mut().insert_graph_images(graph, 0, (100.0, 80.0), &paths, &ctx);
     settle(&mut h);
     let g = project(&h).graph(graph).unwrap();
-    assert_eq!(g.layers[0].shapes.len(), shapes + 1);
-    let s = g.layers[0].shapes.last().unwrap();
-    assert_eq!(s.kind, argos_core::shape::ShapeKind::Image);
-    assert_eq!(s.picture.as_ref().map(|p| (p.width_px, p.height_px)), Some((40, 20)));
-    assert_eq!(h.state().doc.undo_label(), Some("Insert Image"));
-    // A file that is not a PNG changes nothing.
-    h.state_mut().apply(
-        Action::InsertGraphImage { graph, layer: 0, page: (0.0, 0.0), png: std::sync::Arc::new(vec![1, 2, 3]) },
-        &ctx,
-    );
+    assert_eq!(g.layers[0].shapes.len(), shapes + 3, "one object for each file");
+    let added = &g.layers[0].shapes[shapes..];
+    let sizes: Vec<_> = added.iter().map(|s| s.picture.as_ref().map(|p| (p.width_px, p.height_px))).collect();
+    assert_eq!(sizes, [Some((40, 20)), Some((30, 10)), Some((12, 8))]);
+    for s in added {
+        assert_eq!(s.kind, argos_core::shape::ShapeKind::Image);
+        let png = &s.picture.as_ref().unwrap().png;
+        assert!(image::load_from_memory_with_format(png, image::ImageFormat::Png).is_ok(), "drawn as PNG");
+    }
+    // Stepped from the clicked point: each lies further right and down, so none covers the other fully.
+    let at: Vec<(f64, f64)> = added.iter().map(|s| (s.x1, s.y1)).collect();
+    assert!(at[0] != at[1] && at[1] != at[2] && at[0] != at[2], "{at:?}");
+    assert_eq!(h.state().doc.undo_label(), Some("Insert Images"));
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graph(graph).unwrap().layers[0].shapes.len(), shapes, "one undo step takes all three");
+}
+
+#[test]
+fn a_broken_file_among_graph_pictures_is_named_and_the_others_are_inserted() {
+    let mut h = start(vec![data_file("graph-picture-broken")]);
+    let graph = project(&h).graphs().next().unwrap().id;
+    let ctx = h.ctx.clone();
+    let shapes = project(&h).graph(graph).unwrap().layers[0].shapes.len();
+    let broken = picture_path("graph-broken", "broken.png", 40, 20, image::ImageFormat::Png);
+    std::fs::write(&broken, [1u8, 2, 3]).unwrap();
+    let good = picture_path("graph-broken", "good.png", 40, 20, image::ImageFormat::Png);
+    h.state_mut().insert_graph_images(graph, 0, (10.0, 10.0), &[broken.clone(), good], &ctx);
+    settle(&mut h);
     assert_eq!(project(&h).graph(graph).unwrap().layers[0].shapes.len(), shapes + 1);
+    let status = h.state().status.clone();
+    assert!(
+        status.contains(&broken.display().to_string()) && status.contains("not a picture Argos can read"),
+        "{status}"
+    );
+    assert!(!status.contains("good.png"), "{status}");
+    // Only broken files: nothing changes.
+    let before = h.state().doc.undo_label().map(str::to_string);
+    h.state_mut().insert_graph_images(graph, 0, (0.0, 0.0), &[broken], &ctx);
+    assert_eq!(project(&h).graph(graph).unwrap().layers[0].shapes.len(), shapes + 1);
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), before);
+}
+
+#[test]
+fn several_graph_pictures_clicked_near_the_page_edge_stay_on_the_page_apart() {
+    let mut h = start(vec![data_file("graph-picture-edge")]);
+    let graph = project(&h).graphs().next().unwrap().id;
+    let ctx = h.ctx.clone();
+    let (w, page_h, shapes) = {
+        let g = project(&h).graph(graph).unwrap();
+        (g.page.width_pt, g.page.height_pt, g.layers[0].shapes.len())
+    };
+    // Right-clicked 30 pt from the right and bottom edges: the steps of 18 pt would carry the 2nd to 4th outside.
+    let paths: Vec<_> =
+        (0..4).map(|k| picture_path("graph-edge", &format!("edge{k}.png"), 40, 20, image::ImageFormat::Png)).collect();
+    h.state_mut().insert_graph_images(graph, 0, (w - 30.0, page_h - 30.0), &paths, &ctx);
+    settle(&mut h);
+    let g = project(&h).graph(graph).unwrap();
+    let frame = g.absolute_frame(0).unwrap();
+    let added = &g.layers[0].shapes[shapes..];
+    assert_eq!(added.len(), 4);
+    // A shape's place is a fraction of its layer's frame: the page point of its top left corner.
+    let corners: Vec<(f64, f64)> = added
+        .iter()
+        .map(|s| ((frame.left + s.x1 * frame.width) * w, (frame.top + s.y1 * frame.height) * page_h))
+        .collect();
+    for (k, &(x, y)) in corners.iter().enumerate() {
+        assert!((0.0..w).contains(&x) && (0.0..page_h).contains(&y), "picture {k} at {:?}", (x, y));
+        for &(ox, oy) in &corners[..k] {
+            assert!((ox - x).abs() > 1e-6 || (oy - y).abs() > 1e-6, "two pictures at {:?}", (x, y));
+        }
+    }
+}
+
+#[test]
+fn a_data_cell_takes_one_picture_file_of_any_of_the_formats_as_png() {
+    let mut h = start(vec![data_file("cell-picture")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let b = project(&h).workbook(book).unwrap().sheets[0].columns[1].id;
+    let ctx = h.ctx.clone();
+    for (name, format) in [("cell.jpg", image::ImageFormat::Jpeg), ("cell.bmp", image::ImageFormat::Bmp)] {
+        let path = picture_path("cell", name, 24, 16, format);
+        h.state_mut().insert_cell_image(b, 2, &[path], &ctx);
+        settle(&mut h);
+        let held = project(&h).workbook(book).unwrap().sheets[0].cell_image(b, 2).map(|i| i.png.clone());
+        let held = held.unwrap_or_else(|| panic!("{name} is in the cell"));
+        let img = image::load_from_memory_with_format(&held, image::ImageFormat::Png).unwrap();
+        assert_eq!((img.width(), img.height()), (24, 16), "{name} is kept as PNG");
+    }
+    // A file that is no picture leaves the cell as it was and is named.
+    let bad = picture_path("cell", "bad.png", 2, 2, image::ImageFormat::Png);
+    std::fs::write(&bad, b"no picture").unwrap();
+    let before = project(&h).workbook(book).unwrap().sheets[0].cell_image(b, 2).map(|i| i.png.clone());
+    h.state_mut().insert_cell_image(b, 2, std::slice::from_ref(&bad), &ctx);
+    assert!(h.state().status.contains(&bad.display().to_string()), "{}", h.state().status);
+    let after = project(&h).workbook(book).unwrap().sheets[0].cell_image(b, 2).map(|i| i.png.clone());
+    assert_eq!(after, before);
 }
 
 #[test]

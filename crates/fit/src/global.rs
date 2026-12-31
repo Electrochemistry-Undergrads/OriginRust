@@ -20,7 +20,7 @@ use crate::dist::f_upper_p;
 use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter, Model, ParamSpec};
 use crate::report::{FitError, FitReport, Parameter, Statistics, Weighting};
 use crate::rounding::{above, mean_and_spread, rounding_ss};
-use crate::start::{Data, POINTS, WIDE, evenly};
+use crate::start::{Data, POINTS, WIDE, evenly, square_wave_within};
 
 /// One dataset of a global fit.
 #[derive(Debug, Clone, PartialEq)]
@@ -420,7 +420,12 @@ impl Stack<'_> {
             (Some(f), None) => return each(&|(x, y, _)| f(x, y)),
             _ => return self.composite.start_vector(&[]),
         };
-        let usual = each(&|(x, y, _)| starts.near(x, y));
+        // The guess of each dataset. Only that of a square wave knows the held values itself (see there).
+        let near = |d: usize| {
+            let (x, y, _) = &sets[d];
+            square_wave_within(&self.func.name, &self.own(d), x, y).unwrap_or_else(|| starts.near(x, y))
+        };
+        let usual = self.vector(&(0..nd).map(near).collect::<Vec<_>>(), 0);
         if self.composite.params.iter().all(|s| s.initial.is_finite()) {
             return usual;
         }

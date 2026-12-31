@@ -1,10 +1,13 @@
 //! The options of Statistics > Descriptive Statistics > Partial Correlation Coefficient and Statistics > ANOVA >
 //! Three-Way ANOVA (T81), laid out as Origin's dialogs (`docs/spec/statistics.md` 24 and 25). The three-way
-//! dialog has Origin's tabs Input, Model, Descriptive Statistics, Means Comparison and Power Analysis; its Mean
-//! Plot tab, the Raw data layout and the Output tab are not built (the results go to a new sheet).
+//! dialog has Origin's tabs Input, Model, Descriptive Statistics, Means Comparison, Power Analysis and Mean Plot
+//! (T840: the means plot, one graph per effect, and the Grouping Letters Table in Means Comparison); the Raw data
+//! layout and the Output tab are not built (the results go to a new sheet).
 
 use argos_core::ColumnId;
-use argos_core::analysis::{MeansComparison, PartialCorrSpec, ThreeWayAnovaSpec, ThreeWayEffect, ThreeWayTerms};
+use argos_core::analysis::{
+    MeansComparison, MeansError, PartialCorrSpec, ThreeWayAnovaSpec, ThreeWayEffect, ThreeWayTerms,
+};
 use eframe::egui::{self, DragValue, Ui};
 
 /// The seven means comparison methods of the three-way ANOVA, in Origin's order.
@@ -102,6 +105,7 @@ enum Tab {
     Model,
     Descriptive,
     Means,
+    MeanPlot,
     Power,
 }
 
@@ -120,6 +124,11 @@ pub struct Anova3State {
     pub overall: bool,
     pub methods: [bool; 7],
     pub comparison_alpha: f64,
+    /// The grouping letters tables of the means comparison (T840).
+    pub letters: bool,
+    /// The "Mean Plot" box and the error bars it draws, SE at first (T840).
+    pub mean_plot: bool,
+    pub mean_error: MeansError,
     pub power_actual: bool,
     pub power_hypothetical: bool,
     /// The hypothetical sample sizes as typed (Origin's default `50 100 200`).
@@ -141,6 +150,9 @@ impl Default for Anova3State {
             overall: true,
             methods: [true, false, false, false, false, false, false],
             comparison_alpha: 0.05,
+            letters: false,
+            mean_plot: false,
+            mean_error: MeansError::Se,
             power_actual: false,
             power_hypothetical: false,
             power_sizes: "50 100 200".to_string(),
@@ -188,6 +200,8 @@ impl Anova3State {
             descriptive_overall: self.overall,
             comparisons: METHODS.into_iter().zip(self.methods).filter_map(|(m, on)| on.then_some(m)).collect(),
             comparison_alpha: self.comparison_alpha,
+            letters: self.letters && self.methods.iter().any(|&on| on),
+            means_plots: if self.mean_plot { vec![self.mean_error] } else { Vec::new() },
             power_actual: self.power_actual,
             power_sizes,
             power_alpha: self.power_alpha,
@@ -216,6 +230,7 @@ impl Anova3State {
                 (Tab::Model, "Model"),
                 (Tab::Descriptive, "Descriptive Statistics"),
                 (Tab::Means, "Means Comparison"),
+                (Tab::MeanPlot, "Mean Plot"),
                 (Tab::Power, "Power Analysis"),
             ] {
                 ui.selectable_value(&mut self.tab, tab, label);
@@ -267,11 +282,32 @@ impl Anova3State {
                 for (on, m) in self.methods.iter_mut().zip(METHODS) {
                     ui.checkbox(on, m.label());
                 }
+                // Needs a method of all pairs: none of the seven is Dunnett, so only no method greys it out (T840).
+                let any = self.methods.iter().any(|&on| on);
+                ui.add_enabled(any, egui::Checkbox::new(&mut self.letters, "Grouping Letters Table")).on_hover_text(
+                    "The groups sorted by mean, each with letters: groups that share a letter do not differ significantly.",
+                );
                 ui.weak(
                     "Pairs of the levels of A, B and C and of the cells of A*B. Origin's means comparison of the \
                      other interactions was not measured; its Holm columns pair each p-value with another \
                      threshold, which is not reproduced (Argos lists the pairs by increasing p).",
                 );
+            }
+            Tab::MeanPlot => {
+                ui.checkbox(&mut self.mean_plot, "Mean Plot").on_hover_text(
+                    "The means plot for the main effects and the interactions in the model: lines of the group means with error bars.",
+                );
+                ui.add_enabled_ui(self.mean_plot, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Error bars");
+                        let current = if self.mean_error == MeansError::Sd { "SD" } else { "SE" };
+                        egui::ComboBox::from_id_salt("anova3_mean_error").selected_text(current).show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.mean_error, MeansError::Sd, "SD");
+                            ui.selectable_value(&mut self.mean_error, MeansError::Se, "SE");
+                        });
+                    });
+                });
+                ui.weak("One graph per effect in the model. Its data go to the end of the report sheet.");
             }
             Tab::Power => {
                 ui.checkbox(&mut self.power_actual, "Actual Power");
@@ -341,5 +377,20 @@ mod tests {
         let cols = columns(5);
         assert_eq!(Anova3State::with_columns(&[3, 1, 0, 2], 5).picked(&cols).unwrap().len(), 4);
         assert!(Anova3State::with_columns(&[], 2).picked(&columns(2)).is_err());
+    }
+
+    #[test]
+    fn the_mean_plot_and_the_letters_boxes_reach_the_spec() {
+        let mut s = Anova3State::default();
+        assert!(s.spec().unwrap().means_plots.is_empty() && !s.spec().unwrap().letters);
+        s.mean_plot = true;
+        assert_eq!(s.spec().unwrap().means_plots, vec![MeansError::Se], "SE is the start value");
+        s.mean_error = MeansError::Sd;
+        assert_eq!(s.spec().unwrap().means_plots, vec![MeansError::Sd]);
+        // The letters need a method: with none ticked the box is grey and nothing is asked.
+        s.letters = true;
+        assert!(s.spec().unwrap().letters);
+        s.methods = [false; 7];
+        assert!(!s.spec().unwrap().letters);
     }
 }

@@ -336,3 +336,32 @@ fn a_template_survives_json_as_the_io_crate_stores_it() {
     let back: UserTemplate = serde_json::from_str(&json).unwrap();
     assert_eq!(back, t);
 }
+
+#[test]
+fn a_template_keeps_the_pie_settings_but_not_the_exploded_rows() {
+    use crate::graph::PieStyle;
+    let mut p = Project::new();
+    let book = p.add_workbook("data");
+    let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![3.0, 5.0, 2.0])).unwrap();
+    let g = p.plot_columns(Template::Pie, &[y]).unwrap();
+    p.graph_mut(g).unwrap().layers[0].plots[0].pie = PieStyle {
+        start_azimuth_deg: Some(75.0),
+        counter_clockwise: true,
+        view_angle_deg: Some(60.0),
+        thickness_pct: Some(20.0),
+        explode: vec![1],
+        displacement_pct: 20.0,
+    };
+    let kept = &template_of(&p, g).graph.layers[0].plots[0].pie;
+    assert!(kept.explode.is_empty(), "the rows belong to the sheet they came from");
+    assert_eq!(
+        (
+            kept.start_azimuth_deg,
+            kept.counter_clockwise,
+            kept.view_angle_deg,
+            kept.thickness_pct,
+            kept.displacement_pct
+        ),
+        (Some(75.0), true, Some(60.0), Some(20.0), 20.0)
+    );
+}

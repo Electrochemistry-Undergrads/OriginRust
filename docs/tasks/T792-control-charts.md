@@ -35,9 +35,9 @@ is newer than Origin 2016.
 
 ## What it does now
 
-Statistics > Control Chart..., `argos analyze controlchart` and the MCP `analyze` tool: 17 charts, historical mean and
-sigma, the choice of the standard deviation, the eight tests with their K, a result sheet and a graph per column. See
-`statistics.md` section 59.
+Statistics > Statistical Process Control > Control Chart..., `argos analyze controlchart` and the MCP `analyze` tool:
+17 charts, historical mean and sigma, the choice of the standard deviation, the eight tests with their K, a result
+sheet and a graph per column. See `statistics.md` section 59.
 
 ## Left
 

@@ -7,7 +7,7 @@ use crate::date_fn::{self, DateFn};
 use crate::decimal::{ceil_to, floor_to, round_digits};
 use crate::stats_fn::ColumnFn;
 use crate::text::StrFn;
-use crate::{convert, dist, logic, match_fn, math_ext, moving, special, stats_fn};
+use crate::{convert, density, dist, logic, match_fn, math_ext, moving, special, stats_fn};
 use std::f64::consts::PI;
 
 /// The missing value.
@@ -125,6 +125,7 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
         .chain(dist::TABLE)
         .chain(special::TABLE)
         .chain(stats_fn::TABLE)
+        .chain(density::TABLE)
         .chain(moving::TABLE)
         .chain(date_fn::TABLE)
         .chain(match_fn::TABLE)
@@ -913,6 +914,21 @@ fn distance(a: &[f64]) -> f64 {
 // Whole-column functions and random numbers
 // ---------------------------------------------------------------------------------------------
 
+/// A running sum. It skips missing values; a missing input row stays missing.
+#[derive(Default)]
+pub(crate) struct RunningSum(f64);
+
+impl RunningSum {
+    /// Adds the value of the next row and gives the sum there.
+    pub(crate) fn add(&mut self, v: f64) -> f64 {
+        if v.is_nan() {
+            return NA;
+        }
+        self.0 += v;
+        self.0
+    }
+}
+
 /// Applies a column-in, column-out function. `n` is the shift for [`VecFn::Shift`].
 /// [`vec_fn_raw`] with every infinite value missing (T685: Origin keeps no infinite value).
 pub(crate) fn vec_fn(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
@@ -924,17 +940,8 @@ pub(crate) fn vec_fn(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
 fn vec_fn_raw(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
     match kind {
         VecFn::Cumsum => {
-            // The running sum skips missing values; a missing input row stays missing.
-            let mut acc = 0.0;
-            x.iter()
-                .map(|&v| {
-                    if v.is_nan() {
-                        return NA;
-                    }
-                    acc += v;
-                    acc
-                })
-                .collect()
+            let mut sum = RunningSum::default();
+            x.iter().map(|&v| sum.add(v)).collect()
         }
         // Forward difference: row i holds x[i+1] - x[i]; the last row is missing. `n` pads it (OriginLab's page):
         // 1 a 0 at the end, 2 a 0 at the start, 3 a 0 at the start and the total at the end, 4 missing at the start.

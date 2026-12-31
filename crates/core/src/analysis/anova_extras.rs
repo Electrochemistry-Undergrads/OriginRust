@@ -1,14 +1,24 @@
 //! What the one-way and the two-way ANOVA add to their tables when asked for (T773): tests for equal variances, effect
-//! sizes and power; and of the one-way ANOVA the indexed input and Welch's ANOVA with the Games-Howell comparison. See
-//! `docs/spec/statistics.md`, sections 2.1 to 2.4.
+//! sizes and power; and of the one-way ANOVA the indexed input and Welch's ANOVA with the Games-Howell comparison; and
+//! the grouping letters of a means comparison (T833). See `docs/spec/statistics.md`, sections 2.1 to 2.5.
 
 use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
 use calc::{EqualVarianceTest, Levene};
 
+/// The error bars of a means plot: the standard deviation or the standard error of each group (T840).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MeansError {
+    Sd,
+    Se,
+}
+
 /// The blocks an ANOVA report can add. Nothing is on by default.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnovaExtras {
+    /// Means plots, one per error bar kind listed (Origin's "Mean Plot" of the two-way and three-way, and the
+    /// "Means Plot (SD as Error)" and "(SE as Error)" of the one-way ANOVA). Empty: no plot.
+    pub means_plots: Vec<MeansError>,
     /// Tests for equal variances of the groups (of the cells of a two-way design).
     pub variance_tests: Vec<EqualVarianceTest>,
     pub variance_alpha: f64,
@@ -18,17 +28,21 @@ pub struct AnovaExtras {
     /// Power for these hypothetical sample sizes, each the number of all observations together.
     pub power_sizes: Vec<f64>,
     pub power_alpha: f64,
+    /// The grouping letters table of the means comparison (needs all pairs: not Dunnett, not none).
+    pub letters: bool,
 }
 
 impl Default for AnovaExtras {
     fn default() -> Self {
         AnovaExtras {
+            means_plots: Vec::new(),
             variance_tests: Vec::new(),
             variance_alpha: 0.05,
             effect_size: false,
             power_actual: false,
             power_sizes: Vec::new(),
             power_alpha: 0.05,
+            letters: false,
         }
     }
 }
@@ -170,6 +184,46 @@ pub(super) fn add_blocks(
     }
 }
 
+// ----- grouping letters ------------------------------------------------------------------------------
+
+/// The grouping letters table of a means comparison (T833): the groups sorted by mean, each with its letters, on three
+/// columns (`title`, "Mean", "Letters") and a heading note. `pairs` index `names` and `means`; `label` names the method
+/// in the heading. Dunnett and no comparison never get here. Without a table (more than 200 letter sets) only a note.
+pub(super) fn add_letters(
+    title: &str,
+    names: &[String],
+    means: &[f64],
+    units: &str,
+    pairs: &[calc::Comparison],
+    label: &str,
+    alpha: f64,
+    on_sheet: &mut Vec<SheetColumn>,
+    notes: &mut Vec<String>,
+) {
+    // No comparison (for example an error mean square that is not finite): nothing to letter, so no table.
+    if pairs.is_empty() {
+        return;
+    }
+    let Some(rows) = calc::grouping_letters(means, pairs) else {
+        notes.push(format!("{title}: more than 200 letter sets would be needed, so no table is made."));
+        return;
+    };
+    on_sheet.push(label_column(title, rows.iter().map(|(g, _)| names[*g].clone()).collect()));
+    on_sheet.push(number_column("Mean", units, rows.iter().map(|(g, _)| means[*g]).collect()));
+    // A text column of the sheet, not a label: a label would start a new block of the report.
+    on_sheet.push(SheetColumn {
+        designation: Designation::Y,
+        long_name: "Letters".to_string(),
+        units: String::new(),
+        comments: String::new(),
+        data: ColumnData::text(rows.iter().map(|(_, l)| l.clone()).collect()),
+    });
+    notes.push(format!("{title} ({label}, {} level):", num(alpha)));
+    for (g, letters) in &rows {
+        notes.push(format!("  {}: mean {}, {letters}", names[*g], num(means[*g])));
+    }
+}
+
 // ----- indexed input of the one-way ANOVA ------------------------------------------------------------
 
 /// The most levels whose means are compared pair by pair when they come from a factor column (a column of IDs has
@@ -210,18 +264,19 @@ pub(super) fn indexed_groups<'a>(
             )));
         }
     };
-    let mut place: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    let mut groups: Vec<(String, Vec<f64>)> = Vec::new();
+    // Levels that differ only in case are one level (`FactorLevels`), named as they first appear.
+    let mut levels = crate::indexed::FactorLevels::default();
+    let mut groups: Vec<Vec<f64>> = Vec::new();
     let mut left_out = 0usize;
     for row in first..=last.min(len - 1) {
         let value = ys.get(row).copied().unwrap_or(f64::NAN);
         match shown_level(sheet, cf, row) {
             Some(level) if !value.is_nan() => {
-                let i = *place.entry(level.clone()).or_insert_with(|| {
-                    groups.push((level, Vec::new()));
-                    groups.len() - 1
-                });
-                groups[i].1.push(value);
+                let i = levels.index(&level);
+                if i == groups.len() {
+                    groups.push(Vec::new());
+                }
+                groups[i].push(value);
             }
             // Rows that are empty in both columns are just the end of a shorter column.
             level => left_out += usize::from(level.is_some() || !value.is_nan()),
@@ -230,7 +285,7 @@ pub(super) fn indexed_groups<'a>(
     if groups.is_empty() {
         return Err(AnalysisError::Empty(cy.short_name.clone()));
     }
-    let inputs = groups.into_iter().map(|(level, y)| level_input(cy, level, y)).collect();
+    let inputs = levels.names.into_iter().zip(groups).map(|(level, y)| level_input(cy, level, y)).collect();
     Ok((inputs, left_out))
 }
 
@@ -332,6 +387,22 @@ pub(super) fn welch(spec: &AnovaSpec, inputs: &[Input<'_>], units: &str) -> Resu
         for g in &pairs {
             notes.push(super::statistics::pair_note(inputs, &g.pair));
         }
+        if spec.extras.letters {
+            let names: Vec<String> = inputs.iter().map(|i| i.name.clone()).collect();
+            let means: Vec<f64> = r.groups.iter().map(|g| g.mean).collect();
+            let letter_pairs: Vec<calc::Comparison> = pairs.iter().map(|g| g.pair).collect();
+            add_letters(
+                "Grouping Letters",
+                &names,
+                &means,
+                units,
+                &letter_pairs,
+                "Games-Howell",
+                spec.alpha,
+                &mut on_sheet,
+                &mut notes,
+            );
+        }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs })
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs, graphs: Vec::new() })
 }

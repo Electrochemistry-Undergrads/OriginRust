@@ -10,6 +10,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 
 mod autosave;
+mod average_merge;
 mod axis_center;
 mod axis_scale_format;
 mod axis_style_format;
@@ -22,6 +23,7 @@ mod cell_notes;
 mod cell_wrap;
 mod color_scale;
 mod column_functions;
+mod column_mask_bars;
 mod comparison_plot;
 mod cond_format;
 mod control_chart;
@@ -30,6 +32,7 @@ mod custom_color_palette_act;
 mod custom_color_palette_export;
 mod custom_color_palette_riff;
 mod custom_color_wells;
+mod custom_formats;
 mod data_range_row_statistics;
 mod data_range_statistics;
 mod descriptive_statistics;
@@ -56,6 +59,7 @@ mod graph_data_tools;
 mod graph_font_hsl;
 mod graph_font_rgb;
 mod graph_scale;
+mod graph_summary_arrangements;
 mod graph_zoom;
 mod grouped_indexed;
 mod hexbin;
@@ -76,7 +80,10 @@ mod lollipop;
 mod matrix_columns;
 mod matrix_expand;
 mod matrix_special_filter;
+mod matrix_tools;
+mod matrix_wavelet2d;
 mod matrix_window;
+mod menu_letters;
 mod multi_y;
 mod multipeak;
 mod new_graph;
@@ -90,6 +97,7 @@ mod open_project_windows;
 mod parallel;
 mod peak_baselines;
 mod peak_results;
+mod pie_geometry;
 mod plot_hold;
 mod power;
 mod recent;
@@ -98,6 +106,7 @@ mod redraw_only_changed;
 mod reduce_by_group;
 mod rm_anova_dialog;
 mod row_height_drag;
+mod rows_and_cells;
 mod rug;
 mod safety_nets;
 mod save_window;
@@ -131,6 +140,7 @@ mod treemap;
 mod view_active_layer_only;
 mod view_modes;
 mod violin;
+mod wind_rose;
 mod window_dependents;
 mod wks_image_formats;
 mod worksheet_classic_colors;
@@ -1173,6 +1183,33 @@ fn linear_fit_with_x_error_asks_for_an_x_error_column_then_fits() {
         ws.columns
             .insert(at, argos_core::Column::new(id, name, Designation::XError, ColumnData::numeric(vec![0.05; 30])));
     });
+    click(&mut h, "Done");
+    assert!(h.state().fit.is_none(), "{:?}", h.state().fit.as_ref().map(|d| d.problem_for_test()));
+    assert!(sheet_names(&h).contains(&"FitLinear1".to_string()), "{:?}", sheet_names(&h));
+}
+
+/// Origin's Computation Method of Linear Fit with X Error (T832): the window offers York, FV and Deming. Deming takes no
+/// X-error column and no weights, and the correlation box belongs to York only. The help's methods are not measured.
+#[test]
+fn the_fit_window_offers_the_computation_method_of_the_straight_line_with_x_error() {
+    let mut h = start(vec![decays_file("fitxerrmethod")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::LinearXError }, &ctx);
+    settle(&mut h);
+    click(&mut h, "Advanced");
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("York")).click();
+    settle(&mut h);
+    assert!(h.query_by_label("Correlation Between X and Y Errors").is_some(), "York has the correlation box");
+    click(&mut h, "Deming");
+    assert!(h.query_by_label("Correlation Between X and Y Errors").is_none(), "Deming has no correlation box");
+    assert!(
+        h.query_by_label("Standard Deviation of X").is_some() && h.query_by_label("Standard Deviation of Y").is_some()
+    );
+    let request = h.state().fit.as_ref().unwrap().request_for_test().unwrap();
+    assert_eq!(request.xerr.method, argos_fit::xerr::XErrMethod::Deming);
+    assert_eq!((request.weighting, request.x_error), (argos_core::fitting::FitWeighting::None, None));
+    // The sheet has no X-error column, and Deming's line needs none: the fit is made.
     click(&mut h, "Done");
     assert!(h.state().fit.is_none(), "{:?}", h.state().fit.as_ref().map(|d| d.problem_for_test()));
     assert!(sheet_names(&h).contains(&"FitLinear1".to_string()), "{:?}", sheet_names(&h));
@@ -2317,6 +2354,18 @@ fn wavelet_denoise_and_smooth_open_from_signal_processing_and_write_their_sheets
 }
 
 #[test]
+fn multi_scale_dwt_opens_from_signal_processing_and_writes_the_approximation_and_details() {
+    // Level 1 on the four points of each input: one approximation and one detail column per input (T803).
+    let h = run_wavelet_item("Multi-Scale DWT...");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("MDWT")).expect("a result sheet");
+    assert_eq!(sheet.columns[0].long_name, "CA1");
+    assert_eq!(sheet.columns[1].long_name, "CD1");
+    assert!(sheet.columns.iter().all(|c| c.numeric().unwrap().len() == 2));
+    assert_eq!(h.state().doc.undo_label(), Some("Multi-scale wavelet decomposition"));
+}
+
+#[test]
 fn continuous_wavelet_opens_from_signal_processing_and_writes_its_coefficient_sheet() {
     // The first Y column of the sample sheet (2.5, 4.5, 6.5, 8.5; scales 2, 4, 6, 8) serves as the scales.
     let h = run_wavelet_item("Continuous Wavelet...");
@@ -2326,6 +2375,78 @@ fn continuous_wavelet_opens_from_signal_processing_and_writes_its_coefficient_sh
     assert!(sheet.columns.iter().all(|c| c.numeric().unwrap().len() == 4));
     assert!(sheet.columns[0].comments.starts_with("cwt of "), "{}", sheet.columns[0].comments);
     assert_eq!(h.state().doc.undo_label(), Some("Continuous wavelet transform"));
+}
+
+#[test]
+fn continuous_wavelet_pseudo_frequency_and_coefficient_matrix_write_their_outputs() {
+    // The two check boxes of Continuous Wavelet (T803): a Pseudo-Frequency column in the scale sheet and a
+    // matrix book with its heat map, in the same undo step as the coefficient sheet.
+    let mut h = start(vec![data_file("wavelet-cwt-outputs")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", "Continuous Wavelet..."]);
+    click(&mut h, "Use Pseudo-Frequency");
+    click(&mut h, "Coefficient Matrix");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "Continuous Wavelet ran and closed its window");
+    let p = project(&h);
+    let b = p.workbooks().next().unwrap();
+    assert!(
+        b.sheets.iter().any(|s| s.columns.iter().any(|c| c.long_name == "Pseudo-Frequency")),
+        "the pseudo-frequency column is in the scale sheet"
+    );
+    assert_eq!(p.matrix_books().count(), 1, "one matrix book");
+    assert_eq!(h.state().doc.undo_label(), Some("Continuous wavelet transform"));
+}
+
+#[test]
+fn continuous_wavelet_apply_then_ok_makes_one_pseudo_column_one_matrix_and_one_graph() {
+    // T803: Apply runs the outputs once; OK after it with the same options adds nothing more.
+    let mut h = start(vec![data_file("wavelet-cwt-outputs")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", "Continuous Wavelet..."]);
+    click(&mut h, "Use Pseudo-Frequency");
+    click(&mut h, "Coefficient Matrix");
+    click(&mut h, "Apply");
+    assert!(h.state().analysis.is_some(), "Apply keeps the window open");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes it");
+    let p = project(&h);
+    let pseudo = p
+        .workbooks()
+        .flat_map(|b| b.sheets.iter())
+        .flat_map(|s| s.columns.iter())
+        .filter(|c| c.long_name == "Pseudo-Frequency")
+        .count();
+    assert_eq!(pseudo, 1, "one pseudo-frequency column");
+    assert_eq!(p.matrix_books().count(), 1, "one matrix book");
+    assert_eq!(h.state().doc.undo_label(), Some("Continuous wavelet transform"));
+}
+
+#[test]
+fn auto_apply_is_not_offered_while_continuous_wavelet_makes_an_output() {
+    // T803: each run adds a column, or a matrix and a graph, so an option change must not run it.
+    for output in ["Use Pseudo-Frequency", "Coefficient Matrix"] {
+        let mut h = start(vec![data_file("wavelet-cwt-auto")]);
+        show_window(&mut h, "Book1 - sample.csv");
+        menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", "Continuous Wavelet..."]);
+        assert!(!is_disabled(&h, "Auto Apply"));
+        click(&mut h, "Auto Apply");
+        settle(&mut h);
+        let sheets = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets.len();
+        assert_eq!(sheets(&h), 2, "Auto Apply ran it without an output");
+        let before = project(&h).clone();
+        click(&mut h, output);
+        settle(&mut h);
+        assert!(is_disabled(&h, "Auto Apply"), "{output}");
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Morlet")).click();
+        settle(&mut h);
+        click(&mut h, "MexHat");
+        settle(&mut h);
+        assert!(project(&h) == &before, "{output}: ticking it and changing an option run nothing");
+        click(&mut h, output);
+        settle(&mut h);
+        assert!(!is_disabled(&h, "Auto Apply"), "{output}: offered again without it");
+    }
 }
 
 #[test]
@@ -3185,7 +3306,7 @@ fn every_command_of_a_workbook_is_reachable_from_its_origin_menu() {
         &["Analysis", "Mathematics", "Integrate Ranges..."],
         &["Analysis", "Mathematics", "Interpolate/Extrapolate..."],
         &["Analysis", "Mathematics", "Normalize Columns..."],
-        &["Analysis", "Mathematics", "Average Multiple Curves..."],
+        &["Analysis", "Mathematics", "Average/Merge Multiple Curves..."],
         &["Analysis", "Mathematics", "Intersect..."],
         &["Analysis", "Mathematics", "Polygon Area..."],
         &["Analysis", "Data Manipulation", "Subtract Reference Data..."],
@@ -4380,7 +4501,7 @@ fn new_layout_is_live_and_enabled_toolbar_buttons_follow_the_selection() {
     click_text(&mut h, "C(Y1)");
     assert!(!bar_button!(h, "2D Graphs", "Line").accesskit_node().is_disabled());
     // Set as X is enabled only with columns selected; Pointer is on.
-    assert!(!bar_button!(h, "Standard", "Set as X").accesskit_node().is_disabled());
+    assert!(!bar_button!(h, "Column", "Set as X").accesskit_node().is_disabled());
     assert!(!bar_button!(h, "Tools", "Pointer").accesskit_node().is_disabled());
     assert!(bar_button!(h, "Tools", "Scale In").accesskit_node().is_disabled());
 }
@@ -5955,6 +6076,96 @@ fn the_descriptive_menu_fits_distributions() {
     assert_eq!(h.state().doc.undo_label(), Some("Distribution fit"));
 }
 
+/// T838: Distribution Fit with the Discrete type: the window ticks Binomial and Poisson by default; the counts of a
+/// column give the parameter table (no goodness-of-fit columns), and every run writes the Descriptive Statistics and
+/// Quantiles tables.
+#[test]
+fn the_descriptive_menu_fits_discrete_distributions() {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-discrete-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("counts.csv");
+    // Two columns of ten counts out of the sample size 10 (the first column t is the X column). A: Binomial p = 0.4, Poisson lambda = 4; B: p = 0.3,
+    // lambda = 3 (the means of the counts).
+    std::fs::write(&path, "t,k,j\n1,3,2\n2,5,4\n3,2,3\n4,4,5\n5,6,1\n6,3,0\n7,4,3\n8,5,2\n9,2,6\n10,6,4\n").unwrap();
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - counts.csv");
+    menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Distribution Fit..."]);
+    assert!(h.state().analysis.is_some(), "the distribution fit window is open");
+    h.get(By::new().role(egui::accesskit::Role::RadioButton).label("Discrete")).click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let (sheet, estimate) = result_column(&h, "Estimate");
+    assert!(sheet.starts_with("DistFit"), "{sheet}");
+    assert_eq!(estimate.len(), 4, "Binomial and Poisson for each of the two columns: {estimate:?}");
+    let want = [0.4, 4.0, 0.3, 3.0];
+    assert!(estimate.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12), "{estimate:?}");
+    let (_, mean) = result_column(&h, "Mean");
+    assert!((mean[0] - 4.0).abs() < 1e-12 && (mean[1] - 3.0).abs() < 1e-12, "{mean:?}");
+    let b = project(&h).workbooks().next().unwrap();
+    let ws = b.sheets.iter().find(|s| s.name == sheet).unwrap();
+    assert!(ws.columns.iter().all(|c| c.long_name != "Test" && c.long_name != "P-value"), "no goodness-of-fit columns");
+    assert_eq!(h.state().doc.undo_label(), Some("Distribution fit"));
+}
+
+/// T838: the discrete type of the Distribution Fit window. The window's texts make no promise of the continuous tests
+/// for the discrete type, and the tests use its controls: the radio, the ticks and the number box. Each case starts a fresh project, because the input of a window
+/// is the selection of the active sheet, which the run before has changed.
+fn discrete_window_run(ticks: [bool; 2], sample_size: u32) -> Harness<'static, ArgosApp> {
+    let dir =
+        std::env::temp_dir().join(format!("argos-app-ui-discrete2-{}-{ticks:?}-{sample_size}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("counts.csv");
+    std::fs::write(&path, "t,k,j\n1,3,2\n2,5,4\n3,2,3\n4,4,5\n5,6,1\n6,3,0\n7,4,3\n8,5,2\n9,2,6\n10,6,4\n").unwrap();
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - counts.csv");
+    menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Distribution Fit..."]);
+    assert!(h.state().analysis.is_some(), "the distribution fit window is open");
+    let dialog = h.state().analysis.as_ref().unwrap();
+    let (description, output) = (dialog.description(), dialog.output_text());
+    assert!(description.contains("maximum likelihood") && !description.contains("and test the fit"), "{description}");
+    assert!(output.contains("continuous") && output.contains("Descriptive Statistics and Quantiles"), "{output}");
+    h.get(By::new().role(egui::accesskit::Role::RadioButton).label("Discrete")).click();
+    settle(&mut h);
+    // the last number box of the window; the ones before it are the row and X limits
+    let boxes = h.query_all_by_role(egui::accesskit::Role::SpinButton).count();
+    type_into_number(&mut h, boxes - 1, &sample_size.to_string());
+    for (name, on) in ["Binomial", "Poisson"].into_iter().zip(ticks) {
+        if !on {
+            click(&mut h, name);
+        }
+    }
+    click(&mut h, "OK");
+    h
+}
+
+#[test]
+fn the_discrete_window_sample_size_20_gives_the_proportions_of_each_column() {
+    // Sample size 20, both ticked: the pooled proportions are 40 / (10 * 20) = 0.2 (column k) and 30 / 200 = 0.15 (j).
+    let h = discrete_window_run([true, true], 20);
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (_, est) = result_column(&h, "Estimate");
+    let want = [0.2, 4.0, 0.15, 3.0];
+    assert!(est.len() == 4 && est.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12), "{est:?}");
+}
+
+#[test]
+fn the_discrete_window_unticked_poisson_leaves_the_binomial() {
+    let h = discrete_window_run([true, false], 20);
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (_, est) = result_column(&h, "Estimate");
+    assert!(est.len() == 2 && (est[0] - 0.2).abs() < 1e-12 && (est[1] - 0.15).abs() < 1e-12, "{est:?}");
+}
+
+#[test]
+fn the_discrete_window_refuses_no_tick_with_the_continuous_message() {
+    let h = discrete_window_run([false, false], 20);
+    assert!(h.state().analysis.is_some(), "the window stays open");
+    assert_eq!(h.state().analysis.as_ref().and_then(|a| a.problem()), Some("choose at least one distribution"));
+}
+
 /// Statistics > Multivariate Analysis > Principal Component Analysis...: eigenvalues and loadings in a result
 /// sheet; like Origin's pca it draws a scree plot, a loading plot and a biplot as graphs; one undo removes all.
 #[test]
@@ -6469,14 +6680,15 @@ fn the_statistics_menu_runs_a_stability_study() {
     assert_eq!(h.state().doc.undo_label(), Some("Stability study"));
 }
 
-/// Statistics > Process Capability... (T365): an upper limit only gives CPU = Cpk and no Cp; one undo step, a graph.
+/// Statistics > Statistical Process Control > Process Capability... (T365): an upper limit only gives CPU = Cpk and no
+/// Cp; one undo step, a graph.
 #[test]
 fn the_statistics_menu_computes_process_capability() {
     let data = csv_file("capability", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - cap.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Process Capability..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Process Capability..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Histogram with the fitted curve and the limits"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_some(), "no limit: the window stays");
@@ -6492,14 +6704,14 @@ fn the_statistics_menu_computes_process_capability() {
     assert_eq!(h.state().doc.undo_label(), Some("Process capability"));
 }
 
-/// Statistics > Process Capability... with the Box-Cox model (T419): the window shows the lambda and Cpm target
-/// boxes, and the sheet gets the fitted lambda.
+/// Statistics > Statistical Process Control > Process Capability... with the Box-Cox model (T419): the window shows
+/// the lambda and Cpm target boxes, and the sheet gets the fitted lambda.
 #[test]
 fn the_statistics_menu_computes_box_cox_capability() {
     let data = csv_file("capability_boxcox", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - cap.csv");
-    menu_path(&mut h, &["Statistics", "Process Capability..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Process Capability..."]);
     click(&mut h, "Box-Cox");
     assert!(has_label(&h, "Lambda (else the best one)") && has_label(&h, "Target (Cpm, CCpk)"));
     click(&mut h, "Upper specification limit");
@@ -6517,15 +6729,15 @@ fn the_statistics_menu_computes_box_cox_capability() {
     assert!(low[0] < ppk[0] && ppk[0] < high[0], "{low:?} {ppk:?} {high:?}");
 }
 
-/// Statistics > Process Capability... (T775): the within sigma list, the target, the rounding of lambda and the method
-/// of the Weibull model reach the sheet.
+/// Statistics > Statistical Process Control > Process Capability... (T775): the within sigma list, the target, the
+/// rounding of lambda and the method of the Weibull model reach the sheet.
 #[test]
 fn the_process_capability_window_has_the_published_choices() {
     let data = csv_file("capability_options", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
     let open = || {
         let mut h = start(vec![data.clone()]);
         show_window(&mut h, "Book1 - cap.csv");
-        menu_path(&mut h, &["Statistics", "Process Capability..."]);
+        menu_path(&mut h, &["Statistics", "Statistical Process Control", "Process Capability..."]);
         h
     };
     let ok = |h: &mut Harness<'static, ArgosApp>| {
@@ -6582,14 +6794,15 @@ fn the_process_capability_window_has_the_published_choices() {
     }
 }
 
-/// Statistics > Rare Event Chart (G/T)... (T364): a T chart with the exponential fit, one undo step and a graph.
+/// Statistics > Statistical Process Control > Rare Event Chart (G/T)... (T364): a T chart with the exponential fit,
+/// one undo step and a graph.
 #[test]
 fn the_statistics_menu_makes_a_rare_event_chart() {
     let data = csv_file("rarechart", "rare", "n,t\n1,2\n2,4\n3,6\n4,8\n");
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - rare.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Rare Event Chart (G/T)..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Rare Event Chart (G/T)..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Control chart per column"));
     click(&mut h, "T chart (time between events)");
     click(&mut h, "Exponential");
@@ -7513,13 +7726,13 @@ fn an_auto_result_follows_its_input_in_the_same_undo_step() {
     assert_eq!(project(&h).numeric(out).unwrap(), first.as_slice(), "and the result with it");
 }
 
-/// Analysis > Mathematics > Average Multiple Curves...: the mean of up and down on their shared X, with the SD
+/// Analysis > Mathematics > Average/Merge Multiple Curves...: the mean of up and down on their shared X, with the SD
 /// as the error column and the count; one Undo removes the result.
 #[test]
 fn the_mathematics_menu_averages_curves() {
     let mut h = start(vec![data_file("avecurves")]);
     show_window(&mut h, "Book1 - sample.csv");
-    menu_path(&mut h, &["Analysis", "Mathematics", "Average Multiple Curves..."]);
+    menu_path(&mut h, &["Analysis", "Mathematics", "Average/Merge Multiple Curves..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     for label in
         ["Averaged X", "Number of Points", "Auto", "Interpolate", "Std Dev", "Std Err", "N", "Minimum", "Maximum"]
@@ -7541,7 +7754,7 @@ fn the_mathematics_menu_averages_curves() {
     assert!((sd[0] - 28.0 / 2.0_f64.sqrt()).abs() < 1e-9, "{sd:?}");
     let (_, n) = result_column(&h, "Count");
     assert_eq!(n, vec![2.0; 20]);
-    assert_eq!(h.state().doc.undo_label(), Some("Average multiple curves"));
+    assert_eq!(h.state().doc.undo_label(), Some("Average/merge multiple curves"));
 }
 
 /// The evenly spaced choice shows its point count and gives that many rows.
@@ -7565,7 +7778,7 @@ fn average_curves_with_one_column_is_refused_in_the_window() {
     open_analysis_on(&mut h, AnalysisKind::AverageCurves, &["B"]);
     click(&mut h, "OK");
     assert!(h.state().analysis.is_some(), "the window stays open");
-    assert!(h.state().doc.undo_label().is_none_or(|l| l != "Average multiple curves"));
+    assert!(h.state().doc.undo_label().is_none_or(|l| l != "Average/merge multiple curves"));
 }
 
 /// Analysis > Mathematics > Intersect...: up and down cross between t = 3 and t = 4, at t = 10 / 3.
@@ -7647,7 +7860,7 @@ fn the_xyz_surface_area_window_measures_a_tilted_plane() {
     assert_eq!(h.state().doc.undo_label(), Some("XYZ surface area"));
 }
 
-/// From a graph, Average Multiple Curves and Intersect start with the curves of the layer, so OK
+/// From a graph, Average/Merge Multiple Curves and Intersect start with the curves of the layer, so OK
 /// runs without picking the columns again.
 #[test]
 fn from_a_graph_the_curve_tools_start_with_the_plots_of_the_layer() {
@@ -7666,7 +7879,7 @@ fn from_a_graph_the_curve_tools_start_with_the_plots_of_the_layer() {
 #[test]
 fn from_a_graph_average_multiple_curves_starts_with_the_plots_of_the_layer() {
     let mut h = start(vec![data_file("graph-average")]);
-    menu_path(&mut h, &["Analysis", "Mathematics", "Average Multiple Curves..."]);
+    menu_path(&mut h, &["Analysis", "Mathematics", "Average/Merge Multiple Curves..."]);
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "it ran with the two plots");
     let (sheet, mean) = result_column(&h, "Averaged Y");
@@ -8754,7 +8967,7 @@ fn power_and_sample_size_menu_opens_a_dialog_that_makes_a_workbook() {
 fn acceptance_sampling_designs_a_plan_into_a_new_book_with_its_oc_graph() {
     let mut h = start(vec![data_file("acceptance")]);
     show_window(&mut h, "Book1 - sample.csv");
-    menu_path(&mut h, &["Statistics", "Acceptance Sampling..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Acceptance Sampling..."]);
     assert!(h.state().acceptance.is_some(), "the window opened");
     click(&mut h, "Lot size (AOQ, ATI)");
     let (books, graphs) = (project(&h).workbooks().count(), project(&h).graphs().count());
@@ -11428,6 +11641,7 @@ mod vertical_cursor;
 mod view_windows;
 mod wks_image;
 
+mod concatenate_fit;
 mod multi_y_legend_position;
 mod xyz_gridding;
 
@@ -11705,4 +11919,72 @@ fn the_hypothesis_menu_tests_every_row() {
     click(&mut h, "OK");
     assert_eq!(h.state().doc.undo_label(), Some("Pair-sample t-test on rows"));
     assert_eq!(added(&h), ["t-statistic", "DF", "P-Value"]);
+}
+
+/// Statistics > Statistical Process Control > Gage Study... (T795): the crossed study runs from the window with its
+/// report sheets and one undo step; the Type choice brings the boxes of the Type 1 study, which reads one column.
+#[test]
+fn the_gage_study_window_runs_the_crossed_study_and_the_type_choice() {
+    let mut text = String::from("part,operator,value\n");
+    for i in 0..4 {
+        for j in 0..2 {
+            for k in 0..3 {
+                let v = 10.0 + 1.5 * i as f64 + 0.3 * j as f64 + 0.2 * ((i + 2 * j + k) % 3) as f64;
+                text.push_str(&format!("P{},Op{},{v}\n", i + 1, j + 1));
+            }
+        }
+    }
+    let data = csv_file("gage_window", "gage", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - gage.csv");
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Gage Study..."]);
+    assert!(h.state().analysis.is_some(), "the gage study window is open");
+    let graphs_before = project(&h).graphs().count();
+    click(&mut h, "Tolerance");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, var) = result_column(&h, "VarComp");
+    assert!(sheet.starts_with("GageRR"), "{sheet}");
+    assert!(var.iter().all(|v| !v.is_infinite()), "{var:?}");
+    // The components of variation, the measurements by part and by operator, and the part-by-operator interaction: four graphs.
+    assert_eq!(project(&h).graphs().count() - graphs_before, 4, "the study's graphs");
+    assert_eq!(h.state().doc.undo_label(), Some("Gage R&R (ANOVA)"));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
+    assert_eq!(project(&h).graphs().count(), graphs_before, "one undo step removes the study and its graphs");
+
+    // The Type 1 study: one column, a reference value and K are asked for.
+    let one = csv_file("gage_type1", "t1", "v\n5.0\n5.1\n4.9\n5.0\n5.2\n4.8\n5.0\n5.1\n");
+    let mut h = start(vec![one]);
+    show_window(&mut h, "Book1 - t1.csv");
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Gage Study..."]);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Crossed, by ANOVA")).click();
+    settle(&mut h);
+    click(&mut h, "Type 1 (one reference, measurements only)");
+    assert!(has_label(&h, "Reference value") && has_label(&h, "Percent of the tolerance (K%)"));
+    assert!(has_label(&h, "Study variation multiplier (K)"), "the multiplier is the other K");
+    assert!(!has_label(&h, "Significance level of the interaction"));
+    assert!(!has_label(&h, "Historical standard deviation"), "the Type 1 study takes no historical SD");
+    assert!(has_label(&h, "Draw the graphs of the study"));
+    // The linearity study takes its process variation, not a multiplier, a tolerance or a historical SD.
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Type 1 (one reference, measurements only)")).click();
+    settle(&mut h);
+    click(&mut h, "Linearity and bias (part, reference, measurement)");
+    assert!(has_label(&h, "Process variation") && has_label(&h, "Repeatability from the sample ranges (d2*)"));
+    assert!(!has_label(&h, "Study variation multiplier (K)") && !has_label(&h, "Tolerance"));
+    assert!(!has_label(&h, "Historical standard deviation"));
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Linearity and bias (part, reference, measurement)"))
+        .click();
+    settle(&mut h);
+    click(&mut h, "Type 1 (one reference, measurements only)");
+    let graphs_type1_before = project(&h).graphs().count();
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, value) = result_column(&h, "Value");
+    assert!(sheet.starts_with("GageType1"), "{sheet}");
+    assert_eq!(value[0], 8.0, "{value:?}");
+    // The run chart of the measurements with the reference.
+    assert_eq!(project(&h).graphs().count(), graphs_type1_before + 1, "the run chart");
 }

@@ -372,7 +372,7 @@ pub(crate) fn resolve_dim(
                         && base_axis.min.is_none()
                         && base_axis.max.is_none()
                         && base_axis.major_step.is_none()
-                        && !matches!(base_axis.tick_format, argos_core::graph::TickFormat::DateTime(_))
+                        && !crate::ticks::on_dates(base_axis)
                     {
                         let (from, to, step) =
                             argos_core::autorange::column_range(lo, hi, bhi, base_axis.rescale_margin_pct);
@@ -513,7 +513,10 @@ fn group_geometry(
         Some(p) if p.radar => {
             polar::radar_axis(pds[i].plots.first().and_then(|pd| pd.spokes.as_deref()).unwrap_or(&[]))
         }
-        Some(p) => polar::angle_axis(axis, p.angle_unit),
+        Some(p) => match crate::wind_rose::compass(&g.layers[i]) {
+            Some(names) => polar::radar_axis(&names),
+            None => polar::angle_axis(axis, p.angle_unit),
+        },
         None => polar::angle_axis(axis, argos_core::graph::AngleUnit::Degrees),
     };
     // The scale of the three axes of a ternary layer.
@@ -532,8 +535,21 @@ fn group_geometry(
         // The rest of the range stays as the data made it (measured: -1 to 2 gave 0 to 2.25, steps of 0.5).
         own(i, Dim::Y, &Axis { min: Some(0.0), max: Some(y.max), major_step: Some(y.step), ..l.y_axis.clone() })
     };
+    // A wind rose's radius axis without a step of its own takes a larger one when its labels would overlap
+    // (wind_rose::radius_step, Argos's choice). Its range is then whole steps, unless the user set the limits.
+    let wind_rose_steps = |i: usize, y: ResolvedAxis| {
+        let l = &g.layers[i];
+        let f = data::page_frame(&l.frame, &g.page);
+        match crate::wind_rose::radius_step(l, f.w.min(f.h) / 2.0, &y) {
+            Some(step) => {
+                let (lo, hi) = crate::wind_rose::radius_range(l, &y, step);
+                own(i, Dim::Y, &Axis { min: Some(lo), max: Some(hi), major_step: Some(step), ..l.y_axis.clone() })
+            }
+            None => y,
+        }
+    };
     let (root_x, root_y) = if rl.coords.polar().is_some() {
-        (spoke_axis(root, &rl.x_axis), polar_floor(root, shared(Dim::Y, &rl.y_axis)))
+        (spoke_axis(root, &rl.x_axis), wind_rose_steps(root, polar_floor(root, shared(Dim::Y, &rl.y_axis))))
     } else if let Some((x, y)) = ternary_scale(root) {
         (x, y)
     } else {
@@ -1089,7 +1105,12 @@ fn layer_scene(
         && layer.display.show_data
     {
         let env = crate::field::Env { page: &g.page, measurer: m };
-        crate::field::draw(&mut scene.plots, &mut scene.overlay, field, grid, geom, &env);
+        match layer.coords.space3d() {
+            Some(c) if c.grid.is_some() => {
+                crate::space3d::draw_grid3d(&mut scene.plots, &mut scene.overlay, layer, grid, geom, c, &env);
+            }
+            _ => crate::field::draw(&mut scene.plots, &mut scene.overlay, field, grid, geom, &env),
+        }
     }
     // Display tab: Show Elements Data off draws no plot.
     let drawn: &[PlotData] = if layer.display.show_data { pds } else { &[] };
@@ -1238,8 +1259,9 @@ fn layer_scene(
         polar::draw_angle_axis(out, xa, &xp, geom, m);
         rec(objects, out, start, ObjectKind::XAxis, &[]);
         let start = out.len();
-        polar::draw_radius_axis(out, ya, &yp, geom, m);
+        polar::draw_radius_axis(out, ya, &yp, geom, m, crate::wind_rose::axis_offset(layer));
         rec(objects, out, start, ObjectKind::YAxis, &[]);
+        crate::wind_rose::draw_calms(out, project, layer, pds, geom, &xp.labels, m);
         if layer.display.data_on_top {
             scene.underlay_len = out.len();
             scene.data_on_top = true;
@@ -2519,6 +2541,8 @@ enum Cell {
     Sample {
         entry: usize,
         row: Option<usize>,
+        /// The half of a split violin (T805).
+        half: Option<usize>,
         size: Option<f64>,
         length: f64,
         line_width: Option<f64>,
@@ -2565,9 +2589,11 @@ fn measure_legend_cells(cells: &mut [Cell], sample: f64, gap: f64, tab_advance: 
     width
 }
 
-fn legend_sample_color(entry: &PlotData) -> Color {
+fn legend_sample_color(entry: &PlotData, half: Option<usize>) -> Color {
     let plot = entry.plot;
-    if entry.vector.is_some() {
+    if entry.violin.as_ref().is_some_and(|v| v.split.is_some()) {
+        plot.decor.violin.split_colors[half.unwrap_or(0)]
+    } else if entry.vector.is_some() {
         plot.line.color
     } else if plot.kind == PlotKind::Line {
         legend_line_sample_fill(plot).unwrap_or(plot.line.color)
@@ -2633,8 +2659,10 @@ fn draw_legend(
     let text_width = |t: &str| text::segments_width(m, &segments(t), &lg.font, fs);
     let outer_space = |c: char| c != '\t' && c.is_whitespace();
 
-    let text = (lg.text.clone())
-        .unwrap_or_else(|| lg.drawn_text(owner_layer, &ids[..listed], entries.first().map(|pd| pd.plot)));
+    let text = lg.text.clone().unwrap_or_else(|| {
+        let plots: Vec<&Plot> = entries.iter().take(listed).map(|pd| pd.plot).collect();
+        lg.drawn_text(project, owner_layer, &ids[..listed], &plots)
+    });
     let title_lines = lg.shown_title().map(legend::lines).unwrap_or_default();
     // Below a title an empty text is no line.
     let entry_lines = if text.is_empty() && !title_lines.is_empty() { Vec::new() } else { legend::lines(&text) };
@@ -2663,6 +2691,7 @@ fn draw_legend(
                 legend::Part::Text(t) => pending.push_str(t),
                 legend::Part::Name(id, option) => {
                     if let Some(k) = legend::resolve(ids, id) {
+                        let option = if legend::lost_category(entries[k], option) { "" } else { option };
                         pending.push_str(&legend::category_name(project, entries[k], option).unwrap_or_else(|| {
                             crate::legend_translation::name(project, entries[k].plot, option, translation)
                         }));
@@ -2705,6 +2734,7 @@ fn draw_legend(
                             entry,
                             row: legend::symbol_row(options)
                                 .or_else(|| legend::category_row(project, entries[entry], options)),
+                            half: legend::split_half(entries[entry], options),
                             size: legend::symbol_size(options, fs),
                             length,
                             line_width,
@@ -2824,7 +2854,7 @@ fn draw_legend(
         let stroke = lg.frame.then(|| Stroke::solid(color, width));
         out.push(Item::Rect { rect: Rect { x: x0, y: y0, w, h }, fill: lg.background, stroke });
     }
-    let row_color = if lg.text_color_follows_plot { legend_sample_color(entries[0]) } else { lg.font.color };
+    let row_color = if lg.text_color_follows_plot { legend_sample_color(entries[0], None) } else { lg.font.color };
     let mut marker_styles = vec![None; entries.len()];
     let mut font = lg.font.clone();
     for (r, row) in rows.iter().enumerate() {
@@ -2845,7 +2875,7 @@ fn draw_legend(
                     x += legend_sample_advance(*length, sample);
                     after_symbol = true;
                 }
-                &Cell::Sample { entry: k, row, size, length, line_width, style } => {
+                &Cell::Sample { entry: k, row, half, size, length, line_width, style } => {
                     let (sx0, sx1) = (x, x + length);
                     let entry = entries[k];
                     let plot = entry.plot;
@@ -2867,7 +2897,7 @@ fn draw_legend(
                         font.color = if style == LineSampleStyle::LineOnly {
                             plot.line.color
                         } else {
-                            symbol.as_ref().map_or_else(|| legend_sample_color(entry), |sym| sym.color)
+                            symbol.as_ref().map_or_else(|| legend_sample_color(entry, half), |sym| sym.color)
                         };
                     }
                     x += legend_sample_advance(length, sample);
@@ -2937,14 +2967,8 @@ fn draw_legend(
                             stroke: Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5))),
                         });
                     } else if plot.kind.is_violin() {
-                        // A small filled box like the silhouette: the tinted fill, outlined in the plot colour.
-                        fill::fill_rect(
-                            out,
-                            Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
-                            crate::violin::violin_fill_color(plot),
-                            &plot.decor.fill,
-                            Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5))),
-                        );
+                        let box_ = Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs };
+                        crate::violin::draw_legend_sample(out, entry, half, box_);
                     } else if plot.kind.is_ridgeline() {
                         // A small box in the ridge's fill and outline.
                         fill::fill_rect(

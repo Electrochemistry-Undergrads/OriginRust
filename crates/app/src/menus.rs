@@ -73,7 +73,7 @@ const NO_TEMPLATE_FOLDER: &str = "There is no folder for user templates (the set
 const NO_UNDO: &str = "Nothing to undo";
 const NO_REDO: &str = "Nothing to redo";
 const NO_AI_UNDO: &str = "The latest change must be an AI change, with no edit or dialog open";
-const ANALYSIS_ON_BOOK: &str = "The active layer has no data plot to analyse: plot a worksheet column first";
+pub(crate) const ANALYSIS_ON_BOOK: &str = "The active layer has no data plot to analyse: plot a worksheet column first";
 
 /// Which menu bar is shown.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -131,8 +131,19 @@ pub enum MatrixCmd {
     /// Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196).
     Fft2,
     Ifft2,
+    /// Analysis > Signal Processing > Wavelet > 2D Decompose and 2D Reconstruction (T803).
+    Dwt2,
+    Idwt2,
     /// Analysis > Fitting > Nonlinear Surface Fit on the active matrix (T221).
     SurfaceFit,
+    /// Analysis > Mathematics > 2D Volume Integrate (T835).
+    Integrate,
+    /// Edit > Replace, here in the Matrix menu (T835).
+    Replace,
+    /// Analysis > Mathematics > 2D Interpolate/Extrapolate (T835).
+    Interpolate,
+    /// File > Export > Matrix as ASCII (T835).
+    ExportAscii,
 }
 
 /// What the graph Edit menu's clipboard items do (T149).
@@ -402,7 +413,7 @@ pub enum Cmd {
     Power(argos_core::analysis::PowerKind),
     /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
     EstimationSize,
-    /// Statistics > Acceptance Sampling... (T369).
+    /// Statistics > Statistical Process Control > Acceptance Sampling... (T369).
     AcceptanceSampling,
     /// Edit > Find in Sheets... (Ctrl+F) in a workbook.
     FindInSheets,
@@ -504,6 +515,14 @@ pub enum Cmd {
     ToggleMasking,
     /// Column > Mask > Hide/Show Masked Points.
     ToggleHideMasked,
+    /// Mask toolbar: Mask Range (`unmask` false) and Unmask Range. A worksheet gets Apply or Remove on
+    /// the selected cells; a graph gets the mask tool (unmasking when `unmask`). Bar only, no menu entry.
+    MaskRange {
+        unmask: bool,
+    },
+    /// Mask toolbar: Swap Mask. A worksheet gets Column > Mask > Swap; a graph swaps the mask of the
+    /// active data plot's column. Bar only, no menu entry.
+    SwapMask,
     /// Column > Mask Cells by Condition...
     MaskByCondition,
     /// Column > Set as Categorical.
@@ -1085,6 +1104,8 @@ pub struct MenuContext<'a> {
     pub layer: usize,
     /// The active graph's tool (the Tools toolbar shows it pressed).
     pub tool: crate::actions::GraphTool,
+    /// The mask tool of the active graph unmasks (the Mask toolbar's Unmask Range is pressed).
+    pub mask_unmasking: bool,
     /// On a graph: the data the Analysis menu works on, as Origin's menu does on the active data
     /// plot: the workbook and Y column of the selected plot, or else of the active layer's first
     /// visible plot of numbers. `None` when the graph has no such plot.
@@ -1097,7 +1118,7 @@ pub struct MenuContext<'a> {
     pub link_cells: bool,
     /// On a graph: the Y columns of the active layer's visible plots of numbers that sit in the same
     /// worksheet as `curve`, the active plot first, then the others in plot order. The tools that
-    /// compare curves (Average Multiple Curves, Intersect) start from these.
+    /// compare curves (Average/Merge Multiple Curves, Intersect) start from these.
     pub layer_curves: Vec<ColumnId>,
     /// The stack mode of the active layer of the active graph (the tick of Graph > Offset Grouped
     /// Data in Layer); `None` without a graph.
@@ -1269,18 +1290,29 @@ fn base(kind: WindowKind) -> Vec<Menu> {
                         vec![
                             item("&Special Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
                             item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse)),
+                            item("2D &Volume Integrate", Cmd::Matrix(MatrixCmd::Integrate)),
+                            item("2D Inter&polate/Extrapolate...", Cmd::Matrix(MatrixCmd::Interpolate)),
                         ],
                     ),
                     sub("Fi&tting", vec![item("&Nonlinear Surface Fit...", Cmd::Matrix(MatrixCmd::SurfaceFit))]),
                     sub(
                         "Si&gnal Processing",
-                        vec![sub(
-                            "&FFT",
-                            vec![
-                                item("2D FFT...", Cmd::Matrix(MatrixCmd::Fft2)),
-                                item("2D IFFT...", Cmd::Matrix(MatrixCmd::Ifft2)),
-                            ],
-                        )],
+                        vec![
+                            sub(
+                                "&FFT",
+                                vec![
+                                    item("2D FFT...", Cmd::Matrix(MatrixCmd::Fft2)),
+                                    item("2D IFFT...", Cmd::Matrix(MatrixCmd::Ifft2)),
+                                ],
+                            ),
+                            sub(
+                                "Wavelet",
+                                vec![
+                                    item("2D Decompose...", Cmd::Matrix(MatrixCmd::Dwt2)),
+                                    item("2D Reconstruction...", Cmd::Matrix(MatrixCmd::Idwt2)),
+                                ],
+                            ),
+                        ],
                     ),
                 ],
             ),
@@ -1334,6 +1366,7 @@ fn matrix_menu() -> Vec<Entry> {
     vec![
         item("Set Matrix &Values...", Cmd::Matrix(SetValues)),
         item("Set &Dimensions/Labels...", Cmd::Matrix(Dimensions)),
+        item("Re&place...", Cmd::Matrix(Replace)),
         sep(),
         item("&Transpose", Cmd::Matrix(Transpose)),
         sub(
@@ -1531,19 +1564,19 @@ fn file_menu(kind: WindowKind) -> Vec<Entry> {
         v.push(keyed("E&xport Graphs...", ctrl(Key::G), Cmd::ExportGraph));
         v.push(exports_submenu());
     } else {
-        v.push(sub(
-            "E&xport",
-            [vec![
-                item("&Graphs...", Cmd::ExportProjectGraphs(ProjectGraphsExport::Graphs)),
-                item("&Worksheet as ASCII...", Cmd::ExportWorksheet),
-                item("Worksheet as E&xcel...", Cmd::ExportExcel),
-                item("Graph as Image...", Cmd::ExportProjectGraphs(ProjectGraphsExport::Image)),
-                item("Worksheet as Image...", Cmd::ExportWorksheetImage),
-                item("Multi-Page PDF...", Cmd::ExportProjectGraphs(ProjectGraphsExport::MultiPagePdf)),
-                exports_submenu(),
-            ]]
-            .concat(),
-        ));
+        let mut export = vec![
+            item("&Graphs...", Cmd::ExportProjectGraphs(ProjectGraphsExport::Graphs)),
+            item("&Worksheet as ASCII...", Cmd::ExportWorksheet),
+            item("Worksheet as E&xcel...", Cmd::ExportExcel),
+            item("Graph as Image...", Cmd::ExportProjectGraphs(ProjectGraphsExport::Image)),
+            item("Worksheet as Image...", Cmd::ExportWorksheetImage),
+            item("Multi-Page PDF...", Cmd::ExportProjectGraphs(ProjectGraphsExport::MultiPagePdf)),
+        ];
+        if kind == WindowKind::Matrix {
+            export.push(item("&Matrix as ASCII...", Cmd::Matrix(MatrixCmd::ExportAscii)));
+        }
+        export.push(exports_submenu());
+        v.push(sub("E&xport", export));
     }
     v.push(sep());
     v.push(recent_submenu("Recent Books", RecentKind::Books));
@@ -1878,6 +1911,7 @@ fn plot_menu() -> Vec<Entry> {
                     item("Violin with Point", Cmd::Plot(Template::ViolinPoint)),
                     item("Violin with Quartile", Cmd::Plot(Template::ViolinQuartile)),
                     item("Violin with Stick", Cmd::Plot(Template::ViolinStick)),
+                    item("Split Violin", Cmd::Plot(Template::SplitViolin)),
                     item("Half Violin", Cmd::Plot(Template::HalfViolin)),
                 ],
                 vec![item("Ridgeline Chart", Cmd::Plot(Template::Ridgeline))],
@@ -1950,7 +1984,7 @@ fn plot_menu() -> Vec<Entry> {
                     item("Polar theta(X) r(Y)", Cmd::Plot(Template::Polar)),
                     item("Polar r(X) theta(Y)", Cmd::Plot(Template::PolarRTheta)),
                     item("Wind Rose - Binned Data", Cmd::Plot(Template::WindRoseBinned)),
-                    item("Wind Rose - Raw Data", Cmd::Plot(Template::WindRoseRaw)),
+                    item("Wind Rose - Raw Data...", Cmd::Plot(Template::WindRoseRaw)),
                 ],
                 vec![item("Ternary", Cmd::Plot(Template::Ternary))],
                 vec![item("Piper", Cmd::Plot(Template::Piper))],
@@ -2181,6 +2215,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Interpolate/Extrapolate...", Cmd::Analyze(AnalysisKind::Interpolate)),
                 item("Interpolate/Extrapolate Y from X...", Cmd::InterpolateFromColumn),
                 item("Trace Interpolation...", Cmd::Analyze(AnalysisKind::TraceInterp)),
+                item("XYZ Trace Interpolation...", Cmd::Analyze(AnalysisKind::XyzTrace)),
                 item("Linear Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::Linear)),
                 item("Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::CubicSpline)),
                 item("B-Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::BSpline)),
@@ -2189,11 +2224,11 @@ fn analysis_menu() -> Vec<Entry> {
                 // Argos's own: Origin has the levelcrossing X-Function but no menu item for it.
                 item("Level Crossing...", Cmd::Analyze(AnalysisKind::LevelCrossing)),
                 item("Normalize Columns...", Cmd::Analyze(AnalysisKind::Normalize)),
-                item("Average M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
+                item("Average/Merge M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
                 item("Polygon Area...", Cmd::Analyze(AnalysisKind::PolygonArea)),
                 item("XYZ Surface Area...", Cmd::Analyze(AnalysisKind::XyzArea)),
                 item("Median Filter...", Cmd::Analyze(AnalysisKind::MedianFilter)),
-                // Marked, with the "u" of Average Multiple Curves: the automatic letters run out here.
+                // Marked, with the "u" of Average/Merge Multiple Curves: the automatic letters run out here.
                 item("Speci&al Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
                 item("In&verse...", Cmd::Matrix(MatrixCmd::Inverse)),
             ],
@@ -2265,6 +2300,7 @@ fn analysis_menu() -> Vec<Entry> {
                     "Wavelet",
                     vec![
                         item("Decompose...", Cmd::Analyze(AnalysisKind::WaveletDecompose)),
+                        item("Multi-Scale DWT...", Cmd::Analyze(AnalysisKind::MultiScaleDwt)),
                         item("Reconstruction...", Cmd::Analyze(AnalysisKind::WaveletReconstruct)),
                         item("Denoise...", Cmd::Analyze(AnalysisKind::WaveletDenoise)),
                         item("Smooth...", Cmd::Analyze(AnalysisKind::WaveletSmooth)),
@@ -2444,11 +2480,18 @@ fn statistics_menu() -> Vec<Entry> {
                 item("Split-Plot Effects...", Cmd::Analyze(AnalysisKind::SplitPlotEffects)),
             ],
         ),
-        item("Control Char&t...", Cmd::Analyze(AnalysisKind::ControlChart)),
-        item("Rar&e Event Chart (G/T)...", Cmd::Analyze(AnalysisKind::RareChart)),
-        item("Process Capabilit&y...", Cmd::Analyze(AnalysisKind::Capability)),
+        // The quality tools of Origin's Statistical Process Control app share one submenu; Stability Study stays here.
+        sub(
+            "Statistical Process Contro&l",
+            vec![
+                item("Control Char&t...", Cmd::Analyze(AnalysisKind::ControlChart)),
+                item("Rar&e Event Chart (G/T)...", Cmd::Analyze(AnalysisKind::RareChart)),
+                item("Process Capabilit&y...", Cmd::Analyze(AnalysisKind::Capability)),
+                item("&Gage Study...", Cmd::Analyze(AnalysisKind::Gage)),
+                item("Acceptance Samp&ling...", Cmd::AcceptanceSampling),
+            ],
+        ),
         item("Sta&bility Study...", Cmd::Analyze(AnalysisKind::Stability)),
-        item("Acceptance Samp&ling...", Cmd::AcceptanceSampling),
         sep(),
         mru_submenu("Most Recently Used Items", MruMenu::Statistics),
     ]
@@ -3822,7 +3865,7 @@ pub fn show_context(ui: &mut egui::Ui, entries: &[Entry], c: &MenuContext, actio
             // Close-set rows: the long lists of Origin's menus are about 17 px per item there too.
             ui.spacing_mut().interact_size.y = 16.0;
             ui.spacing_mut().item_spacing.y = 1.0;
-            show_entries(ui, entries, c, actions, None);
+            show_entries(ui, entries, c, actions, None, false);
         },
     );
 }
@@ -3926,11 +3969,26 @@ pub fn set_masked_hidden(ctx: &egui::Context, hidden: bool) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("masked_hidden"), hidden));
 }
 
-fn masked_hidden(ctx: &egui::Context) -> bool {
+/// True while masked points are hidden (the Hide/Show Masked Points button is pressed).
+pub fn masked_hidden(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp(egui::Id::new("masked_hidden"))).unwrap_or(false)
 }
 
-fn masking_disabled(ctx: &egui::Context) -> bool {
+/// The label of the masking entries while masking is off or the masked points are hidden, which
+/// changes with the state. Only the bar takes letters (`letters`): the right-click menus keep the
+/// plain text, without an underlined letter.
+fn masking_label(cmd: Option<&Cmd>, disabled: bool, hidden: bool, letters: bool) -> Option<&'static str> {
+    match cmd {
+        Some(Cmd::ToggleMasking) if disabled => Some(if letters { "&Enable Masking" } else { "Enable Masking" }),
+        Some(Cmd::ToggleHideMasked) if hidden => {
+            Some(if letters { "Show &Masked Points" } else { "Show Masked Points" })
+        }
+        _ => None,
+    }
+}
+
+/// True while masking is disabled (the Disable/Enable Masking button is pressed).
+pub fn masking_disabled(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp(egui::Id::new("masking_disabled"))).unwrap_or(false)
 }
 
@@ -4372,6 +4430,26 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
                 _ => CellOp::Clear,
             };
             Action::Cells { book, op }
+        }
+        Cmd::MaskRange { unmask } => {
+            if c.book.is_some() {
+                return resolve(&Cmd::Mask(if *unmask { MaskOp::Remove } else { MaskOp::Apply }), c);
+            }
+            let graph = c.graph.ok_or(NEED_BOOK)?;
+            // The pressed button ends the tool when clicked again; the other one switches to its choice.
+            if c.tool == GraphTool::Data(DataTool::Mask) && c.mask_unmasking == *unmask {
+                Action::GraphTool { graph, tool: GraphTool::Pointer }
+            } else {
+                Action::MaskTool { graph, unmask: *unmask }
+            }
+        }
+        Cmd::SwapMask => {
+            if c.book.is_some() {
+                return resolve(&Cmd::Mask(MaskOp::Swap), c);
+            }
+            c.graph.ok_or(NEED_BOOK)?;
+            let (_, column) = c.curve.ok_or(ANALYSIS_ON_BOOK)?;
+            Action::SwapPlotMask(column)
         }
         Cmd::MaskColor => Action::MaskColor,
         Cmd::ToggleMasking => Action::ToggleMasking,
@@ -4971,13 +5049,54 @@ fn label_job(ui: &egui::Ui, label: &str, indent: bool) -> LayoutJob {
     job
 }
 
+/// Alt with the letter of a menu of the bar opens that menu. The text that such a key press types
+/// is taken out of the frame first, so that the grid does not start editing a cell with it (the
+/// program calls this before the shortcuts). Alt with other letters, and Ctrl or Command, keep
+/// their text.
+pub fn take_alt_menu_text(ctx: &egui::Context, kind: WindowKind) {
+    let letters: Vec<char> = bar(kind).iter().filter_map(|m| mnemonic(&m.label)).collect();
+    ctx.input_mut(|i| {
+        let mut at = 0;
+        while at < i.events.len() {
+            let opens = match &i.events[at] {
+                egui::Event::Key { key, pressed: true, modifiers, .. } => {
+                    let alt = modifiers.alt && !modifiers.ctrl && !modifiers.command && !modifiers.mac_cmd;
+                    key_letter(*key).filter(|c| alt && letters.contains(c))
+                }
+                _ => None,
+            };
+            at += 1;
+            let Some(letter) = opens else {
+                continue;
+            };
+            let mut next = at;
+            while next < i.events.len() && !matches!(i.events[next], egui::Event::Key { .. }) {
+                if let egui::Event::Text(text) = &i.events[next]
+                    && is_menu_key_text(text, letter, cfg!(target_os = "macos"))
+                {
+                    i.events.remove(next);
+                    break;
+                }
+                next += 1;
+            }
+        }
+    });
+}
+
+/// Whether the text that an Alt key press with this letter types is the letter itself, so that it
+/// is taken out. On macOS Option types other characters (Option+E is a euro sign, Polish letters);
+/// those keep their text. `macos` is the system, given as an argument so that a test can check both.
+pub fn is_menu_key_text(text: &str, letter: char, macos: bool) -> bool {
+    !macos || text.eq_ignore_ascii_case(&letter.to_string())
+}
+
 /// Draws the bar of the active window's kind and pushes the actions of clicked items.
 pub fn show_bar(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>) {
     egui::MenuBar::new().ui(ui, |ui| {
         for menu in bar(c.kind) {
             let response = ui.menu_button(label_job(ui, &menu.label, false), |ui| {
                 ui.set_min_width(180.0);
-                show_entries(ui, &menu.entries, c, actions, MruMenu::from_name(&menu.name()));
+                show_entries(ui, &menu.entries, c, actions, MruMenu::from_name(&menu.name()), true);
             });
             // The lists of the menus that show recent entries are read again each time one opens.
             if menu.name() == "File" || MruMenu::from_name(&menu.name()).is_some() {
@@ -5041,15 +5160,130 @@ fn import_entries(entries: &[Entry], menu: &ImportMenu) -> Vec<Entry> {
     out
 }
 
+/// The letter or digit of the key that was pressed in an open menu, lower case. The key press and
+/// the text it typed are taken out of the frame, so that no cell or text box gets them. Returns
+/// None while a submenu of this menu is open (that submenu gets the letter), and for a repeated
+/// press (it is taken, but chooses nothing). Argos's choice: the letter goes to the deepest open
+/// submenu only, and a press with Alt, Ctrl or Command is not a letter here.
+fn menu_letter(ui: &mut egui::Ui) -> Option<char> {
+    if submenu_open(ui) {
+        return None;
+    }
+    ui.input_mut(|i| {
+        let mut letter = None;
+        let mut at = 0;
+        while at < i.events.len() {
+            let egui::Event::Key { key, pressed: true, repeat, modifiers, .. } = &i.events[at] else {
+                at += 1;
+                continue;
+            };
+            let (key, repeat, modifiers) = (*key, *repeat, *modifiers);
+            let Some(typed) = key_letter(key) else {
+                at += 1;
+                continue;
+            };
+            if modifiers.alt || modifiers.ctrl || modifiers.command || modifiers.mac_cmd {
+                at += 1;
+                continue;
+            }
+            i.events.remove(at);
+            // The text of this key press comes next in the frame, before the next key press.
+            let mut next = at;
+            while next < i.events.len() && !matches!(i.events[next], egui::Event::Key { .. }) {
+                if matches!(i.events[next], egui::Event::Text(_)) {
+                    i.events.remove(next);
+                    break;
+                }
+                next += 1;
+            }
+            if !repeat && letter.is_none() {
+                letter = Some(typed);
+            }
+        }
+        letter
+    })
+}
+
+/// The letter or digit of a key, lower case, for a key that is A to Z or 0 to 9.
+fn key_letter(key: Key) -> Option<char> {
+    let name = key.name();
+    let mut chars = name.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if c.is_ascii_alphanumeric() => Some(c.to_ascii_lowercase()),
+        _ => None,
+    }
+}
+
+/// Whether a submenu of this menu is open (read before the entries are drawn).
+fn submenu_open(ui: &egui::Ui) -> bool {
+    use egui::containers::menu::MenuState;
+    MenuState::from_ui(ui, |state, _| state.open_item.is_some())
+}
+
+/// Holds a submenu open, as `--show menu:...` does; the menu forgets an open item that was not
+/// shown last frame, so it is marked shown here.
+fn open_submenu(ui: &egui::Ui, button: egui::Id) {
+    use egui::containers::menu::{MenuState, SubMenu};
+    let id = SubMenu::id_from_widget_id(button);
+    MenuState::from_ui(ui, |state, _| state.open_item = Some(id));
+    MenuState::mark_shown(ui.ctx(), id);
+}
+
+/// True from the letter that opened a submenu until the pointer moves or is pressed. egui closes a
+/// submenu when the pointer rests on another entry of the parent menu; a submenu the letter opened
+/// stays open, so that the next letter goes to it.
+fn held_by_letter(ui: &egui::Ui, button: egui::Id, by_letter: bool) -> bool {
+    let key = button.with("opened by letter");
+    let pass = ui.ctx().cumulative_pass_nr();
+    let (pos, pressed) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.any_pressed()));
+    let held = by_letter
+        || ui
+            .data(|d| d.get_temp::<(u64, Option<egui::Pos2>)>(key))
+            .is_some_and(|(last, at)| last + 1 >= pass && at == pos && !pressed);
+    ui.data_mut(|d| {
+        if held {
+            d.insert_temp(key, (pass, pos));
+        } else {
+            d.remove::<(u64, Option<egui::Pos2>)>(key);
+        }
+    });
+    held
+}
+
+/// True when the letter of the open menu is the letter of this entry and the entry is enabled.
+/// The letter is taken, so that no other entry of the menu gets it.
+fn took(response: &egui::Response, label: &str, letter: &mut Option<char>) -> bool {
+    if response.enabled() && letter.is_some() && *letter == mnemonic(label) {
+        *letter = None;
+        return true;
+    }
+    false
+}
+
+/// True when the entry is clicked or chosen by its letter (see `took`). A click takes the letter
+/// too, so that one press runs one entry.
+fn chosen(response: &egui::Response, label: &str, letter: &mut Option<char>) -> bool {
+    if response.clicked() {
+        *letter = None;
+        return true;
+    }
+    took(response, label, letter)
+}
+
 /// `used` is the menu the entries belong to when it keeps a Most Recently Used list: a command run
-/// from it is recorded there.
+/// from it is recorded there. `letters` is true for the menus of the menu bar: a letter or digit
+/// chooses an entry in them; the right-click menus do not react to letters.
 fn show_entries(
     ui: &mut egui::Ui,
     entries: &[Entry],
     c: &MenuContext,
     actions: &mut Vec<Action>,
     used: Option<MruMenu>,
+    letters: bool,
 ) {
+    // Read once, before anything in this menu is drawn: the letter goes to the first entry (in
+    // the menu's order) that has it, and is taken then.
+    let mut letter = if letters { menu_letter(ui) } else { None };
     for entry in entries {
         match entry {
             Entry::Separator => {
@@ -5060,25 +5294,26 @@ fn show_entries(
                 let custom = c.import_menu.filter(|_| s.label == "&Import").map(|m| import_entries(&s.entries, m));
                 let response = ui.menu_button(label_job(ui, &s.label, true), |ui| {
                     ui.set_min_width(160.0);
-                    show_entries(ui, custom.as_deref().unwrap_or(&s.entries), c, actions, used);
+                    show_entries(ui, custom.as_deref().unwrap_or(&s.entries), c, actions, used, letters);
                 });
+                // Its letter opens it; from the next frame its entries take the letters.
+                let by_letter = took(&response.response, &s.label, &mut letter);
                 // `--show menu:File>Recent Projects` holds the submenu open for a picture.
-                if c.open.is_some_and(|o| o.split('>').skip(1).any(|sub| sub == plain(&s.label))) {
-                    use egui::containers::menu::{MenuState, SubMenu};
-                    let id = SubMenu::id_from_widget_id(response.response.id);
-                    MenuState::from_ui(ui, |state, _| state.open_item = Some(id));
-                    // The menu forgets an open item that was not shown last frame.
-                    MenuState::mark_shown(ui.ctx(), id);
+                let shown = c.open.is_some_and(|o| o.split('>').skip(1).any(|sub| sub == plain(&s.label)));
+                let held = held_by_letter(ui, response.response.id, by_letter);
+                if held || shown {
+                    open_submenu(ui, response.response.id);
                 }
             }
-            Entry::Recent(kind) => show_recent(ui, *kind, c, actions),
-            Entry::UserTemplates => show_user_templates(ui, c, actions),
+            Entry::Recent(kind) => show_recent(ui, *kind, c, actions, &mut letter),
+            Entry::UserTemplates => show_user_templates(ui, c, actions, &mut letter),
             Entry::NewFromTemplates => {
                 if c.user_templates.is_empty() && c.user_book_templates.is_empty() {
                     ui.add_enabled(false, egui::Button::new(label_job(ui, "(no saved templates)", true)));
                 }
                 for name in c.user_templates {
-                    if ui.add(egui::Button::new(label_job(ui, name, true))).clicked() {
+                    let response = ui.add(egui::Button::new(label_job(ui, name, true)));
+                    if chosen(&response, name, &mut letter) {
                         actions.push(Action::NewFromTemplate(Some(name.clone())));
                         ui.close();
                     }
@@ -5088,21 +5323,23 @@ fn show_entries(
                     ui.separator();
                 }
                 for name in c.user_book_templates {
-                    if ui.add(egui::Button::new(label_job(ui, name, true))).clicked() {
+                    let response = ui.add(egui::Button::new(label_job(ui, name, true)));
+                    if chosen(&response, name, &mut letter) {
                         actions.push(Action::NewBookFromTemplate(name.clone()));
                         ui.close();
                     }
                 }
             }
-            Entry::Mru(menu) => show_mru(ui, *menu, c, actions),
-            Entry::Exports => show_exports(ui, c, actions),
+            Entry::Mru(menu) => show_mru(ui, *menu, c, actions, &mut letter),
+            Entry::Exports => show_exports(ui, c, actions, &mut letter),
             Entry::Folders => {
                 for (n, (path, name)) in c.folders.iter().enumerate() {
-                    let response = ui.add(egui::Button::new(label_job(ui, &format!("&{} {name}", n + 1), true)));
+                    let label = format!("&{} {name}", n + 1);
+                    let response = ui.add(egui::Button::new(label_job(ui, &label, true)));
                     if *path == c.folder {
                         tick(ui, &response);
                     }
-                    if response.clicked() {
+                    if chosen(&response, &label, &mut letter) {
                         actions.push(Action::GoToFolder(path.clone()));
                         ui.close();
                     }
@@ -5116,7 +5353,7 @@ fn show_entries(
                     if active {
                         tick(ui, &response);
                     }
-                    if response.clicked() {
+                    if chosen(&response, &label, &mut letter) {
                         actions.push(Action::Focus(*id));
                         ui.close();
                     }
@@ -5124,6 +5361,8 @@ fn show_entries(
             }
             Entry::Item(it) => {
                 let mut label = it.label.clone();
+                // The letter the entry answers to: the table's label, or the label it shows now.
+                let mut key = it.label.clone();
                 // Undo and Redo name what they undo.
                 match (&it.cmd, c.undo, c.redo) {
                     (Some(Cmd::Undo), Some(what), _) | (Some(Cmd::Redo), _, Some(what)) => {
@@ -5131,11 +5370,14 @@ fn show_entries(
                     }
                     _ => {}
                 }
-                if matches!(it.cmd, Some(Cmd::ToggleMasking)) && masking_disabled(ui.ctx()) {
-                    label = "Enable Masking".to_string();
-                }
-                if matches!(it.cmd, Some(Cmd::ToggleHideMasked)) && masked_hidden(ui.ctx()) {
-                    label = "Show Masked Points".to_string();
+                // These two labels replace the table's label. Their own letters are marked here:
+                // "Enable Masking" has no d and "Show Masked Points" no h, so the table's letters
+                // cannot be underlined in them.
+                if let Some(text) =
+                    masking_label(it.cmd.as_ref(), masking_disabled(ui.ctx()), masked_hidden(ui.ctx()), letters)
+                {
+                    label = text.to_string();
+                    key = label.clone();
                 }
                 let resolved = it.cmd.as_ref().map(|cmd| resolve(cmd, c));
                 let enabled = matches!(resolved, Some(Ok(_)));
@@ -5243,7 +5485,7 @@ fn show_entries(
                 }
                 match resolved {
                     Some(Ok(action)) => {
-                        if response.clicked() {
+                        if chosen(&response, &key, &mut letter) {
                             if let (Some(menu), Some(cmd)) = (used, &it.cmd)
                                 && mru::recordable(cmd)
                             {
@@ -5269,20 +5511,26 @@ fn show_entries(
 /// The entries of a recent list as Origin 2016 shows them: numbered 1 to 9 and A to F, the path
 /// without its extension shortened to 80 characters, the full path as the tooltip. An empty list
 /// shows a greyed "(none)".
-fn show_recent(ui: &mut egui::Ui, kind: RecentKind, c: &MenuContext, actions: &mut Vec<Action>) {
+fn show_recent(
+    ui: &mut egui::Ui,
+    kind: RecentKind,
+    c: &MenuContext,
+    actions: &mut Vec<Action>,
+    letter: &mut Option<char>,
+) {
     let list = c.recent(kind);
     if list.is_empty() {
         ui.add_enabled(false, egui::Button::new(label_job(ui, "(none)", true)));
         return;
     }
     for (n, path) in list.iter().enumerate() {
-        let job = label_job(ui, &recent::numbered(n, &recent::entry_text(path, RECENT_ENTRY_CHARS)), true);
+        let label = recent::numbered(n, &recent::entry_text(path, RECENT_ENTRY_CHARS));
         let full = path.display().to_string();
-        let response = ui.add(egui::Button::new(job)).on_hover_text(&full);
+        let response = ui.add(egui::Button::new(label_job(ui, &label, true))).on_hover_text(&full);
         if response.contains_pointer() {
             crate::panels::set_hint(ui.ctx(), &full);
         }
-        if response.clicked() {
+        if chosen(&response, &label, letter) {
             actions.push(match kind {
                 RecentKind::Projects | RecentKind::Books | RecentKind::Graphs => Action::OpenRecent(path.clone(), kind),
                 RecentKind::Imports => Action::ImportRecent(path.clone()),
@@ -5295,7 +5543,7 @@ fn show_recent(ui: &mut egui::Ui, kind: RecentKind, c: &MenuContext, actions: &m
 /// The Most Recently Used commands of a menu: numbered, newest first, each looked up again in the
 /// bar and resolved against the current selection (greyed with the reason when it cannot run now).
 /// An empty list shows a greyed "(none)". Argos's choice, docs/spec/recent-lists.md 2.
-fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec<Action>) {
+fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec<Action>, letter: &mut Option<char>) {
     let keys = c.recent_commands.get(&menu.list_name()).map_or(&[][..], Vec::as_slice);
     let entries: Vec<(&String, &Item)> =
         keys.iter().filter_map(|k| mru::find(bar(c.kind), menu, k).map(|i| (k, i))).collect();
@@ -5306,14 +5554,15 @@ fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec
     for (n, (key, it)) in entries.into_iter().enumerate() {
         let Some(cmd) = &it.cmd else { continue };
         let resolved = resolve(cmd, c);
-        let job = label_job(ui, &recent::numbered(n, &plain(&it.label)), true);
-        let response = ui.add_enabled(resolved.is_ok(), egui::Button::new(job));
+        let label = recent::numbered(n, &plain(&it.label));
+        let response = ui.add_enabled(resolved.is_ok(), egui::Button::new(label_job(ui, &label, true)));
         if response.contains_pointer() {
             crate::panels::set_hint(ui.ctx(), key);
         }
         match resolved {
             Ok(action) => {
-                if response.on_hover_text(key).clicked() {
+                let response = response.on_hover_text(key);
+                if chosen(&response, &label, letter) {
                     actions.push(Action::UsedCommand { menu, cmd: cmd.clone() });
                     actions.push(action);
                     ui.close();
@@ -5328,7 +5577,7 @@ fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec
 
 /// The entries of Recent Exports: the files exports wrote, numbered like the other recent lists,
 /// the full path as the tooltip; a click opens the export again on the same window (Argos's choice).
-fn show_exports(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>) {
+fn show_exports(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>, letter: &mut Option<char>) {
     if c.recent_exports.is_empty() {
         ui.add_enabled(false, egui::Button::new(label_job(ui, "(none)", true)));
         return;
@@ -5337,12 +5586,13 @@ fn show_exports(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>) {
         // `entry_text` drops the extension, which an exported file needs; a dummy one takes its place.
         let shown = recent::entry_text(&PathBuf::from(format!("{}.x", e.path.display())), RECENT_ENTRY_CHARS);
         let full = e.path.display().to_string();
-        let response = ui.add(egui::Button::new(label_job(ui, &recent::numbered(n, &shown), true)));
+        let label = recent::numbered(n, &shown);
+        let response = ui.add(egui::Button::new(label_job(ui, &label, true)));
         let response = response.on_hover_text(format!("{full}\n{}", e.window));
         if response.contains_pointer() {
             crate::panels::set_hint(ui.ctx(), &full);
         }
-        if response.clicked() {
+        if chosen(&response, &label, letter) {
             actions.push(Action::OpenRecentExport(e.clone()));
             ui.close();
         }
@@ -5350,7 +5600,7 @@ fn show_exports(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>) {
 }
 
 /// The saved user templates: plotting the selected columns of the active workbook with one.
-fn show_user_templates(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>) {
+fn show_user_templates(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>, letter: &mut Option<char>) {
     if c.user_templates.is_empty() {
         ui.add_enabled(false, egui::Button::new(label_job(ui, "(no saved templates)", true)));
         return;
@@ -5359,7 +5609,7 @@ fn show_user_templates(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Act
         let can = c.book.is_some() && !c.selected.is_empty();
         let response = ui.add_enabled(can, egui::Button::new(label_job(ui, name, true)));
         let response = if can { response } else { response.on_disabled_hover_text(NEED_COLUMNS) };
-        if response.clicked()
+        if chosen(&response, name, letter)
             && let Some(book) = c.book
         {
             actions.push(Action::PlotUserTemplate { book, columns: c.selected.to_vec(), name: name.clone() });
@@ -5658,6 +5908,7 @@ mod tests {
             ai_link: false,
             layer: 0,
             tool: Default::default(),
+            mask_unmasking: false,
             curve: None,
             layout: LayoutMenu::default(),
             graph_pick: None,
@@ -5742,5 +5993,15 @@ mod tests {
         assert_eq!(plain("2D B&&W Pie"), "2D B&W Pie");
         assert_eq!(mnemonic("2D B&&W Pie"), None);
         assert_eq!(mnemonic("&1 Book1 - a&b"), Some('1'));
+    }
+
+    #[test]
+    fn masking_labels_take_a_letter_only_in_the_bar() {
+        assert_eq!(masking_label(Some(&Cmd::ToggleMasking), true, false, true), Some("&Enable Masking"));
+        assert_eq!(masking_label(Some(&Cmd::ToggleMasking), true, false, false), Some("Enable Masking"));
+        assert_eq!(masking_label(Some(&Cmd::ToggleHideMasked), false, true, true), Some("Show &Masked Points"));
+        assert_eq!(masking_label(Some(&Cmd::ToggleHideMasked), false, true, false), Some("Show Masked Points"));
+        assert_eq!(masking_label(Some(&Cmd::ToggleMasking), false, false, true), None, "enabled: the label stays");
+        assert_eq!(masking_label(None, true, true, true), None);
     }
 }

@@ -345,6 +345,49 @@ fn matrix_books_are_read_with_their_sheets_sizes_and_coordinates() {
 }
 
 #[test]
+fn graphs_of_a_matrix_show_its_sheet() {
+    use argos_core::graph::{FieldKind, FieldSource};
+    let mut fb = FileBuilder::default();
+    fb.dataset("MBook1", 0x6001, 8, &doubles(&[1.0, 2.0, 3.0, 5.0]));
+    fb.matrix("MBook1", "", &[("MSheet1", 2, 2, &[])]);
+    // an image, a heat map and a contour without fill
+    for (name, kind, flags) in [("Graph1", 220, 0), ("Graph2", 226, 0x42), ("Graph3", 226, 0x60)] {
+        fb.matrix_graph(name, 1, kind, flags);
+    }
+    let imp = read(fb.build()).unwrap();
+    assert!(!imp.warnings.iter().any(|w| w.contains("skipped")), "{:?}", imp.warnings);
+    let project = imp.into_project();
+    let book = project.matrix_books().next().unwrap().id;
+    let fields: Vec<_> = project.graphs().map(|g| g.layers[0].field.clone().unwrap()).collect();
+    assert_eq!(fields.len(), 3);
+    assert!(fields.iter().all(|f| f.source == FieldSource::Matrix { window: book, sheet: 0 }));
+    let image = &fields[0];
+    assert!(!image.scale.visible);
+    let table = image.table.as_ref().unwrap();
+    assert_eq!((table.values[0], table.values[32], table.colors.len()), (1.0, 5.0, 32));
+    assert_eq!((fields[1].kind, fields[1].fill), (FieldKind::Cells, true));
+    assert_eq!((fields[2].kind, fields[2].fill), (FieldKind::Contour, false));
+    assert_eq!(table.missing, Some(argos_core::Color::BLACK));
+}
+
+#[test]
+fn an_image_of_equal_numbers_is_middle_gray() {
+    for value in [5.0, 0.0, -3.5, 1e20, f64::NAN] {
+        let mut fb = FileBuilder::default();
+        fb.dataset("MBook1", 0x6001, 8, &doubles(&[value; 4]));
+        fb.matrix("MBook1", "", &[("MSheet1", 2, 2, &[])]);
+        fb.matrix_graph("Graph1", 1, 220, 0);
+        let project = read(fb.build()).unwrap().into_project();
+        let field = project.graphs().next().unwrap().layers[0].field.clone().unwrap();
+        let table = field.table.unwrap();
+        if value.is_finite() {
+            assert_eq!(table.color_of(value), Some(argos_core::Color::rgb(132, 132, 132)), "{value}");
+        }
+        assert_eq!(table.missing, Some(argos_core::Color::BLACK));
+    }
+}
+
+#[test]
 fn an_empty_matrix_has_missing_cells_and_no_fallback_workbook() {
     let mut fb = FileBuilder::default();
     fb.dataset("MBook2", 0x6001, 8, &doubles(&[5.0]));
@@ -666,6 +709,7 @@ fn into_project_renumbers_the_stack_offsets_with_the_columns() {
             indexed: None,
             stat: None,
             sunburst: Default::default(),
+            pie: Default::default(),
             sankey: Default::default(),
             size_from: None,
             color_from: None,

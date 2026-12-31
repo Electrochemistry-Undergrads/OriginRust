@@ -221,6 +221,20 @@ fn a_formula_column_follows_set_column_values_in_the_headless_server() {
     assert_eq!(after["rows"], json!([[20.0], [40.0], [60.0]]), "B follows its input");
 }
 
+/// T810: a formula can write numbers in Origin's custom formats.
+#[test]
+fn set_column_values_writes_text_in_a_custom_format() {
+    let d = Dirs::new("custom-format");
+    argos_io::save::save_project(&project_with_formula_column(), &d.root.join("f.argos")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "open_project", json!({"path": "f.argos"})));
+    // A text in a formula cannot hold a quote; char(34) is one.
+    let formula = r##"text(col(A)/8, "# #/8 " + char(34) + "m" + char(34))"##;
+    ok(&headless(&mut s, "set_column_values", json!({"column": "C", "formula": formula, "create": {}})));
+    let read = ok(&headless(&mut s, "read_columns", json!({"columns": ["C"]})));
+    assert_eq!(read["rows"], json!([["1/8 m"], ["2/8 m"], ["3/8 m"]]), "{read}");
+}
+
 #[test]
 fn opening_a_project_with_a_formula_column_leaves_its_data_unchanged() {
     let d = Dirs::new("open");
@@ -365,6 +379,37 @@ fn the_fit_tool_fits_with_errors_in_x_and_y() {
 }
 
 #[test]
+fn the_fit_tool_takes_the_computation_method_of_the_straight_line_with_x_error() {
+    // The data of T832 (x = 1..8 with the errors of the brief): mpmath's York, FV and Deming slopes.
+    let d = Dirs::new("xerr-methods");
+    let text = "x,y,sx,sy\n1,2.3,0.1,0.2\n2,3.9,0.2,0.3\n3,6.4,0.15,0.25\n4,7.7,0.3,0.4\n5,10.6,0.25,0.3\n6,11.5,0.2,0.2\n7,14.4,0.1,0.45\n8,15.8,0.35,0.3\n";
+    std::fs::write(d.root.join("a.csv"), text).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
+    let fit = |s: &mut Server, more: Value| {
+        let mut args =
+            json!({"model": "linearx", "y": ["y"], "xerr": "sx", "weighting": "instrumental", "yerr": ["sy"]});
+        args.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        headless(s, "fit", args)
+    };
+    let york = ok(&fit(&mut s, json!({}))).to_string();
+    assert!(york.contains("1.96002") && york.contains("0.291932"), "{york}");
+    let corr = ok(&fit(&mut s, json!({"xy_correlation": 0.5}))).to_string();
+    assert!(corr.contains("1.96042") && corr.contains("0.293527"), "{corr}");
+    let fv = ok(&fit(&mut s, json!({"xerr_method": "fv"}))).to_string();
+    assert!(fv.contains("1.96002") && fv.contains("0.237969"), "{fv}");
+    // Deming takes no error columns and no weighting.
+    let deming =
+        ok(&headless(&mut s, "fit", json!({"model": "linearx", "y": ["y"], "xerr_method": "deming", "sd_y": 2.0})))
+            .to_string();
+    assert!(deming.contains("1.9730353") && deming.contains("0.1963409"), "{deming}");
+    let e = refused(&fit(&mut s, json!({"xerr_method": "fv", "xy_correlation": 0.5})));
+    assert!(e.contains("york"), "{e}");
+    let e = refused(&headless(&mut s, "fit", json!({"model": "linear", "y": ["y"], "xerr_method": "deming"})));
+    assert!(e.contains("linearx"), "{e}");
+}
+
+#[test]
 fn results_name_the_book_and_the_sheet() {
     let d = Dirs::new("names");
     write_csv(&d, "a.csv");
@@ -387,6 +432,30 @@ fn results_name_the_book_and_the_sheet() {
     assert_eq!((export["book"].as_str(), export["sheet"].as_str()), (Some("Book1"), Some("a")));
     let xlsx = ok(&headless(&mut s, "export_data", json!({"path": "out.xlsx"})));
     assert_eq!((xlsx["book"].as_str(), xlsx["sheet"].as_str()), (Some("Book1"), Some("a")));
+}
+
+/// T821: a mirror sheet is not sorted or filtered away from its source; the answer names the source sheet.
+#[test]
+fn sorting_a_mirror_sheet_is_refused_with_its_source() {
+    let d = Dirs::new("mirror");
+    let mut p = Project::new();
+    let book = p.add_workbook("");
+    p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+    let at = p.mirror_sheet(book, 0).unwrap();
+    let sheet = p.workbook(book).unwrap().sheets[at].name.clone();
+    let before = p.clone();
+    let mut c = Caller::new(Document::new(p), Policy::headless(d.roots()));
+    for (tool, args) in [
+        ("sort_sheet", json!({"key": "A", "descending": true, "sheet": sheet})),
+        ("filter_sheet", json!({"condition": "col(A)>1", "in_place": true, "sheet": sheet})),
+    ] {
+        let said = refused(&c.call(tool, args));
+        assert!(said.contains("[Book1]Sheet1"), "{tool}: {said}");
+        assert!(c.doc.project() == &before);
+    }
+    ok(&c.call("sort_sheet", json!({"key": "A", "descending": true, "sheet": "Sheet1"})));
+    let sheets = &c.doc.project().workbooks().next().unwrap().sheets;
+    assert_eq!(sheets[at].columns[0].numeric().unwrap(), [3.0, 2.0, 1.0], "the mirror follows");
 }
 
 #[test]
@@ -696,4 +765,68 @@ fn an_extension_less_xlsx_export_reports_the_file_that_was_written() {
         }
     }
     assert!(!d.root.join("head").exists() && !d.root.join("att").exists());
+}
+
+/// Concatenate Fit (T836) through the MCP fit tool: one outcome for several columns, and the refusals.
+#[test]
+fn the_fit_tool_fits_the_columns_as_one_when_concatenate_is_true() {
+    let d = Dirs::new("concat");
+    let rows: String = (0..10)
+        .map(|i| {
+            let x = f64::from(i);
+            format!("{x},{},{}\n", 2.0 * x + 1.0 + 0.1 * f64::from(i % 3), 2.0 * x + 3.0 - 0.1 * f64::from(i % 4))
+        })
+        .collect();
+    std::fs::write(d.root.join("two.csv"), format!("x,y,z\n{rows}")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["two.csv"]})));
+    let r = ok(&headless(&mut s, "fit", json!({"model": "linear", "y": ["B", "C"], "concatenate": true})));
+    let outcomes = r["outcomes"].as_array().unwrap();
+    assert_eq!(outcomes.len(), 1, "one fit of both columns: {r}");
+    let names: Vec<&str> =
+        outcomes[0]["parameters"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Intercept", "Slope"]);
+    assert_eq!(outcomes[0]["statistics"]["n"], json!(20), "both columns' points: {r}");
+    // Refused: global, with a message (the MCP side can bypass the command line's own checks).
+    let e = refused(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "global": {}}),
+    ));
+    assert!(e.contains("does not work with global"), "{e}");
+}
+
+/// Concatenate Fit (T836) through MCP: `plot` shows every joined column; `concatenate` with `options` is still one
+/// fit; `compare_with` with `concatenate` is refused.
+#[test]
+fn the_fit_tool_plots_every_joined_column_and_takes_options_with_concatenate() {
+    let d = Dirs::new("concat-plot");
+    let rows: String = (0..10)
+        .map(|i| {
+            let x = f64::from(i);
+            format!("{x},{},{}\n", 2.0 * x + 1.0 + 0.1 * f64::from(i % 3), 2.0 * x + 3.0 - 0.1 * f64::from(i % 4))
+        })
+        .collect();
+    std::fs::write(d.root.join("joined.csv"), format!("x,y1,y2\n{rows}")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["joined.csv"]})));
+    ok(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "plot": "joined.svg"}),
+    ));
+    let svg = std::fs::read_to_string(d.root.join("joined.svg")).unwrap();
+    assert!(svg.contains("y2"), "the joined graph shows the second column too");
+    let r = ok(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "options": {"confidence": 0.9}}),
+    ));
+    assert_eq!(r["outcomes"].as_array().unwrap().len(), 1, "options and concatenate together: one fit: {r}");
+    let e = refused(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "compare_with": "poly:2"}),
+    ));
+    assert!(e.contains("does not work with compare"), "{e}");
 }

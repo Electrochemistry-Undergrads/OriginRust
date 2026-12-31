@@ -2,17 +2,52 @@
 //! columns and the data column itself (the factors may hold text), lays the report out and leaves the numbers to
 //! `argos_calc::anova_three_way`. See `docs/spec/statistics.md`, section 25.
 
+use super::anova_extras::add_letters;
+use super::means_plot::{self, MeansPlot};
 use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
+use crate::indexed::factor_index;
 use calc::ThreeWayEffect as Effect;
 
-/// The number of a level in `levels`, which grows by the levels in the order they first appear (Origin numbers
-/// the levels in order of appearance).
-fn level_index(levels: &mut Vec<String>, name: &str) -> usize {
-    levels.iter().position(|l| l == name).unwrap_or_else(|| {
-        levels.push(name.to_string());
-        levels.len() - 1
-    })
+/// The X positions and the lines of the means plot of an effect (T840). X are the levels of the effect's first factor
+/// (A for A*B*C); the lines are the levels of its second factor, or the B and C cells of A*B*C. A main effect has one
+/// line. The numbers are read from the cells of the effect: cell (a, b, c) is at `(a * levels of B + b) * levels of C + c`.
+fn means_lines(
+    r: &calc::ThreeWayAnova,
+    e: Effect,
+    lev: &[Vec<String>; 3],
+    names: [&str; 3],
+) -> (Vec<String>, Vec<(String, Vec<calc::SampleStats>)>) {
+    let [la, lb, lc] = [lev[0].len(), lev[1].len(), lev[2].len()];
+    let [na, nb, nc] = names;
+    let s = r.stats_of(e);
+    match e {
+        Effect::A => (lev[0].clone(), vec![(na.to_string(), r.stats_of(Effect::A).to_vec())]),
+        Effect::B => (lev[1].clone(), vec![(nb.to_string(), r.stats_of(Effect::B).to_vec())]),
+        Effect::C => (lev[2].clone(), vec![(nc.to_string(), r.stats_of(Effect::C).to_vec())]),
+        Effect::Ab => (
+            lev[0].clone(),
+            (0..lb).map(|b| (format!("{nb} = {}", lev[1][b]), (0..la).map(|a| s[a * lb + b]).collect())).collect(),
+        ),
+        Effect::Ac => (
+            lev[0].clone(),
+            (0..lc).map(|c| (format!("{nc} = {}", lev[2][c]), (0..la).map(|a| s[a * lc + c]).collect())).collect(),
+        ),
+        Effect::Bc => (
+            lev[1].clone(),
+            (0..lc).map(|c| (format!("{nc} = {}", lev[2][c]), (0..lb).map(|b| s[b * lc + c]).collect())).collect(),
+        ),
+        Effect::Abc => (
+            lev[0].clone(),
+            (0..lb)
+                .flat_map(|b| {
+                    (0..lc).map(move |c| {
+                        (format!("{} / {}", lev[1][b], lev[2][c]), (0..la).map(|a| s[(a * lb + b) * lc + c]).collect())
+                    })
+                })
+                .collect(),
+        ),
+    }
 }
 
 /// The sign Origin gives a comparison: the difference is `mean(i) - mean(j)` and the statistic carries its sign.
@@ -82,9 +117,9 @@ pub(super) fn three_way_anova(
         if [&*la, &*lb, &*lc].iter().any(|l| l.len() > calc::MAX_THREE_WAY_LEVELS) {
             return Err(AnalysisError::BadOption(too_many_levels()));
         }
-        a.push(level_index(la, texts[0].as_deref().unwrap_or_default()));
-        b.push(level_index(lb, texts[1].as_deref().unwrap_or_default()));
-        c.push(level_index(lc, texts[2].as_deref().unwrap_or_default()));
+        a.push(factor_index(la, texts[0].as_deref().unwrap_or_default()));
+        b.push(factor_index(lb, texts[1].as_deref().unwrap_or_default()));
+        c.push(factor_index(lc, texts[2].as_deref().unwrap_or_default()));
         y.push(value);
     }
     let r = calc::anova_three_way(&a, &b, &c, &y, spec.terms).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
@@ -220,11 +255,15 @@ pub(super) fn three_way_anova(
         for &method in &spec.comparisons {
             let mut label = Vec::new();
             let mut all = Vec::new();
+            // The untouched list of each effect, for its grouping letters (T840).
+            let mut per_effect = Vec::new();
             for e in [Effect::A, Effect::B, Effect::C, Effect::Ab] {
-                for c in r.compare(e, method, spec.comparison_alpha) {
+                let list = r.compare(e, method, spec.comparison_alpha);
+                for c in &list {
                     label.push(format!("{}: {} - {}", effect_name(e), level_name(e, c.i), level_name(e, c.j)));
-                    all.push(c);
+                    all.push(*c);
                 }
+                per_effect.push((e, list));
             }
             if all.is_empty() {
                 continue;
@@ -256,6 +295,23 @@ pub(super) fn three_way_anova(
                 all.iter().filter(|c| c.significant).count(),
                 all.len()
             ));
+            if spec.letters {
+                for (e, list) in &per_effect {
+                    let means: Vec<f64> = r.stats_of(*e).iter().map(|s| s.mean).collect();
+                    let names: Vec<String> = (0..means.len()).map(|i| level_name(*e, i)).collect();
+                    add_letters(
+                        &format!("Grouping Letters ({}): {}", method.label(), effect_name(*e)),
+                        &names,
+                        &means,
+                        &cy.units,
+                        list,
+                        method.label(),
+                        spec.comparison_alpha,
+                        &mut on_sheet,
+                        &mut notes,
+                    );
+                }
+            }
         }
     }
 
@@ -279,7 +335,30 @@ pub(super) fn three_way_anova(
         on_sheet.push(number_column("N", "", n));
         on_sheet.push(number_column("Power", "", power));
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    // The means plots of the effects in the model, after everything else (T840).
+    let mut graphs = Vec::new();
+    if !spec.means_plots.is_empty() {
+        let names = [na.as_str(), nb.as_str(), nc.as_str()];
+        for (e, _) in &r.rows {
+            let (x_levels, lines) = means_lines(&r, *e, &levels, names);
+            let effect = effect_name(*e);
+            let x_name = match e {
+                Effect::A | Effect::Ab | Effect::Ac | Effect::Abc => na.as_str(),
+                Effect::B | Effect::Bc => nb.as_str(),
+                Effect::C => nc.as_str(),
+            };
+            let plot = MeansPlot {
+                effect: &effect,
+                x_name,
+                x_levels: &x_levels,
+                lines: &lines,
+                errors: &spec.means_plots,
+                units: &cy.units,
+            };
+            means_plot::add(&plot, &mut on_sheet, &mut graphs, &mut notes);
+        }
+    }
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs })
 }
 
 #[cfg(test)]

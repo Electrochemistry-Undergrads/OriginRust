@@ -1,6 +1,7 @@
 //! Statistics > Descriptive Statistics > Partial Correlation Coefficient... and Statistics > ANOVA > Three-Way
 //! ANOVA... (T81): the windows, their tabs and what OK writes.
 
+use super::anova_extras::{means_graphs, tab, ticked};
 use super::*;
 
 /// The balanced 2 x 3 x 2 design of the Origin run: A has F = 43.28302 with 1 and 12 degrees of freedom.
@@ -234,4 +235,66 @@ A2,B2,3.8,S4
     // The A*B cells are listed only when the Descriptive Statistics tab asks for them.
     assert!(!labels.iter().any(|l| l.starts_with("a*b:")), "{labels:?}");
     assert_eq!(h.state().doc.undo_label(), Some("Two-way repeated measures ANOVA"));
+}
+
+/// T840: the Mean Plot tab makes one graph per effect of the model (seven; six without A*B*C), and the grouping
+/// letters table of the means comparison follows the method: grey with none, tables for A, B, C and A*B with Tukey.
+#[test]
+fn the_three_way_mean_plot_tab_and_the_letters_box_follow_the_model_and_the_method() {
+    let mut h = start(vec![csv_file("anova3-means", "design3", THREE_WAY)]);
+    show_window(&mut h, "Book1 - design3.csv");
+    menu_path(&mut h, &["Statistics", "ANOVA", "Three-Way ANOVA..."]);
+    tab(&mut h, "Mean Plot");
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Mean Plot").click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes the window");
+    assert_eq!(means_graphs(project(&h)).len(), 7, "{:?}", means_graphs(project(&h)));
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert!(means_graphs(project(&h)).is_empty());
+
+    // Without the three-way interaction in the model: six graphs.
+    menu_path(&mut h, &["Statistics", "ANOVA", "Three-Way ANOVA..."]);
+    tab(&mut h, "Model");
+    click(&mut h, "A*B*C");
+    tab(&mut h, "Mean Plot");
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Mean Plot").click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!(means_graphs(project(&h)).len(), 6, "{:?}", means_graphs(project(&h)));
+    h.state_mut().doc.undo();
+    settle(&mut h);
+
+    // The letters box: grey with no method; with Tukey it makes the four tables.
+    menu_path(&mut h, &["Statistics", "ANOVA", "Three-Way ANOVA..."]);
+    tab(&mut h, "Means Comparison");
+    click(&mut h, "Tukey");
+    assert!(
+        h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Grouping Letters Table")
+            .accesskit_node()
+            .is_disabled(),
+        "no method: grey"
+    );
+    click(&mut h, "Tukey");
+    assert!(ticked(&h, "Tukey"));
+    click(&mut h, "Grouping Letters Table");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let sheet = project(&h).workbooks().next().unwrap().sheets.last().unwrap();
+    let tables: Vec<&str> = sheet
+        .columns
+        .iter()
+        .map(|c| c.long_name.as_str())
+        .filter(|n| n.starts_with("Grouping Letters (Tukey)"))
+        .collect();
+    assert_eq!(
+        tables,
+        [
+            "Grouping Letters (Tukey): a",
+            "Grouping Letters (Tukey): b",
+            "Grouping Letters (Tukey): c",
+            "Grouping Letters (Tukey): a*b"
+        ]
+    );
 }

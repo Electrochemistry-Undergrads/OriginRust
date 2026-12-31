@@ -32,8 +32,10 @@ use argos_expr::Expr;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::cmp::Ordering;
+use summary::GroupKey;
 
 pub use argos_calc::PAdjust;
+pub use argos_calc::QuantileMethod;
 pub use argos_calc::VarianceDivisor;
 pub use argos_calc::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, CrossingIndex, FindMethod, FindOptions,
@@ -59,8 +61,9 @@ pub use argos_calc::{StftOptions, StftOutput};
 pub use argos_fit::multipeak::{FitBaseline, PeakBounds, PeakShape};
 
 pub use acf::AcfSpec;
-pub use anova_extras::{AnovaExtras, MAX_COMPARED_LEVELS};
+pub use anova_extras::{AnovaExtras, MAX_COMPARED_LEVELS, MeansError};
 pub use argos_calc::CutRule;
+pub use argos_calc::DiscreteFamily as DistDiscreteFamily;
 pub use argos_calc::Family as DistFamily;
 pub use argos_calc::PlotScores;
 pub use argos_calc::cox::PhTransform;
@@ -72,7 +75,7 @@ pub use argos_calc::montecarlo::{
     parse_correlations as parse_monte_carlo_correlations, parse_input as parse_monte_carlo_input,
 };
 pub use argos_calc::quantreg::SeKind as QuantRegSe;
-pub use argos_calc::{AverageMethod, AverageOptions, CommonX, XRange};
+pub use argos_calc::{AVERAGE_TOLERANCE, AverageMethod, AverageOptions, CommonX, MergeSort, XRange};
 pub use argos_calc::{CwtWavelet, Wavelet, WaveletExtension};
 pub use argos_fit::simulate::Spacing as SimulateSpacing;
 pub use arima::ArimaSpec;
@@ -95,6 +98,7 @@ pub use expsmooth::{Damping, ExpSmoothSpec, SeasonUpdate, SmoothInit, SmoothMode
 pub use fft::{FftGraphKind, FftSpec, IfftSpec};
 pub use filters::{FilterStructure, IirApplySpec};
 pub use forest::{ForestTask, RandomForestSpec};
+pub use gage::{GageKind, GageSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
 pub use montecarlo::{MONTE_CARLO_MAX, MONTE_CARLO_MAX_CONTROLS, MONTE_CARLO_SEARCH_DRAWS, MonteCarloSpec};
@@ -115,7 +119,8 @@ pub use survival::KaplanMeierSpec;
 pub use timepivot::{PivotBy, PivotPeriod, PivotStat, TimePivotSpec};
 pub use timeseries::{MovingAverageSpec, TrendAnalysisSpec, TrendModel};
 pub use wavelet::{
-    CwtSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
+    CwtSpec, MultiScaleSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec,
+    WaveletThresholdKind,
 };
 pub use weibullfit::WeibullFitSpec;
 pub use western::WesternSpec;
@@ -403,6 +408,9 @@ pub struct LevelCrossingSpec {
     pub index: CrossingIndex,
     /// Drop both crossings of a pair whose rows are closer than this (Origin's `pts`, 1: keep all).
     pub min_gap: usize,
+    /// Origin's Deadtime Points: every crossing within this many rows of the last kept one is ignored
+    /// (0 or 1: off). Above 1 it replaces the pairs of `min_gap`, which must not be larger.
+    pub deadtime: usize,
     /// Also write the direction, the row and the Y of each crossing (Origin's optional outputs);
     /// Origin's default writes only the X values.
     pub details: bool,
@@ -830,6 +838,10 @@ pub struct ThreeWayAnovaSpec {
     /// Means comparison methods (Origin lists the seven without Dunnett; several can be ticked).
     pub comparisons: Vec<MeansComparison>,
     pub comparison_alpha: f64,
+    /// Grouping letters tables of the means comparisons (T840): one per method and effect (A, B, C, A*B, ...).
+    pub letters: bool,
+    /// Means plots, one graph per effect in the model and error kind (T840). Empty: none.
+    pub means_plots: Vec<MeansError>,
     /// Power of the F tests for the actual sample size.
     pub power_actual: bool,
     /// Power for these hypothetical sample sizes (Origin's default `50 100 200`; empty: not asked).
@@ -850,6 +862,8 @@ impl Default for ThreeWayAnovaSpec {
             descriptive_overall: true,
             comparisons: vec![MeansComparison::Tukey],
             comparison_alpha: 0.05,
+            letters: false,
+            means_plots: Vec::new(),
             power_actual: false,
             power_sizes: Vec::new(),
             power_alpha: 0.05,
@@ -895,6 +909,10 @@ pub struct RmAnovaSpec {
     pub comparison_alpha: f64,
     /// Significance level (Input tab): the confidence limits of the descriptive statistics and the verdicts.
     pub alpha: f64,
+    /// Grouping letters tables of the means comparisons (T840); the cells of the two-way design get none.
+    pub letters: bool,
+    /// Means plot with the standard error as error bar (T840): one-way design only, SD is not offered.
+    pub means_plots: Vec<MeansError>,
 }
 
 impl RmAnovaSpec {
@@ -911,6 +929,8 @@ impl RmAnovaSpec {
             control: 0,
             comparison_alpha: 0.05,
             alpha: 0.05,
+            letters: false,
+            means_plots: Vec::new(),
         }
     }
 }
@@ -1021,6 +1041,14 @@ pub struct StatisticsSpec {
     pub weights: StatWeights,
     /// The divisor of the variance.
     pub divisor: VarianceDivisor,
+    /// Group columns: one data set per group (and column), with the group values in the result (T839). Empty for none.
+    pub groups: Vec<ColumnId>,
+    /// All chosen columns as one data set, in the order chosen (Origin's "Combined as Single Dataset").
+    pub combined: bool,
+    /// The Extreme Values table: the l lowest and l highest values of each data set, on a sheet of its own.
+    pub extremes: bool,
+    /// The interpolation rule of the quartiles, the median, the IQR and the percentiles (T839).
+    pub quantile: QuantileMethod,
 }
 
 impl Default for StatisticsSpec {
@@ -1043,6 +1071,10 @@ impl Default for StatisticsSpec {
             percentiles: Vec::new(),
             weights: StatWeights::None,
             divisor: VarianceDivisor::Df,
+            groups: Vec::new(),
+            combined: false,
+            extremes: false,
+            quantile: QuantileMethod::Averaging,
         }
     }
 }
@@ -1063,7 +1095,7 @@ impl StatisticsSpec {
 /// What [`Tool::RowStatistics`] (Origin's Statistics on Rows, `rowstats`) adds: one new column per chosen
 /// quantity, behind the last chosen column, with one number per worksheet row computed across the chosen
 /// columns.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RowStatsSpec {
     pub mean: bool,
     pub sd: bool,
@@ -1081,6 +1113,14 @@ pub struct RowStatsSpec {
     pub missing: bool,
     /// The other quantities of Statistics on Columns, after these (T763). Without weights there is no sum of weights.
     pub more: StatQuantities,
+    /// Lower and upper confidence limit of the mean of each row at `level` (T839), after the others.
+    pub confidence_limits: bool,
+    /// Confidence level of the limits, for example 0.95.
+    pub level: f64,
+    /// Percentiles in percent (0 to 100), one column each, after the limits' predecessors (T839).
+    pub percentiles: Vec<f64>,
+    /// The interpolation rule of the quartiles and the percentiles (T839).
+    pub quantile: QuantileMethod,
 }
 
 impl Default for RowStatsSpec {
@@ -1099,6 +1139,10 @@ impl Default for RowStatsSpec {
             q3: false,
             missing: false,
             more: StatQuantities::default(),
+            confidence_limits: false,
+            level: 0.95,
+            percentiles: Vec::new(),
+            quantile: QuantileMethod::Averaging,
         }
     }
 }
@@ -1230,6 +1274,8 @@ pub enum Tool {
     Decimate(DecimateSpec),
     /// Signal Processing > Wavelet > Decompose (Origin's `dwt`, measured; analysis-tools.md 19.2).
     WaveletDecompose(WaveletDecomposeSpec),
+    /// Signal Processing > Wavelet > Multi-Scale DWT (Origin's `mdwt`, 19.9): the decomposition over several levels.
+    WaveletMultiScale(MultiScaleSpec),
     /// Signal Processing > Wavelet > Reconstruction (Origin's `idwt`, measured; analysis-tools.md 19.3).
     WaveletReconstruct(WaveletReconstructSpec),
     /// Signal Processing > Wavelet > Denoise (Origin's `wtdenoise`, measured; analysis-tools.md 19.4).
@@ -1334,15 +1380,18 @@ pub enum Tool {
     /// Statistics > Time Series Analysis > Autocorrelation (T363, `docs/spec/statistics.md` section 34): ACF, PACF and
     /// Ljung-Box of every chosen column.
     Acf(AcfSpec),
-    /// Statistics > Quality > Control Chart (T792, `docs/spec/statistics.md` section 59): variables, attribute and
-    /// time-weighted control charts with the tests for special causes.
+    /// Statistics > Statistical Process Control > Control Chart (T792, `docs/spec/statistics.md` section 59):
+    /// variables, attribute and time-weighted control charts with the tests for special causes.
     ControlChart(ControlChartSpec),
-    /// Statistics > Quality > Rare Event Chart (T364, `docs/spec/statistics.md` section 35): a G or T chart of
-    /// every chosen column.
+    /// Statistics > Statistical Process Control > Rare Event Chart (T364, `docs/spec/statistics.md` section 35): a G
+    /// or T chart of every chosen column.
     RareChart(RareChartSpec),
-    /// Statistics > Process Capability (T365, `docs/spec/statistics.md` section 36): normal or nonnormal capability
-    /// of every chosen column.
+    /// Statistics > Statistical Process Control > Process Capability (T365, `docs/spec/statistics.md` section 36):
+    /// normal or nonnormal capability of every chosen column.
     Capability(CapabilitySpec),
+    /// Statistics > Statistical Process Control > Gage Study (T795, `docs/spec/statistics.md` section 60): gage R&R,
+    /// Type 1 and linearity and bias.
+    Gage(gage::GageSpec),
     /// Statistics > Survival Analysis > Distribution Overview Plot (T366, `docs/spec/statistics.md` section 37):
     /// time and censor columns.
     LifeDist(LifeDistSpec),
@@ -1418,6 +1467,8 @@ pub enum Tool {
     /// Analysis > Mathematics > XYZ Surface Area (T91, `docs/spec/analysis-tools.md` section 18): the columns are X, Y
     /// and Z, in this order; one row of results (area, points, triangles).
     XyzArea,
+    /// XYZ Trace Interpolation of three columns (X, Y, Z), Origin's `interpxyz`.
+    XyzTraceInterp(TraceInterpSpec),
     /// Analysis > Fitting > Simulate Surface (T91, `docs/spec/fitting.md` section 16): XYZ data of a surface fit function
     /// on a grid, with noise, as X, Y and Z columns on a new sheet. Reads no data.
     SimulateSurface(SimulateSurfaceSpec),
@@ -1463,6 +1514,7 @@ impl Tool {
             Tool::Coherence(_) => "Coherence",
             Tool::Decimate(_) => "Decimation",
             Tool::WaveletDecompose(_) => "Wavelet decomposition",
+            Tool::WaveletMultiScale(_) => "Multi-scale wavelet decomposition",
             Tool::WaveletReconstruct(_) => "Wavelet reconstruction",
             Tool::WaveletDenoise(_) => "Wavelet denoising",
             Tool::WaveletSmooth(_) => "Wavelet smoothing",
@@ -1556,6 +1608,7 @@ impl Tool {
             Tool::ControlChart(_) => "Control chart",
             Tool::RareChart(_) => "Rare event chart",
             Tool::Capability(_) => "Process capability",
+            Tool::Gage(s) => gage::tool_name(s),
             Tool::LifeDist(_) => "Distribution overview",
             Tool::LifeDistArbitrary(_) => "Distribution analysis (arbitrary censoring)",
             Tool::Turnbull(_) => "Nonparametric analysis (arbitrary censoring)",
@@ -1581,11 +1634,12 @@ impl Tool {
             Tool::SplitPlotEffects(_) => "Split-plot effects",
             Tool::KaplanMeier(_) => "Kaplan-Meier estimator",
             Tool::GraphSummary(_) => "Graphical summary",
-            Tool::AverageCurves(_) => "Average multiple curves",
+            Tool::AverageCurves(_) => "Average/merge multiple curves",
             Tool::Intersect(_) => "Intersect",
             Tool::PolygonArea => "Polygon area",
             Tool::SimulateCurve(_) => "Simulate curve",
             Tool::XyzArea => "XYZ surface area",
+            Tool::XyzTraceInterp(_) => "XYZ trace interpolation",
             Tool::SimulateSurface(_) => "Simulate surface",
         }
     }
@@ -1610,6 +1664,7 @@ impl Tool {
             Tool::Coherence(_) => "Coherence",
             Tool::Decimate(_) => "Decimate",
             Tool::WaveletDecompose(_) => "DWT",
+            Tool::WaveletMultiScale(_) => "MDWT",
             Tool::WaveletReconstruct(_) => "IDWT",
             Tool::WaveletDenoise(_) => "WTDenoise",
             Tool::WaveletSmooth(_) => "WTSmooth",
@@ -1667,6 +1722,7 @@ impl Tool {
             Tool::ControlChart(_) => "ControlChart",
             Tool::RareChart(_) => "RareChart",
             Tool::Capability(_) => "Capability",
+            Tool::Gage(s) => gage::sheet_prefix(s),
             Tool::LifeDist(_) => "LifeDist",
             Tool::LifeDistArbitrary(_) => "LifeInterval",
             Tool::Turnbull(_) => "Turnbull",
@@ -1692,11 +1748,13 @@ impl Tool {
             Tool::SplitPlotEffects(_) => "SplitEffects",
             Tool::KaplanMeier(_) => "KaplanMeier",
             Tool::GraphSummary(_) => "GraphSummary",
+            Tool::AverageCurves(s) if s.merge.is_some() => "MergeResult",
             Tool::AverageCurves(_) => "AverageResult",
             Tool::Intersect(_) => "Intersect",
             Tool::PolygonArea => "PolygonArea",
             Tool::SimulateCurve(_) => "Simulate",
             Tool::XyzArea => "XYZArea",
+            Tool::XyzTraceInterp(_) => "XYZTraceInterp",
             Tool::SimulateSurface(_) => "SimulateSurface",
             _ => "Result",
         }
@@ -1945,6 +2003,14 @@ pub enum AnalysisError {
     BadOption(String),
     #[error("there is no such sheet")]
     NoSuchSheet,
+    #[error(
+        "column {column} mirrors {source_column}, so its rows cannot be sorted or filtered here; sort or filter {sheet} instead, or first choose Stop Mirroring in the column's properties"
+    )]
+    Mirror { column: String, source_column: String, sheet: String },
+    #[error(
+        "column {column} is calculated from columns whose rows would not move, so it cannot be sorted here; sort the columns its formula reads instead"
+    )]
+    CalculatedKey { column: String },
     #[error("{0}")]
     Condition(String),
 }
@@ -2314,23 +2380,222 @@ pub(crate) fn free_sheet_name(sheets: &[Worksheet], prefix: &str) -> String {
         .expect("the name sequence is unbounded")
 }
 
-/// The table of Statistics on Columns: one row per input column, the columns chosen in `spec`.
+/// A column's part of Statistics on Columns: its values in the range and their weights.
+struct StatPiece {
+    short: String,
+    label: String,
+    units: String,
+    /// The first row of the range (0-based): the row of its first value.
+    start: usize,
+    values: Vec<f64>,
+    weights: Option<descriptive::Weights>,
+    /// The rows (0-based) whose weight cannot be used, with the message for a run that uses them.
+    refused: Vec<(usize, String)>,
+}
+
+/// One data set of Statistics on Columns: a column, or all of them (Combined), and in it one group.
+struct StatSet {
+    /// The label of the data set: the column's label, or the short names of the combined columns.
+    label: String,
+    /// The short name of the column, or of the combined columns: the name used in notes.
+    short: String,
+    /// The label of its result row: `label`, with the group values in brackets, as `A [g=a]` (T839).
+    row_label: String,
+    /// The name of the row in notes: `short`, with the same brackets.
+    note_label: String,
+    units: String,
+    /// The group values, one per group column; empty without groups.
+    keys: Vec<GroupKey>,
+    values: Vec<f64>,
+    /// The index of each value in the whole list of the data set (its position, 0-based). Origin's index of the
+    /// minimum and maximum is the position in the input column, or in the appended list when combined.
+    positions: Vec<usize>,
+    /// 0-based first row of the data set, for the note on the index; 0 for a combined data set.
+    first_row: usize,
+    weights: Option<descriptive::Weights>,
+}
+
+/// The text of a value that all of `texts` share, or "" when they differ or there are none.
+fn common_text<'a>(mut texts: impl Iterator<Item = &'a str>) -> String {
+    let Some(first) = texts.next() else { return String::new() };
+    if texts.all(|t| t == first) { first.to_string() } else { String::new() }
+}
+
+/// The group columns chosen for Statistics on Columns, refused when one of them is also a data column or is chosen
+/// twice.
+fn stat_group_columns<'a>(
+    ids: &[ColumnId],
+    inputs: &[Input<'_>],
+    sheet: &'a Worksheet,
+) -> Result<Vec<&'a Column>, AnalysisError> {
+    let mut found: Vec<&Column> = Vec::new();
+    for id in ids {
+        let c = sheet.column(*id).ok_or(AnalysisError::NoSuchColumn(*id))?;
+        if inputs.iter().any(|i| i.id == *id) {
+            return Err(AnalysisError::BadOption(format!(
+                "column {} is a data column and a group column: choose it in one of them",
+                c.short_name
+            )));
+        }
+        if found.iter().any(|g| g.id == *id) {
+            return Err(AnalysisError::BadOption(format!("the group column {} is chosen twice", c.short_name)));
+        }
+        found.push(c);
+    }
+    Ok(found)
+}
+
+/// The group values of a worksheet row, or `None` when a group cell is empty, NaN, masked or filtered: the row is then
+/// left out. Without group columns every row has the (empty) key.
+fn stat_group_key(groups: &[&Column], sheet: &Worksheet, row: usize) -> Option<Vec<GroupKey>> {
+    groups.iter().map(|g| if statistics::cell_left_out(sheet, g, row) { None } else { GroupKey::of(g, row) }).collect()
+}
+
+/// The data sets of Statistics on Columns: one per column, or one of all of them when `combined`; with group columns,
+/// one per group of each of them, in the order of the group keys.
+fn stat_sets(
+    combined: bool,
+    groups: &[&Column],
+    pieces: &[StatPiece],
+    sheet: &Worksheet,
+) -> Result<Vec<StatSet>, AnalysisError> {
+    if pieces.is_empty() {
+        return Ok(Vec::new());
+    }
+    let members: Vec<Vec<usize>> =
+        if combined { vec![(0..pieces.len()).collect()] } else { (0..pieces.len()).map(|k| vec![k]).collect() };
+    let mut sets = Vec::new();
+    for members in members {
+        // The values of the data set in order, each with its row and weight: the position is the index here.
+        let mut flat: Vec<(usize, f64, Option<f64>)> = Vec::new();
+        for &m in &members {
+            let p = &pieces[m];
+            for (off, v) in p.values.iter().enumerate() {
+                flat.push((p.start + off, *v, p.weights.as_ref().map(|w| w.values[off])));
+            }
+        }
+        // The refused weights of the values, at the same positions; they refuse the run only in a data set.
+        let mut refused: Vec<Option<&str>> = Vec::with_capacity(flat.len());
+        for &m in &members {
+            let p = &pieces[m];
+            let mut at = vec![None; p.values.len()];
+            for (row, message) in &p.refused {
+                at[row - p.start] = Some(message.as_str());
+            }
+            refused.extend(at);
+        }
+        let weight_parts: Option<Vec<&descriptive::Weights>> =
+            members.iter().map(|&m| pieces[m].weights.as_ref()).collect();
+        // (group values, positions of the values in the data set).
+        let mut buckets: Vec<(Vec<GroupKey>, Vec<usize>)> = Vec::new();
+        if groups.is_empty() {
+            buckets.push((Vec::new(), (0..flat.len()).collect()));
+        } else {
+            let mut index: std::collections::HashMap<Vec<GroupKey>, usize> = std::collections::HashMap::new();
+            for (i, (row, _, _)) in flat.iter().enumerate() {
+                let Some(key) = stat_group_key(groups, sheet, *row) else { continue };
+                match index.get(&key) {
+                    Some(&b) => buckets[b].1.push(i),
+                    None => {
+                        if buckets.len() >= summary::MAX_GROUPS {
+                            return Err(AnalysisError::BadOption(format!(
+                                "the group columns have more than {} different groups; choose columns with fewer groups",
+                                summary::MAX_GROUPS
+                            )));
+                        }
+                        index.insert(key.clone(), buckets.len());
+                        buckets.push((key, vec![i]));
+                    }
+                }
+            }
+            buckets.sort_by(|a, b| summary::compare_keys(&a.0, &b.0));
+        }
+        let first = &pieces[members[0]];
+        let short = members.iter().map(|&m| pieces[m].short.as_str()).collect::<Vec<_>>().join(", ");
+        let label = if combined { short.clone() } else { first.label.clone() };
+        let units = common_text(members.iter().map(|&m| pieces[m].units.as_str()));
+        for (keys, positions) in buckets {
+            if let Some(message) = positions.iter().find_map(|&i| refused[i]) {
+                return Err(AnalysisError::BadOption(message.to_string()));
+            }
+            let tag: Vec<String> =
+                groups.iter().zip(&keys).map(|(g, k)| format!("{}={}", g.display_name(), k.label())).collect();
+            let tag = if tag.is_empty() { String::new() } else { format!(" [{}]", tag.join(", ")) };
+            let values = positions.iter().map(|&i| flat[i].1).collect();
+            let weights = weight_parts.as_ref().map(|parts| descriptive::Weights {
+                values: positions.iter().map(|&i| flat[i].2.unwrap_or(f64::NAN)).collect(),
+                plain: parts.iter().all(|w| w.plain),
+                unit: common_text(parts.iter().map(|w| w.unit.as_str())),
+                name: parts.iter().map(|w| w.name.as_str()).collect::<Vec<_>>().join(", "),
+            });
+            sets.push(StatSet {
+                label: label.clone(),
+                short: short.clone(),
+                row_label: format!("{label}{tag}"),
+                note_label: format!("{short}{tag}"),
+                units: units.clone(),
+                keys,
+                values,
+                positions,
+                first_row: if combined { 0 } else { first.start },
+                weights,
+            });
+        }
+    }
+    Ok(sets)
+}
+
+/// The columns that hold the group values of result rows: text, or numbers when every value of the column is a number.
+fn stat_group_columns_of_rows(groups: &[&Column], keys: &[Vec<GroupKey>]) -> Vec<SheetColumn> {
+    groups
+        .iter()
+        .enumerate()
+        .map(|(j, g)| {
+            let cells: Vec<&GroupKey> = keys.iter().map(|k| &k[j]).collect();
+            let data = if cells.iter().all(|c| matches!(c, GroupKey::Num(_))) {
+                ColumnData::numeric(
+                    cells
+                        .iter()
+                        .map(|c| match c {
+                            GroupKey::Num(bits) => f64::from_bits(*bits),
+                            GroupKey::Text(_) => f64::NAN,
+                        })
+                        .collect(),
+                )
+            } else {
+                ColumnData::text(cells.iter().map(|c| c.label()).collect())
+            };
+            SheetColumn {
+                designation: Designation::Label,
+                long_name: g.display_name().to_string(),
+                units: String::new(),
+                comments: String::new(),
+                data,
+            }
+        })
+        .collect()
+}
+
+/// What Statistics on Columns writes: the table, the group columns of its sheet (after the `Data` column) and the
+/// Extreme Values sheet's columns, when asked.
+struct StatisticsOutput {
+    table: ResultTable,
+    /// The plain labels of the data sets, for the `Data` column (the table's rows also name the groups).
+    labels: Vec<String>,
+    groups: Vec<SheetColumn>,
+    extremes: Option<Vec<SheetColumn>>,
+}
+
+/// The table of Statistics on Columns: one row per data set (column, group), the columns chosen in `spec`.
 fn statistics_table(
     spec: &StatisticsSpec,
     inputs: &[Input<'_>],
     sheet: &Worksheet,
     notes: &mut Vec<String>,
-) -> Result<ResultTable, AnalysisError> {
-    if spec.confidence_limits && !(spec.level > 0.0 && spec.level < 1.0) {
-        return Err(AnalysisError::BadOption(format!(
-            "the confidence level must be between 0 and 1, not {}",
-            spec.level
-        )));
-    }
-    if let Some(p) = spec.percentiles.iter().find(|p| !(0.0..=100.0).contains(*p)) {
-        return Err(AnalysisError::BadOption(format!("a percentile must be between 0 and 100, not {p}")));
-    }
+) -> Result<StatisticsOutput, AnalysisError> {
+    check_level_and_percentiles(spec.confidence_limits, spec.level, &spec.percentiles)?;
     spec.weights.check(inputs.len())?;
+    let groups = stat_group_columns(&spec.groups, inputs, sheet)?;
     let percent = format!("{}", (spec.level * 100.0 * 1e6).round() / 1e6);
     // How a number carries the unit of the data: not at all (the counts), always, only when the weights have none, or as
     // the SD does (see `StatQuantity::unit`).
@@ -2371,8 +2636,7 @@ fn statistics_table(
                 .flatten(),
         )
         .collect();
-    let mut t = ResultTable { headers, ..Default::default() };
-    let mut weighted = Vec::new();
+    let mut pieces = Vec::with_capacity(inputs.len());
     for (k, inp) in inputs.iter().enumerate() {
         let (start, end) = match sheet.column(inp.id).and_then(|c| c.data_range) {
             Some(range) => {
@@ -2381,67 +2645,182 @@ fn statistics_table(
             }
             None => (inp.first, inp.last + 1),
         };
-        let data = &inp.y[start..end];
-        let weights = spec.weights.of(inp, k, start..end, sheet)?;
-        let w = weights.as_ref().map(|w| w.values.as_slice());
-        let s = calc::stats_with(data, w, spec.divisor);
+        let (weights, refused) = spec.weights.of(inp, k, start..end, sheet)?;
+        pieces.push(StatPiece {
+            short: inp.short.clone(),
+            label: inp.label.clone(),
+            units: inp.units.clone(),
+            start,
+            values: inp.y[start..end].to_vec(),
+            weights,
+            refused,
+        });
+    }
+    let all_units = common_text(inputs.iter().map(|i| i.units.as_str()));
+    let sets = stat_sets(spec.combined, &groups, &pieces, sheet)?;
+    let mut t = ResultTable { headers, ..Default::default() };
+    let mut weighted = Vec::new();
+    let mut row_keys: Vec<Vec<GroupKey>> = Vec::with_capacity(sets.len());
+    for set in &sets {
+        let data = set.values.as_slice();
+        let w = set.weights.as_ref().map(|w| w.values.as_slice());
+        let s = calc::stats_with_method(data, w, spec.divisor, spec.quantile);
         let mut values: Vec<f64> = picks.iter().map(|p| (p.2)(&s)).collect();
-        let plain = weights.as_ref().is_none_or(|w| w.plain);
+        let plain = set.weights.as_ref().is_none_or(|w| w.plain);
         let spread = plain || matches!(spec.divisor, VarianceDivisor::Ws | VarianceDivisor::Wvr);
         let mut units: Vec<String> = picks
             .iter()
             .map(|p| match p.1 {
-                Carries::Unit => inp.units.clone(),
-                Carries::Weights if plain => inp.units.clone(),
-                Carries::Spread if spread => inp.units.clone(),
+                Carries::Unit => set.units.clone(),
+                Carries::Weights if plain => set.units.clone(),
+                Carries::Spread if spread => set.units.clone(),
                 _ => String::new(),
             })
             .collect();
         if !spec.more.is_empty() {
-            let m = calc::more_stats(data, w);
+            let mut m = calc::more_stats(data, w, spec.divisor);
+            // The index counts in the data set; map it to the position in the input column (or appended list).
+            let at = |index: f64| {
+                if index.is_nan() { index } else { (set.positions[index as usize - 1] + 1) as f64 }
+            };
+            m.index_min = at(m.index_min);
+            m.index_max = at(m.index_max);
             for q in spec.more.iter() {
                 values.push(q.value(&s, &m));
-                units.push(match (&weights, q) {
+                units.push(match (&set.weights, q) {
                     (Some(w), StatQuantity::SumWeights) => w.unit.clone(),
-                    _ => q.unit(&inp.units, plain, spread),
+                    _ => q.unit(&set.units, plain, spread),
                 });
             }
-            descriptive::notes(spec, inp, start, data, notes);
+            descriptive::notes(spec, &set.note_label, &set.short, set.first_row, data, notes);
         }
         if !spec.percentiles.is_empty() {
             let finite: Vec<f64> = data.iter().map(|v| if v.is_finite() { *v } else { f64::NAN }).collect();
-            if w.is_some() {
-                let ps: Vec<f64> = spec.percentiles.iter().map(|p| p / 100.0).collect();
-                values.extend(calc::quantiles_with(&finite, w, &ps));
-            } else {
-                let mut sorted: Vec<f64> = finite.into_iter().filter(|v| !v.is_nan()).collect();
-                sorted.sort_by(f64::total_cmp);
-                values.extend(spec.percentiles.iter().map(|p| calc::percentile_origin(&sorted, *p)));
-            }
-            units.extend(spec.percentiles.iter().map(|_| inp.units.clone()));
+            values.extend(calc::percentiles_with_method(&finite, w, &spec.percentiles, spec.quantile));
+            units.extend(spec.percentiles.iter().map(|_| set.units.clone()));
         }
         if spec.confidence_limits {
             let (lcl, ucl) = calc::mean_confidence_limits(&s, spec.level);
             values.extend([lcl, ucl]);
-            let unit = if spread { inp.units.clone() } else { String::new() };
+            let unit = if spread { set.units.clone() } else { String::new() };
             units.extend([unit.clone(), unit]);
         }
-        weighted.extend(weights.map(|w| w.name));
-        t.push_row(inp.label.clone(), values, units);
+        if let Some(w) = set.weights.as_ref().map(|w| w.name.clone()) {
+            descriptive::push_once(&mut weighted, w);
+        }
+        t.push_row(set.row_label.clone(), values, units);
+        row_keys.push(set.keys.clone());
+    }
+    if spec.combined && (spec.more.contains(StatQuantity::IndexMin) || spec.more.contains(StatQuantity::IndexMax)) {
+        notes.push(
+            "Combined: the index counts the values of all chosen columns, in the order they were chosen.".to_string(),
+        );
+    }
+    if !groups.is_empty() {
+        let names: Vec<&str> = groups.iter().map(|g| g.display_name()).collect();
+        notes.push(format!(
+            "Groups: {}. A row with an empty, missing, hidden or filtered group cell is left out.",
+            names.join(", ")
+        ));
     }
     if !weighted.is_empty() {
-        let limits = if spec.confidence_limits {
-            " As Origin documents, the confidence limits of the mean use SD / sqrt(N) and not the SEM, \
-             SD / sqrt(sum of weights)."
-        } else {
-            ""
-        };
-        notes.push(format!("Weights: {}.{limits}", weighted.join(", ")));
+        notes.push(format!("Weights: {}.", weighted.join(", ")));
     }
     if spec.divisor != VarianceDivisor::Df {
         notes.push(format!("Variance divisor {}: {}.", spec.divisor.name(), spec.divisor.text()));
     }
-    Ok(t)
+    quantile_notes(spec.quantile, &spec.percentiles, sets.iter().any(|s| s.weights.is_some()), notes);
+    let extremes = spec.extremes.then(|| {
+        if sets.iter().any(|s| s.weights.is_some()) {
+            notes.push("Extreme Values: the weights are not used; the values are listed as they are.".to_string());
+        }
+        extreme_values_sheet(&sets, &groups, &all_units, notes)
+    });
+    let groups = stat_group_columns_of_rows(&groups, &row_keys);
+    let labels = sets.iter().map(|s| s.label.clone()).collect();
+    Ok(StatisticsOutput { table: t, labels, groups, extremes })
+}
+
+/// The notes on the interpolation rule: when it is not Origin's default, and what it does with weights and with
+/// Tukey's hinges, which define only the quartiles.
+fn quantile_notes(method: QuantileMethod, percentiles: &[f64], weighted: bool, notes: &mut Vec<String>) {
+    if method == QuantileMethod::Averaging {
+        return;
+    }
+    notes.push(format!("Interpolation of quantiles: {}.", method.name()));
+    if weighted {
+        notes.push(
+            "With weights the quartiles and percentiles use the weighted empirical distribution with averaging; \
+             the interpolation rule is not used."
+                .to_string(),
+        );
+    }
+    if method == QuantileMethod::Tukey && percentiles.iter().any(|p| ![25.0, 50.0, 75.0].contains(p)) {
+        notes.push(
+            "Tukey Hinges define only the quartiles: the other percentiles use the empirical distribution with averaging."
+                .to_string(),
+        );
+    }
+}
+
+/// The Extreme Values sheet: for each data set the l lowest and the l highest values, with l = 5 for ten or more
+/// numbers and n / 2 (rounded down) for fewer. Rank 1 is the smallest value in `Lowest`; `Highest` also rises with
+/// the rank, so its last row is the maximum.
+fn extreme_values_sheet(
+    sets: &[StatSet],
+    groups: &[&Column],
+    units: &str,
+    notes: &mut Vec<String>,
+) -> Vec<SheetColumn> {
+    let mut labels = Vec::new();
+    let mut keys = Vec::new();
+    let (mut rank, mut lowest, mut highest) = (Vec::new(), Vec::new(), Vec::new());
+    for set in sets {
+        let mut sorted: Vec<f64> = set.values.iter().copied().filter(|v| !v.is_nan()).collect();
+        sorted.sort_by(f64::total_cmp);
+        let n = sorted.len();
+        if n < 2 {
+            descriptive::push_once(notes, format!("{}: fewer than two numbers, so no extreme values.", set.note_label));
+            continue;
+        }
+        let l = if n >= 10 { 5 } else { n / 2 };
+        for i in 0..l {
+            labels.push(set.label.clone());
+            keys.push(set.keys.clone());
+            rank.push((i + 1) as f64);
+            lowest.push(sorted[i]);
+            highest.push(sorted[n - l + i]);
+        }
+    }
+    let mut columns = vec![SheetColumn {
+        designation: Designation::Label,
+        long_name: "Data".to_string(),
+        units: String::new(),
+        comments: String::new(),
+        data: ColumnData::text(labels),
+    }];
+    columns.extend(stat_group_columns_of_rows(groups, &keys));
+    for (name, unit, data) in [("Rank", "", rank), ("Lowest", units, lowest), ("Highest", units, highest)] {
+        columns.push(SheetColumn {
+            designation: Designation::Y,
+            long_name: name.to_string(),
+            units: unit.to_string(),
+            comments: String::new(),
+            data: ColumnData::numeric(data),
+        });
+    }
+    columns
+}
+
+/// The checks of the confidence level and the percentiles, the same for both statistics.
+fn check_level_and_percentiles(confidence: bool, level: f64, percentiles: &[f64]) -> Result<(), AnalysisError> {
+    if confidence && !(level > 0.0 && level < 1.0) {
+        return Err(AnalysisError::BadOption(format!("the confidence level must be between 0 and 1, not {level}")));
+    }
+    if let Some(p) = percentiles.iter().find(|p| !(0.0..=100.0).contains(*p)) {
+        return Err(AnalysisError::BadOption(format!("a percentile must be between 0 and 100, not {p}")));
+    }
+    Ok(())
 }
 
 /// Statistics on Rows: new columns behind the last input column, one number per worksheet row.
@@ -2468,7 +2847,8 @@ fn row_statistics(
         (spec.missing, "Number of Missing Values", true, |r| r.2),
     ];
     let more: Vec<StatQuantity> = spec.more.iter().filter(|q| *q != StatQuantity::SumWeights).collect();
-    if !wanted.iter().any(|w| w.0) && more.is_empty() {
+    check_level_and_percentiles(spec.confidence_limits, spec.level, &spec.percentiles)?;
+    if !wanted.iter().any(|w| w.0) && more.is_empty() && !spec.confidence_limits && spec.percentiles.is_empty() {
         return Err(AnalysisError::BadOption("choose at least one quantity for Statistics on Rows".to_string()));
     }
     if inputs.len() < 2 {
@@ -2496,7 +2876,14 @@ fn row_statistics(
         .map(|(row, missing)| {
             let mut sorted: Vec<f64> = row.iter().copied().filter(|v| v.is_finite()).collect();
             sorted.sort_by(f64::total_cmp);
-            let q = |p: f64| calc::quantile_origin(&sorted, p);
+            // Origin's default rule is `quantile_origin`; the others are by the chosen method (T839).
+            let q = |p: f64| {
+                if spec.quantile == calc::QuantileMethod::Averaging {
+                    calc::quantile_origin(&sorted, p)
+                } else {
+                    calc::quantile_by(&sorted, p * 100.0, spec.quantile)
+                }
+            };
             // As the count, the number of missing cells is missing in a row without a number.
             let missing = if sorted.is_empty() { f64::NAN } else { missing };
             (calc::row_stats(row), [q(0.25), q(0.5), q(0.75)], missing)
@@ -2507,6 +2894,22 @@ fn row_statistics(
         _ => String::new(),
     };
     let last = inputs.last().expect("at least one input").id;
+    // The percentiles of each row (its finite numbers, as the quartiles) and the limits of its mean.
+    let extra: Vec<(Vec<f64>, [f64; 2])> = cells
+        .iter()
+        .map(|row| {
+            let mut sorted: Vec<f64> = row.iter().copied().filter(|v| v.is_finite()).collect();
+            sorted.sort_by(f64::total_cmp);
+            let percentiles = spec.percentiles.iter().map(|p| calc::quantile_by(&sorted, *p, spec.quantile)).collect();
+            let limits = if spec.confidence_limits {
+                let (lower, upper) = calc::mean_confidence_limits(&calc::stats(row), spec.level);
+                [lower, upper]
+            } else {
+                [f64::NAN, f64::NAN]
+            };
+            (percentiles, limits)
+        })
+        .collect();
     for (on, name, count, pick) in wanted {
         if on {
             beside.push(NewColumn {
@@ -2521,7 +2924,8 @@ fn row_statistics(
     if !more.is_empty() {
         let mut columns = vec![Vec::with_capacity(rows); more.len()];
         for row in &cells {
-            let (s, m) = (calc::stats(row), calc::more_stats(row, None));
+            let s = calc::stats_with_method(row, None, VarianceDivisor::Df, spec.quantile);
+            let m = calc::more_stats(row, None, VarianceDivisor::Df);
             for (column, q) in columns.iter_mut().zip(&more) {
                 column.push(if s.n == 0 { f64::NAN } else { q.value(&s, &m) });
             }
@@ -2533,6 +2937,28 @@ fn row_statistics(
                 units: q.unit(&units, true, true),
                 comments: format!("across {} columns", inputs.len()),
                 data,
+            });
+        }
+    }
+    quantile_notes(spec.quantile, &spec.percentiles, false, notes);
+    for (k, p) in spec.percentiles.iter().enumerate() {
+        beside.push(NewColumn {
+            after: last,
+            long_name: format!("P{}", (p * 1e6).round() / 1e6),
+            units: units.clone(),
+            comments: format!("across {} columns", inputs.len()),
+            data: extra.iter().map(|e| e.0[k]).collect(),
+        });
+    }
+    if spec.confidence_limits {
+        let percent = format!("{}", (spec.level * 100.0 * 1e6).round() / 1e6);
+        for (side, name) in [(0, "Lower"), (1, "Upper")] {
+            beside.push(NewColumn {
+                after: last,
+                long_name: format!("{name} {percent}% CL of Mean"),
+                units: units.clone(),
+                comments: format!("across {} columns", inputs.len()),
+                data: extra.iter().map(|e| e.1[side]).collect(),
             });
         }
     }
@@ -3106,9 +3532,11 @@ mod expsmooth;
 mod fft;
 mod filters;
 mod forest;
+mod gage;
 mod lifedist;
 mod manhattan;
 mod manip;
+mod means_plot;
 mod montecarlo;
 mod multivariate;
 mod partcorr;
@@ -3136,6 +3564,7 @@ mod timeseries;
 mod wavelet;
 mod weibullfit;
 mod western;
+mod xyz_trace;
 mod xyzarea;
 pub use acceptance::{AcceptanceOutput, AcceptanceSpec, acceptance_sampling};
 pub use argos_calc::{
@@ -3315,10 +3744,11 @@ impl Project {
         let sheet = &book.sheets[sheet_index];
 
         let mut inputs = Vec::with_capacity(request.columns.len());
-        // The two-way ANOVA reads its columns itself: the factor columns may hold text.
+        // The two-way ANOVA reads its columns itself: the factor columns may hold text (the gage study too).
         let own_columns = matches!(
             request.tool,
-            Tool::TwoWayAnova(_)
+            Tool::Gage(_)
+                | Tool::TwoWayAnova(_)
                 | Tool::ThreeWayAnova(_)
                 | Tool::RmAnova(_)
                 | Tool::PartialCorrelation(_)
@@ -3351,6 +3781,7 @@ impl Project {
                 | Tool::GraphSummary(_)
                 | Tool::SimulateCurve(_)
                 | Tool::XyzArea
+                | Tool::XyzTraceInterp(_)
                 | Tool::SimulateSurface(_)
         );
         // T587: Process Capability's subgroup ID column (the last chosen) is read on its own, as text or numbers.
@@ -3450,6 +3881,10 @@ impl Project {
         // T801: columns of `beside` (by position) that hold text or show their numbers as dates.
         let mut own_cells: std::collections::HashMap<usize, (ColumnData, NumberFormat)> = Default::default();
         let mut on_sheet: Vec<SheetColumn> = Vec::new();
+        // Statistics on Columns: the group columns, after the `Data` column of its table.
+        let mut group_columns: Vec<SheetColumn> = Vec::new();
+        // The plain labels of Statistics on Columns' data sets, for its `Data` column (T839).
+        let mut data_labels: Option<Vec<String>> = None;
         // Number formats of columns of the result sheet (by position) that are not General: dates.
         let mut sheet_formats: Vec<(usize, NumberFormat)> = Vec::new();
         // Further result sheets, each with its name prefix (the Integrate goal's three sheets, T333).
@@ -3469,6 +3904,8 @@ impl Project {
         let mut summary_graphs: Vec<summary::SummaryGraph> = Vec::new();
         // The result graphs of an FFT or IFFT.
         let mut fft_graphs: Vec<fft::FftGraph> = Vec::new();
+        // Continuous Wavelet's scales and the rows of each signal it used (T803: its pseudo-frequency and matrix).
+        let mut cwt_runs: Option<wavelet::CwtRuns> = None;
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
@@ -3477,18 +3914,21 @@ impl Project {
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                (xy_graph, more_xy_graphs) = split_graphs(out.graphs);
             }
             Tool::ThreeWayAnova(spec) => {
                 let out = anova3::three_way_anova(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                (xy_graph, more_xy_graphs) = split_graphs(out.graphs);
             }
             Tool::RmAnova(spec) => {
                 let out = rmanova::rm_anova(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                (xy_graph, more_xy_graphs) = split_graphs(out.graphs);
             }
             Tool::PartialCorrelation(spec) => {
                 let out = partcorr::partial_correlation(spec, sheet, &request.columns, request.rows)?;
@@ -3535,6 +3975,27 @@ impl Project {
                 table = out.table;
                 notes = out.notes;
             }
+            Tool::XyzTraceInterp(spec) => {
+                let made = xyz_trace::run(spec, sheet, &request.columns, request.rows)?;
+                // At the end of the input sheet, as the trace interpolation of a curve; "New sheet" makes one.
+                if *output == OutputTarget::NextToInput {
+                    for (designation, sc) in made {
+                        beside.push(NewColumn {
+                            after: request.columns[2],
+                            long_name: sc.long_name,
+                            units: sc.units,
+                            comments: sc.comments,
+                            data: match sc.data {
+                                ColumnData::Numeric(v) => std::sync::Arc::unwrap_or_clone(v),
+                                _ => Vec::new(),
+                            },
+                        });
+                        at_end.push((designation, None));
+                    }
+                } else {
+                    on_sheet.extend(made.into_iter().map(|(_, sc)| sc));
+                }
+            }
             Tool::TTest(_)
             | Tool::VarTest(_)
             | Tool::Anova(_)
@@ -3558,6 +4019,7 @@ impl Project {
                 notes = out.notes;
                 graph_plots = out.plots;
                 comparison_pairs = out.comparison_pairs;
+                (xy_graph, more_xy_graphs) = split_graphs(out.graphs);
                 if rows_left_out > 0 {
                     notes.push(format!("{rows_left_out} rows with a missing factor level or no number were left out."));
                 }
@@ -3758,6 +4220,14 @@ impl Project {
                 let out = capability::run(spec, &inputs, capability_ids.as_deref())?;
                 table = out.table;
                 on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::Gage(spec) => {
+                let out = gage::run(spec, sheet, &request.columns, request.rows)?;
+                on_sheet = out.main;
+                more_sheets = out.more;
                 notes = out.notes;
                 xy_graph = out.graph;
                 more_xy_graphs = out.more_graphs;
@@ -4463,6 +4933,7 @@ impl Project {
                 }
             }
             Tool::WaveletDecompose(spec) => wavelet::run_decompose(spec, &inputs, &mut on_sheet)?,
+            Tool::WaveletMultiScale(spec) => wavelet::run_multiscale(spec, &inputs, &mut on_sheet)?,
             Tool::WaveletReconstruct(spec) => {
                 let (_, _, dcol) = self.locate(spec.detail).ok_or(AnalysisError::NoSuchColumn(spec.detail))?;
                 let dshort = dcol.short_name.clone();
@@ -4475,27 +4946,12 @@ impl Project {
                 let (_, _, scol) = self.locate(spec.scales).ok_or(AnalysisError::NoSuchColumn(spec.scales))?;
                 let sshort = scol.short_name.clone();
                 let scales = scol.numeric().ok_or_else(|| AnalysisError::NotNumeric(sshort.clone()))?;
-                wavelet::run_cwt(spec, &inputs, scales, &sshort, &mut on_sheet)?
+                cwt_runs = Some(wavelet::run_cwt(spec, &inputs, scales, &sshort, &mut on_sheet)?);
             }
             Tool::TraceInterp(spec) => {
-                if spec.points < 2 {
-                    return Err(AnalysisError::BadOption(format!(
-                        "{} points are too few, a trace needs at least 2",
-                        spec.points
-                    )));
-                }
-                if spec.points > MAX_TRACE_POINTS {
-                    return Err(AnalysisError::BadOption(format!(
-                        "{} points are too many, the most is {MAX_TRACE_POINTS}",
-                        spec.points
-                    )));
-                }
+                xyz_trace::check_points(spec.points)?;
                 // Origin 2016's words in the comment (T326, measured with interp1trace method 0 to 2).
-                let word = match spec.method {
-                    TraceMethod::Linear => "Linear",
-                    TraceMethod::CubicSpline => "Spline",
-                    TraceMethod::CubicBSpline => "B-Spline",
-                };
+                let word = xyz_trace::method_word(spec.method);
                 // T326: as Origin, InterpolatedX1 (X) and InterpolatedY1 (Y) at the end of the input sheet,
                 // numbered on across inputs and runs; "New sheet" in the window still makes a sheet.
                 let in_sheet = *output == OutputTarget::NextToInput;
@@ -4573,9 +5029,18 @@ impl Project {
                 // the crossing X values, without units, written even when there is no crossing.
                 let level = spec.level;
                 let first_number = next_crossing_number(sheet);
+                if spec.deadtime > 1 && spec.min_gap > spec.deadtime {
+                    return Err(AnalysisError::BadOption(format!(
+                        "the duration ({}) must not be larger than the deadtime ({})",
+                        spec.min_gap, spec.deadtime
+                    )));
+                }
+                // With a deadtime every crossing is read and the deadtime rule replaces the pairs.
+                let gap = if spec.deadtime > 1 { 1 } else { spec.min_gap };
                 for (k, inp) in inputs.iter().enumerate() {
                     let n = first_number + k;
-                    let found = calc::level_crossings(inp.xs(), inp.ys(), level, spec.index, spec.min_gap);
+                    let found = calc::level_crossings(inp.xs(), inp.ys(), level, spec.index, gap);
+                    let found = calc::after_deadtime(found, spec.deadtime);
                     let column = |long_name: String, units: &str, comments: String, data: Vec<f64>| NewColumn {
                         after: inp.id,
                         long_name,
@@ -4971,7 +5436,13 @@ impl Project {
                 table = Some(t);
             }
             Tool::Statistics(spec) => {
-                table = Some(statistics_table(spec, &inputs, sheet, &mut notes)?);
+                let out = statistics_table(spec, &inputs, sheet, &mut notes)?;
+                table = Some(out.table);
+                data_labels = Some(out.labels);
+                group_columns = out.groups;
+                if let Some(columns) = out.extremes {
+                    more_sheets.push(("ExtremeValues", columns));
+                }
             }
             Tool::RowStatistics(spec) => {
                 row_statistics(spec, &inputs, sheet, &mut beside, &mut notes)?;
@@ -4985,14 +5456,22 @@ impl Project {
 
         // A table becomes a sheet too: a text column that names the input, then one column per number.
         let fit_goal = matches!(&request.tool, Tool::PeakChain(s) if s.fit.is_some());
-        if let Some(t) = table.as_ref().filter(|_| on_sheet.is_empty() && (more_sheets.is_empty() || fit_goal)) {
+        // Statistics writes its table first, then its Extreme Values sheet.
+        let statistics = matches!(&request.tool, Tool::Statistics(_));
+        if let Some(t) =
+            table.as_ref().filter(|_| on_sheet.is_empty() && (more_sheets.is_empty() || fit_goal || statistics))
+        {
             on_sheet.push(SheetColumn {
                 designation: Designation::Label,
                 long_name: "Data".to_string(),
                 units: String::new(),
                 comments: String::new(),
-                data: ColumnData::text(t.rows.iter().map(|(label, _)| label.clone()).collect()),
+                data: ColumnData::text(match &data_labels {
+                    Some(labels) => labels.clone(),
+                    None => t.rows.iter().map(|(label, _)| label.clone()).collect(),
+                }),
             });
+            on_sheet.append(&mut group_columns);
             for (i, header) in t.headers.iter().enumerate() {
                 on_sheet.push(SheetColumn {
                     designation: Designation::Y,
@@ -5125,6 +5604,11 @@ impl Project {
             ws.columns.insert(at, column);
             new_columns.push(id);
         }
+        // T803: Continuous Wavelet's pseudo-frequency and coefficient matrix are worked out before anything is written.
+        let cwt_extra = match (&request.tool, cwt_runs.as_ref()) {
+            (Tool::ContinuousWavelet(spec), Some(runs)) if spec.outputs.any() => Some(wavelet::cwt_extras(spec, runs)?),
+            _ => None,
+        };
         let mut new_sheet = None;
         let mut new_graph = None;
         let mut sheet_name = String::new();
@@ -5184,6 +5668,20 @@ impl Project {
                 more_sheet_indices.push(b.sheets.len() - 1);
             }
         }
+        let mut cwt_heat = None;
+        if let (Tool::ContinuousWavelet(spec), Some(extra)) = (&request.tool, cwt_extra) {
+            notes.extend(extra.note);
+            let mut labels = extra.uneven_scales.then_some(spec.scales);
+            if let Some(values) = extra.pseudo {
+                labels = Some(self.add_pseudo_frequency(spec.scales, values)?);
+            }
+            if let Some(sheets) = extra.matrix {
+                let names: Vec<&str> = sheets.iter().map(|s| s.name.as_str()).collect();
+                let label = format!("CWT coefficients of {}", names.join(", "));
+                let book = self.adopt_matrix_book(&label, sheets);
+                cwt_heat = Some(self.coefficient_heat_map(book, labels)?);
+            }
+        }
         if !graph_plots.is_empty() {
             new_graph = Some(self.histogram_graph(&sheet_column_ids, &graph_plots));
         }
@@ -5202,6 +5700,9 @@ impl Project {
             } else {
                 more_graphs.push(id);
             }
+        }
+        if new_graph.is_none() {
+            new_graph = cwt_heat;
         }
         let columns = if count == 1 { "1 column".to_string() } else { format!("{count} columns") };
         // Name the added columns, so that the result can be found without opening the sheet.
@@ -5290,16 +5791,15 @@ impl Project {
         for c in columns {
             ws.column(*c).ok_or(AnalysisError::NoSuchColumn(*c))?;
         }
+        let moving = self.columns_that_move(ws, columns, &[key])?;
         let n = ws.row_count();
         let order = sort_order_in_rows(&key_col.data, n, descending, rows);
         let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
-        for c in &mut ws.columns {
-            if columns.is_empty() || columns.contains(&c.id) {
-                c.reorder_rows(&order, n);
-            }
+        for c in ws.columns.iter_mut().filter(|c| moving.contains(&c.id)) {
+            c.reorder_rows(&order, n);
         }
-        ws.notes_reorder_rows(&|c| columns.is_empty() || columns.contains(&c), &order, n);
-        ws.formats_reorder_rows(&|c| columns.is_empty() || columns.contains(&c), &order, n);
+        ws.notes_reorder_rows(&|c| moving.contains(&c), &order, n);
+        ws.formats_reorder_rows(&|c| moving.contains(&c), &order, n);
         // The rows moved, so a filter is applied again to the new order.
         let _ = self.reapply_row_filter(book, sheet);
         Ok(())
@@ -5330,11 +5830,17 @@ impl Project {
         for c in columns {
             ws.column(*c).ok_or(AnalysisError::NoSuchColumn(*c))?;
         }
+        if columns.is_empty() {
+            return Ok(());
+        }
+        // A calculated column follows the ones it reads, each of which has an order of its own here.
+        let mut moving = self.columns_that_move(ws, columns, columns)?;
+        moving.retain(|c| !ws.column(*c).is_some_and(|c| c.is_locked()) || self.formula_sources(*c).is_empty());
         let n = ws.row_count();
         let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
         let mut orders = Vec::new();
         for c in &mut ws.columns {
-            if columns.contains(&c.id) {
+            if moving.contains(&c.id) {
                 let order = sort_order_in_rows(&c.data, n, descending, rows.clone());
                 c.reorder_rows(&order, n);
                 orders.push((c.id, order));
@@ -5367,6 +5873,7 @@ impl Project {
     ) -> Result<(usize, usize), AnalysisError> {
         let expr = Expr::parse(condition).map_err(|e| AnalysisError::Condition(e.to_string()))?;
         let ws = self.workbook(book).and_then(|b| b.sheets.get(sheet)).ok_or(AnalysisError::NoSuchSheet)?;
+        let moving = if to_new_sheet { Default::default() } else { self.columns_that_move(ws, &[], &[])? };
         let n = ws.row_count();
         let values =
             crate::formula::eval_on_sheet(&expr, ws, n).map_err(|e| AnalysisError::Condition(e.to_string()))?;
@@ -5399,11 +5906,11 @@ impl Project {
             Ok((kept, b.sheets.len() - 1))
         } else {
             let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
-            for c in &mut ws.columns {
+            for c in ws.columns.iter_mut().filter(|c| moving.contains(&c.id)) {
                 c.reorder_rows(&keep, n);
             }
-            ws.notes_reorder_rows(&|_| true, &keep, n);
-            ws.formats_reorder_rows(&|_| true, &keep, n);
+            ws.notes_reorder_rows(&|c| moving.contains(&c), &keep, n);
+            ws.formats_reorder_rows(&|c| moving.contains(&c), &keep, n);
             Ok((kept, sheet))
         }
     }
@@ -5484,6 +5991,12 @@ pub(crate) fn take_rows(data: &ColumnData, order: &[usize], rows: usize) -> Colu
             ColumnData::mixed_with_blanks(out, moved)
         }
     }
+}
+
+/// The first graph of a tool's report and the others (the means plots of the ANOVAs, T840).
+fn split_graphs(graphs: Vec<dist::XyGraph>) -> (Option<dist::XyGraph>, Vec<dist::XyGraph>) {
+    let mut graphs = graphs.into_iter();
+    (graphs.next(), graphs.collect())
 }
 
 #[cfg(test)]
@@ -6781,7 +7294,8 @@ mod tests {
     #[test]
     fn level_crossing_writes_origins_crossing_column_beside_the_input() {
         let (mut p, book, _, ramp) = sample();
-        let spec = LevelCrossingSpec { level: 4.5, index: CrossingIndex::Nearest, min_gap: 1, details: false };
+        let spec =
+            LevelCrossingSpec { level: 4.5, index: CrossingIndex::Nearest, min_gap: 1, deadtime: 1, details: false };
         let r = p.analyze(&request(&[ramp], Tool::LevelCrossing(spec))).unwrap();
         assert!(r.new_sheet.is_none());
         let col = p.column(r.new_columns[0]).unwrap();

@@ -88,6 +88,8 @@ pub enum AnalysisKind {
     Decimate,
     /// Signal Processing > Wavelet > Decompose (Origin's `dwt`; options in `wavelet.rs`).
     WaveletDecompose,
+    /// Signal Processing > Wavelet > Multi-Scale DWT (Origin's `mdwt`; options in `wavelet.rs`, 19.9).
+    MultiScaleDwt,
     /// Signal Processing > Wavelet > Reconstruction (Origin's `idwt`).
     WaveletReconstruct,
     /// Signal Processing > Wavelet > Denoise (Origin's `wtdenoise`).
@@ -202,12 +204,15 @@ pub enum AnalysisKind {
     SplitPlotDesign,
     /// Statistics > Two-Level Experiments > Split-Plot Effects (T382; options in `multivariate_options.rs`).
     SplitPlotEffects,
-    /// Statistics > Control Chart (T792; options in `control_chart_options.rs`).
+    /// Statistics > Statistical Process Control > Control Chart (T792; options in `control_chart_options.rs`).
     ControlChart,
-    /// Statistics > Rare Event Chart (G/T) (T364; options in `multivariate_options.rs`).
+    /// Statistics > Statistical Process Control > Rare Event Chart (G/T) (T364; options in `multivariate_options.rs`).
     RareChart,
-    /// Statistics > Process Capability (T365; options in `multivariate_options.rs`).
+    /// Statistics > Statistical Process Control > Process Capability (T365; options in `multivariate_options.rs`).
     Capability,
+    /// Statistics > Statistical Process Control > Gage Study (T795; options in `gage_options.rs`): gage R&R, Type 1,
+    /// linearity and bias.
+    Gage,
     /// Statistics > Stability Study (T368; options in `multivariate_options.rs`).
     Stability,
     /// Statistics > Survival Analysis > Distribution Overview Plot (T366; options in `multivariate_options.rs`).
@@ -240,12 +245,14 @@ pub enum AnalysisKind {
     Crosstab,
     /// Statistics > Descriptive Statistics > Graphical Summary (T40).
     GraphSummary,
-    /// Analysis > Mathematics: Average Multiple Curves, Intersect and Polygon Area.
+    /// Analysis > Mathematics: Average/Merge Multiple Curves, Intersect and Polygon Area.
     AverageCurves,
     Intersect,
     PolygonArea,
     /// Analysis > Mathematics > XYZ Surface Area (T91; options in `xyz_options.rs`).
     XyzArea,
+    /// Analysis > Mathematics > XYZ Trace Interpolation (options as Trace Interpolation, columns as XYZ Surface Area).
+    XyzTrace,
     /// Data Manipulation (options in `manip_options.rs`) and Mathematics > Median Filter.
     SubtractLine,
     ReduceDup,
@@ -260,7 +267,7 @@ pub enum AnalysisKind {
 }
 
 impl AnalysisKind {
-    pub const ALL: [AnalysisKind; 35] = [
+    pub const ALL: [AnalysisKind; 37] = [
         AnalysisKind::Integrate,
         AnalysisKind::IntegrateRanges,
         AnalysisKind::CvCharge,
@@ -287,10 +294,12 @@ impl AnalysisKind {
         AnalysisKind::Coherence,
         AnalysisKind::Decimate,
         AnalysisKind::WaveletDecompose,
+        AnalysisKind::MultiScaleDwt,
         AnalysisKind::WaveletReconstruct,
         AnalysisKind::WaveletDenoise,
         AnalysisKind::WaveletSmooth,
         AnalysisKind::ContinuousWavelet,
+        AnalysisKind::XyzTrace,
         AnalysisKind::TraceInterp,
         AnalysisKind::Interpolate,
         AnalysisKind::Peaks,
@@ -327,6 +336,7 @@ impl AnalysisKind {
             AnalysisKind::Coherence => "Coherence...",
             AnalysisKind::Decimate => "Decimation...",
             AnalysisKind::WaveletDecompose => "Decompose...",
+            AnalysisKind::MultiScaleDwt => "Multi-Scale DWT...",
             AnalysisKind::WaveletReconstruct => "Reconstruction...",
             AnalysisKind::WaveletDenoise => "Denoise...",
             AnalysisKind::WaveletSmooth => "Smooth...",
@@ -395,6 +405,7 @@ impl AnalysisKind {
             AnalysisKind::ControlChart => "Control Chart...",
             AnalysisKind::RareChart => "Rare Event Chart (G/T)...",
             AnalysisKind::Capability => "Process Capability...",
+            AnalysisKind::Gage => "Gage Study...",
             AnalysisKind::Stability => "Stability Study...",
             AnalysisKind::LifeDist => "Distribution Overview Plot...",
             AnalysisKind::LifeDistArbitrary => "Distribution Analysis (Arbitrary Censoring)...",
@@ -410,10 +421,11 @@ impl AnalysisKind {
             AnalysisKind::Discriminant => "Discriminant Analysis...",
             AnalysisKind::Crosstab => "Cross Tabulation...",
             AnalysisKind::GraphSummary => "Graphical Summary...",
-            AnalysisKind::AverageCurves => "Average Multiple Curves...",
+            AnalysisKind::AverageCurves => "Average/Merge Multiple Curves...",
             AnalysisKind::Intersect => "Intersect...",
             AnalysisKind::PolygonArea => "Polygon Area...",
             AnalysisKind::XyzArea => "XYZ Surface Area...",
+            AnalysisKind::XyzTrace => "XYZ Trace Interpolation...",
             AnalysisKind::SubtractLine => "Subtract Straight Line...",
             AnalysisKind::ReduceDup => "Reduce Duplicate X Data...",
             AnalysisKind::ReduceX => "Reduce to Evenly Spaced X...",
@@ -458,6 +470,7 @@ impl AnalysisKind {
             "coherence" => AnalysisKind::Coherence,
             "decimate" => AnalysisKind::Decimate,
             "wavelet-decompose" => AnalysisKind::WaveletDecompose,
+            "wavelet-mdwt" => AnalysisKind::MultiScaleDwt,
             "wavelet-reconstruct" => AnalysisKind::WaveletReconstruct,
             "wavelet-denoise" => AnalysisKind::WaveletDenoise,
             "wavelet-smooth" => AnalysisKind::WaveletSmooth,
@@ -526,6 +539,7 @@ impl AnalysisKind {
             "controlchart" => AnalysisKind::ControlChart,
             "rarechart" => AnalysisKind::RareChart,
             "capability" => AnalysisKind::Capability,
+            "gage" => AnalysisKind::Gage,
             "stability" => AnalysisKind::Stability,
             "lifedist" => AnalysisKind::LifeDist,
             "lifedistinterval" => AnalysisKind::LifeDistArbitrary,
@@ -545,6 +559,7 @@ impl AnalysisKind {
             "intersect" => AnalysisKind::Intersect,
             "polygon-area" => AnalysisKind::PolygonArea,
             "xyz-area" => AnalysisKind::XyzArea,
+            "xyz-trace-interp" => AnalysisKind::XyzTrace,
             "subtract-line" => AnalysisKind::SubtractLine,
             "reduce-dup" => AnalysisKind::ReduceDup,
             "reduce-x" => AnalysisKind::ReduceX,
@@ -814,6 +829,8 @@ struct StatsOptions {
     desc: DescriptiveState,
     /// Statistics on Rows: which quantities to add.
     rows: RowStatsSpec,
+    /// Statistics on Rows: the Percentiles (%) box (T839).
+    row_percentiles: String,
     /// Stem-and-leaf options (T275); the leaf unit comes from `stem_auto_unit` and `stem_unit`.
     stem: StemLeafOptions,
     stem_auto_unit: bool,
@@ -877,6 +894,7 @@ impl Default for StatsOptions {
             listwise: false,
             desc: DescriptiveState::default(),
             rows: RowStatsSpec::default(),
+            row_percentiles: String::new(),
             stem: StemLeafOptions::default(),
             stem_auto_unit: true,
             stem_unit: 1.0,
@@ -1321,7 +1339,7 @@ fn decimate_options(ui: &mut egui::Ui, spec: &mut DecimateSpec) {
 }
 
 /// The options of Mathematics > Trace Interpolation, with Origin's names.
-fn trace_interp_options(ui: &mut egui::Ui, spec: &mut TraceInterpSpec) {
+fn trace_interp_options(ui: &mut egui::Ui, spec: &mut TraceInterpSpec, note: &str) {
     const METHODS: [(&str, TraceMethod); 3] = [
         ("Linear", TraceMethod::Linear),
         ("Cubic Spline", TraceMethod::CubicSpline),
@@ -1341,7 +1359,9 @@ fn trace_interp_options(ui: &mut egui::Ui, spec: &mut TraceInterpSpec) {
         ui.label("Number of Points");
         ui.add(DragValue::new(&mut spec.points).range(2..=1_000_000));
     });
-    ui.weak("The points are evenly spaced along the path of the curve. Neighbouring points with the same X, then with the same Y, are first replaced by their mean.");
+    if !note.is_empty() {
+        ui.weak(note);
+    }
 }
 
 /// The options of Signal Processing > FFT > FFT, with Origin's names.
@@ -1735,7 +1755,13 @@ impl AnalysisDialog {
             signal_circular: false,
             signal_normalize: false,
             signal_interval: if kind == AnalysisKind::SignalCorrelation { Some(1.0) } else { None },
-            level_crossing: LevelCrossingSpec { level: 0.0, index: CrossingIndex::Nearest, min_gap: 1, details: false },
+            level_crossing: LevelCrossingSpec {
+                level: 0.0,
+                index: CrossingIndex::Nearest,
+                min_gap: 1,
+                deadtime: 1,
+                details: false,
+            },
             fft: FftSpec { auto_interval: true, ..Default::default() },
             stft: StftSpec::default(),
             ifft: IfftSpec { auto_interval: true, ..Default::default() },
@@ -2452,6 +2478,7 @@ impl AnalysisDialog {
             }
             AnalysisKind::Decimate => Tool::Decimate(self.decimate),
             AnalysisKind::WaveletDecompose => self.wavelet.decompose_tool(),
+            AnalysisKind::MultiScaleDwt => self.wavelet.multiscale_tool(),
             AnalysisKind::WaveletReconstruct => {
                 let detail = self
                     .reference_choices
@@ -2554,12 +2581,14 @@ impl AnalysisDialog {
             | AnalysisKind::KaplanMeier
             | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans
+            | AnalysisKind::Gage
             | AnalysisKind::Discriminant => self.multi.tool(self.kind)?,
             AnalysisKind::ControlChart => self.control.tool()?,
-            AnalysisKind::AverageCurves => self.curves.average_tool(),
+            AnalysisKind::AverageCurves => self.curves.average_tool()?,
             AnalysisKind::Intersect => self.curves.intersect_tool(),
             AnalysisKind::PolygonArea => Tool::PolygonArea,
             AnalysisKind::XyzArea => Tool::XyzArea,
+            AnalysisKind::XyzTrace => Tool::XyzTraceInterp(self.trace_interp),
             AnalysisKind::Smooth => Tool::Smooth(SmoothOptions {
                 method: match self.smooth_kind {
                     SmoothKind::SavitzkyGolay => SmoothMethod::SavitzkyGolay { poly_order: self.smooth_poly },
@@ -2745,7 +2774,7 @@ impl AnalysisDialog {
             AnalysisKind::Anova => Tool::Anova(AnovaSpec {
                 indexed: self.anova.indexed,
                 equal_variance: self.anova.equal_variance,
-                extras: self.anova.extras(!self.anova.equal_variance)?,
+                extras: self.anova.extras(!self.anova.equal_variance, self.stats.comparison, false)?,
                 alpha: self.stats.alpha,
                 comparison: self.stats.comparison,
                 control: self.stats.control,
@@ -2799,7 +2828,7 @@ impl AnalysisDialog {
                     interaction: self.stats.two_way_interaction,
                     comparison: self.stats.comparison,
                     alpha: self.stats.alpha,
-                    extras: self.anova.extras(false)?,
+                    extras: self.anova.extras(false, self.stats.comparison, true)?,
                 })
             }
             AnalysisKind::Anova3 => Tool::ThreeWayAnova(self.anova3.spec()?),
@@ -2826,7 +2855,11 @@ impl AnalysisDialog {
                 indexed: self.rank.indexed,
                 comparisons: self.rank.comparisons(),
             }),
-            AnalysisKind::RowStatistics => Tool::RowStatistics(self.stats.rows),
+            AnalysisKind::RowStatistics => {
+                let mut rows = self.stats.rows.clone();
+                rows.percentiles = parse_percentiles(&self.stats.row_percentiles)?;
+                Tool::RowStatistics(rows)
+            }
             AnalysisKind::RowTTest => Tool::RowTTest(self.row_ttest.spec(false)),
             AnalysisKind::RowTTestPaired => Tool::RowTTest(self.row_ttest.spec(true)),
             AnalysisKind::Grubbs => Tool::Grubbs(OutlierSpec { alpha: self.stats.alpha }),
@@ -2896,7 +2929,7 @@ impl AnalysisDialog {
             self.rank.picked(self.kind, &self.sheet_columns)?
         } else if self.kind == AnalysisKind::Anova3 {
             self.anova3.picked(&self.sheet_columns)?
-        } else if self.kind == AnalysisKind::XyzArea {
+        } else if self.takes_xyz() {
             self.xyz.picked(&self.sheet_columns)?
         } else if matches!(self.kind, AnalysisKind::RmAnova1 | AnalysisKind::RmAnova2) {
             self.rm.picked(&self.sheet_columns)?
@@ -3050,6 +3083,7 @@ impl AnalysisDialog {
             }
             AnalysisKind::Decimate => decimate_options(ui, &mut self.decimate),
             AnalysisKind::WaveletDecompose => super::wavelet::decompose_options(ui, &mut self.wavelet.decompose),
+            AnalysisKind::MultiScaleDwt => super::wavelet::multiscale_options(ui, &mut self.wavelet.multiscale),
             AnalysisKind::WaveletReconstruct => {
                 self.reference_options(ui);
                 super::wavelet::reconstruct_options(ui, &mut self.wavelet.reconstruct);
@@ -3058,9 +3092,14 @@ impl AnalysisDialog {
             AnalysisKind::WaveletSmooth => super::wavelet::smooth_options(ui, &mut self.wavelet.smooth),
             AnalysisKind::ContinuousWavelet => {
                 self.reference_options(ui);
-                super::wavelet::cwt_options(ui, &mut self.wavelet.cwt);
+                super::wavelet::cwt_options(ui, &mut self.wavelet.cwt, &mut self.wavelet.cwt_outputs);
             }
-            AnalysisKind::TraceInterp => trace_interp_options(ui, &mut self.trace_interp),
+            AnalysisKind::TraceInterp => trace_interp_options(
+                ui,
+                &mut self.trace_interp,
+                "The points are evenly spaced along the path of the curve. Neighbouring points with the same X, \
+                 then with the same Y, are first replaced by their mean.",
+            ),
             AnalysisKind::Ifft => {
                 self.imaginary_rows(ui);
                 let spec = &mut self.ifft;
@@ -3116,6 +3155,15 @@ impl AnalysisDialog {
                 })
                 .response
                 .on_hover_text("Both crossings of a pair closer than this are dropped (Origin's pts).");
+                ui.horizontal(|ui| {
+                    let label = ui.label("Deadtime Points").id;
+                    ui.add(DragValue::new(&mut spec.deadtime).range(1..=1_000_000)).labelled_by(label);
+                })
+                .response
+                .on_hover_text(
+                    "Above 1, every crossing within this many rows of the last kept one is ignored instead of \
+                     dropping pairs; the minimum rows of a pair may not be larger.",
+                );
             }
             AnalysisKind::Convolution | AnalysisKind::Deconvolution | AnalysisKind::SignalCorrelation => {
                 self.reference_options(ui);
@@ -3651,6 +3699,7 @@ impl AnalysisDialog {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
                 });
+                self.anova.letters_box(ui, self.anova.equal_variance, st.comparison);
                 self.anova.effect_size_box(ui, false);
             }
             AnalysisKind::Anova2 => {
@@ -3705,6 +3754,7 @@ impl AnalysisDialog {
                     ui.label("Means comparison");
                     comparison_combo(ui, "anova2_comparison", &mut st.comparison, &COMPARISONS_TWO_WAY);
                 });
+                self.anova.letters_box(ui, true, st.comparison);
                 ui.horizontal(|ui| {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
@@ -3712,7 +3762,16 @@ impl AnalysisDialog {
                 self.anova.effect_size_box(ui, true);
             }
             AnalysisKind::Anova3 => self.anova3.ui(ui, &self.sheet_columns),
-            AnalysisKind::XyzArea => self.xyz.ui(ui, &self.sheet_columns),
+            AnalysisKind::XyzArea => self.xyz.ui(ui, &self.sheet_columns, super::xyz_options::AREA_NOTE),
+            AnalysisKind::XyzTrace => {
+                self.xyz.ui(
+                    ui,
+                    &self.sheet_columns,
+                    "The points are evenly spaced along the path through the rows in space. Neighbouring rows \
+                     that are the same point count once.",
+                );
+                trace_interp_options(ui, &mut self.trace_interp, "");
+            }
             AnalysisKind::RmAnova1 | AnalysisKind::RmAnova2 => self.rm.ui(ui, &self.sheet_columns),
             AnalysisKind::PartialCorr => self.partcorr.ui(ui, &self.sheet_columns, &self.columns),
             AnalysisKind::GraphSummary => {
@@ -3755,24 +3814,19 @@ impl AnalysisDialog {
                         .selected_text(st.summary.arrangement.label())
                         .show_ui(ui, |ui| {
                             for a in GraphArrangement::ALL {
-                                let enabled = a.implemented();
-                                let r = ui.add_enabled(
-                                    enabled,
-                                    egui::Button::selectable(st.summary.arrangement == a, a.label()),
-                                );
-                                if enabled && r.clicked() {
+                                let chosen = egui::Button::selectable(st.summary.arrangement == a, a.label());
+                                if ui.add(chosen).clicked() {
                                     st.summary.arrangement = a;
-                                }
-                                if !enabled {
-                                    r.on_disabled_hover_text("Not available yet; Argos makes Separate Graphs only.");
                                 }
                             }
                         });
                 });
                 ui.weak(
-                    "For each variable and group: Description Statistics, confidence intervals of the mean, median and \
-                     standard deviation, and the Anderson-Darling normality test, with a graph of a histogram and \
-                     normal curve, an interval plot and a normal probability plot.",
+                    "Separate Graphs: for each variable and group, Description Statistics, confidence intervals of the \
+                     mean, median and standard deviation, and the Anderson-Darling normality test, with a histogram and \
+                     normal curve, an interval plot and a normal probability plot. The other arrangements draw the \
+                     groups as panel rows on one page, each with a histogram, a box chart and the intervals, and a \
+                     table below; a page holds 40 rows, more continue on further pages.",
                 );
             }
             AnalysisKind::Crosstab => self.stats.cross.ui(ui, &self.sheet_columns, &mut self.stats.alpha),
@@ -3875,7 +3929,9 @@ impl AnalysisDialog {
                     });
                 }
             }
-            AnalysisKind::RowStatistics => super::descriptive_options::row_quantities(ui, &mut self.stats.rows),
+            AnalysisKind::RowStatistics => {
+                super::descriptive_options::row_quantities(ui, &mut self.stats.rows, &mut self.stats.row_percentiles)
+            }
             AnalysisKind::RowTTest => self.row_ttest.ui(ui, &self.sheet_columns, false),
             AnalysisKind::RowTTestPaired => self.row_ttest.ui(ui, &self.sheet_columns, true),
             AnalysisKind::Correlation => {
@@ -3952,6 +4008,7 @@ impl AnalysisDialog {
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
             | AnalysisKind::WeibullFit
+            | AnalysisKind::Gage
             | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
             AnalysisKind::Discriminant => self.multi.discriminant_options(ui, &self.sheet_columns),
             AnalysisKind::ControlChart => self.control.ui(ui, &self.sheet_columns),
@@ -4071,6 +4128,7 @@ impl AnalysisDialog {
     /// window is titled with the tool's name alone.
     fn xf_name(&self) -> &'static str {
         match self.kind {
+            AnalysisKind::Gage => "",
             AnalysisKind::Integrate | AnalysisKind::IntegrateRanges | AnalysisKind::CvCharge => "integ1",
             AnalysisKind::Differentiate => "differentiate",
             AnalysisKind::Smooth => "smooth",
@@ -4093,6 +4151,7 @@ impl AnalysisDialog {
             AnalysisKind::Coherence => "cohere",
             AnalysisKind::Decimate => "decimate",
             AnalysisKind::WaveletDecompose => "dwt",
+            AnalysisKind::MultiScaleDwt => "mdwt",
             AnalysisKind::WaveletReconstruct => "idwt",
             AnalysisKind::WaveletDenoise => "wtdenoise",
             AnalysisKind::WaveletSmooth => "wtsmooth",
@@ -4142,6 +4201,7 @@ impl AnalysisDialog {
             AnalysisKind::Intersect => "intersect",
             AnalysisKind::PolygonArea => "polyarea",
             AnalysisKind::XyzArea => "xyzarea",
+            AnalysisKind::XyzTrace => "interpxyz",
             AnalysisKind::ReduceDup => "reducedup",
             AnalysisKind::ReduceByGroup => "reducexy",
             // Origin's X-Function names for these were not looked up; the title shows the tool alone.
@@ -4201,7 +4261,7 @@ impl AnalysisDialog {
     }
 
     /// One line for the Description row of the window.
-    fn description(&self) -> &'static str {
+    pub(crate) fn description(&self) -> &'static str {
         match self.kind {
             AnalysisKind::Integrate => "Integrate the input curves by the trapezoidal rule",
             AnalysisKind::IntegrateRanges => "Integrate the input curves over several X ranges",
@@ -4230,6 +4290,7 @@ impl AnalysisDialog {
             AnalysisKind::Coherence => "The magnitude-squared coherence of the input signals with a second signal",
             AnalysisKind::Decimate => "Keep every n-th point of the input signals",
             AnalysisKind::WaveletDecompose => "One level of the discrete wavelet transform of the input signals",
+            AnalysisKind::MultiScaleDwt => "Several levels of the discrete wavelet transform of the input signals",
             AnalysisKind::WaveletReconstruct => "Rebuild a signal from approximation and detail coefficients",
             AnalysisKind::WaveletDenoise => "Remove noise from the input signals by thresholding wavelet coefficients",
             AnalysisKind::WaveletSmooth => "Smooth the input signals by dropping wavelet detail coefficients",
@@ -4279,7 +4340,9 @@ impl AnalysisDialog {
             AnalysisKind::KsTwoSample => "Compare two samples by their distribution functions",
             AnalysisKind::MedianTest => "Compare the medians of several samples (Mood's median test)",
             AnalysisKind::Friedman => "Compare treatments in repeated blocks by ranks within each row",
-            AnalysisKind::DistFit => "Fit distributions to the input columns by maximum likelihood and test the fit",
+            AnalysisKind::DistFit => {
+                "Fit distributions to the input columns by maximum likelihood, and test the continuous fits"
+            }
             AnalysisKind::ProbPlot => "Plot the data against the plotting positions on a probability axis",
             AnalysisKind::QQPlot => "Plot the quantiles of a distribution against the ordered data",
             AnalysisKind::KaplanMeier => {
@@ -4317,6 +4380,9 @@ impl AnalysisDialog {
                 "Fit a life distribution to failure times with right-censored cases and see it four ways"
             }
             AnalysisKind::Stability => "Estimate a shelf life from batches measured over time (ICH Q1E)",
+            AnalysisKind::Gage => {
+                "Gage R&R by ANOVA or by Xbar and R, nested gage R&R, the Type 1 study, or linearity and bias"
+            }
             AnalysisKind::Capability => {
                 "How well a process fits its specification limits: Cp, Cpk, Pp, Ppk, Z.Bench and parts per million outside"
             }
@@ -4359,10 +4425,11 @@ impl AnalysisDialog {
             AnalysisKind::GraphSummary => {
                 "Descriptive statistics, confidence intervals and a normality test with a histogram, an interval plot and a probability plot"
             }
-            AnalysisKind::AverageCurves => "Average several curves on a common set of X values",
+            AnalysisKind::AverageCurves => "Average several curves, or merge them into one",
             AnalysisKind::Intersect => "Find the points where two curves meet",
             AnalysisKind::PolygonArea => "Area, centroid and perimeter of each input curve taken as a closed polygon",
             AnalysisKind::XyzArea => "Area of the surface through the points of three columns X, Y and Z",
+            AnalysisKind::XyzTrace => "Resample a curve in space at evenly spaced points along its path",
             AnalysisKind::Correlation => "Correlation coefficients of the input columns",
             AnalysisKind::SubtractLine => "Subtract the straight line through two points from the input curves",
             AnalysisKind::ReduceDup => "Replace the points that share an X value by one point",
@@ -4375,8 +4442,13 @@ impl AnalysisDialog {
         }
     }
 
+    /// Whether the input is three columns picked in X, Y and Z boxes.
+    fn takes_xyz(&self) -> bool {
+        matches!(self.kind, AnalysisKind::XyzArea | AnalysisKind::XyzTrace)
+    }
+
     /// Where the results go, for the Output group.
-    fn output_text(&self) -> &'static str {
+    pub(crate) fn output_text(&self) -> &'static str {
         match self.kind {
             AnalysisKind::Integrate => "Area, peak position, height and width in a new sheet",
             AnalysisKind::IntegrateRanges => {
@@ -4403,6 +4475,7 @@ impl AnalysisDialog {
             AnalysisKind::Stft => "A frequency column and one spectrum column per segment in a new sheet",
             AnalysisKind::Decimate => "The kept points of each input, with their X, in a new sheet",
             AnalysisKind::WaveletDecompose => "The approximation and detail coefficients of each input in a new sheet",
+            AnalysisKind::MultiScaleDwt => "The last approximation and the details of each level in a new sheet",
             AnalysisKind::WaveletReconstruct => "The rebuilt signal in a new sheet",
             AnalysisKind::ContinuousWavelet => {
                 "One column of coefficients per scale (rows are the samples) in a new sheet"
@@ -4414,7 +4487,8 @@ impl AnalysisDialog {
             AnalysisKind::LevelCrossing => "The crossing X values in a new column beside each input (CrossingX1, ...)",
             AnalysisKind::Fft => "Eight spectrum columns per input in a new sheet",
             AnalysisKind::Coherence => "The coherence of each input against the frequency in a new sheet",
-            AnalysisKind::TraceInterp => "The interpolated X and Y of each input in a new sheet",
+            AnalysisKind::TraceInterp => "InterpolatedX1 and InterpolatedY1 of each input at the end of the sheet",
+            AnalysisKind::XyzTrace => "InterpolatedX1, InterpolatedY1 and InterpolatedZ1 at the end of the sheet",
             AnalysisKind::Ifft => "Time, real, imaginary, amplitude and phase in a new sheet",
             AnalysisKind::Interpolate => "A column at the end of the sheet for each curve (Interpolated Y1, ...)",
             AnalysisKind::Peaks => "Peak positions and heights in a new sheet",
@@ -4475,7 +4549,7 @@ impl AnalysisDialog {
                 "Mean ranks, the chi-square statistic and its p-value, with the ticked comparisons, in a new sheet"
             }
             AnalysisKind::DistFit => {
-                "Parameters, log-likelihood, AIC, BIC and the Kolmogorov-Smirnov and Anderson-Darling statistics in a new sheet"
+                "Parameters, log-likelihood, AIC and BIC in a new sheet; for the continuous families also the Kolmogorov-Smirnov and Anderson-Darling tests; the Descriptive Statistics and Quantiles tables of each column"
             }
             AnalysisKind::ProbPlot | AnalysisKind::QQPlot => {
                 "The plotted points and the reference line in a new sheet, and a graph"
@@ -4523,6 +4597,9 @@ impl AnalysisDialog {
             }
             AnalysisKind::Stability => {
                 "One row per batch (line and shelf life) and one for all batches (poolability) in a new sheet, and a graph of the data, fits, bounds and limits"
+            }
+            AnalysisKind::Gage => {
+                "The Gage R&R table with its ANOVA tables in new sheets; the Type 1 statistics, or the regression and the bias per reference, in a new sheet"
             }
             AnalysisKind::Capability => {
                 "One row per column (indices, benchmark Z, observed and expected PPM, intervals) in a new sheet, and a histogram with the fitted curve and the limits"
@@ -4599,7 +4676,7 @@ impl AnalysisDialog {
             AnalysisKind::GraphSummary => {
                 "Description Statistics, Confidence Intervals and Normality Test tables in a new sheet, and a graph for each variable and group"
             }
-            AnalysisKind::AverageCurves => "X, the mean, its standard deviation and the count in a new sheet",
+            AnalysisKind::AverageCurves => self.curves.output_text(),
             AnalysisKind::Intersect => "X and Y of each intersection in a new sheet",
             AnalysisKind::PolygonArea => {
                 "Area, signed area, centroid, perimeter and a self-intersection flag in a new sheet"
@@ -4683,6 +4760,7 @@ impl AnalysisDialog {
                 | AnalysisKind::Anova2
                 | AnalysisKind::Anova3
                 | AnalysisKind::XyzArea
+                | AnalysisKind::XyzTrace
                 | AnalysisKind::RmAnova1
                 | AnalysisKind::RmAnova2
         ) {
@@ -4694,7 +4772,7 @@ impl AnalysisDialog {
             if self.kind == AnalysisKind::Anova2 && chosen.len() >= 3 {
                 self.stats.two_way_columns = [chosen[0], chosen[1], chosen[2]];
             }
-            if self.kind == AnalysisKind::XyzArea && chosen.len() >= 3 {
+            if self.takes_xyz() && chosen.len() >= 3 {
                 self.xyz.columns = [chosen[0], chosen[1], chosen[2]];
             }
             if self.kind == AnalysisKind::Anova3 && chosen.len() >= 4 {
@@ -4744,6 +4822,12 @@ impl AnalysisDialog {
                 | AnalysisKind::MedianFilter
                 | AnalysisKind::Fsd
         )
+    }
+
+    /// True for Continuous Wavelet with Use Pseudo-Frequency or Coefficient Matrix ticked (T803): every run adds a
+    /// column, or a matrix and a graph.
+    fn cwt_outputs_on(&self) -> bool {
+        self.kind == AnalysisKind::ContinuousWavelet && self.wavelet.cwt_outputs.any()
     }
 
     /// True when FFT or IFFT makes a result graph, so that every run writes a new sheet and new graphs.
@@ -4844,10 +4928,12 @@ impl AnalysisDialog {
         let output = self.output_target()?;
         let mode = if Project::can_link(&request.tool) { self.recalc } else { RecalcMode::None };
         // A histogram makes a graph that plots the new columns, which must stay; so do the FFT graphs.
+        // Continuous Wavelet with its pseudo-frequency or matrix makes new columns, a matrix and a graph on each run.
         let previous = if matches!(
             self.kind,
             AnalysisKind::Histogram | AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
         ) || self.makes_fft_graphs()
+            || self.cwt_outputs_on()
         {
             None
         } else {
@@ -4981,6 +5067,7 @@ impl AnalysisDialog {
                 | AnalysisKind::Anova2
                 | AnalysisKind::Anova3
                 | AnalysisKind::XyzArea
+                | AnalysisKind::XyzTrace
                 | AnalysisKind::RmAnova1
                 | AnalysisKind::RmAnova2
                 | AnalysisKind::PartialCorr
@@ -5159,7 +5246,8 @@ impl AnalysisDialog {
                     let allowed = !matches!(
                         self.kind,
                         AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
-                    ) && !self.makes_fft_graphs();
+                    ) && !self.makes_fft_graphs()
+                        && !self.cwt_outputs_on();
                     if !allowed {
                         self.auto_apply = false;
                     }
@@ -5194,7 +5282,7 @@ impl AnalysisDialog {
         if matches!(pressed, Some(DialogButton::Ok | DialogButton::Apply)) {
             // OK right after an Auto Apply run with the same options: the results are in place.
             if pressed == Some(DialogButton::Ok)
-                && self.auto_apply
+                && (self.auto_apply || self.cwt_outputs_on())
                 && current_key.is_some()
                 && current_key == self.applied_key
                 && let Some(report) = self.applied_report.clone()

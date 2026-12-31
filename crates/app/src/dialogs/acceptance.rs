@@ -1,6 +1,7 @@
-//! Statistics > Acceptance Sampling... (T369): an attribute single sampling plan designed from AQL, LTPD and
-//! the two risks, or a plan typed in, with an optional lot size. It needs no worksheet data; the result goes
-//! to a new workbook with a graph of the OC curve. Rules: `docs/spec/statistics.md`, "Acceptance sampling".
+//! Statistics > Statistical Process Control > Acceptance Sampling... (T369): an attribute single sampling plan
+//! designed from AQL, LTPD and the two risks, or a plan typed in, with an optional lot size. It needs no worksheet
+//! data; the result goes to a new workbook with a graph of the OC curve. Rules: `docs/spec/statistics.md`, "Acceptance
+//! sampling".
 
 use crate::buttons::PushButton as _;
 use argos_core::Document;

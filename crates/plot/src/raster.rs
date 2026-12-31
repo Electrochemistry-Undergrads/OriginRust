@@ -20,6 +20,30 @@ fn pixels(pt: f64, scale: f64) -> u32 {
     ((pt * scale) - 1e-3).ceil().max(1.0) as u32
 }
 
+/// Widens every line of `svg` to at least `min` user units, one pixel of the raster it is drawn
+/// to. Origin exports no line thinner than a pixel: at 800 px wide its 0.5 pt lines are one black
+/// pixel, which anti-aliasing would otherwise draw half as dark. A width of 0 stays "no line".
+pub(crate) fn hairlines(svg: String, min: f64) -> String {
+    const ATTR: &str = " stroke-width=\"";
+    if !(min.is_finite() && min > 0.0) {
+        return svg;
+    }
+    let mut out = String::with_capacity(svg.len());
+    let mut rest = svg.as_str();
+    while let Some(at) = rest.find(ATTR) {
+        let (head, tail) = rest.split_at(at + ATTR.len());
+        out.push_str(head);
+        let end = tail.find('"').unwrap_or(0);
+        match tail[..end].parse::<f64>() {
+            Ok(w) if w > 0.0 && w < min => out.push_str(&format!("{min:.4}")),
+            _ => out.push_str(&tail[..end]),
+        }
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Rasterises an SVG at `pixels_per_point`.
 pub(crate) fn rasterise(svg: &str, pixels_per_point: f64, fonts: &SystemFonts) -> Result<Raster, PlotError> {
     rasterise_with_limit(svg, pixels_per_point, fonts, None)
@@ -641,5 +665,18 @@ fn encode_psd(r: &Raster, dpi: f64, o: &RasterOptions) -> Result<Vec<u8>, PlotEr
                 crate::psd::Pixels::Indexed { palette: &ix.palette, indices: &ix.indices },
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod hairline_tests {
+    use super::hairlines;
+
+    #[test]
+    fn lines_thinner_than_a_pixel_are_widened_to_one() {
+        let svg = r#"<path stroke-width="0.5"/><path stroke-width="0"/><path stroke-width="1.5"/>"#;
+        let out = hairlines(svg.to_string(), 0.96);
+        assert_eq!(out, r#"<path stroke-width="0.9600"/><path stroke-width="0"/><path stroke-width="1.5"/>"#);
+        assert_eq!(hairlines(svg.to_string(), 0.25), svg);
     }
 }

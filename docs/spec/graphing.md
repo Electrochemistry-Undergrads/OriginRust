@@ -104,7 +104,7 @@ measured: `themeApply2g` with a colour theme file left a grouped graph's colours
 
 **Base palette** (0-based index = LabTalk index minus 1) [W:labtalk list-of-colors]: 0 black 0,0,0; 1 red 255,0,0; 2 green 0,255,0; 3 blue 0,0,255; 4 cyan 0,255,255; 5 magenta 255,0,255; 6 yellow 255,255,0; 7 dark yellow 128,128,0; 8 navy 0,0,128; 9 purple 128,0,128; 10 wine 128,0,0; 11 olive 0,128,0; 12 dark cyan 0,128,128; 13 royal 0,0,160; 14 orange 255,128,0; 15 violet 128,0,255; 16 pink 255,0,128; 17 white; 18 light gray 192; 19 gray 128; 20 light yellow 255,255,128; 21 light cyan 128,255,255; 22 light magenta 255,128,255; 23 dark gray 64. Specials: -9 automatic, -4 none.
 
-**Default line style list:** ids 0..7 in order (solid, dash, dot, dash dot, dash dot dot, short dash, short dot, short dash dot) [F:Themes\Graph\Line Style Default.OTH; addline.OXF]. **Default symbol shape list:** ids 1..16 (square, circle, up triangle, down triangle, diamond, plus, cross, star(*), h-bar, v-bar, numbers, capital letters, lowercase letters, right arrow, left triangle, right triangle) [F:Symbol Type Default.OTH]. **Default interior list:** ids 0..11 [F:Symbol Interior Default.OTH]. Other themes shorten lists (Triangles: 3,4,6,7; Dash and Dot: 1,2,3). [REC] a new overlay increments color only and keeps one solid style and one symbol shape; confirm (U2).
+**Default line style list:** ids 0..7 in order (solid, dash, dot, dash dot, dash dot dot, short dash, short dot, short dash dot) [F:Themes\Graph\Line Style Default.OTH; addline.OXF]. **Default symbol shape list:** ids 1..16 (square, circle, up triangle, down triangle, diamond, plus, cross, star(*), h-bar, v-bar, numbers, capital letters, lowercase letters, right arrow, left triangle, right triangle) [F:Symbol Type Default.OTH]. (Measured, opj-format.md 10.9: the plot groups that `plotxy` makes step through another order, shapes 1 to 5, 15 to 20, then 6 to 10.) **Default interior list:** ids 0..11 [F:Symbol Interior Default.OTH]. Other themes shorten lists (Triangles: 3,4,6,7; Dash and Dot: 1,2,3). [REC] a new overlay increments color only and keeps one solid style and one symbol shape; confirm (U2).
 
 ### 1.6 Text, legend, annotation objects
 - Axis titles: text objects owned by the axis, default `%(?X)` / `%(?Y)` (3.4).
@@ -295,7 +295,7 @@ Observed themes: "Ticks All In" sets major=minor=1; "Ticks All Out" 2; "Ticks YL
 |---|---|---|
 | show | per axis | bottom/left on |
 | type | numeric; text from dataset; time; date; month; day of week; column name or label; tick-indexed dataset; categorical; tick-indexed string | numeric |
-| numeric display | decimal (1000 or 1,000); scientific (10^3 or 1E3); engineering (k, M, G, T, m, u, n, p, f); custom format | decimal |
+| numeric display | decimal (1000 or 1,000); scientific (10^3 or 1E3); engineering (k, M, G, T, m, u, n, p, f); custom format (Argos: Display > Custom, T810, expression-language.md "Custom numeric formats"; also on log axes; a raised exponent is drawn as superscript text; a date format makes round time ticks) | decimal |
 | decimal places | integer, or auto | auto |
 | display units | one shared power-of-ten (10^2..10^6, 10^-2..10^-6, custom) | off |
 | divide by factor | all labels divided; expressions allowed | 1 |
@@ -3632,7 +3632,26 @@ X gives a one-entry legend named after it instead.
 - Pattern fills: the scene has no clip item, so `pie::hatch` cuts parallel lines against the slice polygon (the arc in steps of about 2 degrees; works for concave shapes) and the lines are drawn as one path per slice. Lines sit at multiples of the spacing from the page origin, so patterns continue across shapes. Works in every renderer since it is plain paths. It is not a general pattern fill of the model (`FillStyle` has none yet).
 - `.opj`: written as plain columns, the save warns (same note as the flat pie); the `.opj.argos` companion keeps the kind.
 - Goldens: `pie-3d.svg`, `pie-bw.svg` (values 3, 5, 2, 7, 4).
-- Not done: changing the 3D view (tilt, thickness, rotation), exploded slices, label positions inside, the toolbar button "Pie" (still greyed), hatch pattern choice per slice, Plot Details shows the kinds by name.
+- Not done: label positions inside, the toolbar button "Pie" (still greyed), hatch pattern choice per slice, Plot Details shows the kinds by name, Explode With Next, Combine Wedges, Order of Wedges, Doughnut hole, Labels tab, mouse explode, `.opj` storage of these settings (T837 left them out).
+
+T837 (pie geometry, Plot Details tabs "Pie Geometry" and "Wedges"; CLI `--pie-start`, `--pie-ccw`, `--pie-view`,
+`--pie-thickness`, `--pie-explode`, `--pie-displacement`; MCP `pie_*`). The values are OriginLab's help text and
+pictures (docs.originlab.com pages "Pie Geometry" and "Wedges" and the 2D and 3D pie tutorials), NOT measured in
+Origin. View Angle in degrees, 90 = flat; Thickness in % of the radius; Starting Azimuth in degrees with 0 at
+3 o'clock, clockwise on the page (read from the tutorial pictures: 270 = 12 o'clock); Counter Clockwise runs the
+slices the other way from the same start; an exploded slice moves its share of the radius (Exploded Displacement,
+default 25 %) along its middle, in the plane of the disk, so on the page `(d cos m, d sin m * sin view)`. The
+radius does not shrink. Argos's choices: view 10 to 90, thickness 0 to 100, azimuth -360 to 360, displacement 0 to
+100; defaults are the kind's own (the measured slant 0.5455 and band 0.278 of the 3D pie, 270 degrees and 33 %
+for the flat and B&W pies). Exploded slices are drawn back to front (side faces, then tops, then labels); a cut
+face is drawn where an exploded slice's visible edge meets a slice at another offset. Counter Clockwise only
+changes the order of the slices; the azimuth itself stays clockwise on the page. The order and the shading of the
+sides are Argos's choice. Test numbers come from mpmath (T837 brief). Pictures checked by eye: an exploded 3D pie, an
+exploded B&W pie at view 45, a counter-clockwise pie.
+Known limits (Argos's choice, not Origin's): (a) the sides are sorted by the middle of their lower edge, so at very
+low view angles with large displacements a side can be drawn over a slice in front of it; (b) the pie does not
+shrink when slices are pulled out, so a large displacement or a thick band can reach past the frame; (c) shares near 12 and
+6 o'clock, and all shares of the flat colour pie, can lie over a neighbouring slice that is pulled out.
 
 ### 14.22 Violin plot (T37)
 
@@ -3678,15 +3697,62 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
   The box chart's own drawing and goldens are untouched. `plot_columns_double_y`, `--y2` and MCP refuse a violin
   (no right Y axis, like the lollipop). Origin's help has a "Violin with Box" button on the 2D Graphs toolbar ([W:origin-help/violin-plot]); Argos has not added it yet (see not done below).
 - Density (`crates/calc/src/kde.rs`, documented formulas): Gaussian kernel and the Scott bandwidth `0.9 A n^-1/5`,
-  `A = min(SD, IQR/1.349)`; Silverman, `k x SD` and a fixed width are in the library but not reachable from the
-  interface yet. Argos's choices: the IQR uses the quartiles of the box chart; with IQR 0 (many equal values) `A`
+  `A = min(SD, IQR/1.349)`; Silverman, `k x SD` and a fixed width are chosen on the Distribution tab, with
+  `--violin-bandwidth` or in MCP's style (see below). Argos's choices: the IQR uses the quartiles of the box chart; with IQR 0 (many equal values) `A`
   is the SD; missing and non-finite values are left out; the curve is evaluated on 128 even grid points, plus more points wherever those are more than a quarter of a bandwidth apart (far outliers stretch the range while the Scott bandwidth follows the bulk): within 3 bandwidths of every value the step is at most a quarter of a bandwidth, with at most 8192 added points, so the bulk of the data is always sampled and the widest point is at the mode (the density peak is within 1 % of the sampled maximum); the curve
   extends 200 % of a bandwidth past the smallest and largest value (documented as a setting, default unknown). Fewer than
   two values or no spread give no bandwidth: no silhouette is drawn, the marks inside still are.
   Tested against scipy (`tools/kde-ref.py`, `crates/calc/tests/it/scipy_kde.rs`: `scipy.stats.gaussian_kde` with the factor
   `w/SD`, 1e-12 relative; scipy's own Scott and Silverman factors as `k x SD`). None of the numbers is from Origin.
-- Scale: every violin is scaled to the same maximum width of 0.8 of the spacing (Origin's "Width" mode and the box
-  width; Area and Count scaling and Scale to Maximum are not done).
+- Distribution tab (T805, `ViolinStyle` in `crates/core/src/violin_style.rs`, kept per plot and copied to every violin of
+  the layer, like the ridgeline's; skipped in the file when default, so old files and the golden drawing are unchanged).
+  Origin's names, from the help page "The (Plot Details) Distribution Tab": Curve Type Kernel Smooth; Bandwidth Scott,
+  Silverman, k*SD or Custom (the formulas are the ones of the density above, the help's own); Extend (%bandwidth), default
+  200 (the help gives no default); Scale; Scale to Maximum(%), default 100; Inner Split by (2 Levels Only), with
+  "Scale within Plot/Panel"; the colours of the two halves (First and Second Level Color, Argos's names).
+  - Scale (help: Count "scaled by the number of observations", Width "the same width", Area "the same area"). Width is
+    the default: at its widest every violin reaches 0.4 of the spacing to each side (0.8 across, as wide as a box). Count: the
+    widest part of each violin is proportional to its number of values, the largest keeping the full width. Area: every
+    curve has the area of the largest one (trapezoid rule on its grid), then the layer is scaled so that its widest
+    part is as wide as in Width mode. The scale of the two halves of a split violin is computed across all the halves of
+    the layer, or inside each violin with Scale within Plot/Panel. In Area mode with Scale within Plot/Panel,
+    only the widest violin of the layer is as wide as in Width mode (kept on purpose). The picture of the help page (Violin_Plot_Scale_*)
+    agrees in shape: the Width widest parts are equal, the Area peaks follow the density; the Count picture was only
+    measured roughly (no sample sizes are given there), so Count is checked by its arithmetic only.
+  - Scale to Maximum(%): the amplitude; 200 doubles the widest part. The help says the curve "is normalized" when the
+    option is selected; Argos normalises every curve to its peak as before and only scales the amplitude. Whether the two
+    agree is not checked.
+  - Inner Split by: a column of the same sheet with exactly two levels; the rows with the first level draw the left
+    half and the rows with the second level the right half, each its own density, marks and colour. Not offered on
+    half violins (the help: available only with Show Symmetric Distribution Curve). Rows with another level, or an
+    empty split cell, are left out. The split column must be in the violin's own sheet: a column of another sheet
+    draws the violin unsplit, and deleting the split column clears it.
+  - Split Violin (template `split-violin`, Plot > Statistics > Split Violin): the last selected column holds exactly two
+    levels (help: "last column should contain 2 categories only"); the columns before it are the violins, each split
+    by its two levels. Other numbers of levels are refused with the reason. It draws as Violin with Quartile, with the
+    median marks in each half. A half without a curve (one value, or all equal) shows a short tick at the median;
+    so does an unsplit violin without a curve (Violin with Quartile and Violin with Stick).
+  - Legend of split violins: violins with the same two levels and colours are one set, which has one row for each
+    level in the colour of that half; every other plot (a scatter, an unsplit violin) keeps its own row. These rows are
+    part of the automatic legend text, `\l(1,m1) %(1,m1)` and `\l(1,m2) %(1,m2)` with the number of the first violin
+    of the set (the notation of the colour categories), so a title, several columns, the position and an edited text work
+    as in any legend. In a text of one's own, `\l(1)` shows the box of a split violin in both colours. When a violin is
+    no longer split, `%(1,m1)` in such a text shows the plot's name, and Update Legend drops these lines.
+  - Update Legend keeps a line of one's own for every plot that is drawn, however it is numbered: `\l(1)`, the full number
+    `\l(1.1)`, or a plot that a stock multi-Y legend does not list by itself.
+  - The split column belongs to one sheet. A violin added to the layer starts with the split column of a violin of its
+    own sheet, or with none; "Use this style for all plots" and a split column
+    changed on the Distribution tab (None too) change it for the violins of the same sheet only; those of other
+    sheets keep theirs. Half violins refuse `--violin-split` and
+    `--violin-scale-within` (CLI and MCP) with the reason; Scale within Plot/Panel needs a split, from the option or the
+    template.
+  - CLI `argos plot --violin-bandwidth RULE --violin-extend PCT --violin-scale MODE --violin-scale-max PCT
+    --violin-split COLUMN --violin-scale-within`, and the same keys in MCP's style (`violin_bandwidth` and so on): they
+    need a graph with a violin plot and refuse bad values with the reason.
+  - Not measured: the default Scale, Extend and Scale to Maximum of Origin; whether Count uses the number of values of
+    the whole violin or of each bin; how Origin places the two halves' colours when Fill is by point. The help's own
+    dialog picture of a violin shows Scale Count, Scale to Maximum 100 and Extend Auto: a hint about Origin's defaults,
+    not confirmed; Argos keeps Width, 100 and 200.
 - Drawing (`crates/plot/src/violin.rs`, constants `VIOLIN_*`): the silhouette is a closed polygon mirrored about the
   position, filled and outlined in the plot's colour (outline width = the line width, at least 0.5 pt). While the Fill
   settings are plain the fill is the plot colour 60 % toward white; once the plot has a transparency, pattern or
@@ -3712,10 +3778,9 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
   the box chart's statistics, marks per variant, half violin side, missing/filtered/masked data, degenerate columns,
   legend, fill transparency, centring on the tick, outliers far from the bulk, log axis), `kde.rs` tests for the grid with far outliers, golden `violin.svg`, core template and serde tests, UI menu test, CLI test, `.opj` warning
   test.
-- Not done: the "Violin with Box" button of the 2D Graphs toolbar (and the buttons of the other variants, if Origin has them), Split Violin (needs the last-column-with-two-categories data layout and Inner Split by), grouped violins
-  from indexed data, Plot Details settings for the violin (bandwidth rule, extend, scale mode, scale to maximum, fill,
-  distribution curve types other than kernel smooth, curve next to box), binned data (Data tab bins), a violin tab, and
-  everything about Origin's real defaults. Measuring Origin's defaults (grid, extend, scale, width, colours, inner box)
+- Not done: the "Violin with Box" button of the 2D Graphs toolbar (and the buttons of the other variants, if Origin has them), grouped violins
+  from indexed data, the Fill of the violin in Plot Details (the fill colour is Argos's), distribution curve types other than kernel smooth, the
+  curve next to box, binned data (Data tab bins), and everything about Origin's real defaults. Measuring Origin's defaults (grid, extend, scale, width, colours, inner box)
   is left for a session with Origin.
 
 ### 14.11 Unknowns
@@ -7613,7 +7678,9 @@ values shared a position. An unsorted series fell back to linear spacing. The sa
 used OPJ scale byte 11 on both axes.
 
 Argos offers Discrete on independent Cartesian dimensions in Add and on the Axis Scale tab.
-The first plot supplies the positions. Each coordinate between its values is interpolated
+The first plot supplies the positions. Over a date or time column, built-in or custom, the ticks are the values themselves,
+so their labels show the time that the values have, to the second: points a minute apart from 07:12:30 read `07:12:30`,
+`07:13:30`, daily points at noon `2026-11-01 12:00` (T810; Argos's choice, not measured). Each coordinate between its values is interpolated
 linearly and either end uses the adjacent interval to extend the mapping. Limits and
 coordinate reading remain in data units. Argos labels the visible source values, thinning
 them above 200, and applies the major and minor tick settings to the range outside the first
@@ -9098,17 +9165,70 @@ probes in `re-workspace/scratch/t324`):**
   - The X column holds the sector directions in degrees. A text X column, such as N, NNE, ..., spreads
     its rows evenly round the circle.
   - Each selected Y column is one band's frequencies, piled in selection order.
-  - Wedges are 22.5 degrees wide as Origin's (360 / rows when there are more than 16 rows, Argos's choice).
-- **Raw Data:** the X column holds directions in degrees; the one selected Y column holds the speeds. 16
-  sectors and Origin's speed bands (above, `windrose::raw_bands`); a wedge is the count of the rows in its
-  sector and band.
+  - A wedge is half as wide as the spacing of the directions: the measured 22.5 degrees for eight directions;
+    11.25 for directions 22.5 degrees apart, as the pictures of OriginLab's pages draw them. Uneven directions
+    take the smallest gap, and a single direction 22.5 degrees (Argos's choices). Rows without a number as
+    direction (a total, a blank cell) do not enter the gap while any row has one.
+- **Raw Data:** the X column holds directions in degrees; the one selected Y column holds the speeds. The
+  defaults are the measured ones above (16 sectors, 16 compass names, automatic bands, counts); a wedge is
+  the count of the rows in its sector and band. A wedge is half a sector wide (11.25 degrees for 16 sectors, as
+  in the pictures of OriginLab's `plot_windrose` and "Windrose Graph" pages). The graph is binned from the
+  columns each time it is drawn; the bands themselves are fixed when it is made. Masked rows are no records,
+  nor are the rows of a worksheet filter while the sheet ignores hidden rows in plotting, nor the rows
+  outside the speed column's data range (Set As Begin / Set As End); the bands and the sheet take the same
+  rows as the graph.
 - **Argos internals:** plot kind `wind_rose` with `PlotDecor::wind_rose` (sectors, the band's speed range);
   templates `wind-rose-binned` and `wind-rose-raw`. The .opj writer saves the columns as scatter plots,
   with a warning.
 - **Legend:** the fastest band (the last plot) first, as Origin's: the legend text is `\l(n) %(n)` down to
   `\l(1) %(1)`.
-- **Left:** Origin's WindRose1 sheet, the Calm count and note, compass labels on the circle, and the options
-  window (sectors, Percent Frequency, Blowing To).
+- **Options (T807):** Plot > Specialized > Wind Rose - Raw Data... opens "Plotting: plot_windrose" (OriginLab's
+  published help of `plot_windrose`; not measured). `argos plot -t wind-rose-raw` and the MCP plot tool take
+  the same as `--wind-*` / `wind_*`.
+  - Number of Direction Sectors, 2 to 360. A direction on a boundary goes to the next sector.
+  - Direction Labels: 4, 8 or 16 compass names (default 16).
+  - Spoke Style: Sector, or Paddle: bars as wide as a sector's wedge at its start on the calm circle, so
+    without a calm circle they are lines.
+  - Minimum Speed (automatic: 0), Maximum Speed (where the open band starts) and Bins: Increment or Bin Ends.
+    Bands are `[lo, hi)`, then `>= maximum`. Argos's choices: the automatic increment is the 1-2-5 step nearest
+    a fifth of (maximum or top speed) - minimum; a maximum that is no whole number of steps shortens the last
+    closed band; Bin Ends are the upper ends counted from the minimum. Computed edges are rounded to 12
+    digits (7.5 + 4 x 0.6 is 9.9). The help's example (7.5, 10.5, 0.6) gives the legend of its picture.
+  - Show Calm Circle (default off): the middle 15 % of the radius is empty, the radius axis' 0 and the wedges
+    start on its rim, and it says "Calms: n".
+  - Orientation: Blowing To adds 180 degrees to every direction. Quantity: Count or Percent Frequency (percent
+    of all records, calms included; the radius axis takes the suffix %). Subtotal per speed interval (sheet).
+- **Calms (Argos's reading of the help):** a record is a row with a direction and a speed of 0 or more. A calm
+  is a record with speed 0 (the help's Notes); it is in no band. Speeds above 0 and below the minimum speed are
+  in no band and are no calms (the window says how many); they still count in the percent total. The help also
+  names the minimum "Minimum Speed (Calm)"; its example with minimum 7.5 shows "Calms: 0". The page says
+  "Calms: n", a count also with Percent Frequency (as in the pictures, which show 0), and the direction column's
+  name at the bottom left. The calm circle has the percent with Percent Frequency.
+- **Window:** like the other dialogs it closes when a project is opened or File > New is used, and while it is open
+  the keys do not reach the sheet behind it (`reset_views` and `dialog_open` in `crates/app/src/app.rs`, checked by
+  `every_window_of_the_app_is_closed_with_the_project`).
+- **Refusals:** data with no record (no row with a direction in degrees and a speed of 0 or more, such as
+  directions typed as text), and bands whose edges agree to 12 digits. The window says why and OK is grey.
+- **WindRose sheet:** a new sheet WindRose1 (2, ...) of the source book: Bin Centers, one Count or Percent
+  Frequency column per band with the band as its comment, then (with Subtotal; Argos's layout) Speed Interval
+  and Subtotal columns, and Calm last. It holds the numbers at the time of plotting; it is not recalculated.
+- **Graphs saved before T807** keep their counting (degrees round the circle, speed 0 in the first band); their
+  wedges are now drawn half a sector wide.
+- **Compass names of Binned Data:** 8 up to 8 rows, else 16 (Argos's choice).
+- **Argos's layout choices:** the circle a little left of the polar page's place, a 12 pt legend beside it, and
+  with 16 names the radius axis 0.32 radii off the circle, so that nothing lies on the names.
+- **Radius axis step (Argos's choice):** when the radius axis has no step of its own, the step grows to the next
+  1-2-5 step while two labels of one half would stand closer on the page than a label is high. One step on the
+  page is the circle's radius, less the calm circle, times the step over the axis maximum (the place of a label,
+  `radius_unit`). Without user limits the axis maximum is rounded up to a whole new step, and the test uses that
+  rounded maximum. With user limits the limits stay. The step grows only to a step below the axis maximum. A log
+  or other non-linear radius axis keeps its own ticks. Before the rule a pile of about 37 at step 2 put 19 labels
+  on each half. Axes whose labels fit keep their step; Y axes and the measured automatic steps are not changed.
+- **Not done:** changing the options of an existing graph; recalculating the sheet; Graph Template and a row range
+  in the window; a calm circle size in the axis window. **Not measured:** all the options, calms with a minimum
+  above 0, the sheet with subtotals, more than six band colours, whether the note at the bottom left counts or
+  gives a percent (the pictures write "Calms: 0"), and their "Direction Wind" under it (Argos writes the
+  column's name, as measured earlier).
 
 ## 37. Smith chart: Plot > Specialized > Smith Chart (T115, 2026-11-16; measured by T385, 2026-11-22)
 
@@ -10149,10 +10269,14 @@ older Origin removes such a line on Reconstruct. (Both read as search extracts, 
   the move is made when the button is released, as one undo step ("Move objects"). The selection
   stays.
 
-## 3D Scatter and 3D Trajectory: Plot > 3D Symbol/Bar/Vector (T155, 2026-11-19, **not measured**)
+## 3D Scatter and 3D Trajectory: Plot > 3D Symbol/Bar/Vector (T155, 2026-11-19; Argos's own templates **not measured**)
 
-Origin draws its 3D graphs with OpenGL, and they were not probed (its COM class was unregistered).
-Argos draws a fixed view of the XYZ box in the ordinary 2D renderer, so it exports to every format.
+Argos's own 3D graphs draw a fixed view of the XYZ box in the ordinary 2D renderer, so they export to every
+format. 3D graphs imported from `.opj` files keep Origin's view (`Space3dCoords::camera`: the three rotations and
+the perspective, measured, opj-format.md 10.10), with ticks and titles on the labelled edges; walls, ribbons and XYY
+bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An imported axis can run backwards or be logarithmic (`Space3dCoords::reversed`,
+`kinds`), and imported bars and walls stand on zero, above or below it. Not measured: the look of Argos's own
+3D templates against Origin's.
 
 - **Data:** like a ternary plot, each plot of a Y column takes its Z column: the Z-designated column
   after it, else the next numeric column. Z is stored in `Plot::size_from` and sizes no symbol. X is

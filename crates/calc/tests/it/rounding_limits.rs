@@ -285,7 +285,7 @@ fn a_column_constant_but_for_rounding_in_descriptive_statistics_and_lines() {
         assert_eq!(row_stats(&c).sd, 0.0);
         let w: Vec<f64> = (0..c.len()).map(|i| 0.3 + i as f64).collect();
         for w in [None, Some(&w[..])] {
-            let (s, m) = (stats_with(&c, w, VarianceDivisor::N), more_stats(&c, w));
+            let (s, m) = (stats_with(&c, w, VarianceDivisor::N), more_stats(&c, w, VarianceDivisor::N));
             assert!(s.sd == 0.0 && s.skewness.is_nan(), "{s:?}");
             assert_eq!((m.corrected_ss, m.mean_abs_dev), (0.0, 0.0));
         }

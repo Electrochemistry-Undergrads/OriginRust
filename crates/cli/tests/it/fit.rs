@@ -302,6 +302,55 @@ fn linear_fit_with_x_error_takes_the_x_error_column() {
     assert!(err.contains("X-error"), "{err}");
 }
 
+/// The data of T832 (x = 1..8 with the errors of the brief). The numbers are from mpmath (the brief's
+/// table), not from this program: York (with and without the correlation 0.5), FV and Deming.
+#[test]
+fn linear_fit_with_x_error_takes_the_computation_method() {
+    let dir = scratch("xerr-methods");
+    let text = "x,y,sx,sy\n1,2.3,0.1,0.2\n2,3.9,0.2,0.3\n3,6.4,0.15,0.25\n4,7.7,0.3,0.4\n5,10.6,0.25,0.3\n6,11.5,0.2,0.2\n7,14.4,0.1,0.45\n8,15.8,0.35,0.3\n";
+    let path = dir.join("d1.csv");
+    std::fs::write(&path, text).unwrap();
+    let p = path.to_str().unwrap();
+    let york = ["fit", p, "--model", "linearx", "--y", "y", "--xerr", "sx", "--weight", "instrumental", "--yerr", "sy"];
+    let run = |more: &[&str]| argos(&[&york[..], more].concat());
+    let (ok, out, err) = run(&[]);
+    assert!(ok, "{err}");
+    for part in ["0.291932", "1.96002", "0.286031", "0.0685141", "0.69662"] {
+        assert!(out.contains(part), "York {part} missing in {out}");
+    }
+    let (ok, out, err) = run(&["--xy-corr", "0.5"]);
+    assert!(ok, "{err}");
+    for part in ["0.293527", "1.96043", "0.227567", "0.0573621", "1.22188"] {
+        assert!(out.contains(part), "York r=0.5 {part} missing in {out}");
+    }
+    let (ok, out, err) = run(&["--xerr-method", "fv"]);
+    assert!(ok, "{err}");
+    for part in ["0.291932", "1.96002", "0.237969", "0.0566378"] {
+        assert!(out.contains(part), "FV {part} missing in {out}");
+    }
+    // Deming needs no error column. The numbers are the brief's mpmath values for SDx = SDy = 1 (not from Origin).
+    let deming = ["fit", p, "--model", "linearx", "--y", "y", "--xerr-method", "deming"];
+    let (ok, out, err) = argos(&deming);
+    assert!(ok, "{err}");
+    for part in ["0.178705", "1.97695", "0.33044", "0.0654862", "0.036427"] {
+        assert!(out.contains(part), "Deming {part} missing in {out}");
+    }
+    let (ok, out, err) = argos(&[&deming[..], &["--sd-y", "2"]].concat());
+    assert!(ok, "{err}");
+    for part in ["0.196341", "1.97304", "0.329908", "0.0653752", "0.022595"] {
+        assert!(out.contains(part), "Deming SDy=2 {part} missing in {out}");
+    }
+    // What the method does not take is refused.
+    let (ok, _, err) = argos(&[&york[..], &["--xerr-method", "fv", "--xy-corr", "0.5"]].concat());
+    assert!(!ok && err.contains("--xy-corr"), "{err}");
+    let (ok, _, err) = argos(&[&york[..], &["--sd-x", "2", "--xerr-method", "fv"]].concat());
+    assert!(!ok && err.contains("--sd-x"), "{err}");
+    let (ok, _, err) = argos(&["fit", p, "--model", "linear", "--y", "y", "--xerr-method", "deming"]);
+    assert!(!ok && err.contains("--model linearx"), "{err}");
+    let (ok, _, err) = argos(&[&york[..], &["--xerr-method", "newton"]].concat());
+    assert!(!ok && err.contains("york, fv or deming"), "{err}");
+}
+
 #[test]
 fn orthogonal_distance_regression_takes_both_error_columns() {
     let dir = scratch("odr");
@@ -665,4 +714,49 @@ fn the_residual_analysis_is_printed_drawn_and_saved() {
         let (ok, _, err) = argos(&all);
         assert!(!ok && err.contains(why), "{all:?}: {err}");
     }
+}
+
+/// Concatenate Fit (T836): two Y columns joined into one data set and fitted once. Example 1 of the brief:
+/// the joined line is intercept 0.27, slope 1.94 (statsmodels on the ten stacked points; not Origin output).
+#[test]
+fn concatenate_fits_the_joined_columns_once_and_refuses_the_modes_it_cannot_use() {
+    let dir = scratch("concat");
+    let data = dir.join("two.csv");
+    std::fs::write(&data, "x,y1,y2\nV,V,V\n1,2.1,2.4\n2,3.9,4.3\n3,6.2,5.9\n4,7.8,8.4\n5,10.1,9.8\n").unwrap();
+    let d = data.to_str().unwrap();
+    let (ok, out, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("0.27") && out.contains("1.94"), "{out}");
+    assert!(out.contains("Concatenate fit Linear to 2 columns"), "{out}");
+    // Refused: the modes that need one column at a time. Clap refuses --global; the others come from ops.
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--global"]);
+    assert!(!ok && err.contains("--global"), "{err}");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--regress", "x"]);
+    assert!(!ok && err.contains("does not work with --regress"), "{err}");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--rank", "Gauss"]);
+    assert!(!ok && err.contains("does not work with --rank"), "{err}");
+}
+
+/// Concatenate Fit (T836): `--plot` shows every joined column, not the first one, and `--compare` and `--z` are
+/// refused with a message.
+#[test]
+fn concatenate_plot_shows_every_column_and_compare_and_z_are_refused() {
+    let dir = scratch("concat-plot");
+    let data = dir.join("two.csv");
+    std::fs::write(&data, "x,y1,y2\nV,V,V\n1,2.1,2.4\n2,3.9,4.3\n3,6.2,5.9\n4,7.8,8.4\n5,10.1,9.8\n").unwrap();
+    let d = data.to_str().unwrap();
+    let both = dir.join("both.svg");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--plot", both.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    let svg = std::fs::read_to_string(&both).unwrap();
+    assert!(svg.contains("y2"), "the joined graph shows the second column too");
+    // A single fit of the first column draws that column only (the control of the test above).
+    let one = dir.join("one.svg");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1", "--plot", one.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert!(!std::fs::read_to_string(&one).unwrap().contains("y2"), "a single fit shows its own column only");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--compare", "poly:2"]);
+    assert!(!ok && err.contains("does not work with --compare"), "{err}");
+    let (ok, _, err) = argos(&["fit", d, "--y", "y1,y2", "--concatenate", "--z", "x"]);
+    assert!(!ok && (err.contains("--z") || err.contains("--concatenate")), "{err}");
 }

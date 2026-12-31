@@ -146,7 +146,14 @@ pub(super) fn partial_correlation(
             }
         }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet,
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 #[cfg(test)]

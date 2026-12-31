@@ -311,6 +311,7 @@ fn cells() -> (Project, WindowId) {
         colors: vec![Color::RED, GREEN, Color::BLUE],
         below: None,
         above: Some(GOLD),
+        missing: None,
         lines: Vec::new(),
         labels: Vec::new(),
     });
@@ -391,6 +392,7 @@ fn symbols_can_take_their_colours_from_levels() {
         colors: vec![GREEN],
         below: Some(GOLD),
         above: None,
+        missing: None,
         lines: Vec::new(),
         labels: Vec::new(),
     };

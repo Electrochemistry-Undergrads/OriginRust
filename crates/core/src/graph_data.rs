@@ -11,8 +11,9 @@
 use crate::column::{Column, ColumnData};
 use crate::history::Document;
 use crate::ids::ColumnId;
-use crate::project::Project;
-use std::collections::BTreeSet;
+use crate::project::{Project, Window};
+use crate::sheetops::MaskOp;
+use std::collections::{BTreeSet, HashSet};
 
 /// One cell of a worksheet column: the point a plot draws at `row` of its Y (or X) column.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -74,6 +75,22 @@ impl Project {
         Ok(changed)
     }
 
+    /// Swaps the mask of every cell of the column's data (a cell without a value too). Returns how
+    /// many cells changed; a column that does not exist is an error.
+    pub(crate) fn swap_column_mask(&mut self, id: ColumnId) -> Result<usize, DataEditError> {
+        for w in &mut self.windows {
+            if let Window::Workbook(b) = w {
+                for s in &mut b.sheets {
+                    if let Some(i) = s.columns.iter().position(|c| c.id == id) {
+                        let len = s.columns[i].len();
+                        return Ok(s.mask_cells(&[i], 0..len, MaskOp::Swap));
+                    }
+                }
+            }
+        }
+        Err(DataEditError::NoSuchColumn(id))
+    }
+
     /// Sets the cells to missing values (the rows stay). Columns that a formula keeps up to date
     /// are left alone; a row beyond the data is already missing and is skipped. Returns how many
     /// cells changed and how many columns were left alone.
@@ -84,15 +101,18 @@ impl Project {
         }
         let mut report = DataEditReport::default();
         let mut locked = BTreeSet::new();
+        let mut written = HashSet::new();
         for cell in cells {
             let Some(c) = self.column_mut(cell.column) else { continue };
             if c.is_locked() {
                 locked.insert(cell.column);
             } else if !is_blank(c, cell.row) {
                 c.set_cell_text(cell.row, "");
+                written.insert((cell.column, cell.row));
                 report.changed += 1;
             }
         }
+        self.cells_written_at(&written);
         report.locked = locked.len();
         Ok(report)
     }
@@ -122,15 +142,18 @@ impl Project {
         if report.locked > 0 {
             return Ok(report);
         }
+        let mut written = HashSet::new();
         for (cell, value) in values {
             if let Some(c) = self.column_mut(cell.column)
                 && !holds_number(c, cell.row, *value)
             {
                 // The shortest text that reads back as the same number.
                 c.set_cell_text(cell.row, &value.to_string());
+                written.insert((cell.column, cell.row));
                 report.changed += 1;
             }
         }
+        self.cells_written_at(&written);
         Ok(report)
     }
 }
@@ -173,6 +196,19 @@ impl Document {
         // Origin 2016 names the step "Set Mask Data" (unmask: not measured, same text).
         let label = "Set Mask Data".to_string();
         let changed = self.edit(&label, |p| p.mask_data_cells(cells, masked))?;
+        Ok(DataEditReport { changed, locked: 0 })
+    }
+
+    /// Mask toolbar: Swap Mask on a graph swaps the mask of every cell of the column's data, a
+    /// cell without a value too, as Column > Mask > Swap does on a worksheet. One undo step labelled
+    /// "Swap mask"; nothing is recorded when no cell changes (an empty column changes none).
+    pub fn swap_plot_mask(&mut self, column: ColumnId) -> Result<DataEditReport, DataEditError> {
+        let mut probe = self.project().clone();
+        let would = probe.swap_column_mask(column)?;
+        if would == 0 {
+            return Ok(DataEditReport::default());
+        }
+        let changed = self.edit("Swap mask", |p| p.swap_column_mask(column))?;
         Ok(DataEditReport { changed, locked: 0 })
     }
 
@@ -286,6 +322,40 @@ mod tests {
         assert!(mask(&d, b).is_empty());
         assert!(d.remove_bad_points(&[DataCell::new(ghost, 0)]).is_err());
         assert!(d.move_point((DataCell::new(ghost, 0), 1.0), None).is_err());
+    }
+
+    #[test]
+    fn swapping_the_plot_mask_inverts_every_cell_of_the_data_in_one_undo_step() {
+        let (mut d, _, [_, b, _]) = setup();
+        d.mask_points(&[DataCell::new(b, 1), DataCell::new(b, 3)], true).unwrap();
+        // Rows 0, 2 and 4 get masked; the masked rows 1 and 3 come back. Five cells change.
+        let report = d.swap_plot_mask(b).unwrap();
+        assert_eq!(report, DataEditReport { changed: 5, locked: 0 });
+        assert_eq!(mask(&d, b), vec![0, 2, 4]);
+        assert_eq!(d.undo_label(), Some("Swap mask"));
+        d.undo();
+        assert_eq!(mask(&d, b), vec![1, 3], "one undo brings the old mask back");
+        assert_eq!(d.undo_label(), Some("Set Mask Data"));
+    }
+
+    #[test]
+    fn swapping_the_plot_mask_also_masks_a_cell_without_a_value() {
+        let (mut d, _, [_, b, _]) = setup();
+        // Origin's swap goes over every cell of the data, a missing one included (as the worksheet does).
+        d.remove_bad_points(&[DataCell::new(b, 2)]).unwrap();
+        assert_eq!(d.swap_plot_mask(b).unwrap().changed, 5);
+        assert!(mask(&d, b).contains(&2), "the missing cell is masked too");
+    }
+
+    #[test]
+    fn swapping_the_mask_of_an_empty_column_or_a_missing_column() {
+        let (mut d, _, [_, _, c]) = setup();
+        let revision = d.revision();
+        assert_eq!(d.swap_plot_mask(c).unwrap(), DataEditReport::default(), "no data, no change");
+        assert_eq!(d.revision(), revision, "and no undo step");
+        let ghost = ColumnId(9999);
+        assert_eq!(d.swap_plot_mask(ghost).unwrap_err(), DataEditError::NoSuchColumn(ghost));
+        assert_eq!(d.revision(), revision);
     }
 
     #[test]

@@ -28,7 +28,7 @@ pub(crate) fn value_text(line: &StraightLine, axis: &Axis, resolved: &ResolvedAx
         return decimal(value, d);
     }
     let logarithmic = matches!(resolved.scale, ScaleKind::Log10 | ScaleKind::Ln | ScaleKind::Log2);
-    if !logarithmic && matches!(axis.tick_format, TickFormat::DateTime(_)) {
+    if !logarithmic && crate::ticks::on_dates(axis) {
         let step = resolved.step.abs();
         let step = if step.is_finite() && step > 0.0 { step } else { 1.0 };
         return linear_labels(axis, &[value], step).into_iter().next().unwrap_or_default();
@@ -50,7 +50,7 @@ fn automatic_number(value: f64, powers: bool) -> String {
     let magnitude = value.abs();
     if !powers && (0.001..=1e6).contains(&magnitude) {
         let rounded = (value * 100_000.0).round() / 100_000.0;
-        return decimal(rounded, 5).trim_end_matches('0').trim_end_matches('.').to_owned();
+        return decimal(rounded, 5).trim_end_matches('0').trim_end_matches('.').replace('-', "\u{2212}");
     }
 
     let notation = format!("{magnitude:.5E}");

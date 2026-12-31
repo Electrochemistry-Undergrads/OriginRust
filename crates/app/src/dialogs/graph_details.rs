@@ -12,6 +12,7 @@
 use crate::buttons::{PushButton as _, push};
 use argos_core::graph::*;
 use argos_core::vector::{VectorAngleConvention, VectorPosition, VectorSpec};
+use argos_core::violin_style::same_sheet;
 use argos_core::{Color, Column, ColumnId, Project};
 use eframe::egui::{self, DragValue};
 
@@ -47,6 +48,8 @@ pub enum DetailTab {
     /// A ridgeline plot's Display and Distribution tabs (Origin's names; graphing spec 14.23).
     RidgeDisplay,
     RidgeDistribution,
+    /// A violin plot's Distribution tab (graphing spec 14.22).
+    ViolinDistribution,
     /// What the boxes of a box chart draw, and the curve over a histogram (graphing spec, "Imported graphs").
     Box,
     /// The symbols at percentiles, the outliers and the lines from box to box (graphing spec 14.36).
@@ -69,6 +72,10 @@ pub enum DetailTab {
     TreemapLayout,
     /// A sunburst's Pie Geometry tab: start angle, hole, ring gap, labels (graphing spec 14.27).
     SunburstGeometry,
+    /// A pie's Pie Geometry tab: starting azimuth, direction, view angle, thickness (T837, graphing spec 14.21).
+    PieGeometry,
+    /// A pie's Wedges tab: the exploded slices and their displacement (T837). Drawn by `dialog_body`.
+    PieWedges,
     /// A chord diagram's Ring tab: ticks (T598) and names (T599), Argos's own (graphing spec 14.34).
     ChordTicks,
     Vector,
@@ -141,6 +148,9 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
                 tabs.push((DetailTab::RidgeDisplay, "Display", true));
                 tabs.push((DetailTab::RidgeDistribution, "Distribution", true));
             }
+            if plot.kind.is_violin() {
+                tabs.push((DetailTab::ViolinDistribution, "Distribution", true));
+            }
             if plot.kind == PlotKind::Box {
                 tabs.push((DetailTab::Box, "Box", true));
                 tabs.push((DetailTab::BoxPercentiles, "Percentile", true));
@@ -162,6 +172,10 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             }
             if plot.kind == PlotKind::Sunburst {
                 tabs.push((DetailTab::SunburstGeometry, "Pie Geometry", true));
+            }
+            if matches!(plot.kind, PlotKind::Pie | PlotKind::Pie3D | PlotKind::PieBw) {
+                tabs.push((DetailTab::PieGeometry, "Pie Geometry", true));
+                tabs.push((DetailTab::PieWedges, "Wedges", true));
             }
             if plot.kind == PlotKind::Chord {
                 tabs.push((DetailTab::ChordTicks, "Ring", true));
@@ -452,10 +466,11 @@ pub fn dialog_body(
                             contour::color_map_tab(ui, field);
                         }
                     }
-                    Node::Layer(l) => layer_tab(ui, *tab, graph, l, sources, add_from, spans),
+                    Node::Layer(l) => layer_tab(ui, project, *tab, graph, l, sources, add_from, spans),
                     Node::Plot(l, p) if *tab == DetailTab::Vector => {
                         vector_tab(ui, &mut graph.layers[l].plots[p], project);
                     }
+                    Node::Plot(l, p) if *tab == DetailTab::PieWedges => pie_wedges_tab(ui, graph, l, p, project),
                     Node::Plot(l, p) if *tab == DetailTab::KernelDensity => {
                         let layer = &mut graph.layers[l];
                         let plot = &layer.plots[p];
@@ -468,7 +483,10 @@ pub fn dialog_body(
                     Node::Plot(l, p) if *tab == DetailTab::HistogramCurve => {
                         super::details_hist::distribution_tab(ui, &mut graph.layers[l], p, project);
                     }
-                    Node::Plot(l, p) => plot_tab(ui, *tab, graph, l, p, labels, columns, numeric, node),
+                    Node::Plot(l, p) if *tab == DetailTab::ViolinDistribution => {
+                        super::details_violin::distribution_tab(ui, &mut graph.layers[l], p, project);
+                    }
+                    Node::Plot(l, p) => plot_tab(ui, project, *tab, graph, l, p, labels, columns, numeric, node),
                 },
             );
         });
@@ -514,6 +532,7 @@ fn tree(ui: &mut egui::Ui, node: &mut Node, graph: &mut Graph, names: &[Vec<Stri
 #[allow(clippy::too_many_arguments)]
 fn plot_tab(
     ui: &mut egui::Ui,
+    project: &Project,
     tab: DetailTab,
     graph: &mut Graph,
     l: usize,
@@ -525,7 +544,7 @@ fn plot_tab(
 ) {
     // In Origin's Dependent edit mode a change to one plot's look is made to the whole group.
     let before = graph.layers[l].plots[p].clone();
-    plot_tab_body(ui, tab, graph, l, p, labels, columns, numeric, node);
+    plot_tab_body(ui, project, tab, graph, l, p, labels, columns, numeric, node);
     // The ridgeline settings are shared by the ridgeline plots of the layer: one chart, one look
     // (each plot keeps its own colour).
     if matches!(tab, DetailTab::RidgeDisplay | DetailTab::RidgeDistribution)
@@ -560,6 +579,7 @@ fn plot_tab(
 #[allow(clippy::too_many_arguments)]
 fn plot_tab_body(
     ui: &mut egui::Ui,
+    project: &Project,
     tab: DetailTab,
     graph: &mut Graph,
     l: usize,
@@ -961,6 +981,12 @@ fn plot_tab_body(
         }
         DetailTab::TreemapLayout => treemap_tab(ui, &mut graph.layers[l].plots[p].treemap, columns),
         DetailTab::SunburstGeometry => sunburst_tab(ui, &mut graph.layers[l].plots[p].sunburst),
+        DetailTab::PieGeometry => {
+            let plot = &mut graph.layers[l].plots[p];
+            pie_geometry_tab(ui, plot.kind, &mut plot.pie);
+        }
+        // Drawn by `dialog_body`, which has the project.
+        DetailTab::PieWedges => {}
         DetailTab::ChordTicks => chord_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::Spacing => {
             let bars = &mut graph.layers[l].bars;
@@ -1082,7 +1108,7 @@ fn plot_tab_body(
                 plot.x_error = None;
             }
         }
-        _ => group_tab(ui, graph, l, p, labels, node),
+        _ => group_tab(ui, project, graph, l, p, labels, node),
     }
 }
 
@@ -1289,7 +1315,15 @@ fn y_axis_choice(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, node:
 }
 
 /// Origin's Group tab for a plot: where it stands in the layer and the colours of the group.
-fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &[Vec<String>], node: &mut Node) {
+fn group_tab(
+    ui: &mut egui::Ui,
+    project: &Project,
+    graph: &mut Graph,
+    l: usize,
+    p: usize,
+    labels: &[Vec<String>],
+    node: &mut Node,
+) {
     if y_axis_choice(ui, graph, l, p, node) {
         // The plot is somewhere else now; the tab is drawn for it in the next frame.
         return;
@@ -1337,8 +1371,13 @@ fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &
             q.kind = src.kind;
             q.line = LineStyle { color, ..src.line.clone() };
             q.symbol = SymbolStyle { color, ..src.symbol.clone() };
+            // The split column belongs to a sheet: a violin of another sheet keeps its own (T805).
+            let own_split = q.decor.violin.split_by;
             // The look settings of the other tabs go too; the fill under the curve keeps its own colour.
             q.decor = PlotDecor { fill_under: src.decor.fill_under.map(|_| color), ..src.decor.clone() };
+            if !same_sheet(project, src.y, q.y) {
+                q.decor.violin.split_by = own_split;
+            }
         }
     }
     if move_by != 0 {
@@ -1485,8 +1524,10 @@ fn xy_ratio_ui(ui: &mut egui::Ui, layer: &mut Layer, follows: bool, page: (f64, 
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn layer_tab(
     ui: &mut egui::Ui,
+    project: &Project,
     tab: DetailTab,
     graph: &mut Graph,
     l: usize,
@@ -1513,7 +1554,7 @@ fn layer_tab(
         graph.legend_ids(l, &|j| graph.layers[j].plots.iter().filter(|p| p.visible).count())
     };
     let page = (graph.page.width_pt, graph.page.height_pt);
-    let automatic = automatic_legend(graph, l, &legend_ids);
+    let automatic = automatic_legend(project, graph, l, &legend_ids);
     let layer = &mut graph.layers[l];
     match tab {
         DetailTab::Size => {
@@ -1633,13 +1674,13 @@ fn layer_tab(
                 "{} plot(s) in this layer. Select one in the tree to change its look.",
                 layer.plots.len()
             ));
-            add_plot_ui(ui, layer, sources, add_from);
+            add_plot_ui(ui, project, layer, sources, add_from);
         }
     }
 }
 
 /// Lets the user overlay columns of any worksheet of the project on this layer.
-fn add_plot_ui(ui: &mut egui::Ui, layer: &mut Layer, sources: &[Source], from: &mut usize) {
+fn add_plot_ui(ui: &mut egui::Ui, project: &Project, layer: &mut Layer, sources: &[Source], from: &mut usize) {
     section(ui, "Add data to this graph");
     if sources.is_empty() {
         ui.weak("The project has no numeric Y columns.");
@@ -1692,10 +1733,14 @@ fn add_plot_ui(ui: &mut egui::Ui, layer: &mut Layer, sources: &[Source], from: &
                 indexed: None,
                 stat: None,
                 sunburst: layer.inherited_sunburst(),
+                pie: Default::default(),
                 sankey: Default::default(),
                 size_from: None,
                 color_from: None,
-                decor: Default::default(),
+                decor: argos_core::graph::PlotDecor {
+                    violin: layer.inherited_violin(project, a.y),
+                    ..Default::default()
+                },
             });
         }
         layer.recolor_automatic();
@@ -1884,12 +1929,12 @@ fn stack_tab(ui: &mut egui::Ui, layer: &mut Layer) {
 
 /// The automatic text of the legend of layer `l` in the order it is drawn, for the plots with these ids. `None`
 /// for a parallel plot: its legend lists the groups and has no text.
-fn automatic_legend(graph: &Graph, l: usize, ids: &[String]) -> Option<String> {
+fn automatic_legend(project: &Project, graph: &Graph, l: usize, ids: &[String]) -> Option<String> {
     let legend = &graph.layers[l].legend;
     let layers = if legend.scope == LegendScope::Graph { graph.same_frame(l) } else { vec![l] };
-    let mut listed = layers.iter().flat_map(|&i| &graph.layers[i].plots).filter(|p| p.visible).peekable();
-    let text = legend.drawn_text(l, ids, listed.peek().copied());
-    (!listed.any(|p| p.kind.is_parallel())).then_some(text)
+    let listed: Vec<&Plot> = layers.iter().flat_map(|&i| &graph.layers[i].plots).filter(|p| p.visible).collect();
+    let text = legend.drawn_text(project, l, ids, &listed);
+    (!listed.iter().any(|p| p.kind.is_parallel())).then_some(text)
 }
 
 fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, automatic: Option<String>) {
@@ -2435,6 +2480,88 @@ fn sunburst_tab(ui: &mut egui::Ui, s: &mut SunburstStyle) {
     ui.checkbox(&mut s.show_names, "Names");
     ui.checkbox(&mut s.show_values, "Values");
     ui.weak("A label is left out when it does not fit its wedge.");
+}
+
+/// The Pie Geometry tab (T837): starting azimuth, view angle and thickness as Origin's tab of that name. Each value
+/// shows the one in use; a typed value replaces the kind's own default (the measured slant and band of the 3D colour
+/// pie, 270 degrees and 33 % for the others).
+fn pie_geometry_tab(ui: &mut egui::Ui, kind: PlotKind, s: &mut PieStyle) {
+    let three_d = kind == PlotKind::Pie3D;
+    let (start_default, view_default) = if three_d { (32.4, 33.07) } else { (270.0, 90.0) };
+    // The 3D pie shows the thickness that draws its measured band (33.2 % at its own slant, 33 once a view angle is set).
+    let thickness_default =
+        if three_d && s.view_angle_deg.is_none() { argos_plot::PIE_THICKNESS_3D_SHOWN } else { 33.0 };
+    grid(ui, "pie_geometry_tab", |ui| {
+        ui.label("Starting Azimuth");
+        let mut v = s.start_azimuth_deg.unwrap_or(start_default);
+        if ui.add(DragValue::new(&mut v).range(-360.0..=360.0).speed(1.0).suffix(" \u{b0}")).changed() {
+            s.start_azimuth_deg = Some(v);
+        }
+        ui.end_row();
+        ui.label("View Angle");
+        let mut v = s.view_angle_deg.unwrap_or(view_default);
+        if ui.add(DragValue::new(&mut v).range(10.0..=90.0).speed(0.5).suffix(" \u{b0}")).changed() {
+            s.view_angle_deg = Some(v);
+        }
+        ui.end_row();
+        ui.label("Thickness");
+        let mut v = s.thickness_pct.unwrap_or(thickness_default);
+        if ui.add(DragValue::new(&mut v).range(0.0..=100.0).speed(0.5).suffix(" %")).changed() {
+            s.thickness_pct = Some(v);
+        }
+        ui.end_row();
+    });
+    ui.checkbox(&mut s.counter_clockwise, "Counter Clockwise");
+    ui.weak("A view angle of 90 degrees draws the pie flat; a thickness of 0 draws no side band.");
+}
+
+/// The Wedges tab (T837): one row per slice with its Explode check box, name, value and percentage, and the
+/// Exploded Displacement below. The slices are the rows a pie draws ([`Project::pie_rows`]).
+fn pie_wedges_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, project: &Project) {
+    let Some(plot) = graph.layers.get(l).and_then(|layer| layer.plots.get(p)) else { return };
+    let values = project.numeric(plot.y).unwrap_or(&[]);
+    let rows = project.pie_rows(plot);
+    let names = plot.x.and_then(|x| project.column(x));
+    let total: f64 = rows.iter().map(|&r| values[r]).sum();
+    let mut style = plot.pie.clone();
+    let before = style.clone();
+    if rows.is_empty() {
+        ui.weak("The pie has no slices: its Y column needs positive numbers.");
+    }
+    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+        grid(ui, "pie_wedges_tab", |ui| {
+            ui.label("Explode");
+            ui.label("Value");
+            ui.label("Percentage");
+            ui.end_row();
+            for &r in &rows {
+                let mut out = style.explode.contains(&r);
+                // The check box carries the slice's name, so it can be found by it.
+                let name = names.map_or_else(|| (r + 1).to_string(), |c| c.cell_text(r));
+                if ui.checkbox(&mut out, name).changed() {
+                    if out {
+                        style.explode.push(r);
+                        style.explode.sort_unstable();
+                    } else {
+                        style.explode.retain(|&x| x != r);
+                    }
+                }
+                ui.label(format!("{}", values[r]));
+                let share = if total > 0.0 { values[r] / total * 100.0 } else { 0.0 };
+                ui.label(format!("{share:.2} %"));
+                ui.end_row();
+            }
+        });
+    });
+    ui.separator();
+    grid(ui, "pie_displacement_tab", |ui| {
+        ui.label("Exploded Displacement (% of radius)");
+        ui.add(DragValue::new(&mut style.displacement_pct).range(0.0..=100.0).speed(0.5).suffix(" %"));
+        ui.end_row();
+    });
+    if style != before {
+        graph.layers[l].plots[p].pie = style;
+    }
 }
 
 /// The columns the Parallel tab offers: any column to group a Parallel Index by, only numeric ones to colour a

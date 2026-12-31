@@ -419,6 +419,7 @@ pub struct ArgosApp {
     /// Plot > Statistics > Scatter Matrix's options (T114).
     scatter_matrix: Option<crate::dialogs::scatter_matrix::ScatterMatrixDialog>,
     kde2d: Option<crate::dialogs::kde2d::Kde2dDialog>,
+    wind_rose: Option<crate::dialogs::wind_rose::WindRoseDialog>,
     /// The explorer folder's Properties....
     folder_props: Option<crate::dialogs::folder_props::FolderPropsDialog>,
     /// Save Format as Theme (with the copied axis format) and the Theme Organizer (T102).
@@ -445,7 +446,7 @@ pub struct ArgosApp {
     power: Option<PowerDialog>,
     /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
     estimation_size: Option<crate::dialogs::estimation_size::EstimationSizeDialog>,
-    /// Statistics > Acceptance Sampling... (T369).
+    /// Statistics > Statistical Process Control > Acceptance Sampling... (T369).
     acceptance: Option<crate::dialogs::acceptance::AcceptanceDialog>,
     find: Option<FindDialog>,
     sort: Option<SortDialog>,
@@ -660,6 +661,7 @@ impl ArgosApp {
             pending_sample: None,
             scatter_matrix: None,
             kde2d: None,
+            wind_rose: None,
             folder_props: None,
             save_theme: None,
             theme_organizer: None,
@@ -1241,6 +1243,7 @@ impl ArgosApp {
         self.matrix_dialog = None;
         self.expand_to_matrix = None;
         self.kde2d = None;
+        self.wind_rose = None;
         self.estimation_size = None;
         self.rise_prefs = None;
         self.xyz_gridding = None;
@@ -3565,10 +3568,7 @@ impl ArgosApp {
             // A text starting with `=` makes a cell formula (T448).
             Action::SetCell { column, row, text } if text.trim_start().starts_with('=') && text.trim().len() > 1 => {
                 let formula = text.trim_start()[1..].to_string();
-                let done = self.doc.edit("Cell Formula", |p| {
-                    p.drop_cell_link(column, row);
-                    p.set_cell_formula(column, row, &formula)
-                });
+                let done = self.doc.edit("Cell Formula", |p| p.set_cell_formula(column, row, &formula));
                 if let Err(e) = done {
                     self.warn(format!("That cell formula cannot be read: {e}"));
                 }
@@ -3817,7 +3817,12 @@ impl ArgosApp {
                 if let Some(sheet) = self.doc.project().workbook(book).map(|b| b.active_sheet) {
                     let mut n = 0;
                     self.doc.apply("Clear worksheet", |p| n = p.clear_sheet(book, sheet));
-                    self.say(format!("Cleared {n} column(s); Edit > Undo brings the values back"));
+                    let columns = self.doc.project().workbook(book).map_or(0, |b| b.sheets[sheet].columns.len());
+                    if n < columns {
+                        self.warn(format!("{} calculated column(s) were left alone; {n} cleared", columns - n));
+                    } else {
+                        self.say(format!("Cleared {n} column(s); Edit > Undo brings the values back"));
+                    }
                 }
             }
             Action::ReverseColumns(columns) => {
@@ -4084,6 +4089,8 @@ impl ArgosApp {
                     GraphTool::Data(t) => Some(t),
                     _ => None,
                 };
+                // Any tool starts with masking; Unmask Range sets its own choice after this (MaskTool).
+                state.set_mask_unmasking(false);
                 state.reader_point = None;
                 match tool {
                     GraphTool::Reader => {
@@ -4252,6 +4259,14 @@ impl ArgosApp {
                 let _ = self.doc.edit("Remove from Favorites", |p| Ok::<_, String>(p.remove_favorite(id)));
             }
             Action::DataEdit(edit) => self.data_edit(edit),
+            Action::MaskTool { graph, unmask } => {
+                self.apply(Action::GraphTool { graph, tool: GraphTool::Data(DataTool::Mask) }, ctx);
+                self.graphs.entry(graph).or_default().set_mask_unmasking(unmask);
+            }
+            Action::SwapPlotMask(column) => match self.doc.swap_plot_mask(column) {
+                Ok(report) => self.say(format!("{} cell(s) changed", report.changed)),
+                Err(e) => self.warn(e.to_string()),
+            },
             Action::AddText { graph, layer, at } => {
                 let state = self.graphs.entry(graph).or_default();
                 state.text_tool = false;
@@ -5275,7 +5290,12 @@ impl ArgosApp {
                     for (j, src) in sources.iter().enumerate() {
                         let (dc, dr) = if transpose { (i, j) } else { (j, i) };
                         match sheet.columns.get(anchor_col + dc) {
-                            Some(c) if !c.is_locked() => links.push((c.id, anchor_row + dr, *src, src_row)),
+                            Some(c) if !c.is_locked() => links.push(argos_core::cell_links::CellLink {
+                                column: c.id,
+                                row: anchor_row + dr,
+                                source: *src,
+                                source_row: src_row,
+                            }),
                             _ => left_out += 1,
                         }
                     }
@@ -5284,9 +5304,7 @@ impl ArgosApp {
                 let n = links.len();
                 self.doc.apply(label, |p| {
                     if let Some(ws) = p.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet_index)) {
-                        for (column, row, source, source_row) in links {
-                            ws.set_cell_link(column, row, Some((source, source_row)));
-                        }
+                        ws.set_cell_links(links);
                     }
                 });
                 if left_out > 0 {
@@ -5322,9 +5340,9 @@ impl ArgosApp {
                                 not_understood += 1;
                             }
                         }
-                        // Also where the value is the one the link shows already.
+                        // Links and formulas end, also where the value is the one the cell shows already.
                         let id = column.id;
-                        ws.remove_cell_links(&[id], Some(t.rows.clone()));
+                        ws.cells_written(&[id], Some(t.rows.clone()));
                     }
                 });
                 if locked > 0 {
@@ -5873,6 +5891,15 @@ impl ArgosApp {
             }
             return;
         }
+        // Wind Rose - Raw Data takes one speed column and asks for its settings first (T807).
+        if template == Template::WindRoseRaw {
+            let ys = self.plot_y_columns(book, columns, template);
+            match crate::dialogs::wind_rose::WindRoseDialog::new(self.doc.project(), &ys) {
+                Ok(d) => self.wind_rose = Some(d),
+                Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+            }
+            return;
+        }
         // A Pareto chart counts the cells of the one selected column, text or numbers (Origin's Raw Data); with
         // two columns selected, the first holds the categories and the second their counts (Binned Data, T319).
         if template == Template::Pareto {
@@ -5908,6 +5935,19 @@ impl ArgosApp {
             }
             match self.doc.edit("Plot columns", |p| p.plot_columns(template, &columns)) {
                 Ok(_) => self.say(format!("Plotted {} by {} group column(s)", data, groups)),
+                Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+            }
+            return;
+        }
+        // Split Violin (T805): the data columns, then the column of two levels last; the selection order is kept
+        // and the refusal of the project says what is missing.
+        if template == Template::SplitViolin {
+            if columns.is_empty() {
+                self.warn("Select the data columns, then a text column with two levels last".to_string());
+                return;
+            }
+            match self.doc.edit("Plot columns", |p| p.plot_columns(template, &columns)) {
+                Ok(_) => self.say(format!("Plotted {} split violin(s)", columns.len().saturating_sub(1))),
                 Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
             }
             return;
@@ -6736,6 +6776,24 @@ impl ArgosApp {
                     self.kde2d = None;
                     self.focus(graph);
                     self.say("Plotted a 2D kernel density".to_string());
+                }
+                Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+            },
+        }
+    }
+
+    /// Plot > Specialized > Wind Rose - Raw Data's settings (T807): OK makes the graph and its sheet, one undo step.
+    fn show_wind_rose(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::wind_rose::WindRoseOutcome;
+        let Some(d) = &mut self.wind_rose else { return };
+        match d.show(ctx) {
+            WindRoseOutcome::Open => {}
+            WindRoseOutcome::Closed => self.wind_rose = None,
+            WindRoseOutcome::Make => match self.doc.edit("Wind Rose", |p| d.make(p)) {
+                Ok(graph) => {
+                    self.wind_rose = None;
+                    self.focus(graph);
+                    self.say("Plotted a wind rose".to_string());
                 }
                 Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
             },
@@ -7680,6 +7738,10 @@ impl ArgosApp {
                 // Categorical columns are not Y columns: start with the first two of the sheet.
                 let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
                 all.map(|c| c.iter().take(2).map(|c| c.id).collect()).unwrap_or_default()
+            } else if kind == AnalysisKind::Gage {
+                // Part, operator and measurement (T795): the first three columns of the sheet, which may be text.
+                let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
+                all.map(|c| c.iter().take(3).map(|c| c.id).collect()).unwrap_or_default()
             } else if matches!(
                 kind,
                 AnalysisKind::RandomForest | AnalysisKind::Qpcr | AnalysisKind::Western | AnalysisKind::Discriminant
@@ -7707,6 +7769,7 @@ impl ArgosApp {
                     | AnalysisKind::Qpcr
                     | AnalysisKind::Western
                     | AnalysisKind::Discriminant
+                    | AnalysisKind::Gage
             );
             // A text column and one of numbers are the factor and the data of an indexed one-way ANOVA (T773).
             let any_type = any_type
@@ -8590,10 +8653,36 @@ impl ArgosApp {
             M::Expand => Some(Form::Expand { cols: 2, rows: 2 }),
             M::Shrink => Some(Form::Shrink { cols: 2, rows: 2 }),
             M::SpecialFilter => Some(Form::special_filter()),
+            M::Dwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: false }),
+            M::Idwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: true }),
+            M::Replace => Some(Form::replace()),
+            M::Interpolate => Some(Form::interpolate()),
+            M::ExportAscii => Some(Form::export_ascii()),
             _ => None,
         };
         if let Some(form) = form {
             self.matrix_dialog = MatrixOpDialog::new(&self.doc, id, form);
+            return;
+        }
+        if cmd == M::Integrate {
+            // Origin's 2D Volume Integrate runs at once and reports in the log (T835).
+            let name = self.doc.project().matrix_book(id).map(|b| b.name.clone()).unwrap_or_default();
+            let result = self
+                .doc
+                .project()
+                .matrix_sheet(id, sheet)
+                .map_err(|e| e.to_string())
+                .and_then(|s| argos_core::matrix_tools::volume(s).map_err(|e| e.to_string()));
+            match result {
+                Ok((volume, 0)) => {
+                    self.say(format!("Volume under {name}: {}", argos_core::format::format_origin_digits(volume, 10)))
+                }
+                Ok((volume, left)) => self.say(format!(
+                    "Volume under {name}: {} ({left} cells with a missing corner left out)",
+                    argos_core::format::format_origin_digits(volume, 10)
+                )),
+                Err(e) => self.warn(e),
+            }
             return;
         }
         let op = match cmd {
@@ -8911,6 +9000,7 @@ impl ArgosApp {
             ai_link: self.live.active(),
             layer,
             tool: graph.and_then(|g| self.graphs.get(&g)).map_or(GraphTool::Pointer, |s| s.tool()),
+            mask_unmasking: graph.and_then(|g| self.graphs.get(&g)).is_some_and(|s| s.mask_unmasking()),
             curve: graph.and_then(|g| self.graph_curve(g)),
             graph_pick: graph.and_then(|g| self.graphs.get(&g)).and_then(|s| s.selected).map(|(_, k)| k),
             graph_paste: crate::shape_clip::has(),
@@ -9083,6 +9173,8 @@ impl ArgosApp {
 
     /// Menu shortcuts and contextual worksheet cell-format keys.
     fn shortcuts(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        // Alt with the letter of a menu of the bar opens that menu; its text is not typed (T844).
+        menus::take_alt_menu_text(ctx, self.menu_context().kind);
         // A widget with the keyboard is a text field, except the grid itself (it takes the
         // keyboard when a cell is clicked so that Tab and the arrows stay with it).
         self.switcher_keys(ctx, actions);
@@ -9223,6 +9315,7 @@ impl ArgosApp {
             || self.matrix_dialog.is_some()
             || self.expand_to_matrix.is_some()
             || self.kde2d.is_some()
+            || self.wind_rose.is_some()
             || self.rise_prefs.is_some()
             || self.xyz_gridding.is_some()
             || self.layout_add_graph.is_some()
@@ -9719,7 +9812,18 @@ impl ArgosApp {
             use crate::dialogs::matrix_ops::Outcome;
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
-                Outcome::Closed | Outcome::Done => self.matrix_dialog = None,
+                Outcome::Closed => self.matrix_dialog = None,
+                Outcome::Done => {
+                    let made = d.makes_window();
+                    let message = d.message.take();
+                    self.matrix_dialog = None;
+                    if let Some(m) = message {
+                        self.say(m);
+                    }
+                    if let Some(new) = made.then(|| self.doc.project().matrix_books().last().map(|b| b.id)).flatten() {
+                        self.focus(new);
+                    }
+                }
             }
         }
         if let Some(d) = &mut self.expand_to_matrix {
@@ -10351,6 +10455,7 @@ impl ArgosApp {
         self.show_sample_projects(ctx);
         self.show_scatter_matrix(ctx);
         self.show_kde2d(ctx);
+        self.show_wind_rose(ctx);
         self.show_folder_props(ctx);
         self.show_graph_themes(ctx);
         if let Some(o) = &mut self.fit_organizer
@@ -10424,13 +10529,7 @@ impl ArgosApp {
                             edits.into_iter().map(|(c, r, t)| (sheet.columns[c].id, r, t)).collect();
                         if !edits.is_empty() {
                             let label = if edits.len() == 1 { "Replace" } else { "Replace all" };
-                            self.doc.apply(label, |p| {
-                                for (id, row, text) in &edits {
-                                    if let Some(c) = p.column_mut(*id) {
-                                        c.set_cell_text(*row, text);
-                                    }
-                                }
-                            });
+                            self.doc.apply(label, |p| p.set_cell_texts(&edits));
                         }
                         if !locked.is_empty() {
                             self.warn(format!(
@@ -10939,10 +11038,30 @@ impl ArgosApp {
                         self.kde2d = crate::dialogs::kde2d::Kde2dDialog::new(project, &[c.id]).ok();
                     }
                 }
+                // windrose:B opens the window of Wind Rose - Raw Data of the first workbook's speed column B.
+                "windrose" => {
+                    let book = project.workbooks().next();
+                    if let Some(c) = book.and_then(|b| b.sheet().column_by_name(arg)) {
+                        self.wind_rose = crate::dialogs::wind_rose::WindRoseDialog::new(project, &[c.id]).ok();
+                    }
+                }
                 "special-filter" => {
                     let first_matrix = project.matrix_books().next().map(|m| m.id);
                     if let Some(id) = first_matrix {
                         self.matrix_cmd(id, crate::menus::MatrixCmd::SpecialFilter);
+                    }
+                }
+                // matrix-replace, matrix-interpolate or matrix-export open those windows on the first matrix (T835).
+                "matrix-replace" | "matrix-interpolate" | "matrix-export" => {
+                    use crate::menus::MatrixCmd;
+                    let cmd = match name {
+                        "matrix-replace" => MatrixCmd::Replace,
+                        "matrix-interpolate" => MatrixCmd::Interpolate,
+                        _ => MatrixCmd::ExportAscii,
+                    };
+                    let first_matrix = project.matrix_books().next().map(|m| m.id);
+                    if let Some(id) = first_matrix {
+                        self.matrix_cmd(id, cmd);
                     }
                 }
                 "expand-to-matrix" => {
@@ -11242,6 +11361,42 @@ impl ArgosApp {
                         self.focus(book);
                     }
                 }
+                // The Fit window of Linear Fit with X Error on its Advanced page, with the method given (T832).
+                "fit-xerr" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    if let Some(book) = book {
+                        self.fit = FitDialog::new(self.doc.project(), book, None, FitKind::LinearXError);
+                        if let Some(d) = &mut self.fit {
+                            d.open_xerr_method_page(arg);
+                        }
+                        self.focus(book);
+                    }
+                }
+                // The Fit window with every Y column of the first sheet joined (Concatenate Fit, T836).
+                "fit-concat" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    let (kind_name, page) = arg.split_once(':').unwrap_or((arg, ""));
+                    if let (Some(book), Some(kind)) = (book, FitKind::from_name(kind_name)) {
+                        let ys: Vec<ColumnId> = project
+                            .workbooks()
+                            .next()
+                            .and_then(|b| b.sheets.first())
+                            .map(|s| {
+                                s.columns.iter().filter(|c| c.designation == Designation::Y).map(|c| c.id).collect()
+                            })
+                            .unwrap_or_default();
+                        self.fit = FitDialog::new(self.doc.project(), book, None, kind);
+                        if let Some(d) = &mut self.fit {
+                            d.join_columns(&ys);
+                            match page {
+                                "data" => d.open_data_page(),
+                                "residuals" => d.open_residual_plots(),
+                                _ => {}
+                            }
+                        }
+                        self.focus(book);
+                    }
+                }
                 // The same window on the page Residual Plots.
                 "fit-residuals" => {
                     let book = project.workbooks().next().map(|b| b.id);
@@ -11437,6 +11592,10 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
                         if p.y_base.is_some_and(|b| columns.contains(&b)) {
                             p.y_base = None;
                         }
+                        // A split violin whose split column is deleted is drawn unsplit, with no number left behind.
+                        if p.decor.violin.split_by.is_some_and(|c| columns.contains(&c)) {
+                            p.decor.violin.split_by = None;
+                        }
                         // Data labels that read a deleted column go back to the Y value.
                         if let LabelForm::Column { column } = p.decor.labels.form
                             && columns.contains(&column)
@@ -11518,10 +11677,11 @@ impl eframe::App for ArgosApp {
             if !self.status_bar_hidden {
                 egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| self.status_bar(ui));
             }
-            if tb.shown(Bar::Graphs2D) {
+            let bottom = [Bar::Graphs2D, Bar::Column, Bar::Mask];
+            if tb.any(&bottom) {
                 egui::TopBottomPanel::bottom("toolbar_2d_graphs")
                     .frame(bar_frame())
-                    .show(ctx, |ui| toolbar::show_row(ui, &[Bar::Graphs2D], tb, &c, &mut actions));
+                    .show(ctx, |ui| toolbar::show_row(ui, &bottom, tb, &c, &mut actions));
             }
         }
         if !full {
@@ -11809,6 +11969,9 @@ fn reimport_status(path: &Path, r: &argos_core::reimport::ReimportReport) -> Str
     }
     if !r.ignored_sheets.is_empty() {
         s.push_str(&format!("; sheet(s) {} of the file have no sheet to go into", r.ignored_sheets.join(", ")));
+    }
+    if r.ended > 0 {
+        s.push_str(&format!("; {} cell link(s) or formula(s) ended where the file has values", r.ended));
     }
     s
 }

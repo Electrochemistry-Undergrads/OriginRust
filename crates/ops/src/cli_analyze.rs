@@ -239,6 +239,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             let spec = analysis::WaveletDecomposeSpec { wavelet: wavelet_arg(&wavelet)?, extension: wavelet_ext(ext) };
             (target, Job::Tool(Tool::WaveletDecompose(spec)))
         }
+        AnalyzeTool::WaveletMultiScale(tool::WaveletMultiScale { target, wavelet, ext, level }) => {
+            let spec = analysis::MultiScaleSpec { wavelet: wavelet_arg(&wavelet)?, extension: wavelet_ext(ext), level };
+            (target, Job::Tool(Tool::WaveletMultiScale(spec)))
+        }
         AnalyzeTool::WaveletReconstruct(tool::WaveletReconstruct { target, detail, wavelet, ext }) => {
             (target, Job::WaveletReconstruct { detail, wavelet: wavelet_arg(&wavelet)?, extension: wavelet_ext(ext) })
         }
@@ -438,6 +442,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             };
             (target, Job::Tool(Tool::FftFilter(analysis::FftFilterSpec { options, interval })))
         }
+        AnalyzeTool::XyzTraceInterp(tool::XyzTraceInterp { target, method, points }) => {
+            let method = match method {
+                TraceMethodArg::Linear => analysis::TraceMethod::Linear,
+                TraceMethodArg::Spline => analysis::TraceMethod::CubicSpline,
+                TraceMethodArg::Bspline => analysis::TraceMethod::CubicBSpline,
+            };
+            (target, Job::Tool(Tool::XyzTraceInterp(analysis::TraceInterpSpec { method, points })))
+        }
         AnalyzeTool::TraceInterp(tool::TraceInterp { target, method, points }) => {
             let method = match method {
                 TraceMethodArg::Linear => analysis::TraceMethod::Linear,
@@ -518,13 +530,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             };
             (target, job)
         }
-        AnalyzeTool::LevelCrossing(tool::LevelCrossing { target, level, row, min_gap, details }) => {
+        AnalyzeTool::LevelCrossing(tool::LevelCrossing { target, level, row, min_gap, deadtime, details }) => {
             let index = match row {
                 CrossingRow::Any => analysis::CrossingIndex::Nearest,
                 CrossingRow::Left => analysis::CrossingIndex::Left,
                 CrossingRow::Right => analysis::CrossingIndex::Right,
             };
-            (target, Job::Tool(Tool::LevelCrossing(analysis::LevelCrossingSpec { level, index, min_gap, details })))
+            let spec = analysis::LevelCrossingSpec { level, index, min_gap, deadtime, details };
+            (target, Job::Tool(Tool::LevelCrossing(spec)))
         }
         AnalyzeTool::Convolution(tool::Convolution { target, response, circular, normalize, interval }) => {
             (target, Job::Signal { conv: true, other: response, circular, normalize, interval })
@@ -660,7 +673,35 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             count,
             min,
             max,
+            x_min,
+            x_max,
+            tolerance,
+            merge,
+            sort,
+            sd2,
+            sd3,
         }) => {
+            // clap waives the argument's `requires` when another option rules --merge out.
+            if sort.is_some() && !merge {
+                bail!("--sort needs --merge");
+            }
+            if which != AverageX::Custom && (x_min.is_some() || x_max.is_some()) {
+                bail!("--x-min and --x-max need --x custom");
+            }
+            if which != AverageX::Same && tolerance.is_some() {
+                bail!("--tolerance needs --x same");
+            }
+            if which == AverageX::Trace && reference_curve.is_some() {
+                bail!("--reference-curve does not go with --x trace");
+            }
+            if which == AverageX::Custom && reference_curve.is_some() {
+                bail!("--reference-curve does not go with --x custom");
+            }
+            let merge = merge.then_some(match sort {
+                Some(MergeSortArg::None) => analysis::MergeSort::None,
+                Some(MergeSortArg::Descending) => analysis::MergeSort::Descending,
+                Some(MergeSortArg::Ascending) | None => analysis::MergeSort::Ascending,
+            });
             let evenly = points.map_or(analysis::CommonX::Auto, analysis::CommonX::Evenly);
             let (x, range) = match (which, reference_curve) {
                 (_, Some(0)) => bail!("--reference-curve counts from 1"),
@@ -669,6 +710,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 (AverageX::Common, None) => (evenly, analysis::XRange::Intersection),
                 (AverageX::Full, None) => (evenly, analysis::XRange::Full),
                 (AverageX::Any, None) => (evenly, analysis::XRange::Union),
+                (AverageX::Custom, None) => (evenly, analysis::XRange::Custom),
+                (AverageX::Trace, None) => (analysis::CommonX::Trace(points), analysis::XRange::Full),
             };
             let options = analysis::AverageOptions {
                 x,
@@ -677,9 +720,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     AverageInterp::Linear => analysis::AverageMethod::Linear,
                     AverageInterp::Spline => analysis::AverageMethod::CubicSpline,
                     AverageInterp::Akima => analysis::AverageMethod::Akima,
+                    AverageInterp::BSpline => analysis::AverageMethod::BSpline,
                 },
+                x_min,
+                x_max,
+                tolerance: tolerance.unwrap_or(analysis::AVERAGE_TOLERANCE),
             };
-            (target, Job::Tool(Tool::AverageCurves(analysis::AverageSpec { options, sd, count, se, min, max })))
+            let spec = analysis::AverageSpec { options, sd, count, se, min, max, sd2, sd3, merge };
+            (target, Job::Tool(Tool::AverageCurves(spec)))
         }
         AnalyzeTool::Intersect(tool::Intersect { target, touching }) => {
             (target, Job::Tool(Tool::Intersect(analysis::IntersectSpec { include_touching: touching })))
@@ -1088,7 +1136,20 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 )
             }
         }
-        AnalyzeTool::Stats(tool::Stats { target, all, add, level, percentiles, weights, weight_method, divisor }) => {
+        AnalyzeTool::Stats(tool::Stats {
+            target,
+            all,
+            add,
+            level,
+            percentiles,
+            weights,
+            weight_method,
+            divisor,
+            group,
+            combined,
+            extremes,
+            quantile_method,
+        }) => {
             let mut spec = if all { analysis::StatisticsSpec::all() } else { analysis::StatisticsSpec::default() };
             for name in &add {
                 spec.add(name).map_err(|e| anyhow!(e))?;
@@ -1096,7 +1157,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             spec.level = level;
             spec.percentiles = percentiles;
             spec.divisor = divisor.of();
-            (target, Job::statistics(spec, weights, weight_method)?)
+            spec.combined = combined;
+            spec.extremes = extremes;
+            spec.quantile = quantile_method.of();
+            (target, Job::statistics(spec, weights, weight_method, group)?)
         }
         AnalyzeTool::Ttest(tool::Ttest { target, test, mean, difference, unequal, tail, alpha, .. }) => {
             let kind = match test {
@@ -1323,6 +1387,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             power_alpha,
             no_descriptive,
             alpha,
+            letters,
+            means_plot,
         }) => {
             no_x_range(&target, "the three-way ANOVA")?;
             if target.y.len() != 4 {
@@ -1343,6 +1409,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     descriptive_overall: !no_descriptive,
                     comparisons,
                     comparison_alpha,
+                    letters,
+                    means_plots: means_errors(&means_plot),
                     power_actual: power,
                     power_sizes,
                     power_alpha,
@@ -1361,6 +1429,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             cell_comparison,
             no_descriptive,
             alpha,
+            letters,
+            means_plot,
         }) => {
             no_x_range(&target, "the repeated measures ANOVA")?;
             // Before the columns are counted: an option of the other design is the likelier mistake.
@@ -1411,6 +1481,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             spec.control = control - 1;
             spec.comparison_alpha = comparison_alpha;
             spec.alpha = alpha;
+            spec.letters = letters;
+            spec.means_plots = means_errors(&means_plot);
             (target, Job::Tool(Tool::RmAnova(spec)))
         }
         AnalyzeTool::PartialCorr(tool::PartialCorr {
@@ -1455,10 +1527,18 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Rowstats(tool::Rowstats { target, add, no_mean_sd }) => {
-            let mut spec = analysis::RowStatsSpec { mean: !no_mean_sd, sd: !no_mean_sd, ..Default::default() };
+        AnalyzeTool::Rowstats(tool::Rowstats { target, add, no_mean_sd, level, percentiles, quantile_method }) => {
+            let mut spec = analysis::RowStatsSpec {
+                mean: !no_mean_sd,
+                sd: !no_mean_sd,
+                level,
+                percentiles,
+                quantile: quantile_method.of(),
+                ..Default::default()
+            };
             for name in &add {
                 match name.trim().to_ascii_lowercase().as_str() {
+                    "limits" | "cl" | "ci" => spec.confidence_limits = true,
                     "sem" => spec.sem = true,
                     "min" => spec.min = true,
                     "max" => spec.max = true,
@@ -1471,7 +1551,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     other => match analysis::StatQuantity::parse(other) {
                         Some(q) if q != analysis::StatQuantity::SumWeights => spec.more.set(q, true),
                         _ => bail!(
-                            "unknown quantity {other:?}; use sem, min, max, n, sum, q1, median, q3, missing, {}",
+                            "unknown quantity {other:?}; use sem, min, max, n, sum, q1, median, q3, missing, limits, {}",
                             analysis::StatQuantity::keys().replace("sumweights, ", "")
                         ),
                     },
@@ -1627,13 +1707,30 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Normality(tool::Normality { target, alpha }) => {
             (target, Job::Tool(Tool::Normality(analysis::NormalitySpec { alpha })))
         }
-        AnalyzeTool::Distfit(tool::Distfit { target, family }) => {
-            let families = if family.is_empty() {
-                analysis::DistFamily::ALL.to_vec()
-            } else {
-                family.into_iter().map(family_of).collect()
-            };
-            (target, Job::Tool(Tool::DistFit(analysis::DistFitSpec { families })))
+        AnalyzeTool::Distfit(tool::Distfit { target, family, sample_size }) => {
+            use analysis::{DistDiscreteFamily as D, DistFamily as F};
+            let mut continuous = Vec::new();
+            let mut discrete = Vec::new();
+            for f in family {
+                match f {
+                    DistfitFamilyArg::Normal => continuous.push(F::Normal),
+                    DistfitFamilyArg::Lognormal => continuous.push(F::Lognormal),
+                    DistfitFamilyArg::Exponential => continuous.push(F::Exponential),
+                    DistfitFamilyArg::Gamma => continuous.push(F::Gamma),
+                    DistfitFamilyArg::Weibull => continuous.push(F::Weibull),
+                    DistfitFamilyArg::Binomial => discrete.push(D::Binomial),
+                    DistfitFamilyArg::Poisson => discrete.push(D::Poisson),
+                }
+            }
+            if !continuous.is_empty() && !discrete.is_empty() {
+                bail!(
+                    "--family mixes continuous and discrete distributions: the Binomial and the Poisson are fitted in a run of their own (run binomial,poisson and the continuous families separately)"
+                );
+            }
+            // No family chosen: the five continuous ones, as before. Discrete families only: no continuous family.
+            let families = if continuous.is_empty() && discrete.is_empty() { F::ALL.to_vec() } else { continuous };
+            let spec = analysis::DistFitSpec { families, discrete, sample_size };
+            (target, Job::Tool(Tool::DistFit(spec)))
         }
         AnalyzeTool::Probplot(tool::Probplot { target, family, no_graph, scores, band }) => (
             target,
@@ -1953,6 +2050,48 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 graph: !no_graph,
             })),
         ),
+        AnalyzeTool::Gage(tool::Gage {
+            target,
+            kind,
+            study_k,
+            tolerance,
+            historical_sd,
+            alpha,
+            reference,
+            k_percent,
+            resolution,
+            process_variation,
+            range_method,
+            no_graph,
+        }) => {
+            let kind = match kind.to_ascii_lowercase().as_str() {
+                "crossed" | "anova" => analysis::GageKind::Crossed,
+                "xbar-r" | "xbar_r" => analysis::GageKind::CrossedXbarR,
+                "nested" => analysis::GageKind::Nested,
+                "type1" | "type-1" => analysis::GageKind::Type1,
+                "linearity" => analysis::GageKind::Linearity,
+                other => bail!("--kind must be crossed, xbar-r, nested, type1 or linearity, not {other}"),
+            };
+            if kind == analysis::GageKind::Type1 && reference.is_none() {
+                bail!("--reference is needed for the Type 1 study");
+            }
+            (
+                target,
+                Job::Tool(Tool::Gage(analysis::GageSpec {
+                    kind,
+                    study_k,
+                    tolerance,
+                    historical_sd,
+                    alpha,
+                    reference: reference.unwrap_or(0.0),
+                    k_percent,
+                    resolution,
+                    process_variation,
+                    range_method,
+                    graph: !no_graph,
+                })),
+            )
+        }
         AnalyzeTool::Capability(tool::Capability {
             target,
             lsl,
@@ -2761,7 +2900,19 @@ fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
         power_actual: args.power,
         power_sizes: args.power_sizes,
         power_alpha: args.power_alpha,
+        letters: args.letters,
+        means_plots: means_errors(&args.means_plot),
     }
+}
+
+/// The error bars of the means plots the command line asked for (T840), in the order given.
+fn means_errors(args: &[MeansErrorArg]) -> Vec<analysis::MeansError> {
+    args.iter()
+        .map(|a| match a {
+            MeansErrorArg::Sd => analysis::MeansError::Sd,
+            MeansErrorArg::Se => analysis::MeansError::Se,
+        })
+        .collect()
 }
 
 /// The tools that read factor columns have no X column to limit; say so before running instead of failing in

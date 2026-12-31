@@ -30,6 +30,9 @@ fn fonts() -> FontDefinitions {
         fonts.font_data.insert("segoe-ui".to_string(), Arc::new(FontData::from_owned(bytes)));
         fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "segoe-ui".to_string());
     }
+    // egui's own text font lacks the raised minus of custom number formats (10⁻³); its
+    // fixed-width font has it, so it comes last.
+    fonts.families.entry(FontFamily::Proportional).or_default().push("Hack".to_string());
     fonts
 }
 

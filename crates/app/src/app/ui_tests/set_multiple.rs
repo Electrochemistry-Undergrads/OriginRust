@@ -50,6 +50,52 @@ fn a_before_formula_script_defines_a_name_for_the_formula() {
     assert_eq!(b.before_formula.as_deref(), Some("double m = mean(col(C));"));
 }
 
+/// T834: `gamfit(col(A), a, b);` in the script gives a and b for the formula; the script is kept in the file.
+#[test]
+fn a_before_formula_script_with_gamfit_gives_two_names_and_survives_save() {
+    let dir = save_dir("gamfit-script");
+    let mut h = open_book("gamfit-script");
+    click_text(&mut h, "B(Y1)");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Q);
+    settle(&mut h);
+    type_formula(&mut h, "a*b");
+    h.get_by_label("Before Formula Scripts box").focus();
+    settle(&mut h);
+    type_formula(&mut h, "gamfit(col(A), a, b);");
+    click(&mut h, "OK");
+    assert!(h.state().set_values.is_none(), "{:?}", h.state().status);
+    // The shape times the scale of the gamma fit is the mean of A (2.5).
+    assert_eq!(column(&h, "B"), [2.5, 2.5, 2.5, 2.5], "a*b is the mean of A");
+    let b = sheet(&h).column_by_name("B").unwrap().clone();
+    assert_eq!(b.before_formula.as_deref(), Some("gamfit(col(A), a, b);"));
+
+    let path = dir.join("gamfit.argos");
+    h.state_mut().path = Some(path.clone());
+    ctrl_s(&mut h);
+    let reopened = start(vec![path]);
+    let b = sheet(&reopened).column_by_name("B").unwrap().clone();
+    assert_eq!(b.before_formula.as_deref(), Some("gamfit(col(A), a, b);"));
+    assert_eq!(column(&reopened, "B"), [2.5, 2.5, 2.5, 2.5]);
+}
+
+/// T834: `kernelwidth` inside `ksdensity` in the window. For A = 1, 2, 3, 4 the width is 0.8805517529 (SD 1.29099,
+/// quartiles 1.5 and 3.5, IQR 2) and the density at x = 2 is 0.2407216809717 (scipy `norm.pdf` sum, not this code).
+#[test]
+fn a_kernel_density_formula_is_set_in_the_window() {
+    let mut h = open_book("kde-formula");
+    click_text(&mut h, "B(Y1)");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Q);
+    settle(&mut h);
+    type_formula(&mut h, "ksdensity(2, col(A), kernelwidth(col(A)))");
+    click(&mut h, "OK");
+    assert!(h.state().set_values.is_none(), "{:?}", h.state().status);
+    let b = column(&h, "B");
+    assert_eq!(b.len(), 4, "{b:?}");
+    for v in b {
+        assert!((v - 0.2407216809717).abs() <= 1e-9 * 0.24, "{v}");
+    }
+}
+
 #[test]
 fn ctrl_shift_q_with_b_to_d_selected_sets_all_three_columns_in_one_undo_step() {
     let mut h = open_book("multi-basic");

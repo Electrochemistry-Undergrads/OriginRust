@@ -250,6 +250,19 @@ pub struct FitArgs {
     /// by short or long name; without it the sheet's own X-error column is used.
     #[arg(long, value_name = "COLUMN")]
     pub xerr: Option<String>,
+    /// For --model linearx: the computation method, york (default), fv or deming (Origin's "Computation
+    /// Method"). FV and Deming are from Origin's help, not measured; Deming needs no X-error column.
+    #[arg(long, value_name = "york|fv|deming")]
+    pub xerr_method: Option<String>,
+    /// For --xerr-method york: the correlation between the X and Y errors, from -1 to 1 (0 by default).
+    #[arg(long, value_name = "R", allow_hyphen_values = true)]
+    pub xy_corr: Option<f64>,
+    /// For --xerr-method deming: the standard deviation of X (only its ratio with --sd-y matters; 1 by default).
+    #[arg(long, value_name = "SD")]
+    pub sd_x: Option<f64>,
+    /// For --xerr-method deming: the standard deviation of Y (1 by default).
+    #[arg(long, value_name = "SD")]
+    pub sd_y: Option<f64>,
     /// Multiple linear regression of the first Y column on these independent variables
     /// (comma-separated columns); --fix Intercept=VALUE holds the intercept.
     #[arg(long, value_delimiter = ',', value_name = "COLUMNS", conflicts_with_all = ["compare", "rank", "global"])]
@@ -286,6 +299,10 @@ pub struct FitArgs {
     /// Parameters shared between the columns of a --global fit.
     #[arg(long, value_delimiter = ',', value_name = "PARAMS", requires = "global")]
     pub share: Vec<String>,
+    /// Join all the --y columns into one data set and fit it once (Origin's "Concatenate Fit"): one set of
+    /// parameters and one curve. Not with --global, --regress, --compare, --rank or --z.
+    #[arg(long, conflicts_with = "global")]
+    pub concatenate: bool,
     /// Confidence level of the parameter limits.
     #[arg(long, default_value_t = 0.95)]
     pub confidence: f64,
@@ -1040,6 +1057,24 @@ pub struct StyleArgs {
     /// Write the curve's parameters at the top left of the layer.
     #[arg(long)]
     pub hist_table: bool,
+    /// Violins: the kernel bandwidth: scott (default), silverman, sd:K (K standard deviations) or a number.
+    #[arg(long, value_name = "RULE", allow_hyphen_values = true)]
+    pub violin_bandwidth: Option<String>,
+    /// Violins: how far the curve reaches past the values, in percent of the bandwidth (default 200).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub violin_extend: Option<f64>,
+    /// Violins: the widths scaled by count (of values), width (all the same, default) or area (all the same area).
+    #[arg(long, value_name = "MODE")]
+    pub violin_scale: Option<String>,
+    /// Violins: the amplitude of the curves in percent of the widest violin, 1 to 1000 (default 100).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub violin_scale_max: Option<f64>,
+    /// Violins: the column with two levels whose values draw the left and the right half of each violin.
+    #[arg(long, value_name = "COLUMN")]
+    pub violin_split: Option<String>,
+    /// Violins: with --violin-split, scale the two halves between themselves, not across all violins.
+    #[arg(long)]
+    pub violin_scale_within: bool,
     /// 2D kernel density (-t kde-2d): the bandwidth method: bivariate (default, the Bivariate Kernel Density
     /// Estimator) or thumb (Rule of Thumb).
     #[arg(long, value_name = "METHOD")]
@@ -1076,6 +1111,39 @@ pub struct StyleArgs {
     /// 2D kernel density: also put the density into a new matrix book of the project (kept with --save).
     #[arg(long)]
     pub kde_matrix: bool,
+    /// Wind Rose - Raw Data (-t wind-rose-raw): the number of direction sectors, 2 to 360 (default 16).
+    #[arg(long, value_name = "N")]
+    pub wind_sectors: Option<usize>,
+    /// Wind Rose - Raw Data: the compass names round the circle: 4, 8 or 16 (default).
+    #[arg(long, value_name = "N")]
+    pub wind_labels: Option<u8>,
+    /// Wind Rose - Raw Data: the spoke style: sector (default) or paddle (bars of one width; lines without a calm circle).
+    #[arg(long, value_name = "STYLE")]
+    pub wind_spoke: Option<String>,
+    /// Wind Rose - Raw Data: the minimum speed, where the first band starts (default 0).
+    #[arg(long, value_name = "SPEED", allow_hyphen_values = true)]
+    pub wind_min: Option<f64>,
+    /// Wind Rose - Raw Data: the maximum speed, where the open band starts (default: the first band edge above the top speed).
+    #[arg(long, value_name = "SPEED", allow_hyphen_values = true)]
+    pub wind_max: Option<f64>,
+    /// Wind Rose - Raw Data: the width of the speed bands (default: the 1-2-5 step nearest a fifth of the range).
+    #[arg(long, value_name = "SPEED", allow_hyphen_values = true)]
+    pub wind_increment: Option<f64>,
+    /// Wind Rose - Raw Data: the upper ends of the speed bands instead of a width, such as "2 5 10".
+    #[arg(long, value_name = "ENDS", allow_hyphen_values = true)]
+    pub wind_ends: Option<String>,
+    /// Wind Rose - Raw Data: an empty circle in the middle (15 % of the radius) with the number of calms (speed 0).
+    #[arg(long)]
+    pub wind_calm_circle: bool,
+    /// Wind Rose - Raw Data: the directions are where the wind blows to (default: where it blows from).
+    #[arg(long)]
+    pub wind_to: bool,
+    /// Wind Rose - Raw Data: percent of all records, calms included, instead of counts.
+    #[arg(long)]
+    pub wind_percent: bool,
+    /// Wind Rose - Raw Data: also list each speed band's total in the WindRose sheet (kept with --save).
+    #[arg(long)]
+    pub wind_subtotal: bool,
     /// Treemaps (-t treemap): the layout of every level: squarified (default), squarified-plus, split, pivot-size,
     /// pivot-middle or pivot-split-size.
     #[arg(long, value_name = "LAYOUT")]
@@ -1166,6 +1234,25 @@ pub struct StyleArgs {
     /// Sunburst plots: the order of the wedges of a ring: worksheet (default, first appearance) or size (largest first).
     #[arg(long, value_name = "ORDER")]
     pub sunburst_order: Option<String>,
+    /// Pie plots (-t pie, pie-3d, pie-bw): where the first slice starts, in degrees clockwise from 3 o'clock on the page
+    /// (default 270 = 12 o'clock for the flat pies, 32.4 for the 3D colour pie).
+    #[arg(long, value_name = "DEGREES", allow_hyphen_values = true)]
+    pub pie_start: Option<f64>,
+    /// Pie plots: the slices run counter-clockwise from the start.
+    #[arg(long)]
+    pub pie_ccw: bool,
+    /// Pie plots: the view angle in degrees, 10 to 90 (90 = flat; default 90 for the flat pies, the 3D pie's own slant).
+    #[arg(long, value_name = "DEGREES")]
+    pub pie_view: Option<f64>,
+    /// Pie plots: the thickness of the side band in % of the radius, 0 to 100 (default 33 for the flat pies).
+    #[arg(long, value_name = "PCT")]
+    pub pie_thickness: Option<f64>,
+    /// Pie plots: the exploded slices, comma-separated worksheet rows, 1-based (e.g. 2,4).
+    #[arg(long, value_name = "ROWS", value_delimiter = ',')]
+    pub pie_explode: Vec<usize>,
+    /// Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub pie_displacement: Option<f64>,
     /// Add a free text label to the first layer: "TEXT@X,Y", where X and Y are fractions of the
     /// layer frame (0,0 is its top left corner, 1,1 its bottom right; the label's text starts
     /// there). The text may use Origin's escapes, for example --label "\b(Zn-LMO)@0.85,0.1".
@@ -1240,7 +1327,8 @@ pub struct PlotArgs {
     /// to the next column's at the same row with drop lines, X and Y exchanged; scatter-rug is a scatter
     /// with a rug (one short line per point) beside the bottom and left axes; violin draws each
     /// Y column as a mirrored kernel density silhouette, like box (also violin-box, violin-point,
-    /// violin-quartile, violin-stick and half-violin, which differ in the marks inside); ridgeline draws
+    /// violin-quartile, violin-stick and half-violin, which differ in the marks inside; split-violin takes two or
+    /// more Y columns, the last one with exactly two levels that give the halves of each violin); ridgeline draws
     /// each Y column as a density curve on its own baseline, the columns stacked up the page; hexbin bins
     /// the X column against the first Y column into hexagons coloured by their count (see --hex-bins);
     /// parallel (two or more Y columns) draws one vertical axis per column and one line per row, coloured by a
@@ -1552,6 +1640,15 @@ pub enum BracketLabelsArg {
     PValues,
 }
 
+/// The error bars of a means plot (T840): standard deviation or standard error of each group.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum MeansErrorArg {
+    /// Standard deviation of each group.
+    Sd,
+    /// Standard error of each group's mean.
+    Se,
+}
+
 /// The tables a one-way or two-way ANOVA can add (T773).
 #[derive(Args, Debug, Clone)]
 pub struct AnovaExtraArgs {
@@ -1579,6 +1676,13 @@ pub struct AnovaExtraArgs {
     /// Significance level of the power analysis.
     #[arg(long, default_value_t = 0.05)]
     pub power_alpha: f64,
+    /// Grouping letters table of the means comparison (needs all pairs, so not Dunnett).
+    #[arg(long)]
+    pub letters: bool,
+    /// Means plot of the group means with these error bars (comma-separated: sd, se). Not for the two-way repeated
+    /// measures ANOVA; repeated measures take se only.
+    #[arg(long, value_enum, value_delimiter = ',')]
+    pub means_plot: Vec<MeansErrorArg>,
 }
 
 /// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison, a two-sample t-test or a rank test
@@ -1629,6 +1733,37 @@ pub enum WeightMethodArg {
     Instrumental,
     /// The weight is 1/value, without a weight column.
     Statistical,
+}
+
+/// The interpolation rule of the quantiles, by Origin's names (T839).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum QuantileMethodArg {
+    /// Empirical distribution with averaging: Origin's default.
+    Averaging,
+    /// Nearest neighbor.
+    Nearest,
+    /// Empirical distribution.
+    Empirical,
+    /// Weighted average, right: the position (n + 1) p.
+    Right,
+    /// Weighted average, left: the position n p.
+    Left,
+    /// Tukey hinges: the quartiles; other percentiles use averaging.
+    Tukey,
+}
+
+impl QuantileMethodArg {
+    pub fn of(self) -> argos_core::analysis::QuantileMethod {
+        use argos_core::analysis::QuantileMethod as Q;
+        match self {
+            Self::Averaging => Q::Averaging,
+            Self::Nearest => Q::NearestNeighbor,
+            Self::Empirical => Q::Empirical,
+            Self::Right => Q::WeightedRight,
+            Self::Left => Q::WeightedLeft,
+            Self::Tukey => Q::Tukey,
+        }
+    }
 }
 
 /// The divisor of the variance of weighted or unweighted data, by Origin's names.
@@ -1727,6 +1862,18 @@ pub enum FamilyArg {
     Exponential,
     Gamma,
     Weibull,
+}
+
+/// The families of `analyze distfit`: the five continuous ones of [`FamilyArg`] and the discrete Binomial and Poisson.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum DistfitFamilyArg {
+    Normal,
+    Lognormal,
+    Exponential,
+    Gamma,
+    Weibull,
+    Binomial,
+    Poisson,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -2268,11 +2415,11 @@ pub enum InterpKind {
     BSpline,
 }
 
-/// Origin's Averaged X choices of Average Multiple Curves, and Argos's `any`.
+/// Origin's Averaged X choices of Average/Merge Multiple Curves, and Argos's `any`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum AverageX {
     /// Same as Source X: curves that share an X column are averaged row by row (otherwise every X
-    /// value of the curves over the range they all cover).
+    /// value of every curve, each averaged over the curves that have a point there).
     Same,
     /// Common X Range: evenly spaced X over the range every curve covers.
     Common,
@@ -2281,6 +2428,12 @@ pub enum AverageX {
     Full,
     /// Evenly spaced X from the smallest to the largest X, each curve counted only where it has data.
     Any,
+    /// Origin's Custom: evenly spaced X from --x-min to --x-max, each curve continued past its ends.
+    Custom,
+    /// Origin's Follow Curve Trace, for cyclic data: each curve is resampled along its own path and X
+    /// and Y are averaged point by point. Neighbouring points with the same X or the same Y are first
+    /// replaced by their mean, so a flat start or end is shortened.
+    Trace,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -2288,6 +2441,17 @@ pub enum AverageInterp {
     Linear,
     Spline,
     Akima,
+    /// Origin's B-Spline.
+    #[value(name = "bspline")]
+    BSpline,
+}
+
+/// Origin's Sort X of the Merge method.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum MergeSortArg {
+    None,
+    Ascending,
+    Descending,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -2634,6 +2798,10 @@ pub enum AnalyzeTool {
     /// One level of the discrete wavelet transform of each column (Origin's Signal Processing >
     /// Wavelet > Decompose, `dwt`): approximation and detail coefficients in a new sheet.
     WaveletDecompose(tool::WaveletDecompose),
+    /// Several levels of the discrete wavelet transform (Origin's Wavelet > Multi-Scale DWT, `mdwt`): the approximation
+    /// of the last level and the details, coarsest first, in a new sheet.
+    #[command(name = "wavelet-mdwt")]
+    WaveletMultiScale(tool::WaveletMultiScale),
     /// Rebuild a signal from approximation coefficients (the column) and detail coefficients
     /// (Origin's Wavelet > Reconstruction, `idwt`).
     WaveletReconstruct(tool::WaveletReconstruct),
@@ -2668,8 +2836,8 @@ pub enum AnalyzeTool {
     /// Interpolate each curve onto equally spaced X values; each result is a column at the end of the
     /// sheet, its X grid kept as the column's sampling interval (as Origin's interp1xy).
     Interpolate(tool::Interpolate),
-    /// Average the chosen curves on a common X: mean, standard deviation and count go to a new sheet.
-    /// Curves with the same X values are averaged row by row; otherwise each curve's X must rise or
+    /// Average or merge the chosen curves (Origin's Average/Merge Multiple Curves): the mean curve, or
+    /// with --merge all points joined into one curve, goes to a new sheet. When averaging on X, curves with the same X values are averaged row by row; otherwise each curve's X must rise or
     /// fall all the way (use --rows for one sweep of a cyclic voltammogram).
     Average(tool::Average),
     /// Find where two curves meet; X and Y of each point go to a new sheet. Needs exactly two curves.
@@ -2677,6 +2845,10 @@ pub enum AnalyzeTool {
     /// The area enclosed by each curve taken as a closed polygon (last point joined to the first):
     /// area, signed area, centroid, perimeter and whether it crosses itself.
     PolygonArea(tool::PolygonArea),
+    /// XYZ Trace Interpolation (Origin's interpxyz): three columns, named with --y X,Y,Z (or the sheet's
+    /// own), resampled at evenly spaced points along the path through them in space. The three result
+    /// columns go to the end of the sheet.
+    XyzTraceInterp(tool::XyzTraceInterp),
     /// The area of the surface through scattered X, Y, Z points (Delaunay triangulation of X and Y, sum of the 3D
     /// triangle areas; rows with the same X and Y are merged with the mean Z). Name the three columns with --y X,Y,Z
     /// in this order (default: the sheet's first Z column with its Y and X). One row: area, projected area, points,
@@ -2919,6 +3091,9 @@ pub enum AnalyzeTool {
     /// Process capability: Cp, Cpk, Pp, Ppk, Z.Bench and parts per million outside the limits of each --y column,
     /// normal, transformed or nonnormal (lognormal or Weibull), with a histogram and the fitted curve.
     Capability(tool::Capability),
+    /// Gage Study: gage R&R (crossed by ANOVA or Xbar and R, nested), Type 1 study, or linearity and bias of the
+    /// --y columns (part, operator, measurement; Type 1: measurements; linearity: part, reference, measurement).
+    Gage(tool::Gage),
     /// Control chart of each --y column: Xbar-R, Xbar-S, I-MR, P, Laney P', NP, U, Laney U', C, moving average, EWMA
     /// or CUSUM, with the tests for special causes; the failed points, the points with their limits and a graph.
     Controlchart(tool::Controlchart),
@@ -2954,7 +3129,8 @@ pub enum AnalyzeTool {
     /// Graphical summary (Statistics > Descriptive Statistics > Graphical Summary): for each --y column (and each
     /// group of the --groups columns) a report of descriptive statistics, confidence intervals of the mean, median
     /// and standard deviation and the Anderson-Darling normality test, and a graph with a histogram and normal
-    /// curve, an interval plot and a normal probability plot.
+    /// curve, an interval plot and a normal probability plot. --arrangement puts the groups into panel rows on
+    /// one graph per variable, per group or in all (see --arrangement for what each draws).
     #[command(name = "graphsummary", alias = "graph-summary")]
     GraphSummary(tool::GraphSummary),
     /// Sort the rows of the sheet by one column.
@@ -2984,6 +3160,16 @@ pub enum MatrixAction {
     Transform(TransformArgs),
     /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
     Filter(MatrixFilterArgs),
+    /// One level of a 2D wavelet transform (Origin's Wavelet > 2D Decompose, or 2D Reconstruction from the sheets ca, ch, cv, cd).
+    Wavelet2d(Wavelet2dArgs),
+    /// Volume between the plane Z = 0 and the matrix surface (2D Volume Integrate, T835).
+    Integrate(MatrixTargetArgs),
+    /// Replace the cells that meet a condition (Edit > Replace, T835).
+    Replace(Box<MatrixReplaceArgs>),
+    /// Interpolate or extrapolate a matrix onto a new grid, as a new matrix (T835).
+    Interpolate(Box<MatrixInterpolateArgs>),
+    /// Write a matrix as ASCII text (File > Export > ASCII, T835).
+    Export(MatrixExportArgs),
     /// Write a matrix as worksheet columns (direct, or three XYZ columns).
     ToSheet(ToSheetArgs),
     /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
@@ -3281,6 +3467,153 @@ pub struct MatrixFilterArgs {
     /// Replace the values of the matrix instead of adding a new matrix window.
     #[arg(long)]
     pub in_place: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+/// A project and the matrix in it, for the tools that only read or change one matrix.
+#[derive(Args, Debug)]
+pub struct MatrixTargetArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+}
+
+/// The condition of `argos matrix replace` (Origin's `cond`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ReplaceConditionArg {
+    /// Equal (=), within the tolerance.
+    Eq,
+    /// Less than (<).
+    Lt,
+    /// Less than or equal (<=).
+    Le,
+    /// Greater than (>).
+    Gt,
+    /// Greater than or equal (>=).
+    Ge,
+    /// Not equal (<>).
+    Ne,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixReplaceArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The condition that a cell must meet.
+    #[arg(long, value_enum, default_value_t = ReplaceConditionArg::Eq)]
+    pub condition: ReplaceConditionArg,
+    /// The value to find, or -- for a missing value.
+    #[arg(long, allow_hyphen_values = true)]
+    pub find: String,
+    /// The new value, or -- for a missing value.
+    #[arg(long, allow_hyphen_values = true)]
+    pub replace: String,
+    /// The absolute error of "equal": a value closer than this to the value to find is equal.
+    #[arg(long, default_value_t = 0.01)]
+    pub tolerance: f64,
+    /// Compare the absolute value of each cell with the value to find.
+    #[arg(long)]
+    pub absolute: bool,
+    /// A negative cell gets the negative of the new value.
+    #[arg(long)]
+    pub keep_sign: bool,
+    /// Cells that do not meet the condition become missing.
+    #[arg(long)]
+    pub else_missing: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+/// The method of `argos matrix interpolate`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum InterpolateMethodArg {
+    Nearest,
+    Bilinear,
+    /// Cubic splines with not-a-knot ends (Origin's default).
+    Spline,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixInterpolateArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The method.
+    #[arg(long, value_enum, default_value_t = InterpolateMethodArg::Spline)]
+    pub method: InterpolateMethodArg,
+    /// Number of columns of the new matrix (default: as the input).
+    #[arg(long)]
+    pub cols: Option<usize>,
+    /// Number of rows of the new matrix (default: as the input).
+    #[arg(long)]
+    pub rows: Option<usize>,
+    /// X range of the new matrix, from:to (default: the input's).
+    #[arg(long, allow_hyphen_values = true)]
+    pub x_range: Option<String>,
+    /// Y range of the new matrix, from:to (default: the input's).
+    #[arg(long, allow_hyphen_values = true)]
+    pub y_range: Option<String>,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+/// The separator of `argos matrix export`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AsciiSeparatorArg {
+    Tab,
+    Comma,
+    Space,
+    CommaTab,
+    CommaSpace,
+    /// Only for a .csv file.
+    Semicolon,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixExportArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The text file: .dat or .txt, or .csv (a comma or semicolon separator).
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// The separator between the numbers (default: tab, or comma for a .csv file).
+    #[arg(long, value_enum)]
+    pub separator: Option<AsciiSeparatorArg>,
+    /// Write the X and Y coordinates too.
+    #[arg(long)]
+    pub xy: bool,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Wavelet2dOp {
+    /// The matrix (even rows and columns) into the sheets ca, ch, cv and cd of a new matrix book.
+    Decompose,
+    /// The matrix book's sheets ca, ch, cv and cd back into one matrix.
+    Reconstruct,
+}
+
+#[derive(Args, Debug)]
+pub struct Wavelet2dArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// Decompose a matrix, or reconstruct one from its four quarter sheets.
+    #[arg(value_enum)]
+    pub op: Wavelet2dOp,
+    /// The wavelet: haar, db2 to db10, b11, b13, b15, b22, b24, b26, b28, b31, b33, b35 or b37.
+    #[arg(long, default_value = "haar")]
+    pub wavelet: String,
+    #[command(flatten)]
+    pub target: MatrixTarget,
     /// Write the result here instead of back to the project.
     #[arg(short, long)]
     pub output: Option<PathBuf>,

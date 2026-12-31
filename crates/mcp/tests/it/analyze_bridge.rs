@@ -234,6 +234,16 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         json!({"brown_forsythe": true, "effect_size": true, "power": true, "power_sizes": [50, 100]}),
         &["anova", "--y", "B,C,D", "--brown-forsythe", "--effect-size", "--power", "--power-sizes", "50,100"],
     );
+    // T833: the grouping letters table of the one-way ANOVA.
+    parity(&dir, "anova", &["B", "C", "D"], json!({"letters": true}), &["anova", "--y", "B,C,D", "--letters"]);
+    // T840: the means plot of the one-way ANOVA, with SD and SE.
+    parity(
+        &dir,
+        "anova",
+        &["B", "C", "D"],
+        json!({"means_plot": ["sd", "se"]}),
+        &["anova", "--y", "B,C,D", "--means-plot", "sd,se"],
+    );
     parity(
         &dir,
         "histogram",
@@ -258,6 +268,13 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         &["crosstab", "--y", "A,D,E", "--contingency", "--association", "gamma,lambda", "--contribution"],
     );
     parity(&dir, "graphsummary", &["B", "C"], json!({"level": 90.0}), &["graphsummary", "--y", "B,C", "--level", "90"]);
+    parity(
+        &dir,
+        "graphsummary",
+        &["B", "C"],
+        json!({"level": 90.0, "arrangement": "all-in-one"}),
+        &["graphsummary", "--y", "B,C", "--level", "90", "--arrangement", "all-in-one"],
+    );
     parity(&dir, "corr", &["A", "B", "C"], json!({"spearman": true}), &["corr", "--y", "A,B,C", "--spearman"]);
     parity(&dir, "mannwhitney", &["C", "D"], json!({}), &["mannwhitney", "--y", "C,D"]);
     // T791: the pairwise comparisons of the rank tests.
@@ -515,4 +532,34 @@ fn mcp_defaults_equal_the_command_line_defaults() {
         };
         assert_eq!(c, m, "{sub} {extra:?}");
     }
+}
+
+/// T795: the gage study of the command line, through the bridge, gives the same report (4 parts, 2 operators, 3 trials).
+#[test]
+fn bridged_gage_study_gives_the_numbers_of_the_command_line() {
+    let dir = Dir::new("gage");
+    let mut s = String::from("part,operator,value\n");
+    for i in 0..4 {
+        for j in 0..2 {
+            for k in 0..3 {
+                let v = 10.0 + 1.5 * i as f64 + 0.3 * j as f64 + 0.2 * ((i + 2 * j + k) % 3) as f64;
+                s.push_str(&format!("P{},Op{},{v}\n", i + 1, j + 1));
+            }
+        }
+    }
+    std::fs::write(dir.0.join("data.csv"), s).unwrap();
+    parity(
+        &dir,
+        "gage",
+        &["part", "operator", "value"],
+        json!({"tolerance": 10.0}),
+        &["gage", "--y", "part,operator,value", "--tolerance", "10"],
+    );
+    parity(
+        &dir,
+        "gage",
+        &["part", "operator", "value"],
+        json!({"kind": "xbar-r"}),
+        &["gage", "--y", "part,operator,value", "--kind", "xbar-r"],
+    );
 }

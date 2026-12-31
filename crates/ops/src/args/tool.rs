@@ -474,6 +474,22 @@ pub struct WaveletDecompose {
 
 #[derive(Args, Debug)]
 #[group(skip)]
+pub struct WaveletMultiScale {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// haar, db2..db10, b11, b13, b15, b22, b24, b26, b28, b31, b33, b35, b37.
+    #[arg(long, default_value = "haar")]
+    pub wavelet: String,
+    #[arg(long, value_enum, default_value_t = WaveletExtArg::Periodic)]
+    pub ext: WaveletExtArg,
+    /// Number of levels, 1 or more. A level above the limit of the signal is refused with the limit: periodic, how
+    /// often its length halves evenly; zero-padded, until one point is left. Missing values count as 0.
+    #[arg(long, default_value_t = 1)]
+    pub level: usize,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
 pub struct WaveletReconstruct {
     #[command(flatten)]
     pub target: TargetArgs,
@@ -563,9 +579,13 @@ pub struct LevelCrossing {
     /// The row given for a crossing between two rows.
     #[arg(long, value_enum, default_value_t = CrossingRow::Any)]
     pub row: CrossingRow,
-    /// Drop both crossings of a pair whose rows are closer than this.
+    /// Drop both crossings of a pair whose rows are closer than this (Origin's Duration Points).
     #[arg(long, default_value_t = 1)]
     pub min_gap: usize,
+    /// Origin's Deadtime Points: ignore every crossing within this many rows of the last kept one
+    /// (1: off). Above 1 it replaces the pairs of --min-gap, which must not be larger.
+    #[arg(long, default_value_t = 1)]
+    pub deadtime: usize,
     /// Also write the direction of each crossing (1 up, -1 down, 0 on the level without
     /// passing through), its row and its Y.
     #[arg(long)]
@@ -693,6 +713,28 @@ pub struct Average {
     pub reference_curve: Option<usize>,
     #[arg(long, value_enum, default_value_t = AverageInterp::Linear)]
     pub method: AverageInterp,
+    /// --x custom: the first X (default: the smallest X of the curves).
+    #[arg(long, allow_negative_numbers = true)]
+    pub x_min: Option<f64>,
+    /// --x custom: the last X (default: the largest X of the curves).
+    #[arg(long, allow_negative_numbers = true)]
+    pub x_max: Option<f64>,
+    /// --x same: X values closer than this are one X (default 1e-8).
+    #[arg(long)]
+    pub tolerance: Option<f64>,
+    /// Join all points into one curve instead of averaging (Origin's Method Merge).
+    #[arg(long, conflicts_with_all = ["x", "points", "reference_curve", "method", "sd", "se", "count", "min", "max", "sd2", "sd3", "x_min", "x_max", "tolerance"])]
+    pub merge: bool,
+    /// With --merge: Origin's Sort X (default ascending). Without --merge it is refused by Argos, so
+    /// the message names it (clap's `requires` would name --merge instead).
+    #[arg(long, value_enum)]
+    pub sort: Option<MergeSortArg>,
+    /// Add two standard deviations (Origin's SD times 2).
+    #[arg(long)]
+    pub sd2: bool,
+    /// Add three standard deviations (Origin's SD times 3).
+    #[arg(long)]
+    pub sd3: bool,
     /// Add the standard deviation column (Origin's Std Dev).
     #[arg(long)]
     pub sd: bool,
@@ -725,6 +767,18 @@ pub struct Intersect {
 pub struct PolygonArea {
     #[command(flatten)]
     pub target: TargetArgs,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct XyzTraceInterp {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    #[arg(long, value_enum, default_value_t = TraceMethodArg::Linear)]
+    pub method: TraceMethodArg,
+    /// Number of points of the result.
+    #[arg(long, default_value_t = 100)]
+    pub points: usize,
 }
 
 #[derive(Args, Debug)]
@@ -1014,6 +1068,18 @@ pub struct Stats {
     /// The divisor of the variance.
     #[arg(long, value_enum, default_value_t = DivisorArg::Df)]
     pub divisor: DivisorArg,
+    /// Group columns (comma separated): one data set per group, with the group values in the result.
+    #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
+    pub group: Vec<String>,
+    /// All the columns as one data set, in the order given (Combined as Single Dataset).
+    #[arg(long)]
+    pub combined: bool,
+    /// A sheet of the l lowest and l highest values of each data set (l = 5, or n / 2 below ten numbers).
+    #[arg(long)]
+    pub extremes: bool,
+    /// The interpolation rule of the quartiles, the median, the IQR and the percentiles.
+    #[arg(long, value_enum, default_value_t = QuantileMethodArg::Averaging)]
+    pub quantile_method: QuantileMethodArg,
 }
 
 #[derive(Args, Debug)]
@@ -1378,6 +1444,12 @@ pub struct Anova3 {
     /// Significance level of the F tests.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
+    /// Grouping letters tables of the means comparisons, one per method and effect.
+    #[arg(long)]
+    pub letters: bool,
+    /// Means plots of the effects in the model, with these error bars (comma-separated: sd, se).
+    #[arg(long, value_enum, value_delimiter = ',')]
+    pub means_plot: Vec<MeansErrorArg>,
 }
 
 #[derive(Args, Debug)]
@@ -1413,6 +1485,12 @@ pub struct Rmanova {
     /// Significance level (confidence limits of the descriptive statistics and the verdicts).
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
+    /// Grouping letters tables of the means comparisons (one per method and factor; not for the cells).
+    #[arg(long)]
+    pub letters: bool,
+    /// Means plot of the one-way design with these error bars (only se is offered).
+    #[arg(long, value_enum, value_delimiter = ',')]
+    pub means_plot: Vec<MeansErrorArg>,
 }
 
 #[derive(Args, Debug)]
@@ -1481,13 +1559,23 @@ pub struct Rowstats {
     #[command(flatten)]
     pub target: TargetArgs,
     /// Add these quantities (comma separated): sem, min, max, n, sum, q1, median, q3 (the row's quartiles, as
-    /// Origin's rowquantiles), missing, and the quantities of the stats tool but for limits and sumweights
-    /// (variance, cv, geomean, mode, mad, range, indexmin, ...; an index counts the chosen columns).
+    /// Origin's rowquantiles), missing, limits (the 95 % limits of the mean, see --level), and the quantities of the
+    /// stats tool but for sumweights (variance, cv, geomean, mode, mad, range, indexmin, ...; an index counts the
+    /// chosen columns).
     #[arg(long, value_delimiter = ',')]
     pub add: Vec<String>,
     /// Leave out the mean and the standard deviation.
     #[arg(long)]
     pub no_mean_sd: bool,
+    /// Confidence level of the limits of the mean (with limits in --add).
+    #[arg(long, default_value_t = 0.95)]
+    pub level: f64,
+    /// Percentiles in percent (comma separated, for example 10,90): one column each, P10, P90, ...
+    #[arg(long, value_delimiter = ',')]
+    pub percentiles: Vec<f64>,
+    /// The interpolation rule of the quartiles and the percentiles.
+    #[arg(long, value_enum, default_value_t = QuantileMethodArg::Averaging)]
+    pub quantile_method: QuantileMethodArg,
 }
 
 #[derive(Args, Debug)]
@@ -1815,9 +1903,13 @@ pub struct Stemleaf {
 pub struct Distfit {
     #[command(flatten)]
     pub target: TargetArgs,
-    /// The families to fit, comma separated (default: all five).
+    /// The families to fit, comma separated (default: the five continuous ones). binomial and poisson are discrete:
+    /// they cannot be mixed with the others in one run.
     #[arg(long, value_enum, value_delimiter = ',')]
-    pub family: Vec<FamilyArg>,
+    pub family: Vec<DistfitFamilyArg>,
+    /// Sample size N of the Binomial: each value is a count out of N trials (default 10). Not used by the Poisson.
+    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u32).range(1..))]
+    pub sample_size: u32,
 }
 
 #[derive(Args, Debug)]
@@ -2682,6 +2774,49 @@ pub struct Capability {
     pub no_graph: bool,
 }
 
+/// Gage Study (T795): crossed R&R by ANOVA or by Xbar and R, nested R&R, Type 1 study, or linearity and bias. The columns are
+/// the --y columns in order: part, operator, measurement (Type 1: the measurements; linearity: part, reference,
+/// measurement).
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct Gage {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// crossed (ANOVA), xbar-r (crossed by Xbar and R), nested, type1 or linearity.
+    #[arg(long, default_value = "crossed")]
+    pub kind: String,
+    /// The number of standard deviations of the study variation (6).
+    #[arg(long, default_value_t = 6.0)]
+    pub study_k: f64,
+    /// The tolerance (USL - LSL); leaving it off leaves out %Tolerance, Cg and Cgk.
+    #[arg(long)]
+    pub tolerance: Option<f64>,
+    /// The historical standard deviation of the process (used when it is larger than the gage's).
+    #[arg(long)]
+    pub historical_sd: Option<f64>,
+    /// Level of the interaction test: an interaction with p at or above it is left out (crossed ANOVA).
+    #[arg(long, default_value_t = 0.05)]
+    pub alpha: f64,
+    /// Type 1 and the bias: the reference value (required for type1).
+    #[arg(long, allow_negative_numbers = true)]
+    pub reference: Option<f64>,
+    /// Type 1: K, the percent of the tolerance used for Cg and Cgk (20).
+    #[arg(long, default_value_t = 20.0)]
+    pub k_percent: f64,
+    /// Type 1: the gage resolution, compared with 5 % of the tolerance.
+    #[arg(long)]
+    pub resolution: Option<f64>,
+    /// Linearity: the process variation (6 SD); leaves out Linearity and %Linearity without it.
+    #[arg(long)]
+    pub process_variation: Option<f64>,
+    /// Linearity: the repeatability from the sample ranges (d2*) instead of the sample SD.
+    #[arg(long)]
+    pub range_method: bool,
+    /// Do not make the graphs.
+    #[arg(long)]
+    pub no_graph: bool,
+}
+
 #[derive(Args, Debug)]
 #[group(skip)]
 pub struct Controlchart {
@@ -2913,8 +3048,11 @@ pub struct GraphSummary {
     /// Confidence level of the intervals, in percent.
     #[arg(long, default_value_t = 95.0)]
     pub level: f64,
-    /// Graph arrangement: separate (one graph per variable and group). The other three Origin arrangements
-    /// (per-variable, per-group, all-in-one) are not available yet.
+    /// Graph arrangement: separate (one graph per variable and group, the default), per-variable (one graph per
+    /// variable with a panel row per group), per-group (one graph per group with a row per variable) or all-in-one
+    /// (one graph with a row per variable and group). Each panel row has a histogram with the normal curve, a box
+    /// chart and the intervals of the mean and median; the table under the panels has the numbers of the report.
+    /// A graph holds up to 40 rows; more rows continue on further graphs.
     #[arg(long, default_value = "separate")]
     pub arrangement: String,
 }

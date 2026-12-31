@@ -1045,6 +1045,10 @@ fn session_options(raw: &Value, command: &str) -> Result<Map<String, Value>, Too
             "x_range",
             "yerr",
             "xerr",
+            "xerr_method",
+            "xy_correlation",
+            "sd_x",
+            "sd_y",
             "algorithm",
             "confidence",
             "bands",
@@ -1148,6 +1152,9 @@ fn session_options(raw: &Value, command: &str) -> Result<Map<String, Value>, Too
                 }
                 bridge_insert(&mut map, key, Value::Array(values))?;
             }
+        }
+        if obj.get("concatenate").and_then(Value::as_bool) == Some(true) {
+            bridge_insert(&mut map, "concatenate", json!(true))?;
         }
         if let Some(Value::Object(global)) = obj.get("global") {
             bridge_insert(&mut map, "global", json!(true))?;
@@ -1773,6 +1780,10 @@ struct FitArgs {
     weighting: Option<String>,
     yerr: Vec<String>,
     xerr: Option<String>,
+    xerr_method: Option<String>,
+    xy_correlation: Option<f64>,
+    sd_x: Option<f64>,
+    sd_y: Option<f64>,
     algorithm: Option<String>,
     confidence: Option<f64>,
     bands: Option<String>,
@@ -1791,6 +1802,7 @@ struct FitArgs {
     compare_with: Option<String>,
     rank: Vec<String>,
     global: Option<GlobalArgs>,
+    concatenate: Option<bool>,
     regress: Vec<String>,
     plot: Option<String>,
     options: Option<Map<String, Value>>,
@@ -1831,6 +1843,10 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     };
     spec.yerr = a.yerr.clone();
     spec.xerr = a.xerr.clone();
+    spec.xerr_method = a.xerr_method.clone();
+    spec.xy_correlation = a.xy_correlation;
+    spec.sd_x = a.sd_x;
+    spec.sd_y = a.sd_y;
     spec.algorithm =
         match one_of("algorithm", a.algorithm.as_deref().unwrap_or("lm"), &["lm", "simplex", "odr"])?.as_str() {
             "simplex" => AlgorithmKind::Simplex,
@@ -1852,6 +1868,7 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
         spec.global = true;
         spec.share = g.share.clone();
     }
+    spec.concatenate = a.concatenate == Some(true);
     if let Some(c) = a.confidence {
         spec.confidence = c;
     }
@@ -1972,8 +1989,12 @@ fn fit(s: &mut Ctx, a_raw: &Value) -> Res {
         FitRun::Fits { summary, outcomes, columns } => {
             let list: Vec<Value> = outcomes.iter().map(|o| fit_json(project, o)).collect();
             let image = match (&plot_path, outcomes.first(), columns.first()) {
-                (Some(path), Some(o), Some(c)) => {
-                    let graph = argos_ops::fit::fit_graph(project, o, *c)?;
+                (Some(path), Some(o), Some(_)) => {
+                    let graph = argos_ops::fit::fit_graph_columns(
+                        project,
+                        o,
+                        argos_ops::fit::plot_sources(&columns, outcomes.len()),
+                    )?;
                     policy.write_with(path, |to| {
                         argos_ops::render::write_graph(project, graph, to, &ExportSettings::default())
                     })?;
@@ -2519,13 +2540,67 @@ mod tests {
             let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == name).unwrap();
             out["table"]["rows"][0]["values"][i].as_f64().unwrap()
         };
-        assert_eq!(
-            (at("Mean"), at("Sum of Weights"), at("Corrected Sum of Squares"), at("Mode")),
-            (2.75, 4.0, 6.75, 1.0)
-        );
+        assert_eq!((at("Mean"), at("Sum of Weights"), at("Corrected Sum of Squares")), (2.75, 4.0, 6.75));
         assert!((at("SD") - (6.75f64 / 4.0).sqrt()).abs() < 1e-15);
+        // No value occurs twice, so there is no mode, as in Origin.
+        let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == "Mode").unwrap();
+        assert_eq!(out["table"]["rows"][0]["values"][i], Value::Null);
         let request = json!({"tool": "statistics", "columns": ["A"], "options": {"divisor": "xx"}});
         assert!(analyze(&mut s.ctx(), &request).is_err());
+    }
+
+    #[test]
+    fn statistics_take_groups_the_quantile_rule_and_extremes() {
+        // T839: group x holds 1 and 4 (rows 1 and 3), group y 2. The nearest rule gives the median 1 for x (position 1),
+        // averaging gives 2.5.
+        let mut s = sheet_with(3, &["A", "B"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        *s.project.column_mut(ids[0]).unwrap().numeric_mut().unwrap() = [1.0, 2.0, 4.0].into();
+        s.project.column_mut(ids[1]).unwrap().data = ColumnData::text(vec!["x".into(), "y".into(), "x".into()]);
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": {
+            "group": ["B"], "quantile_method": "nearest", "extremes": true
+        }});
+        let out = match analyze(&mut s.ctx(), &request) {
+            Ok(o) => o.value,
+            Err(e) => panic!("{}", e.message),
+        };
+        assert_eq!(out["table"]["rows"].as_array().unwrap().len(), 2, "{out}");
+        let at = |name: &str| {
+            let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == name).unwrap();
+            out["table"]["rows"][0]["values"][i].as_f64().unwrap()
+        };
+        assert_eq!((at("Median"), at("N")), (1.0, 2.0), "{out}");
+        // A data column cannot be a group.
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": {"group": ["A"]}});
+        let e = analyze(&mut s.ctx(), &request).err().expect("refused");
+        assert!(e.message.contains("is a data column and a group column"), "{}", e.message);
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": {"quantile_method": "median"}});
+        assert!(analyze(&mut s.ctx(), &request).is_err());
+    }
+
+    #[test]
+    fn statistics_combined_and_extremes_answer_the_combined_set() {
+        // T839: A holds 1, 2, 4 and B 3, 5, 6: one row of six numbers (mean 3.5), and an Extreme Values sheet.
+        let mut s = sheet_with(3, &["A", "B"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        *s.project.column_mut(ids[0]).unwrap().numeric_mut().unwrap() = [1.0, 2.0, 4.0].into();
+        *s.project.column_mut(ids[1]).unwrap().numeric_mut().unwrap() = [3.0, 5.0, 6.0].into();
+        let request =
+            json!({"tool": "statistics", "columns": ["A", "B"], "options": {"combined": true, "extremes": true}});
+        let out = match analyze(&mut s.ctx(), &request) {
+            Ok(o) => o.value,
+            Err(e) => panic!("{}", e.message),
+        };
+        assert_eq!(out["table"]["rows"].as_array().unwrap().len(), 1, "{out}");
+        let at = |name: &str| {
+            let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == name).unwrap();
+            out["table"]["rows"][0]["values"][i].as_f64().unwrap()
+        };
+        assert_eq!((at("N"), at("Mean")), (6.0, 3.5), "{out}");
+        assert!(
+            out["more_sheets"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("Extreme")),
+            "{out}"
+        );
     }
 
     #[test]

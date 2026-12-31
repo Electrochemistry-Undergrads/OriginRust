@@ -40,7 +40,7 @@ pub mod latex;
 mod layer_scale;
 mod layout;
 mod legend;
-pub use legend::{legend_plot_refs, legend_split_title, substitute_plot_names};
+pub use legend::{LegendPlots, legend_plot_refs, legend_refs, legend_split_title, substitute_plot_names};
 mod legend_anchor;
 mod legend_translation;
 mod margin;
@@ -48,6 +48,7 @@ pub mod markup;
 mod multipage;
 mod parallel;
 mod pie;
+pub use pie::PIE_THICKNESS_3D_SHOWN;
 mod plots;
 mod polar;
 mod psd;
@@ -216,6 +217,8 @@ mod trend_tests;
 mod user_template_tests;
 #[cfg(test)]
 mod vector_plot_tests;
+#[cfg(test)]
+mod violin_scale_tests;
 #[cfg(test)]
 mod violin_tests;
 #[cfg(test)]
@@ -431,7 +434,7 @@ impl LayerGeometry {
     pub(crate) fn radius_unit(&self, r: f64) -> f64 {
         match &self.polar {
             Some(map) if map.zero_centred && self.y.scale == ScaleKind::Linear && self.y.max > 0.0 => {
-                r.abs() / self.y.max
+                map.hole + (1.0 - map.hole) * r.abs() / self.y.max
             }
             _ => self.y.to_unit(r),
         }
@@ -457,7 +460,7 @@ impl LayerGeometry {
         if let Some(map) = &self.polar {
             let (theta, u) = map.angle_and_unit(px, py);
             let r = if map.zero_centred && self.y.scale == ScaleKind::Linear {
-                u * self.y.max
+                (u - map.hole).max(0.0) / (1.0 - map.hole) * self.y.max
             } else {
                 self.y.from_unit(u)
             };
@@ -617,14 +620,14 @@ pub fn legend_text(project: &Project, graph: WindowId, layer: usize) -> Result<S
 pub fn legend_automatic_text(project: &Project, graph: WindowId, layer: usize) -> Result<String, PlotError> {
     let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
     let l = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
-    let first = std::cell::Cell::new(None);
+    let plots = std::cell::RefCell::new(Vec::new());
     let ids = g.legend_ids_by_slot(layer, |j| {
         let member = &g.layers[j];
         let data = data::collect(project, member);
-        first.set(first.get().or(data.plots.first().map(|p| p.plot)));
+        plots.borrow_mut().extend(data.plots.iter().map(|p| p.plot));
         legend::plot_slots(member, &data.plots, l.legend.stock_multi_y)
     });
-    Ok(l.legend.drawn_text(layer, &ids, first.get()))
+    Ok(l.legend.drawn_text(project, layer, &ids, &plots.into_inner()))
 }
 
 /// The scene of a graph, with the pickable objects that [`hit::hit_test`] looks at, measured
@@ -903,7 +906,8 @@ pub fn export_raster(
     let scene = layout::build_scene(project, graph, fonts)?;
     let view = layout.view(&scene, fonts, Some(dpi));
     let scale = size.scale(view.w, view.h)?;
-    raster::rasterise(&svg::write_svg_view(&scene, view, scale), dpi / 72.0, fonts)
+    let svg = raster::hairlines(svg::write_svg_view(&scene, view, scale), 72.0 / (dpi * scale));
+    raster::rasterise(&svg, dpi / 72.0, fonts)
 }
 
 /// The area of the page an export with `layout` shows, in page points (the page itself with
@@ -974,6 +978,7 @@ pub fn export_bytes_opts(
         "svg" => Ok(svg.into_bytes()),
         e if raster::is_raster_ext(e) => {
             let max_side = (e == "psd").then_some(psd::MAX_DIMENSION);
+            let svg = raster::hairlines(svg, 72.0 / (dpi * scale));
             let image = raster::rasterise_with_limit(&svg, dpi / 72.0, fonts, max_side)?;
             raster::encode_raster(&image, e, dpi, opts)
         }

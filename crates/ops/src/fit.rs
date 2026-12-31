@@ -8,11 +8,13 @@ use crate::analyze::row_range;
 use crate::pick::{named_columns, pick_book, pick_sheet};
 use anyhow::{Context, Result, anyhow, bail};
 use argos_core::analysis::RowRange;
+use argos_core::fitting::XErrSettings;
 use argos_core::fitting::{
     Algorithm, BandChoice, CompareOutcome, FindOptions, FitModel, FitOutcome, FitRequest, FitWeighting,
     MultiRegOutcome, MultiRegRequest, ParamSetting, RankOutcome, SurfaceColumns, builtin_functions, surface_functions,
 };
 use argos_core::{ColumnId, Project, WindowId};
+use argos_fit::xerr::XErrMethod;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -70,6 +72,13 @@ pub struct FitSpec {
     pub weight: WeightKind,
     pub yerr: Vec<String>,
     pub xerr: Option<String>,
+    /// For `linearx`: "york" (default), "fv" or "deming" (Origin's Computation Method).
+    pub xerr_method: Option<String>,
+    /// For York: the correlation between the x and y errors.
+    pub xy_correlation: Option<f64>,
+    /// For Deming: the standard deviations of x and of y.
+    pub sd_x: Option<f64>,
+    pub sd_y: Option<f64>,
     /// Multiple linear regression on these columns.
     pub regress: Vec<String>,
     /// With `regress`: best subset selection over those columns (T347).
@@ -85,6 +94,8 @@ pub struct FitSpec {
     pub correlation_matrix: bool,
     pub global: bool,
     pub share: Vec<String>,
+    /// One fit of all the columns joined together (T836). Refused with --global, --regress, --compare, --rank and --z.
+    pub concatenate: bool,
     pub confidence: f64,
     pub bands: BandKind,
     /// Confidence level of the bands in percent.
@@ -130,6 +141,10 @@ impl Default for FitSpec {
             weight: WeightKind::None,
             yerr: Vec::new(),
             xerr: None,
+            xerr_method: None,
+            xy_correlation: None,
+            sd_x: None,
+            sd_y: None,
             regress: Vec::new(),
             best_subsets: false,
             compare: None,
@@ -139,6 +154,7 @@ impl Default for FitSpec {
             correlation_matrix: false,
             global: false,
             share: Vec::new(),
+            concatenate: false,
             confidence: 0.95,
             bands: BandKind::None,
             level: 95.0,
@@ -270,6 +286,38 @@ pub struct Prepared {
     pub weighting: FitWeighting,
     pub bands: BandChoice,
     pub algorithm: Algorithm,
+    /// The Linear Fit with X Error options (T832); the defaults for other models.
+    pub xerr: XErrSettings,
+}
+
+/// The Linear Fit with X Error options of a spec: refused for other models, and for an option of another
+/// computation method (T832).
+fn xerr_settings(a: &FitSpec, model: &FitModel) -> Result<XErrSettings> {
+    let given = a.xerr_method.is_some() || a.xy_correlation.is_some() || a.sd_x.is_some() || a.sd_y.is_some();
+    if !given {
+        return Ok(XErrSettings::default());
+    }
+    if *model != FitModel::LinearXError {
+        bail!("--xerr-method, --xy-corr, --sd-x and --sd-y belong to --model linearx (a straight line with X error)");
+    }
+    let method = match a.xerr_method.as_deref().map(str::to_ascii_lowercase).as_deref() {
+        None | Some("york") => XErrMethod::York,
+        Some("fv") => XErrMethod::Fv,
+        Some("deming") => XErrMethod::Deming,
+        Some(other) => bail!("--xerr-method is york, fv or deming, not '{other}'"),
+    };
+    if a.xy_correlation.is_some() && method != XErrMethod::York {
+        bail!("--xy-corr belongs to --xerr-method york (the correlation of the X and Y errors)");
+    }
+    if (a.sd_x.is_some() || a.sd_y.is_some()) && method != XErrMethod::Deming {
+        bail!("--sd-x and --sd-y belong to --xerr-method deming");
+    }
+    Ok(XErrSettings {
+        method,
+        correlation: a.xy_correlation.unwrap_or(0.0),
+        sd_x: a.sd_x.unwrap_or(1.0),
+        sd_y: a.sd_y.unwrap_or(1.0),
+    })
 }
 
 /// Checks the numbers of the spec and reads the model, parameter settings and row range.
@@ -348,7 +396,8 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
     if a.xerr.is_some() && algorithm != Algorithm::OrthogonalDistance && model != FitModel::LinearXError {
         bail!("--xerr needs --algorithm odr (or --model linearx for a straight line)");
     }
-    Ok(Prepared { model, params, rows, weighting, bands, algorithm })
+    let xerr = xerr_settings(a, &model)?;
+    Ok(Prepared { model, params, rows, weighting, bands, algorithm, xerr })
 }
 
 /// What a fit produced.
@@ -392,6 +441,19 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         bail!("--params names the parameters of --formula; add --formula, or drop --params");
     }
     let weighting = prepared.weighting;
+    if a.concatenate {
+        // MCP and the CLI both come here, so the refusals are checked here, not only by clap.
+        let others = [
+            (a.global, "--global"),
+            (!a.regress.is_empty(), "--regress"),
+            (a.compare.is_some(), "--compare"),
+            (!a.rank.is_empty(), "--rank"),
+            (a.z.is_some(), "--z"),
+        ];
+        if let Some((_, name)) = others.iter().find(|(on, _)| *on) {
+            bail!("--concatenate does not work with {name}; a concatenated fit is one fit of all the --y columns");
+        }
+    }
     if a.z.is_some() {
         return run_surface(project, a, prepared);
     }
@@ -447,6 +509,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         request.covariance_matrix = a.covariance_matrix;
         request.correlation_matrix = a.correlation_matrix;
         request.x_error = x_error;
+        request.xerr = prepared.xerr;
         let find = |values: &Option<Vec<f64>>, x_columns: usize| {
             values.clone().map(|values| FindOptions { values, x_columns, limits: a.find_limits })
         };
@@ -480,6 +543,10 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         let out = project.rank_models(&requests[0], &a.rank, a.max_iterations)?;
         return Ok(FitResult { book, run: FitRun::Ranking(out) });
     }
+    if a.concatenate {
+        let out = project.fit_concatenated(&requests)?;
+        return Ok(FitResult { book, run: FitRun::Fits { summary: None, outcomes: vec![out], columns } });
+    }
     let (summary, outcomes) = if a.global {
         let multi = project.fit_multi(&requests, Some(&a.share))?;
         (Some(multi.message), multi.outcomes)
@@ -503,6 +570,10 @@ fn run_surface(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Resul
         (a.compare.is_some(), "--compare"),
         (!a.rank.is_empty(), "--rank"),
         (a.xerr.is_some(), "--xerr"),
+        (
+            a.xerr_method.is_some() || a.xy_correlation.is_some() || a.sd_x.is_some() || a.sd_y.is_some(),
+            "--xerr-method",
+        ),
         (prepared.bands != BandChoice::None, "--bands"),
     ];
     if let Some((_, name)) = unsupported.iter().find(|(on, _)| *on) {
@@ -595,8 +666,19 @@ pub struct FoundTable {
     pub rows: Vec<Vec<f64>>,
 }
 
+/// The columns that a graph of a fit shows: all of them for a concatenated fit (one outcome for several
+/// columns, T836), else the first one.
+pub fn plot_sources(columns: &[ColumnId], outcomes: usize) -> &[ColumnId] {
+    if outcomes == 1 { columns } else { &columns[..columns.len().min(1)] }
+}
+
 /// The graph of a fit: the one it made, or a new one showing the data and the fitted curve.
 pub fn fit_graph(project: &mut Project, outcome: &FitOutcome, source: ColumnId) -> Result<WindowId> {
+    fit_graph_columns(project, outcome, &[source])
+}
+
+/// [`fit_graph`] for one or more data columns: a new graph shows all of them and one curve (T836).
+pub fn fit_graph_columns(project: &mut Project, outcome: &FitOutcome, sources: &[ColumnId]) -> Result<WindowId> {
     if outcome.surface {
         bail!(
             "a surface fit has no 2D graph (--plot is for curve fits); the fitted surface is in the FitSurfaceCurve sheet"
@@ -604,7 +686,7 @@ pub fn fit_graph(project: &mut Project, outcome: &FitOutcome, source: ColumnId) 
     }
     Ok(match outcome.graphs.first() {
         Some(g) => *g,
-        None => project.plot_fit(outcome, source)?,
+        None => project.plot_fit_columns(outcome, sources)?,
     })
 }
 

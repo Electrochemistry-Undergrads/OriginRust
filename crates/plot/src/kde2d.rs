@@ -143,6 +143,7 @@ fn level_table(style: &Kde2dStyle, max: f64) -> Option<LevelTable> {
             .collect(),
         below: None,
         above: None,
+        missing: None,
         lines: Vec::new(),
         labels: Vec::new(),
     };

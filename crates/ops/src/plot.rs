@@ -5,7 +5,9 @@
 
 use crate::pick::*;
 use anyhow::{Result, anyhow, bail};
-use argos_core::graph::{Graph, LineStyle, Stack, TextLabel, TickDirection, TickLabelSource, TrendKind, Trendline};
+use argos_core::graph::{
+    Graph, LineStyle, PieStyle, PlotKind, Stack, TextLabel, TickDirection, TickLabelSource, TrendKind, Trendline,
+};
 use argos_core::panels::{MAX_PANELS, PanelLayout, PanelOrder};
 use argos_core::straight_line::{StraightLine, StraightLineLabel};
 use argos_core::template::{STACK_AUTO_DEFAULT, Template};
@@ -109,6 +111,14 @@ pub struct Style {
     pub hist_fill: bool,
     /// Write the curve's parameters in the layer.
     pub hist_table: bool,
+    /// Violins (Distribution tab, graphing spec 14.22): the bandwidth rule, the extension in percent, the scale,
+    /// the amplitude in percent, the split column and whether the halves are scaled between themselves.
+    pub violin_bandwidth: Option<String>,
+    pub violin_extend: Option<f64>,
+    pub violin_scale: Option<String>,
+    pub violin_scale_max: Option<f64>,
+    pub violin_split: Option<String>,
+    pub violin_scale_within: Option<bool>,
     /// 2D kernel density: the bandwidth method, bivariate (default) or thumb.
     pub kde_method: Option<String>,
     /// 2D kernel density: exact (default) or binned.
@@ -128,6 +138,28 @@ pub struct Style {
     pub kde_y_max: Option<f64>,
     /// 2D kernel density: also put the density into a new matrix book.
     pub kde_matrix: bool,
+    /// Wind Rose - Raw Data: the number of direction sectors (default 16).
+    pub wind_sectors: Option<usize>,
+    /// Wind roses: 4, 8 or 16 compass names (default 16).
+    pub wind_labels: Option<u8>,
+    /// Wind roses: sector (default) or paddle.
+    pub wind_spoke: Option<String>,
+    /// Wind roses: the minimum speed (default 0).
+    pub wind_min: Option<f64>,
+    /// Wind roses: the maximum speed, where the open band starts.
+    pub wind_max: Option<f64>,
+    /// Wind roses: the width of the speed bands.
+    pub wind_increment: Option<f64>,
+    /// Wind roses: the upper ends of the speed bands, such as "2 5 10".
+    pub wind_ends: Option<String>,
+    /// Wind roses: the calm circle in the middle.
+    pub wind_calm_circle: Option<bool>,
+    /// Wind roses: the directions are where the wind blows to.
+    pub wind_to: Option<bool>,
+    /// Wind roses: percent of the records instead of counts.
+    pub wind_percent: Option<bool>,
+    /// Wind roses: list each speed band's total in the WindRose sheet.
+    pub wind_subtotal: Option<bool>,
     /// Treemaps: the layout (squarified, squarified-plus, split, pivot-size, pivot-middle, pivot-split-size).
     pub treemap_layout: Option<String>,
     /// Treemaps: the order of the rectangles (categorical, alphabetical, size, or column:NAME).
@@ -178,6 +210,18 @@ pub struct Style {
     pub sunburst_labels: Option<String>,
     /// Sunburst plots: worksheet or size.
     pub sunburst_order: Option<String>,
+    /// Pie plots: where the first slice starts, in degrees clockwise from 3 o'clock on the page (T837; 270 = 12 o'clock).
+    pub pie_start: Option<f64>,
+    /// Pie plots: the slices run counter-clockwise.
+    pub pie_ccw: bool,
+    /// Pie plots: the view angle in degrees, 10 to 90 (90 = flat).
+    pub pie_view: Option<f64>,
+    /// Pie plots: the thickness of the side band in % of the radius, 0 to 100.
+    pub pie_thickness: Option<f64>,
+    /// Pie plots: the exploded slices, as 1-based worksheet rows.
+    pub pie_explode: Vec<usize>,
+    /// Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25).
+    pub pie_displacement: Option<f64>,
     /// Text labels, each "TEXT@X,Y".
     pub label: Vec<String>,
     /// Shapes, each "KIND@X1,Y1,X2,Y2".
@@ -292,7 +336,12 @@ impl PlotSpec {
         if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name) == Some(Template::Lollipop) {
             bail!("a lollipop plot cannot have a right Y axis; leave out --y2 or choose another template");
         }
-        if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name).is_some_and(|t| t.is_violin())
+        if !self.y2.is_empty()
+            && self
+                .template
+                .as_deref()
+                .and_then(Template::from_name)
+                .is_some_and(|t| t.is_violin() || t.is_split_violin())
         {
             bail!("a violin plot cannot have a right Y axis; leave out --y2 or choose another template");
         }
@@ -308,6 +357,7 @@ impl PlotSpec {
             }
         }
         crate::plot_kde2d::validate(self)?;
+        crate::plot_windrose::validate(self)?;
         crate::plot_box::validate(self)?;
         if self.template.as_deref().and_then(Template::from_name).is_some_and(|t| t.is_parallel()) {
             if !self.y2.is_empty() {
@@ -408,6 +458,26 @@ impl PlotSpec {
                 "--sunburst-start, --sunburst-hole, --sunburst-gap, --sunburst-labels and --sunburst-order need -t sunburst"
             );
         }
+        let pie_option = st.pie_start.is_some()
+            || st.pie_ccw
+            || st.pie_view.is_some()
+            || st.pie_thickness.is_some()
+            || !st.pie_explode.is_empty()
+            || st.pie_displacement.is_some();
+        let is_pie = matches!(
+            self.template.as_deref().and_then(Template::from_name),
+            Some(Template::Pie | Template::Pie3D | Template::PieBw)
+        );
+        if pie_option && !is_pie {
+            bail!(
+                "--pie-start, --pie-ccw, --pie-view, --pie-thickness, --pie-explode and --pie-displacement need -t pie, pie-3d or pie-bw"
+            );
+        }
+        if pie_option && (self.panels.is_some() || self.graph.is_some() || self.overlay) {
+            bail!(
+                "the --pie-* options cannot be used with --panels, an overlay or --graph; leave them out or make the pie as a new graph"
+            );
+        }
         if self.group.is_some() && (self.graph.is_some() || self.panels.is_some()) {
             bail!("--group cannot be combined with --graph or --panels");
         }
@@ -444,6 +514,8 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
 
 fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -> Result<WindowId> {
     a.validate()?;
+    // The pie settings of the general branch, applied once its graph exists (T837).
+    let mut pie_settings: Option<PieStyle> = None;
     let graph = if let Some(name) = &a.graph {
         let graph = pick_graph(project, Some(name))?;
         crate::plot_kde2d::restyle(project, graph, &a.style)?;
@@ -594,6 +666,9 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
         let sheet = pick_sheet(project, book, a.sheet.as_deref())?;
         let (left, right) = axis_columns(project, book, sheet, template, a)?;
         let ys: Vec<ColumnId> = left.iter().chain(&right).copied().collect();
+        if matches!(template, Template::Pie | Template::Pie3D | Template::PieBw) {
+            pie_settings = Some(pie_style(&a.style)?);
+        }
         // A treemap or sunburst plot without a numeric column counts its rows (T392).
         if ys.is_empty() && !matches!(template, Template::Treemap | Template::Sunburst) {
             bail!("there are no numeric Y columns to plot");
@@ -614,6 +689,8 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             scatter_matrix_graph(project, &ys, &a.style)?
         } else if template == Template::Kde2d {
             crate::plot_kde2d::graph(project, &ys, &a.style)?
+        } else if template == Template::WindRoseRaw {
+            crate::plot_windrose::graph(project, &ys, &a.style)?
         } else if let Some(name) = a.group.as_deref() {
             // Plot by group (Origin's plotgroup, T224): one curve per value of the group column.
             if !a.y2.is_empty() || template == Template::DoubleY {
@@ -652,6 +729,20 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
     };
     if a.color_scale {
         color_scale::ensure(project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?)?;
+    }
+    if let Some(pie) = &pie_settings {
+        check_pie_explode(project, graph, pie)?;
+    }
+    if let Some(pie) = pie_settings
+        && let Some(g) = project.graph_mut(graph)
+    {
+        for layer in &mut g.layers {
+            for p in &mut layer.plots {
+                if matches!(p.kind, PlotKind::Pie | PlotKind::Pie3D | PlotKind::PieBw) {
+                    p.pie = pie.clone();
+                }
+            }
+        }
     }
     apply_style(project, graph, &a.style, a.panels.is_some())?;
     crate::plot_kde2d::matrices(project, graph, &a.style)?;
@@ -868,6 +959,74 @@ fn grouped_graph(
         }
     }
     Ok(graph)
+}
+
+/// The pie settings of `--pie-*` (T837, graphing spec 14.21): the ranges are checked here; the exploded rows are
+/// checked against the made plot by [`check_pie_explode`].
+fn pie_style(s: &Style) -> Result<PieStyle> {
+    if let Some(a) = s.pie_start
+        && !(a.is_finite() && (-360.0..=360.0).contains(&a))
+    {
+        bail!("--pie-start must be between -360 and 360 degrees (got {a})");
+    }
+    if let Some(v) = s.pie_view
+        && !(10.0..=90.0).contains(&v)
+    {
+        bail!("--pie-view must be between 10 and 90 degrees (got {v})");
+    }
+    if let Some(t) = s.pie_thickness
+        && !(0.0..=100.0).contains(&t)
+    {
+        bail!("--pie-thickness must be between 0 and 100 percent (got {t})");
+    }
+    if let Some(d) = s.pie_displacement
+        && !(0.0..=100.0).contains(&d)
+    {
+        bail!("--pie-displacement must be between 0 and 100 percent (got {d})");
+    }
+    let mut explode = Vec::new();
+    for &row in &s.pie_explode {
+        if row == 0 {
+            bail!("--pie-explode: rows are 1-based; row 0 is not a slice of the pie");
+        }
+        explode.push(row - 1);
+    }
+    Ok(PieStyle {
+        start_azimuth_deg: s.pie_start,
+        counter_clockwise: s.pie_ccw,
+        view_angle_deg: s.pie_view,
+        thickness_pct: s.pie_thickness,
+        explode,
+        displacement_pct: s.pie_displacement.unwrap_or(25.0),
+    })
+}
+
+/// Every exploded row must be a slice of the plot made: a row in its range and filters, with a positive number that
+/// Hide Masked Points does not hide (the rows the drawing uses, see `Project::pie_rows`).
+fn check_pie_explode(project: &Project, graph: WindowId, style: &PieStyle) -> Result<()> {
+    let plots: Vec<argos_core::graph::Plot> = project
+        .graph(graph)
+        .map(|g| {
+            g.layers
+                .iter()
+                .flat_map(|l| l.plots.iter())
+                .filter(|p| matches!(p.kind, PlotKind::Pie | PlotKind::Pie3D | PlotKind::PieBw))
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default();
+    for plot in &plots {
+        let rows = project.pie_rows(plot);
+        for &row in &style.explode {
+            if !rows.contains(&row) {
+                bail!(
+                    "--pie-explode: row {} is not a slice of the pie (a slice is a row of the plot's range and filters with a positive number, not hidden as masked)",
+                    row + 1
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A sunburst plot: the last numeric column among `ys` is the value, the category columns (first = innermost ring)
@@ -1095,6 +1254,7 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
     let x_labels = s.x_labels.as_deref().map(|text| x_label_source(project, graph, text)).transpose()?;
     crate::plot_box::restyle(project, graph, s)?;
     crate::plot_hist::restyle(project, graph, s)?;
+    crate::plot_violin::restyle(project, graph, s)?;
     let g = project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?;
     // The layers the options act on, in legend order, and the panels among them.
     let roots: Vec<usize> =
@@ -1777,4 +1937,43 @@ fn overlay_files(project: &mut Project, template: Template, a: &PlotSpec) -> Res
         set(right_layer.filter(|_| two_axes), right_labels);
     }
     Ok(graph)
+}
+
+#[cfg(test)]
+mod pie_tests {
+    use super::*;
+    use argos_core::{ColumnData, Designation, Project};
+
+    /// Rows 1 to 4 with the values 3, 5, 2, 7 in column B; `mask` masks one row (0-based) and hides it.
+    fn pie_project(mask: Option<usize>) -> Project {
+        let mut p = Project::new();
+        let book = p.add_workbook("data");
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![3.0, 5.0, 2.0, 7.0])).unwrap();
+        if let Some(r) = mask {
+            p.column_mut(y).unwrap().mask.insert(r);
+            p.hide_masked = true;
+        }
+        p
+    }
+
+    fn spec(explode: Vec<usize>) -> PlotSpec {
+        PlotSpec {
+            template: Some("pie".into()),
+            y: vec!["B".into()],
+            style: Style { pie_explode: explode, ..Default::default() },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn an_exploded_row_that_is_masked_away_is_refused_and_a_slice_is_not() {
+        let mut p = pie_project(Some(1));
+        let err = build_graph(&mut p, &spec(vec![2]), Template::Pie).unwrap_err();
+        assert!(err.to_string().contains("row 2 is not a slice"), "{err}");
+        let mut p = pie_project(Some(1));
+        assert!(build_graph(&mut p, &spec(vec![3]), Template::Pie).is_ok());
+        let mut p = pie_project(None);
+        assert!(build_graph(&mut p, &spec(vec![2]), Template::Pie).is_ok());
+    }
 }

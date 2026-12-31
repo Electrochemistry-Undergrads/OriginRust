@@ -26,7 +26,7 @@
 <path d="M147.69 514.56L561.222 514.56L561.222 694.656L147.69 694.656Z" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M182.151 694.656L182.151 703.656M354.456 694.656L354.456 703.656M526.761 694.656L526.761 703.656M268.304 694.656L268.304 699.156M440.609 694.656L440.609 699.156" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M147.69 694.656L138.69 694.656M147.69 622.618L138.69 622.618M147.69 550.579L138.69 550.579M147.69 658.637L143.19 658.637M147.69 586.598L143.19 586.598M147.69 514.56L143.19 514.56" fill="none" stroke="#000000" stroke-width="1.5"/>
-<text x="182.151" y="722.916" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">−50</text>
+<text x="182.151" y="722.916" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">-50</text>
 <text x="354.456" y="722.916" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0</text>
 <text x="526.761" y="722.916" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">50</text>
 <text x="132.39" y="699.246" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">0</text>
@@ -79,8 +79,8 @@
 <path d="M147.69 295.872L561.222 295.872L561.222 475.968L147.69 475.968Z" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M189.043 475.968L189.043 484.968M271.75 475.968L271.75 484.968M354.456 475.968L354.456 484.968M437.162 475.968L437.162 484.968M519.869 475.968L519.869 484.968M147.69 475.968L147.69 480.468M230.396 475.968L230.396 480.468M313.103 475.968L313.103 480.468M395.809 475.968L395.809 480.468M478.516 475.968L478.516 480.468M561.222 475.968L561.222 480.468" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M147.69 475.968L138.69 475.968M147.69 424.512L138.69 424.512M147.69 373.056L138.69 373.056M147.69 321.6L138.69 321.6M147.69 450.24L143.19 450.24M147.69 398.784L143.19 398.784M147.69 347.328L143.19 347.328M147.69 295.872L143.19 295.872" fill="none" stroke="#000000" stroke-width="1.5"/>
-<text x="189.043" y="504.228" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">−40</text>
-<text x="271.75" y="504.228" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">−20</text>
+<text x="189.043" y="504.228" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">-40</text>
+<text x="271.75" y="504.228" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">-20</text>
 <text x="354.456" y="504.228" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0</text>
 <text x="437.162" y="504.228" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">20</text>
 <text x="519.869" y="504.228" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">40</text>
@@ -122,7 +122,7 @@
 <path d="M147.69 77.184L561.222 77.184L561.222 257.28L147.69 257.28Z" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M216.612 257.28L216.612 266.28M354.456 257.28L354.456 266.28M492.3 257.28L492.3 266.28M147.69 257.28L147.69 261.78M285.534 257.28L285.534 261.78M423.378 257.28L423.378 261.78M561.222 257.28L561.222 261.78" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M147.69 257.28L138.69 257.28M147.69 217.259L138.69 217.259M147.69 177.237L138.69 177.237M147.69 137.216L138.69 137.216M147.69 97.195L138.69 97.195M147.69 237.269L143.19 237.269M147.69 197.248L143.19 197.248M147.69 157.227L143.19 157.227M147.69 117.205L143.19 117.205M147.69 77.184L143.19 77.184" fill="none" stroke="#000000" stroke-width="1.5"/>
-<text x="216.612" y="285.54" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">−20</text>
+<text x="216.612" y="285.54" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">-20</text>
 <text x="354.456" y="285.54" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0</text>
 <text x="492.3" y="285.54" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">20</text>
 <text x="132.39" y="261.87" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">0</text>

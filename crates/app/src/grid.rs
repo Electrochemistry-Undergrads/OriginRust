@@ -617,6 +617,7 @@ fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
         ai_link: false,
         layer: 0,
         tool: Default::default(),
+        mask_unmasking: false,
         curve: None,
         layout: menus::LayoutMenu::default(),
         graph_pick: None,

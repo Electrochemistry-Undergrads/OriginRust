@@ -29,6 +29,7 @@ pub mod cox;
 pub mod crosstab;
 pub mod curvemath;
 pub mod curves;
+pub mod curves_merge;
 pub mod cwt;
 pub mod decimate;
 pub mod decompose;
@@ -37,6 +38,7 @@ pub mod differentiate;
 pub mod discfreq;
 pub mod discriminant;
 pub mod distfit;
+pub mod distfit_discrete;
 mod distfit_p;
 pub mod doe;
 pub mod dunnett;
@@ -50,6 +52,7 @@ pub mod fir;
 pub mod forest;
 pub mod freq;
 pub mod fsd;
+pub mod gage;
 pub mod graph_summary;
 pub mod gridding;
 pub mod hexbin;
@@ -116,6 +119,7 @@ pub mod upset;
 mod util;
 pub mod vartest;
 pub mod wavelet;
+pub mod wavelet2d;
 pub mod weibullfit;
 pub mod welch_anova;
 pub mod western;
@@ -123,8 +127,8 @@ pub mod xps;
 pub mod xyzarea;
 
 pub use anova::{
-    Anova, AnovaError, AnovaRow, Comparison, MeansComparison, anova_one_way, compare_means, compare_to_control, ptukey,
-    ptukey_upper, qtukey,
+    Anova, AnovaError, AnovaRow, Comparison, MeansComparison, anova_one_way, compare_means, compare_to_control,
+    grouping_letters, ptukey, ptukey_upper, qtukey,
 };
 pub use anova2::{TwoWayAnova, TwoWayError, TwoWayRow, anova_two_way};
 pub use anova3::{
@@ -139,9 +143,10 @@ pub use correlation::{Corr, CorrKind, CorrMatrix, correlation, correlation_matri
 pub use crosstab::{ChiSquareTest, Cmh, Crosstab, CrosstabError, Fisher, cmh};
 pub use curvemath::{CurveMathResult, CurveOp, column_math, curve_math_const, curve_math_ref};
 pub use curves::{
-    AverageMethod, AverageOptions, AverageResult, CommonX, CurveError, Intersection, MeetKind, PolygonArea, XRange,
-    average_curves, intersections, polygon_area,
+    AVERAGE_TOLERANCE, AverageMethod, AverageOptions, AverageResult, CommonX, CurveError, Intersection, MeetKind,
+    PolygonArea, XRange, average_curves, intersections, polygon_area,
 };
+pub use curves_merge::{MergeSort, merge_curves};
 pub use cwt::{CwtError, CwtWavelet};
 pub use decimate::{DecimateError, DecimateFilter, DecimateOptions, decimate, decimate_skipping_missing};
 pub use differentiate::{DiffOptions, differentiate};
@@ -152,6 +157,7 @@ pub use distfit::{
     fit as dist_fit, log_likelihood as dist_log_likelihood, plotting_positions, probplot, probplot_with,
     standard_quantile,
 };
+pub use distfit_discrete::{DiscreteError, DiscreteFamily, DiscreteFit, fit_discrete};
 pub use distfit_p::GofP;
 pub use dunnett::{dunnett_cdf, dunnett_critical, dunnett_loadings, dunnett_p};
 pub use effectsize::{EffectSize, effect_size};
@@ -178,7 +184,7 @@ pub use integrate::{AreaType, CvSegment, IntegrateOptions, IntegrateResult, char
 pub use interp::{Extrapolation, InterpMethod, InterpOptions, SplineBoundary, automatic_smoothing, interp1, interp1xy};
 pub use kde::{Bandwidth, Density, GRID_POINTS, bandwidth, density_at, kernel_density};
 pub use kmeans::{Cluster, Kmeans, KmeansError, KmeansOptions, VariableAnova, kmeans};
-pub use levelcross::{Crossing, CrossingIndex, level_crossings};
+pub use levelcross::{Crossing, CrossingIndex, after_deadtime, level_crossings};
 pub use manip::{
     DUP_TOL, DupMethod, EvenGrid, LinePoint, MedianEdge, REDUCE_AUTO_FACTOR, REDUCE_EVEN_TOLERANCE_PCT, ReduceGroup,
     ReduceMethod, ReduceOptions, Reduced, even_grid, median_filter, reduce_duplicates, reduce_evenly, shift_to_land,
@@ -229,20 +235,22 @@ pub use roc::{CutRule, Roc, RocError, RocOptions, RocPoint, roc};
 pub use signal::{convolve, correlate, deconvolve, hilbert};
 pub use smooth::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth, smooth_xy};
 pub use stats::{
-    MoreStats, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, percentile_origin,
-    quantile_origin, quantiles_with, row_stats, stats, stats_with,
+    MoreStats, QuantileMethod, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, percentile_origin,
+    percentiles_with_method, quantile_by, quantile_origin, quantiles_with, row_stats, stats, stats_with,
+    stats_with_method, tukey_hinges,
 };
 pub use stemleaf::{StemLeaf, StemLeafError, StemLeafOptions, StemLine, auto_leaf_unit, stem_and_leaf};
 pub use stft::{StftOptions, StftOutput, StftResult, stft};
 pub use survival::{
     KaplanMeier, Quartile, RankResult, RankTest, SurvivalError, SurvivalRow, SurvivalStep, kaplan_meier, rank_test,
 };
-pub use trace::{TraceMethod, trace_interp, trace_points};
+pub use trace::{TraceMethod, TraceXyz, trace_interp, trace_interp_xyz, trace_points};
 pub use vartest::{
     OneProportion, TwoProportions, VarTest, exact_interval, power_one_proportion, power_two_proportions,
     proportion_one, proportion_two, ratio_interval, two_sample_normal_doubtful, variance_interval, vartest_one,
     vartest_two, wald_difference_interval, wald_interval,
 };
 pub use wavelet::{Extension as WaveletExtension, Threshold as WaveletThreshold, Wavelet, WaveletError};
+pub use wavelet2d::{Dwt2, dwt2, idwt2};
 pub use welch_anova::{GamesHowell, WelchAnova, WelchError, welch_anova};
 pub use xyzarea::{SurfaceArea, XyzAreaError, delaunay, xyz_surface_area};

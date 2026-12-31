@@ -7,7 +7,7 @@
 
 use crate::clipboard::full_text;
 use crate::column::{Column, ColumnData, Storage};
-use crate::format::NumberFormat;
+use crate::format::Meaning;
 use crate::ids::ColumnId;
 use crate::project::Project;
 use std::path::Path;
@@ -43,12 +43,12 @@ enum Kind {
 }
 
 fn kind(c: &Column) -> Kind {
-    match c.format {
-        NumberFormat::Date(_) | NumberFormat::DateTime(..) => Kind::Date,
-        NumberFormat::Time(_) => Kind::Time,
-        NumberFormat::Month(_) => Kind::Month,
-        NumberFormat::Weekday(_) => Kind::Weekday,
-        _ => Kind::Plain,
+    match c.format.meaning() {
+        Meaning::Number => Kind::Plain,
+        Meaning::Date | Meaning::DateTime => Kind::Date,
+        Meaning::Time { .. } => Kind::Time,
+        Meaning::Month => Kind::Month,
+        Meaning::Weekday => Kind::Weekday,
     }
 }
 
@@ -230,6 +230,7 @@ mod tests {
     use super::*;
     use crate::column::{AnalysisMark, Designation, FormulaState, RecalcMode};
     use crate::datetime::{DatePattern, TimePattern};
+    use crate::format::{FormatCode, NumberFormat};
     use crate::history::Document;
     use crate::ids::WindowId;
     use crate::worksheet::ImportSource;
@@ -336,6 +337,12 @@ mod tests {
             NumberFormat::DateTime(DatePattern::default(), TimePattern::default()),
             NumberFormat::Month(Default::default()),
             NumberFormat::Weekday(Default::default()),
+            // Custom date and time formats: a `D` form is a date, and an elapsed time `TDDD:HH` is a time.
+            NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap()),
+            NumberFormat::Custom(FormatCode::new("TDDD:HH").unwrap()),
+            // Custom month and weekday forms: a number in them is a month or a weekday name, not a plain number.
+            NumberFormat::Custom(FormatCode::new("CM0").unwrap()),
+            NumberFormat::Custom(FormatCode::new("CD2").unwrap()),
         ] {
             p.column_mut(c).unwrap().format = format;
             assert_eq!(insert(&mut p, c, 1, "Sheet", "Sheet Index"), "1", "{format:?}");
@@ -388,6 +395,19 @@ mod tests {
             doc.undo();
         }
         assert!(doc.project() == &before);
+    }
+
+    #[test]
+    fn a_named_cell_of_a_custom_month_or_weekday_gives_its_name() {
+        let (mut p, b, c) = book(ColumnData::numeric(vec![1.0]));
+        let month = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![3.0])).unwrap();
+        p.column_mut(month).unwrap().format = NumberFormat::Custom(FormatCode::new("CM0").unwrap());
+        let shown = p.column(month).unwrap().shown_text(0);
+        assert!(shown.chars().all(|ch| ch.is_alphabetic()), "a month name, not a number: {shown}");
+        p.define_name("Month", month, 0).unwrap();
+        let e = find(&p, c, "Names", "Month").unwrap();
+        assert_eq!(e.shown, shown);
+        assert_eq!(e.value, Inserted::Text(shown));
     }
 
     #[test]

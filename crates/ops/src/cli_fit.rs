@@ -20,6 +20,10 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
         },
         yerr: a.yerr.clone(),
         xerr: a.xerr.clone(),
+        xerr_method: a.xerr_method.clone(),
+        xy_correlation: a.xy_corr,
+        sd_x: a.sd_x,
+        sd_y: a.sd_y,
         regress: a.regress.clone(),
         best_subsets: a.best_subsets,
         compare: a.compare.clone(),
@@ -29,6 +33,7 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
         correlation_matrix: a.correlation,
         global: a.global,
         share: a.share.clone(),
+        concatenate: a.concatenate,
         confidence: a.confidence,
         bands: match a.bands {
             BandKind::None => argos_ops::fit::BandKind::None,

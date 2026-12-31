@@ -3,7 +3,10 @@
 //! current folder, environment variables) belongs in `tests/` itself, where Cargo makes it a program of its own.
 
 mod constant_axes;
+mod cwt_heat_map;
 mod drawn_from;
+mod gage_graphs;
+mod graph_summary;
 mod label_links;
 mod origin_cases;
 mod picture;

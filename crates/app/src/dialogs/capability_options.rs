@@ -1,5 +1,5 @@
-//! The model, the estimates and the definitions in Statistics > Process Capability (T365, T775). The limits and the graph
-//! are in `multivariate_options.rs`.
+//! The model, the estimates and the definitions in Statistics > Statistical Process Control > Process Capability
+//! (T365, T775). The limits and the graph are in `multivariate_options.rs`.
 
 use argos_core::analysis::{BetweenSigma, CapModel, CapabilitySpec, NonnormalMethod, WithinSigma};
 use eframe::egui;

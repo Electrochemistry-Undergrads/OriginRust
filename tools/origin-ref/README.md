@@ -22,7 +22,7 @@ Example (PowerShell):
 ## Origin pool
 
 ```
-.\origin-pool.ps1 start            # five hidden Origins, shared by all worktrees; does nothing when they are up
+.\origin-pool.ps1 start            # ten hidden Origins, shared by all worktrees; does nothing when they are up
 .\origin-pool.ps1 status
 .\origin-pool.ps1 stop             # after the running jobs
 ```
@@ -43,6 +43,40 @@ by themselves when it is up (`-NoPool` does not); nothing else changes for the c
 - A command that does not return in `-TimeoutSec` closes that worker's Origin only. In a case file it costs that case;
   the worker starts Origin again, makes the books again and goes on with the next case.
 - A worker replaces its Origin after 40 scripts and ends after 45 minutes without work.
+
+### Dialogs without the screen
+
+Each worker and its Origin run on a private desktop of Windows. Windows, menus and dialogs of that Origin are real, but
+are never on the screen, and all workers can use theirs at the same time. So a window test is a pool script too; use
+`origin-dialog.ps1` and `origin-screenshot.ps1` (screen, one at a time) only for what needs the real mouse, a drag for example.
+
+```
+!%WORK%smooth|dump|shot:|select:Method=Adjacent-Averaging|dump|shot:2|cancel
+smooth -d;
+@SHOT %WORK%main.png
+@CMD 33300
+```
+
+- A line that starts with `!` belongs to the next command: `!<file prefix>|<action>|<action>...`. Without actions it is
+  `dump|shot:|cancel`. Each action waits until Origin rests and goes to the dialog in front, so a click may open the next one.
+- `dump` appends every visible control to `<prefix>.txt`: kind, name (its own text or the label on its left), value or
+  state, all items of a list, position and size, `disabled`. `shot:<x>` saves the picture `<prefix><x>.png`.
+- `click:<button or box>`, `select:<list>=<item>`, `type:<field>=<text>`, `tab:<n from 0>`, `mouse:x,y` and `double:x,y`
+  (in the dialog's picture), `wait:<ms>`, `ok`, `cancel`, `close`. `#2` after a name takes the second control of that name.
+- `@SHOT file` photographs the main window, `@CMD id` sends a menu command and waits for its dialogs.
+- An action that finds nothing is reported as a `#DIALOG` line, actions that found no dialog as `#UI not done`.
+- `graph-cases/dialogs.py` makes such scripts for the dialogs of 170 tools; they take two and a half minutes together.
+
+### Graphs side by side
+
+```
+python graph-cases/curves.py DIR; python graph-cases/special.py DIR
+python graph-compare.py DIR                 # Origin draws and saves, Argos opens and draws; 90 graphs in 2 minutes
+python graph-compare.py DIR --no-origin     # Argos again after a change, 5 seconds
+```
+
+`DIR/sheets` has the pairs with the largest difference first, `DIR/report.tsv` the ranking. Below 1 % the layout is the
+same; look at the colours all the same.
 
 ## Data-driven comparisons (start here for a new numerical comparison)
 
@@ -176,6 +210,9 @@ For a crate that has no comparisons yet: add `serde_json` to its `[dev-dependenc
 `tests/it/origin_cases.rs` with `#[path = "../../../calc/tests/origin_common/mod.rs"] mod origin_common;`, its own
 `run_tool(tool, book, args) -> Result<Outputs, String>` and
 `#[test] fn every_origin_case_matches() { origin_common::run_fixtures(env!("CARGO_MANIFEST_DIR"), run_tool); }`.
+
+`colstats_all` and `rowstats_all` (every quantity of Statistics on Columns and Rows with weights and the variance
+divisors, through `colstats-ref.c`; analysis-tools 8).
 
 Not expressible as cases: Origin's `plot_prob` (probability plot), `plot_qq` (Q-Q plot) and the ROC curve tool only run
 from their dialogs. Called from a script, `plot_prob` and `plot_qq` return False and make no sheet with any

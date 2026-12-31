@@ -10,6 +10,7 @@ use crate::panels::{PanelError, PanelLayout, PanelPage, panel_layers};
 use crate::template::{Template, right_y_layer};
 use crate::worksheet::{Workbook, Worksheet};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// A window of the project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -263,13 +264,13 @@ fn replace_book_references(formula: &str, renames: &[(String, String)]) -> Strin
             out.push_str(&rest[open..]);
             return out;
         };
+        // `["Book1"]"Sheet1"!col(A)`, as a mirror is written, quotes the name.
         let name = &after[..close];
+        let bare = name.strip_prefix('"').and_then(|n| n.strip_suffix('"'));
+        let quote = if bare.is_some() { "\"" } else { "" };
+        let name = bare.unwrap_or(name);
         match renames.iter().find(|(old, _)| old.eq_ignore_ascii_case(name)) {
-            Some((_, new)) => {
-                out.push('[');
-                out.push_str(new);
-                out.push(']');
-            }
+            Some((_, new)) => out.extend(["[", quote, new, quote, "]"]),
             None => out.push_str(&rest[open..open + close + 2]),
         }
         rest = &after[close + 1..];
@@ -432,6 +433,8 @@ pub enum ProjectError {
     ZoomNeedsColumn,
     #[error("{0}")]
     WindRoseColumns(&'static str),
+    #[error("{0}")]
+    WindRose(String),
     #[error("a 2D kernel density needs one Y column with an X column")]
     Kde2dColumns,
     #[error("{0}")]
@@ -449,6 +452,8 @@ pub enum ProjectError {
     LollipopNoRightAxis,
     #[error("a violin plot cannot have a right Y axis; use one Y axis or another template")]
     ViolinNoRightAxis,
+    #[error("a split violin needs at least two columns, the last one holding exactly two different values: {0}")]
+    SplitViolin(String),
     #[error("a ridgeline chart cannot have a right Y axis; use one Y axis or another template")]
     RidgelineNoRightAxis,
     #[error("a hexbin plot cannot have a right Y axis; use one Y axis or another template")]
@@ -940,10 +945,12 @@ impl Project {
     }
 
     /// Adds a matrix book that a conversion or an importer built from `sheets`. The book gets a
-    /// fresh window id and name, and every sheet a fresh data id.
+    /// fresh window id and name, and every sheet a fresh data id. An X or Y range that is not finite
+    /// becomes the column or row numbers: the project file cannot hold it.
     pub fn adopt_matrix_book(&mut self, long_name: &str, mut sheets: Vec<MatrixSheet>) -> WindowId {
         let id = WindowId(self.fresh_id());
         for s in &mut sheets {
+            s.mend_ranges();
             s.data_id = self.fresh_id();
         }
         let mut book = MatrixBook::new(id, self.unique_name("MBook"), 0);
@@ -972,29 +979,58 @@ impl Project {
     }
 
     /// Like [`Project::adopt_workbook`], and also returns which new column id each old one got.
-    pub(crate) fn adopt_workbook_mapped(
-        &mut self,
-        mut book: Workbook,
-    ) -> (WindowId, std::collections::HashMap<ColumnId, ColumnId>) {
+    pub(crate) fn adopt_workbook_mapped(&mut self, book: Workbook) -> (WindowId, HashMap<ColumnId, ColumnId>) {
+        // The book comes from somewhere else: an id that names none of its columns names nothing here.
+        self.adopt_workbook_keeping(book, false)
+    }
+
+    /// Adds `book` under new ids. With `outside`, what follows a column of another book of this project
+    /// (a mirror, a link, a sparkline) goes on following it; see [`Project::renumber_columns`].
+    fn adopt_workbook_keeping(&mut self, mut book: Workbook, outside: bool) -> (WindowId, HashMap<ColumnId, ColumnId>) {
         let id = WindowId(self.fresh_id());
         book.id = id;
         book.name = self.unique_name("Book");
         book.record_imported();
-        let mut all = std::collections::HashMap::new();
-        for sheet in &mut book.sheets {
-            let mut renamed = std::collections::HashMap::new();
-            for col in &mut sheet.columns {
-                let new = ColumnId(self.fresh_id());
-                renamed.insert(col.id, new);
-                col.id = new;
-            }
-            sheet.remap_cond_format_columns(&|c| renamed.get(&c).copied());
-            sheet.remap_note_columns(&|c| renamed.get(&c).copied());
-            sheet.remap_format_columns(&|c| renamed.get(&c).copied());
-            all.extend(renamed);
-        }
+        let all = self.renumber_columns(&mut book.sheets, outside);
+        // The book's named cells (T400) follow their columns.
+        book.names.retain_mut(|n| {
+            let (first, last) = (all.get(&n.column), n.last_column.map(|c| all.get(&c)));
+            let (Some(&first), false) = (first, last == Some(None)) else { return false };
+            n.column = first;
+            n.last_column = last.flatten().copied();
+            true
+        });
         self.windows.push(Window::Workbook(book));
         (id, all)
+    }
+
+    /// Gives every column of `sheets`, copied together, a new id and returns which each old one got. All that
+    /// stands on the sheets follows: formats, notes, what stands in cells, links and mirrors, also between the
+    /// sheets. With `outside`, a link, sparkline or mirror whose source is not among `sheets` keeps it (the
+    /// source is in this project); without, it ends.
+    pub(crate) fn renumber_columns(&mut self, sheets: &mut [Worksheet], outside: bool) -> HashMap<ColumnId, ColumnId> {
+        let mut all = HashMap::new();
+        let renamed: Vec<HashMap<ColumnId, ColumnId>> = sheets
+            .iter_mut()
+            .map(|sheet| {
+                let columns = sheet.columns.iter_mut();
+                let renamed: HashMap<_, _> =
+                    columns.map(|c| (std::mem::replace(&mut c.id, ColumnId(self.fresh_id())), c.id)).collect();
+                all.extend(&renamed);
+                renamed
+            })
+            .collect();
+        for (sheet, own) in sheets.iter_mut().zip(&renamed) {
+            // The sheet's own first: an importer's sheets may number their columns alike.
+            let map = |c: ColumnId| own.get(&c).or_else(|| all.get(&c)).copied().or(outside.then_some(c));
+            sheet.remap_cond_format_columns(&map);
+            sheet.remap_note_columns(&map);
+            sheet.remap_format_columns(&map);
+            for c in &mut sheet.columns {
+                c.mirror_of = c.mirror_of.and_then(map);
+            }
+        }
+        all
     }
 
     /// Like [`Project::adopt_workbook`], but keeps the workbook's own short
@@ -1054,10 +1090,15 @@ impl Project {
             match window {
                 Window::Workbook(book) => {
                     book.id = w(book.id);
+                    for n in &mut book.names {
+                        n.column = c(n.column);
+                        n.last_column = n.last_column.map(c);
+                    }
                     for sheet in &mut book.sheets {
                         for col in &mut sheet.columns {
                             col.id = c(col.id);
                             col.analysis = None;
+                            col.mirror_of = col.mirror_of.map(c);
                         }
                         sheet.remap_cond_format_columns(&|id| Some(c(id)));
                         sheet.remap_note_columns(&|id| Some(c(id)));
@@ -1072,6 +1113,7 @@ impl Project {
                 Window::Graph(graph) => {
                     graph.id = w(graph.id);
                     graph.remap_columns(&c);
+                    graph.remap_windows(&w);
                 }
                 Window::Notes(notes) => notes.id = w(notes.id),
                 Window::Layout(l) => {
@@ -1096,6 +1138,10 @@ impl Project {
             }
         }
         shift_folder(&mut other.root, &w);
+        // What a window has beside itself comes with it: its comments and its view.
+        self.window_comments
+            .extend(other.window_comments.drain(..).map(|c| WindowComment { window: w(c.window), ..c }));
+        self.view_modes.extend(other.view_modes.iter().map(|&(id, mode)| (w(id), mode)));
         self.next_id = shift + other.next_id;
         let first_new = self.windows.len();
         let mut renames: Vec<(String, String)> = Vec::new();
@@ -1129,8 +1175,11 @@ impl Project {
         if !renames.is_empty() {
             for window in &mut self.windows[first_new..] {
                 let Window::Workbook(book) = window else { continue };
-                for col in book.sheets.iter_mut().flat_map(|s| &mut s.columns) {
-                    if let Some(f) = &mut col.formula {
+                for sheet in &mut book.sheets {
+                    let columns = sheet.columns.iter_mut().flat_map(|c| [&mut c.formula, &mut c.before_formula]);
+                    let cells = sheet.cell_formulas.iter_mut().map(|f| &mut f.formula);
+                    let filter = sheet.filter.iter_mut().map(|f| &mut f.condition);
+                    for f in columns.flatten().chain(cells).chain(filter) {
                         *f = replace_book_references(f, &renames);
                     }
                 }
@@ -1154,7 +1203,7 @@ impl Project {
                 for col in book.sheets.iter_mut().flat_map(|s| s.columns.iter_mut()) {
                     col.analysis = None;
                 }
-                Some(self.adopt_workbook(book))
+                Some(self.adopt_workbook_keeping(book, true).0)
             }
             Window::Graph(graph) => Some(self.adopt_graph(graph)),
             Window::Notes(mut notes) => {
@@ -1315,6 +1364,11 @@ impl Project {
         y: ColumnId,
         y_error: Option<ColumnId>,
     ) -> Result<&mut crate::graph::Layer, ProjectError> {
+        let violin = self
+            .graph(graph)
+            .and_then(|g| g.layers.get(layer))
+            .map(|l| l.inherited_violin(self, y))
+            .unwrap_or_default();
         let g = self.graph_mut(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
         let l = g.layers.get_mut(layer).ok_or(ProjectError::NoSuchLayer(layer))?;
         l.plots.push(Plot {
@@ -1340,10 +1394,11 @@ impl Project {
             indexed: None,
             stat: None,
             sunburst: Default::default(),
+            pie: Default::default(),
             sankey: Default::default(),
             size_from: None,
             color_from: None,
-            decor: Default::default(),
+            decor: crate::graph::PlotDecor { violin, ..Default::default() },
         });
         Ok(l)
     }
@@ -1465,6 +1520,9 @@ impl Project {
         }
         for y in ys {
             self.column(*y).ok_or(ProjectError::NoSuchColumn(*y))?;
+        }
+        if template == Template::SplitViolin {
+            return self.plot_split_violin(ys);
         }
         if template == Template::StackedHistograms {
             return self.plot_stacked_histograms(ys);
@@ -2368,6 +2426,37 @@ impl Project {
         }
     }
 
+    /// Plot > Statistics > Split Violin: one violin for every column but the last, whose two values
+    /// give the left and the right half (T805).
+    fn plot_split_violin(&mut self, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        let Some((&by, data)) = ys.split_last().filter(|(_, data)| !data.is_empty()) else {
+            return Err(ProjectError::SplitViolin(format!("got {} column(s)", ys.len())));
+        };
+        let column = self.column(by).ok_or(ProjectError::NoSuchColumn(by))?;
+        if crate::violin_style::split_levels(column).is_none() {
+            let held = crate::violin_style::levels_held(column);
+            return Err(ProjectError::SplitViolin(format!("column {} holds {held}", column.display_name())));
+        }
+        if let Some(&y) = data.iter().find(|y| self.numeric(**y).is_none()) {
+            let name = self.column(y).map_or_else(String::new, |c| c.display_name().to_string());
+            return Err(ProjectError::SplitViolin(format!("column {name} has no numbers")));
+        }
+        let long_name = self.locate(data[0]).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(Template::SplitViolin);
+        for y in data {
+            self.add_plot(graph, 0, *y)?;
+        }
+        if let Some(g) = self.graph_mut(graph) {
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+            for p in &mut g.layers[0].plots {
+                p.decor.violin.split_by = Some(by);
+            }
+        }
+        Ok(graph)
+    }
+
     /// Creates a graph of `template` with the `left` columns on its left Y axis and the `right`
     /// columns on a right Y axis (added with [`Project::add_right_y_layer`] unless the template
     /// already has one), and returns its id. The long name comes from the first column's workbook.
@@ -2383,7 +2472,7 @@ impl Project {
         if template == Template::Lollipop {
             return Err(ProjectError::LollipopNoRightAxis);
         }
-        if template.is_violin() {
+        if template.is_violin() || template.is_split_violin() {
             return Err(ProjectError::ViolinNoRightAxis);
         }
         if template == Template::Ridgeline {

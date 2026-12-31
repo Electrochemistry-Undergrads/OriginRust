@@ -17,6 +17,8 @@ pub(super) struct Output {
     /// The groups (indices into the inputs, `(i, j)` of each row) of the rows of a means comparison, in the order of the
     /// report; empty for every other tool. Kept on the report sheet for the Multiple Comparisons Plot (T64).
     pub comparison_pairs: Vec<(usize, usize)>,
+    /// Graphs of the report (the means plots of the ANOVAs, T840); the first one is the tool's main graph.
+    pub graphs: Vec<super::dist::XyGraph>,
 }
 
 pub(super) fn run(tool: &Tool, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -289,7 +291,14 @@ fn ttest(spec: &TTestSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
         "The confidence interval has level {} (a one-tailed test gives the interval of level 1 - 2 alpha, as Origin does).",
         num(1.0 - if spec.tail == Tail::Two { spec.alpha } else { 2.0 * spec.alpha })
     ));
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet: Vec::new(),
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 // ----- tests of variances and proportions ------------------------------------------------------------
@@ -468,7 +477,7 @@ fn var_test(spec: &VarTestSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
             ));
         }
     }
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs: Vec::new() })
 }
 
 /// The warning line under the normal approximation (our wording).
@@ -640,7 +649,7 @@ pub(super) fn prop_test(spec: &PropTestSpec) -> Result<Output, AnalysisError> {
             power_table(&mut on_sheet, &spec.power, actual, |n, a| calc::power_two_proportions(p1, p2, n, a, tail))?;
         }
     }
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs: Vec::new() })
 }
 
 // ----- Poisson rate tests (T267) ---------------------------------------------------------------------
@@ -729,7 +738,7 @@ pub(super) fn poisson_test(spec: &PoissonTestSpec) -> Result<Output, AnalysisErr
             }
         }
     }
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs: Vec::new() })
 }
 
 // ----- one-way ANOVA ---------------------------------------------------------------------------------
@@ -779,8 +788,26 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
         if spec.equal_variance { pooled_anova(spec, inputs, &r, &units)? } else { welch(spec, inputs, &units)? };
     let levene = |test| calc::equal_variance_test(&groups, test);
     super::anova_extras::add_blocks(&spec.extras, "groups", levene, &[term], n, &mut out.on_sheet, &mut out.notes);
+    // The means plot comes last, so that no column before it moves (T840).
+    if !spec.extras.means_plots.is_empty() {
+        let names: Vec<String> = inputs.iter().map(|i| i.name.clone()).collect();
+        let lines = [("Factor".to_string(), r.groups.clone())];
+        let plot = super::means_plot::MeansPlot {
+            effect: "Factor",
+            x_name: "Factor",
+            x_levels: &names,
+            lines: &lines,
+            errors: &spec.extras.means_plots,
+            units: &units,
+        };
+        super::means_plot::add(&plot, &mut out.on_sheet, &mut out.graphs, &mut out.notes);
+    }
     Ok(out)
 }
+
+/// The note in place of the grouping letters table when the means comparison is Dunnett's (control group only).
+pub(super) const GROUPING_LETTERS_DUNNETT: &str =
+    "Grouping letters need all pairs of means; Dunnett compares with the control only.";
 
 /// The report with one error mean square for all groups: the ANOVA table and the chosen means comparison.
 fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: &str) -> Result<Output, AnalysisError> {
@@ -870,8 +897,27 @@ fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: 
         for c in &comparisons {
             notes.push(pair_note(inputs, c));
         }
+        if spec.extras.letters {
+            if method == MeansComparison::Dunnett {
+                notes.push(GROUPING_LETTERS_DUNNETT.to_string());
+            } else {
+                let names: Vec<String> = inputs.iter().map(|i| i.name.clone()).collect();
+                let means: Vec<f64> = r.groups.iter().map(|g| g.mean).collect();
+                super::anova_extras::add_letters(
+                    "Grouping Letters",
+                    &names,
+                    &means,
+                    units,
+                    &comparisons,
+                    method.label(),
+                    spec.alpha,
+                    &mut on_sheet,
+                    &mut notes,
+                );
+            }
+        }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs })
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs, graphs: Vec::new() })
 }
 
 // ----- histogram -------------------------------------------------------------------------------------
@@ -936,7 +982,7 @@ pub(super) fn histogram(spec: &HistogramSpec, inputs: &[Input<'_>]) -> Result<Ou
     if !spec.graph {
         plots.clear();
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots, comparison_pairs: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet, notes, plots, comparison_pairs: Vec::new(), graphs: Vec::new() })
 }
 
 // ----- 2D frequency counts and binning -----------------------------------------------------------------
@@ -989,7 +1035,7 @@ fn binning_2d(spec: &Bin2dOptions, inputs: &[Input<'_>]) -> Result<Output, Analy
             inputs[2..].iter().map(|i| i.short.as_str()).collect::<Vec<_>>().join(", ")
         ));
     }
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs: Vec::new() })
 }
 
 // ----- discrete frequency -------------------------------------------------------------------------------
@@ -1101,7 +1147,7 @@ pub(super) fn discrete_frequency(
             if spec.case_sensitive { ", case-sensitive" } else { "" }
         ));
     }
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs: Vec::new() })
 }
 
 // ----- normality tests -------------------------------------------------------------------------------
@@ -1144,7 +1190,7 @@ fn stem_leaf(o: &calc::StemLeafOptions, inputs: &[Input<'_>]) -> Result<Output, 
         label_column("Stem", stem),
         label_column("Leaf", leaf),
     ];
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs: Vec::new() })
 }
 
 fn normality(spec: &NormalitySpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1199,12 +1245,19 @@ fn normality(spec: &NormalitySpec, inputs: &[Input<'_>]) -> Result<Output, Analy
         line.push('.');
         notes.push(line);
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet: Vec::new(),
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 // ----- two-way ANOVA ---------------------------------------------------------------------------------
 
-pub(super) use crate::indexed::level_text;
+use crate::indexed::factor_index;
 
 /// The level text of a factor cell as the ANOVAs read it (T254): `None` for a masked cell or an
 /// ignored row, as for the data values and in the categorical tools.
@@ -1212,20 +1265,12 @@ pub(super) fn shown_level(sheet: &Worksheet, c: &Column, row: usize) -> Option<S
     if cell_left_out(sheet, c, row) {
         return None;
     }
-    level_text(c, row)
+    crate::indexed::factor_text(c, row)
 }
 
 /// True for a masked cell or an ignored row (T254, T255).
 pub(super) fn cell_left_out(sheet: &Worksheet, c: &Column, row: usize) -> bool {
     !sheet.analysis_includes_row(row) || c.active_mask().is_some_and(|m| m.contains(&row))
-}
-
-/// The number of a level in `levels`, which grows by the levels in the order they first appear.
-fn level_index(levels: &mut Vec<String>, name: &str) -> usize {
-    levels.iter().position(|l| l == name).unwrap_or_else(|| {
-        levels.push(name.to_string());
-        levels.len() - 1
-    })
 }
 
 /// The two-way ANOVA's report, and with a means comparison the groups of each factor (and of the cells) for the
@@ -1288,8 +1333,8 @@ pub(super) fn two_way_anova(
                 let (la, lb) = (shown_level(sheet, ca, row), shown_level(sheet, cb, row));
                 match (&la, &lb) {
                     (Some(la), Some(lb)) if !value.is_nan() => {
-                        a.push(level_index(&mut levels_a, la));
-                        b.push(level_index(&mut levels_b, lb));
+                        a.push(factor_index(&mut levels_a, la));
+                        b.push(factor_index(&mut levels_b, lb));
                         y.push(value);
                     }
                     // Rows that are empty in all three columns are just the end of a shorter column.
@@ -1314,7 +1359,7 @@ pub(super) fn two_way_anova(
                     return Err(AnalysisError::Empty(c.short_name.clone()));
                 }
                 let (first, last) = row_limits(data.len(), &c.short_name)?;
-                let (ia, ib) = (level_index(&mut levels_a, la.trim()), level_index(&mut levels_b, lb.trim()));
+                let (ia, ib) = (factor_index(&mut levels_a, la.trim()), factor_index(&mut levels_b, lb.trim()));
                 for &v in &data[first..=last.min(data.len() - 1)] {
                     if v.is_nan() {
                         continue;
@@ -1434,6 +1479,8 @@ pub(super) fn two_way_anova(
         let mut label = Vec::new();
         let mut all = Vec::new();
         let mut sets = Vec::new();
+        // The grouping letters of each set: its name, group names, means and comparisons (T833).
+        let mut letter_sets: Vec<(String, Vec<String>, Vec<f64>, Vec<calc::Comparison>)> = Vec::new();
         // The numbers of each group of a factor: those whose index (by `key`) is the group's.
         let groups_of = |names: &[String], key: &dyn Fn(usize) -> usize| -> Vec<crate::compplot::ComparisonGroup> {
             names
@@ -1445,24 +1492,32 @@ pub(super) fn two_way_anova(
                 })
                 .collect()
         };
-        let mut add = |names: &[String], factor: &str, list: Vec<calc::Comparison>, key: &dyn Fn(usize) -> usize| {
+        let mut add = |names: &[String],
+                       means: Vec<f64>,
+                       factor: &str,
+                       list: Vec<calc::Comparison>,
+                       key: &dyn Fn(usize) -> usize| {
             sets.push(crate::compplot::ComparisonSet {
                 name: factor.to_string(),
                 groups: groups_of(names, key),
                 pairs: list.iter().map(|c| (c.i, c.j)).collect(),
                 first_row: all.len(),
             });
+            if !list.is_empty() {
+                letter_sets.push((factor.to_string(), names.to_vec(), means, list.clone()));
+            }
             for c in list {
                 label.push(format!("{factor}: {} - {}", names[c.j], names[c.i]));
                 all.push(c);
             }
         };
-        add(&levels_a, &name_a, r.compare_a(method, spec.alpha), &|k| a[k]);
-        add(&levels_b, &name_b, r.compare_b(method, spec.alpha), &|k| b[k]);
+        let means_of = |stats: &[calc::SampleStats]| -> Vec<f64> { stats.iter().map(|s| s.mean).collect() };
+        add(&levels_a, means_of(&r.levels_a), &name_a, r.compare_a(method, spec.alpha), &|k| a[k]);
+        add(&levels_b, means_of(&r.levels_b), &name_b, r.compare_b(method, spec.alpha), &|k| b[k]);
         if spec.interaction {
             let cells: Vec<String> = (0..r.cells.len()).map(cell_name).collect();
             let nb = levels_b.len();
-            add(&cells, &name_ab, r.compare_cells(method, spec.alpha), &|k| a[k] * nb + b[k]);
+            add(&cells, means_of(&r.cells), &name_ab, r.compare_cells(method, spec.alpha), &|k| a[k] * nb + b[k]);
         }
         // Sets keep their places (0: A, 1: B, 2: cells); one whose comparison is empty (cells without numbers) is
         // refused when it is chosen.
@@ -1496,6 +1551,21 @@ pub(super) fn two_way_anova(
                 if c.significant { "significant" } else { "not significant" }
             ));
         }
+        if spec.extras.letters {
+            for (factor, names, means, list) in &letter_sets {
+                super::anova_extras::add_letters(
+                    &format!("Grouping Letters: {factor}"),
+                    names,
+                    means,
+                    &units,
+                    list,
+                    method.label(),
+                    spec.alpha,
+                    &mut on_sheet,
+                    &mut notes,
+                );
+            }
+        }
     }
     let n = r.overall.n as f64;
     let sizes = super::anova_extras::power_sizes(&spec.extras, n);
@@ -1510,7 +1580,55 @@ pub(super) fn two_way_anova(
         .collect();
     let levene = |test| r.equal_variance_test(test);
     super::anova_extras::add_blocks(&spec.extras, "cells", levene, &terms, n, &mut on_sheet, &mut notes);
-    Ok((Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() }, source))
+    // The means plots after everything else (T840): A, B, then A*B with X = levels of A and one line per level of B.
+    let mut graphs = Vec::new();
+    if !spec.extras.means_plots.is_empty() {
+        let errors = &spec.extras.means_plots;
+        let mut plotted = Vec::new();
+        let main_a = [(name_a.clone(), r.levels_a.clone())];
+        let pa = super::means_plot::MeansPlot {
+            effect: &name_a,
+            x_name: &name_a,
+            x_levels: &levels_a,
+            lines: &main_a,
+            errors,
+            units: &units,
+        };
+        super::means_plot::add(&pa, &mut on_sheet, &mut graphs, &mut plotted);
+        let main_b = [(name_b.clone(), r.levels_b.clone())];
+        let pb = super::means_plot::MeansPlot {
+            effect: &name_b,
+            x_name: &name_b,
+            x_levels: &levels_b,
+            lines: &main_b,
+            errors,
+            units: &units,
+        };
+        super::means_plot::add(&pb, &mut on_sheet, &mut graphs, &mut plotted);
+        if spec.interaction {
+            let nb = levels_b.len();
+            let lines: Vec<(String, Vec<calc::SampleStats>)> = (0..nb)
+                .map(|b| {
+                    let stats = (0..levels_a.len()).map(|a| r.cells[a * nb + b]).collect();
+                    (format!("{name_b} = {}", levels_b[b]), stats)
+                })
+                .collect();
+            let pab = super::means_plot::MeansPlot {
+                effect: &name_ab,
+                x_name: &name_a,
+                x_levels: &levels_a,
+                lines: &lines,
+                errors,
+                units: &units,
+            };
+            super::means_plot::add(&pab, &mut on_sheet, &mut graphs, &mut plotted);
+        }
+        notes.extend(plotted);
+    }
+    Ok((
+        Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs },
+        source,
+    ))
 }
 
 // ----- Mann-Whitney, signed rank, Kruskal-Wallis ---------------------------------------------------------
@@ -1584,7 +1702,14 @@ fn mann_whitney(spec: &MannWhitneySpec, inputs: &[Input<'_>]) -> Result<Output, 
     if spec.exact && r.p_exact.is_none() {
         notes.push("The exact p-value would take too long for this many numbers; the asymptotic one was used.".into());
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet: Vec::new(),
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 fn signed_rank(spec: &SignedRankSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1658,7 +1783,14 @@ fn signed_rank(spec: &SignedRankSpec, inputs: &[Input<'_>]) -> Result<Output, An
             add(format!("{} vs {}", a.name, b.name), claim, &r);
         }
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet: Vec::new(),
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 fn kruskal_wallis(spec: &KruskalWallisSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1686,7 +1818,14 @@ fn kruskal_wallis(spec: &KruskalWallisSpec, inputs: &[Input<'_>]) -> Result<Outp
         if r.p < spec.alpha { "differ significantly" } else { "do not differ significantly" },
         num(spec.alpha)
     )];
-    let mut out = Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() };
+    let mut out = Output {
+        table: Some(table),
+        on_sheet,
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    };
     if spec.comparisons.dunn {
         let c = spec.comparisons;
         let pairs = calc::dunn(&groups, c.adjust);
@@ -1771,7 +1910,14 @@ fn sign_test(spec: &SignTestSpec, inputs: &[Input<'_>]) -> Result<Output, Analys
         num(r.p),
         reject_words(r.p, spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet: Vec::new(),
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 fn ks_two_sample(spec: &KsTwoSampleSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1802,7 +1948,14 @@ fn ks_two_sample(spec: &KsTwoSampleSpec, inputs: &[Input<'_>]) -> Result<Output,
         num(r.p),
         reject_words(r.p, spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet: Vec::new(),
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 fn median_test(spec: &MedianTestSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1838,7 +1991,14 @@ fn median_test(spec: &MedianTestSpec, inputs: &[Input<'_>]) -> Result<Output, An
         if r.p < spec.alpha { "differ significantly" } else { "do not differ significantly" },
         num(spec.alpha)
     )];
-    let mut out = Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() };
+    let mut out = Output {
+        table: Some(table),
+        on_sheet,
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    };
     if spec.comparisons.dunn {
         let c = spec.comparisons;
         let pairs = calc::dunn(&groups, c.adjust);
@@ -1874,7 +2034,14 @@ fn friedman(spec: &FriedmanSpec, inputs: &[Input<'_>]) -> Result<Output, Analysi
         if r.p < spec.alpha { "differ significantly" } else { "do not differ significantly" },
         num(spec.alpha)
     )];
-    let mut out = Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() };
+    let mut out = Output {
+        table: Some(table),
+        on_sheet,
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    };
     if comparisons.dunn || spec.nemenyi {
         let sums: Vec<f64> = r.groups.iter().map(|g| g.rank_sum).collect();
         if comparisons.dunn {
@@ -1955,7 +2122,14 @@ fn grubbs(spec: &OutlierSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisEr
             r.critical,
         ));
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet: Vec::new(),
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 fn dixon(spec: &OutlierSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1988,7 +2162,14 @@ fn dixon(spec: &OutlierSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisErr
             r.critical,
         ));
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet: Vec::new(),
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 // ----- correlation coefficients ---------------------------------------------------------------------------
@@ -2093,7 +2274,14 @@ fn correlation(spec: &CorrelationSpec, inputs: &[Input<'_>]) -> Result<Output, A
         "Missing values are left out {}.",
         if spec.listwise { "row by row over all columns (listwise)" } else { "pair by pair (pairwise)" }
     ));
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok(Output {
+        table: Some(table),
+        on_sheet,
+        notes,
+        plots: Vec::new(),
+        comparison_pairs: Vec::new(),
+        graphs: Vec::new(),
+    })
 }
 
 #[cfg(test)]

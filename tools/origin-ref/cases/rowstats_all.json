@@ -1,0 +1,398 @@
+{
+ "suite": "rowstats_all",
+ "about": "Every quantity of Statistics on Rows with the five variance divisors, through ocmath_row_desc_stats_ex (colstats-ref.c).",
+ "setup": [
+  "run.LoadOC(%WORK%colstats-ref.c, 16);"
+ ],
+ "books": {
+  "r": {
+   "A": [
+    1,
+    2,
+    null,
+    5,
+    1000000001.0,
+    -3,
+    0,
+    4
+   ],
+   "B": [
+    4,
+    2,
+    3,
+    null,
+    1000000002.0,
+    0,
+    0,
+    4
+   ],
+   "C": [
+    9,
+    2,
+    null,
+    null,
+    1000000004.0,
+    3,
+    2,
+    5
+   ],
+   "D": [
+    2,
+    7,
+    8,
+    null,
+    1000000007.0,
+    6,
+    4,
+    4
+   ],
+   "E": [
+    3,
+    7,
+    1,
+    null,
+    1000000011.0,
+    6,
+    8,
+    9
+   ]
+  },
+  "rneg": {
+   "A": [
+    -2,
+    -2,
+    16,
+    -7,
+    2,
+    -2,
+    -2,
+    -2
+   ],
+   "B": [
+    -8,
+    -8,
+    -7,
+    16,
+    -8,
+    -2,
+    -8,
+    -8
+   ],
+   "C": [
+    4,
+    4,
+    -4,
+    54,
+    4,
+    -2,
+    0,
+    -4
+   ],
+   "D": [
+    5,
+    5,
+    -16,
+    14,
+    -3,
+    -2,
+    4,
+    null
+   ],
+   "E": [
+    null,
+    3,
+    -2,
+    60,
+    -5,
+    null,
+    1,
+    null
+   ]
+  },
+  "rone": {
+   "A": [
+    -3.5,
+    null,
+    3.5,
+    0,
+    -2.5,
+    -2.5,
+    -0.1,
+    null
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    -2.5,
+    -2.5,
+    null,
+    -4
+   ],
+   "C": [
+    null,
+    null,
+    null,
+    null,
+    -2.5,
+    null,
+    null,
+    null
+   ],
+   "D": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -9
+   ],
+   "E": [
+    null,
+    -7,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "profiles": {
+  "rows_all": {
+   "origin": [
+    "{@rc} = argos_rows(\"{book}\", {divisor});"
+   ],
+   "sheet_name": "R",
+   "sheet": {
+    "n": {
+     "col": 0,
+     "row": 0,
+     "n": 8
+    },
+    "missing": {
+     "col": 1,
+     "row": 0,
+     "n": 8
+    },
+    "mean": {
+     "col": 2,
+     "row": 0,
+     "n": 8
+    },
+    "sd": {
+     "col": 3,
+     "row": 0,
+     "n": 8
+    },
+    "sem": {
+     "col": 4,
+     "row": 0,
+     "n": 8
+    },
+    "variance": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    },
+    "sum": {
+     "col": 6,
+     "row": 0,
+     "n": 8
+    },
+    "skewness": {
+     "col": 7,
+     "row": 0,
+     "n": 8
+    },
+    "kurtosis": {
+     "col": 8,
+     "row": 0,
+     "n": 8
+    },
+    "uss": {
+     "col": 9,
+     "row": 0,
+     "n": 8
+    },
+    "css": {
+     "col": 10,
+     "row": 0,
+     "n": 8
+    },
+    "cov": {
+     "col": 11,
+     "row": 0,
+     "n": 8
+    },
+    "mad": {
+     "col": 12,
+     "row": 0,
+     "n": 8
+    },
+    "gmean": {
+     "col": 13,
+     "row": 0,
+     "n": 8
+    },
+    "gsd": {
+     "col": 14,
+     "row": 0,
+     "n": 8
+    },
+    "mode": {
+     "col": 15,
+     "row": 0,
+     "n": 8
+    },
+    "sd2": {
+     "col": 16,
+     "row": 0,
+     "n": 8
+    },
+    "sd3": {
+     "col": 17,
+     "row": 0,
+     "n": 8
+    },
+    "min": {
+     "col": 18,
+     "row": 0,
+     "n": 8
+    },
+    "max": {
+     "col": 19,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    }
+   },
+   "origin_only": [
+    "rc"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "d0",
+   "tool": "rows_all",
+   "book": "r",
+   "args": {
+    "divisor": 0
+   },
+   "known": {
+    "cov": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "css": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sd": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sd2": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sd3": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sem": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "variance": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact."
+   }
+  },
+  {
+   "id": "d1",
+   "tool": "rows_all",
+   "book": "r",
+   "args": {
+    "divisor": 1
+   }
+  },
+  {
+   "id": "d2",
+   "tool": "rows_all",
+   "book": "r",
+   "args": {
+    "divisor": 2
+   },
+   "known": {
+    "cov": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "css": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sd": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sd2": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sd3": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "variance": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact."
+   }
+  },
+  {
+   "id": "d3",
+   "tool": "rows_all",
+   "book": "r",
+   "args": {
+    "divisor": 3
+   }
+  },
+  {
+   "id": "d4",
+   "tool": "rows_all",
+   "book": "r",
+   "args": {
+    "divisor": 4
+   },
+   "known": {
+    "cov": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "css": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sd": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sd2": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sd3": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "sem": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
+    "variance": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact."
+   }
+  },
+  {
+   "id": "neg-d0",
+   "tool": "rows_all",
+   "book": "rneg",
+   "args": {
+    "divisor": 0
+   }
+  },
+  {
+   "id": "neg-d1",
+   "tool": "rows_all",
+   "book": "rneg",
+   "args": {
+    "divisor": 1
+   }
+  },
+  {
+   "id": "one-d0",
+   "tool": "rows_all",
+   "book": "rone",
+   "args": {
+    "divisor": 0
+   }
+  },
+  {
+   "id": "one-d1",
+   "tool": "rows_all",
+   "book": "rone",
+   "args": {
+    "divisor": 1
+   }
+  }
+ ]
+}

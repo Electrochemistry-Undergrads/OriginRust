@@ -1,5 +1,5 @@
-//! The window of Statistics > Control Chart (T792): the chart, the subgroups, the estimates and the tests for special
-//! causes. What is computed is in `argos_calc::controlchart`.
+//! The window of Statistics > Statistical Process Control > Control Chart (T792): the chart, the subgroups, the
+//! estimates and the tests for special causes. What is computed is in `argos_calc::controlchart`.
 
 use crate::buttons::PushButton;
 use argos_core::ColumnId;

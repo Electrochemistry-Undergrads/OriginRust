@@ -177,8 +177,81 @@ the printed means and sums of squares (the data are an Origin sample file and ar
 
 **Not measured:** the titles and column order of Origin's Welch and Games-Howell tables, whether it prints q or t there, Cohen's f,
 the effect size and power tables of the two-way report, its size for A*B, and what Origin prints when a test does not exist.
-**Not built:** grouping letters, the summary and diagnostic graphs, the residual plots, the difference or sample size for a wanted
+**Not built:** the summary and diagnostic graphs, the residual plots, the difference or sample size for a wanted
 power, power curves.
+
+### 2.5 Grouping letters table (T833; OriginLab's published help, the rule is Argos's choice, not measured in Origin)
+
+The Means Comparison settings of the one-way ANOVA and of the two-way ANOVA have a box "Grouping Letters Table", off by
+default. OriginLab's help says it shows "difference of mean value with letters. Same letter means no significant difference,
+while different letter mean significant difference between two groups". The help does not say how the letters are made, so
+the rule below is Argos's choice (from Piepho 2004, "An algorithm for a letter-based representation of all-pairwise
+comparisons", insert and absorb). Nothing here was run in Origin.
+
+- The groups are sorted by mean, largest first; equal means keep their input order. A group without a finite mean is left out.
+- The significant pairs are those whose comparison's `significant` flag is set (for Games-Howell, the Welch comparison). Start
+  with one set of all groups. For each significant pair, every set that holds both groups is replaced by two sets, one
+  without each group. Then every set that lies inside another set is dropped (of equal sets one is kept).
+- The sets are sorted by their members' positions in the sorted list and named `A`, `B`, ..., `Z`, `a`, ..., `z`, `(53)`,
+  `(54)`, .... A group's letters are the names of the sets that hold it, in order (`AB`).
+- No sweeping is done: the sets are exactly the maximal groups with no significant pair. Above 200 sets no table is made,
+  and a note says so.
+- Dunnett compares only with the control, so letters would be wrong: no table, and the note "Grouping letters need all pairs of
+  means; Dunnett compares with the control only." Comparison none: no table and no error.
+
+**The table** is three columns on the report sheet after the comparison block: the label column ("Grouping Letters", in the
+two-way ANOVA "Grouping Letters: <factor name>" for factor A, factor B and the cells, named `A*B`), "Mean" (in the data's units),
+and a text column "Letters". Its note is the heading "Grouping Letters (<method>, <alpha> level):" with one line per group
+("  <name>: mean <m>, <letters>"). Welch's test uses the label "Games-Howell". The rows of the Multiple Comparisons Plot are
+unchanged.
+
+**Checked:** the one-way letters of the brief's cases (T833) in `crates/calc/tests/it/grouping_letters.rs`. Their Tukey
+p-values were checked with scipy, and the letters by a brute-force search over the maximal sets of groups with no significant
+pair (run outside the repository). The two-way expected numbers come from statsmodels (type III) and
+scipy, and their letters from the same search. The Welch letters (the P, Q, R data with Games-Howell p-values from
+scipy) agree with the Sig column (`crates/core/tests/it/anova_extras.rs`).
+
+**Command line:** `analyze anova` and `anova2` `--letters` (needs all pairs, so not Dunnett). **Window:** "Grouping Letters
+Table" in the Means Comparison settings of One-Way ANOVA and Two-Way ANOVA.
+
+**T840:** the same table in the three-way ANOVA (one per method and effect A, B, C, A*B, titled "Grouping Letters (<method>): <effect>"),
+in the one-way repeated measures ANOVA ("Grouping Letters (<method>)"; Dunnett gives the note above) and in the two-way repeated
+measures ANOVA for factors A and B ("Grouping Letters (<method>): <factor>"). The cells of the two-way repeated measures design and
+the mixed design get no table, only the note "Grouping letters are not made for the cells." or "... for the mixed design.".
+The one-way and two-way ANOVA keep their own titles above. Checked: the three-way letters of the brief's data follow Argos's
+Tukey comparison of section 25 (its standard error `sqrt(MSE/2 (1/ni + 1/nj))` is measured in Origin, section 25); the repeated
+measures letters follow the standard Tukey test with error DF 21 (scipy).
+
+**Not built:** letters on a graph; the cells of the two-way repeated measures design; the mixed design; Dunnett for the two-way
+repeated measures ANOVA.
+
+### 2.6 Means plot (T840; OriginLab's published help; the layout is Argos's choice, not measured in Origin)
+
+OriginLab's help: one-way ANOVA has "Means Plot (SD as Error)" and "Means Plot (SE as Error)" as two boxes; two-way and three-way
+have one "Mean Plot" box ("the means plot for main effects and interactions"); one-way repeated measures has "Means Plot (SE as Error)".
+Two-way repeated measures has none. Nothing here was run in Origin.
+
+- X positions 1, 2, 3, ... in the order of the report's levels, with the level names as tick labels; Y title "Mean" with the
+  unit in brackets; X title is the factor name. Graph long name "Means Plot (<SD|SE> as Error): <effect>".
+- Error bars: the SD or SEM of the numbers of each group or cell itself. A group of one number gets no error bar (NaN).
+  Repeated measures use `RmLevel::se`, so SE only.
+- One graph per effect in the model and per error kind: main effects (one line, no legend); A*B, A*C, B*C with X = the levels of
+  the first factor and one line per level of the second ("<factor> = <level>"); A*B*C with X = the levels of A and one line per
+  B/C cell ("<B> / <C>"). More than 30 lines: no graph, and a note.
+- The plot data are columns after everything else on the report sheet, one label-started block per graph, so no existing column
+  moves. Plots of a means plot are in the graph's first layer; the first graph is the tool's main graph.
+- Refusals: SD for repeated measures; any means plot for the two-way repeated measures ANOVA ("Origin offers the means plot for the
+  one-way design only").
+
+**Checked:** the reference means, SD and SE of the brief's data (one-way, two-way, three-way, repeated measures) agree with
+scipy and numpy to 1e-8 relative (`crates/core/tests/it/anova_extras.rs`). The three-way comparisons, and so their letters, use
+the standard error of section 25, which Origin prints (`crates/calc/tests/it/origin_t81.rs`).
+
+**Refusal (T840):** the one-way ANOVA refuses finite numbers whose squares do not fit a double: when the smallest and largest
+number differ, their spread (largest minus smallest) is above 1e150, below 1e-150, or overflows. Equal numbers (any size) are
+not refused and give sums of squares 0 and no F; infinite input is not refused (its own handling).
+
+**Not built:** Bar Chart, Box Chart, Means Comparison Plot, Residual Plots; the categorical order of levels; a plot-data sheet of its own.
 
 ## 3 Frequency counts and histogram
 
@@ -537,7 +610,9 @@ values, IQR, variance, skewness, kurtosis, CV, sums of squares, mean absolute de
 SD, mode, harmonic mean, index of minimum and maximum (the place among the chosen columns), range, median absolute deviation
 and robust CV are boxes in Statistics on Rows and names for `analyze rowstats --add`. They are the formulas of Statistics on
 Columns (`analysis-tools.md` section 8) without weights and with the divisor n - 1, in new columns after the others. A row
-without a number has missing values in all of them.
+without a number has missing values in all of them. The geometric mean's rule for values at or below 0 is measured on rows
+too (`rowstats_all`): a single value is itself, 0 with a value of 0, missing with an odd number of negative values, else
+`exp(mean(ln abs(x)))`.
 
 Argos: `Tool::SignTest`, `Tool::KsTwoSample`, `Tool::MedianTest`, `Tool::Friedman`, `Tool::Grubbs`, `Tool::Dixon`
 and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `MedianTest1`, `Friedman1`,
@@ -930,6 +1005,10 @@ warning is not a cell, so labels and warnings come from (a) only.
   LabTalk way found); Argos drops rows hidden by its sheet filter the same way, which is inferred.
 - The rows are the extent of the first (row) column; a shorter second column counts as blank below its end (N = 5
   for a,a,b,b,c against x,-,x,-,-) and data below the end of the first column is ignored (B.out.txt `short`).
+  Rows at the end of the first column that hold the text `--` or blanks only are inside the extent (measured: N = 11
+  with a `--` row level for two trailing `--`; N = 7 for two trailing blank-only cells; `re-workspace/scratch/numstats/wpct/ct.out`).
+  Cells set to the empty text there are counted by Origin too (N = 7 of 5 filled); Argos ignores them, as the padding
+  an import adds (its choice).
 - A row range given to Origin as `row:=col(1)[3:10]` is ignored: c30 of (a) tabulated all 15 rows (other notations unmeasured, see 15.3). Argos ignores every row range
   (`--rows` of the CLI and MCP is accepted and ignored, with a note); the "X from ... to" range stays refused (no X
   column).
@@ -1167,8 +1246,7 @@ refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scrat
   subject**; the control defaults to the first of them.
 - A subject that lacks a number in some cell (blank, `--`, no row, or a blank factor) is left out whole.
 - Refused: two rows of one subject and level, **even if one or both have no number**; one level; a control beyond the
-  levels; alpha 0 or 1. Argos does the same, except that Origin takes levels that differ only in case (`ctrl`, `Ctrl`)
-  as one level and Argos as two.
+  levels; alpha 0 or 1. Argos does the same. Level names are matched as in section 60.
 - All levels equal: p 1, Sig 0, SEM, statistic and limits blank (as Argos).
 - Error variance zero with a real effect (exactly or nearly additive data): Origin refused the three tries; the rule
   for "nearly" is unknown and Argos does not refuse. One subject: the script call reported success but left nothing
@@ -1426,7 +1504,26 @@ puts three tables side by side, each in its own columns of different length like
 (`Data`, `Distribution` on the first row of each family, `Parameter`, `Estimate`, `Lower 95%`, `Upper 95%`, `SD of Estimate`), the goodness-of-fit table
 (`Data`, `Distribution`, `Test`, `Statistic`, `P-value` as text, `Decision`) and the Argos extras. Origin's report also
 has a title block and a descriptive-statistics table (N, Missing, mean, SD, SEM, the 95 % limits of the mean, minimum,
-quartiles, median, maximum), which Argos does not make (see 16.4).
+quartiles, median, maximum). Argos writes these two tables too, after its own columns, one row per input column (T838,
+not measured: the layout and the names are Argos's choice): `Data (statistics)`, `N total`, `Missing`, `Mean`,
+`Standard Deviation`, `SE of Mean`, `Lower 95% CI of Mean`, `Upper 95% CI of Mean`; and `Data (quantiles)`, `Minimum`,
+`1st Quartile`, `Median`, `3rd Quartile`, `Maximum`, `Interquartile Range`, `Range`. The quartiles follow Argos's Origin
+rule (`quantile_origin`), the limits of the mean use Student's t. Each run also writes one note per column with these
+numbers, so that the command line prints them. The report's title block is not made (see 16.4).
+
+**Discrete families (T838, not measured).** The window's Distribution type "Discrete" (`analyze distfit --family
+binomial,poisson`, MCP the same) fits Binomial and Poisson. Each value of a column is a count. The formulas follow
+OriginLab's published help "Algorithms (Distribution Fit)", not measured in Origin: Binomial `p` is the pooled
+proportion and its limits are Wilson's score interval; Poisson `lambda` is the mean and its limits follow the help's
+`lambda -/+ z sqrt(lambda)`. Argos's choices: each value of a column is a number of successes out of `N` trials (the
+sample size, default 10, one for the whole run); pooled over the `m` values the Wilson formula uses `n = m N`, and the
+Poisson limits are `lambda -/+ z sqrt(lambda / m)` (the help leaves out `/m`; with one value the two agree; the
+lower limit is not clipped at 0). `SD of Estimate` is `sqrt(p (1-p) / (m N))` and `sqrt(lambda / m)`. The parameters
+are named `Probability p` and `Mean lambda`. Values must be whole numbers from 0 (and at most `N` for the Binomial);
+otherwise the whole run is refused. The discrete and continuous families are not mixed in one run. The parameter table
+and the Argos extras (log-likelihood, AIC and BIC with k = 1 and n = m) are written; there are no goodness-of-fit rows,
+and the sheet says so in a note: "Goodness-of-fit tests are not made for discrete distributions." (the help does not
+say how Origin tests them).
 
 ### 16.2 Probability plot and Q-Q plot
 
@@ -1531,9 +1628,12 @@ Still unmeasured against Origin (the Distribution Fit):
   of the Distribution Fit window.
 - Where exactly the A-D p of the normal and lognormal turns into `<0.005`: between `z = 107.75` (a number) and 161.6
   (`<0.005`, case `distfit_sweep/z1_n`); Argos switches at 153.467 (16.1).
-- The descriptive-statistics, quantile and title tables of the report (measured as text in `facts.md` F2; not built); the
-  significance level option, grouping, discrete families (binomial, Poisson) and the other distributions of Origin's
-  list; the dialog screenshots (titles, option labels, menu order).
+- The title block of the report (measured as text in `facts.md` F2; not built; the descriptive-statistics and quantile
+  tables are built since T838, their layout not measured); the significance level option, grouping, the other
+  distributions of Origin's list; the dialog screenshots (titles, option labels, menu order).
+- The discrete families (Binomial, Poisson, T838): nothing measured. The layout, names, several values per column,
+  limits and the criteria are Argos's choices or the help's formulas; no goodness-of-fit test of them (unknown in
+  Origin). An Origin run of `distfit ... type:=1 dist.bino:=1 dist.poi:=1` would settle the rest.
 - The Weibull together with the plain K-S test (opens a dialog in script mode).
 - Fitting a threshold (Origin fits only these two-parameter forms), censored data.
 - The window titles, option labels and defaults of the three windows, the sheet and graph names (`DistFit1`,
@@ -2299,13 +2399,16 @@ Documentation facts only, nothing measured: Origin 2026 is not available to the 
   group or variable and one summary table; All in One puts all subsets in one graph. [same]
 - The table shows mean and median with their confidence intervals; the summary includes the Anderson-Darling normality
   test (2026 release). [W:blog; press release]
-- Not stated by Origin: the full statistic list, the default level, the destination of the outputs, the curve, the
+- The default level is 95 and the dialog also has "Output Plot Data" and "Output Graphs" (the page's pictures of the
+  dialog). [W:origin-help/graphical-summary]
+- Not stated by Origin: the full statistic list, the destination of the outputs, the curve, the
   p-value method of the test, the interval formulas.
 
 ### 22.2 What Argos does (Argos's choices)
 
-- **Arrangement**: only Separate Graphs. The other three are in the enum (`GraphArrangement`) and the dialog (greyed,
-  with a hover note) and are refused by the tool and by `--arrangement` with "not available yet".
+- **Arrangement**: Separate Graphs (the default), Per Variable, Per Group or All in One. The three others are made
+  from the same subsets (variable x group) and the same numbers; see 22.5.
+
 - **Groups**: any number of group columns (numbers or text); a group is one combination of their values. Rows with an
   empty group cell are left out. The group key is exact, not the 4-digit text of other tools: a numeric cell is kept
   as its f64 value (so 2023.5 and 2024 are two groups, -0 equals 0) and labelled with its full round-trip number
@@ -2360,9 +2463,74 @@ a method; Argos's comes from the existing implementation, section 4).
 
 ### 22.4 Not done or not known
 
-Per Variable, Per Group and All in One arrangements; Origin's exact table layout, table row names and order, the
-panel layout and styling, and its median/SD interval formulas (none was measured: the documentation does not give
-them); the box chart of the other arrangements; Origin's default level.
+- **Origin's median interval** for the arrangements: the help page draws it without a number, so its formula is not
+  known. Argos draws the exact binomial interval of 22.2 for the median, which may differ from Origin's. The mean
+  interval (Student t) and the SD interval (chi-square) are known: the printed rows of the page match them (22.3).
+- **Origin's box chart whisker and outlier rule**: Argos uses Tukey's 1.5 interquartile ranges (our choice; not measured).
+- **Origin's drawing**: the marks, colours (mean blue, median red, box black), fonts, sizes and the page geometry are
+  Argos's own (22.5). The table under the panels is a text table, not Origin's table object; its numbers are the same
+  as the report table's.
+
+### 22.5 The other arrangements (T794)
+
+The layout follows OriginLab's help page "Graphical Summary" (Per Variable, Per Group, All in One): one graph per
+variable with a row per group, a label above each row's three panels, a histogram with the normal curve, a box chart
+and the mean and median intervals in three columns under the headings "Distribution", "Detect Outliers" and "95% CI",
+and one table below.
+
+**What follows the page:** the three columns and their headings; the legend of the mean and the median under the last
+heading, each with its mark before it; the title "Summary of" the variable; the band label above each panel of a row ("Luxury=N", "Height Luxury=N" in All in One); the X title (name and
+units) and the X tick labels under the last row of each variable only; the whiskers and the intervals with end caps;
+the table under the panels, with Origin's columns in Origin's order (N, Mean, 95% UCI, 95% LCI, SD, 95% UCI, 95% LCI,
+Min, Median, Max, AD, P; upper limit before lower).
+
+**What does not follow the page:** the marks, colours, fonts and sizes, the page's geometry (Argos's inch sizes) and the
+table as a text table rather than Origin's table object. The page has no picture of All in One: its title "Summary of all
+variables and groups" is Argos's.
+
+**Checked against the printed rows** (N 226 and N 114, Luxury, level 95; test `graph_summary_origin` in calc, to the
+printed digits): the mean interval and the SD interval are computed from the printed N, mean and SD, and the P-value
+from the printed A-squared. The mean, SD and A-squared themselves are the statistics of the data; the page has no data,
+so they are inputs to that test, not results of it. The median, minimum, maximum and the N, mean, SD and A-squared of
+the report are computed from the data (tests in `graph_summary_arrangements` in core, against numpy and scipy).
+
+- **Subsets**: one per variable and group, in table order: variable by variable, group by group. Without a group column
+  each variable is one subset. A group with fewer than two numbers is not a subset (a note says so, as in the report).
+- **Graphs and rows**: a graph holds at most 40 rows, panel rows and table rows alike. A variable-group beyond that
+  goes on a further graph, named "(2)", "(3)" and so on, with its own table; a note says how many graphs were made. No
+  row is left out. Panels share an X scale only within one graph, so a "(2)" graph has its own X scale. Per Variable: a graph per variable, a row per group. Per Group: a graph per group, a row per variable.
+  All in One: a graph with a row per subset.
+- **A subset without panels**: a constant group (all numbers equal) keeps its label, its place and its row in the table;
+  nothing else is drawn there, no axes either, and a note says so. The X scale, the X tick labels and the X title of the
+  variable belong to its first and last row with panels. (In Separate Graphs the note says that no graph was made.)
+- **Row contents**: a band label above each panel. Three panels: the histogram with the normal curve (the curve spans the
+  whole X range of the variable's panels, from the lowest to the highest bin edge over its groups and 3 % beyond, with a point at each
+  end and points a twentieth of an SD apart up to 5 SD from the group's mean, so that a narrow group beside a distant one
+  has the right height); a horizontal box
+  chart (box = first to third quartile, median line, whiskers to the most extreme numbers within 1.5 interquartile
+  ranges, the numbers beyond drawn as outliers, a square at the mean); the interval plot with the mean interval (blue,
+  height 2) and the median interval (red, height 1), each estimate marked and named, with an end cap on each end.
+- **X linked**: the panels of one variable in a column share its X scale (the layer link to the variable's first row,
+  units "Page" so each panel keeps its place). Where the axis' own tick step would leave no room for the labels under a
+  box chart or an interval plot (more than about 6 and 4 labels), the step is a larger round one. Rows of different variables keep their own scales, even when their names
+  are the same: the variable's position decides, not its name.
+- **Table numbers**: four decimals (A-squared and P five), no zeros that add nothing. Below 0.1 four decimals are too few
+  for a small unit: six significant digits (0.000315233), ten significant digits from 10 million up, and exponent form below 0.0001 and from 1E10 up. P keeps
+  its five decimals ("0.00143") and has the exponent form below 0.001, as the page prints it.
+- **Text fits**: titles, band labels, X titles and the table's first column are shortened with "..." to their space. The
+  width is a sum over the characters, by kind, of at least their width in Arial Bold (one em for characters from U+2E80).
+  The variable's name is cut first, then the group columns' names (left out when they do not even fit as a letter and
+  "..."), a group's value only when it is too long alone. Texts of different rows stay different: where the start of a
+  name is also the start of another one, the text goes on at the word where they differ ("Sample... with the number 7"), and
+  where even that does not do, the texts end in a number ("#3"). The table's first column is at most 2.6 in wide, less
+  when the numbers are long; the table then has smaller type, from 8 down to 6 points, rather than less than 1.6 in.
+- **Names with `%(1)` or `\l(1)`** are drawn as they are in the three arrangements (written as `\v(...)` in the label);
+  other markup works as in every title. Separate Graphs still puts the plot's name there.
+- **Result sheet**: the report table (`Report.table`) has one row per subset, named "variable group", with the columns
+  N, Mean, Mean upper, Mean lower, SD, SD upper, SD lower, Minimum, Median, Maximum, A-Squared, P-Value. The long-form
+  tables and the graph data are on the same sheet as for Separate Graphs.
+- **Window and command line**: the Graph Arrangement drop-down offers all four; `argos analyze graphsummary --arrangement`
+  takes separate, per-variable, per-group or all-in-one and refuses any other word.
 
 ## 23 Multiple comparisons plot (T64)
 
@@ -2602,7 +2770,8 @@ implemented:
   one, and means that differ by rounding only are equal in the comparisons.
 **Not reproduced, labelled:** Origin's Dunn-Sidak block of the three-way ANOVA prints a "Prob" column above 1 and swapped limits
 (it looks broken), and its Holm blocks pair each p with a threshold in a rotated order; Argos prints the correct Dunn-Sidak p and
-lists the Holm methods by increasing p as in the one-way ANOVA. Not built: the Mean Plot tab and graphs, the Raw layout, the Output
+lists the Holm methods by increasing p as in the one-way ANOVA. Built since T840: the Mean Plot tab and its graphs (section 2.6; the layout is Argos's,
+not measured in Origin) and the Grouping Letters Table (section 2.5). Not built: the Raw layout, the Output
 tab (Plot Data, optional tables). **Argos's own, unmeasured:** the sheet layout (one block per table, the long-format comparison
 blocks), the defaults of the dialog (all descriptive statistics, Tukey, Levene and power off), models with an interaction switched
 off (computed by the same type III rule), empty cells (refused), and Levene on a design with spread (the standard formula, as scipy's
@@ -2720,6 +2889,12 @@ groups with S_jj (DF N - k, the exact test there), family all pairs of cells. Wi
 A + subjects + B: the interaction sum of squares joins the within error (df (N - 1)(p - 1)), B is the plain mean over all
 subjects, and there are no cell comparisons. A subject in two groups is refused; a subject missing a level is left out
 with a note; a group of one subject is accepted if another group has two or more.
+
+**T840 (the boxes from OriginLab's published help, their layout Argos's own; not measured in Origin):** the one-way repeated
+measures window has a Plots tab with "Means Plot (SE as Error)" only (one graph); SD is refused. Its Means Comparison has
+"Grouping Letters Table" (the letters of section 2.5), off by default and grey with no method or with Dunnett alone; on the
+command line Dunnett gives a note instead. The two-way design has no means plot; its letters are for factors A and B, with a
+note that the cells get none when Interactions is on. The mixed design gets only a note.
 
 Not measured: the reports as drawn (no run of this session saw Origin), the Raw layout (not built), missing values, the
 Holm blocks of the two-way runs, the cell comparisons of both two-way designs, the Plots and Output tabs' graphs, the
@@ -2954,10 +3129,10 @@ seasonal decomposition and ARIMA are not built.
 ## 35 Rare event charts, G and T (T364, Origin 2027 Quality apps; not measured)
 
 Origin's G and T control charts (2027 Pro Quality improvement apps) are not part of Origin 2016, so this is Argos's
-own. Statistics > Rare Event Chart (G/T)... (`Tool::RareChart`, `argos analyze rarechart --y COL[,COL..] [--chart
-g|t] [--limits probability|sigma] [--distribution weibull|exponential] [--sigma 3] [--no-graph]`): every chosen column
-is a chart of its own, in row order, missing values left out, at least 2 values. With `alpha` the normal upper tail
-beyond `sigma` (0.00135 for 3):
+own. Statistics > Statistical Process Control > Rare Event Chart (G/T)... (`Tool::RareChart`, `argos analyze rarechart
+--y COL[,COL..] [--chart g|t] [--limits probability|sigma] [--distribution weibull|exponential] [--sigma 3]
+[--no-graph]`): every chosen column is a chart of its own, in row order, missing values left out, at least 2 values.
+With `alpha` the normal upper tail beyond `sigma` (0.00135 for 3):
 
 - **G chart** (counts of opportunities between events, 0 or more, not all 0): geometric on 0, 1, 2, ... with `p = 1 /
   (gbar + 1)`. Probability limits (default) are the continuous geometric quantile `max(0, ln(1 - u) / ln(1 - p) - 1)`
@@ -2977,12 +3152,13 @@ Benneyan G chart variants, are not built.
 
 Origin 2016 has no capability window. The definitions follow the pages "Algorithm for Capability Analysis" and "Algorithm
 for Data Transformation" of OriginLab's Statistical Process Control app (docs.originlab.com/app/algorithm-ca and
-app/algorithm-dt; T775); the window, the sheet and the graph are Argos's own. Statistics > Process Capability...
-(`Tool::Capability`, `argos analyze capability --y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--subgroup-column]
-[--model normal|lognormal|weibull|boxcox|johnson] [--within auto|pooled|ranges|sbar|median|mssd] [--moving-range 2]
-[--between ranges|median|mssd] [--raw-within] [--unbias-overall] [--mean M] [--sigma S] [--tolerance 6] [--cpm-target T]
-[--lambda L] [--exact-lambda] [--nonnormal zscore|iso] [--confidence 95] [--one-sided] [--no-graph]`): every chosen
-column is a process of its own, in row order, missing values left out; at least one limit is needed, and LSL < USL.
+app/algorithm-dt; T775); the window, the sheet and the graph are Argos's own. Statistics > Statistical Process
+Control > Process Capability... (`Tool::Capability`, `argos analyze capability --y COL[,COL..] [--lsl L] [--usl U] [--subgroup
+1] [--subgroup-column] [--model normal|lognormal|weibull|boxcox|johnson] [--within auto|pooled|ranges|sbar|median|mssd]
+[--moving-range 2] [--between ranges|median|mssd] [--raw-within] [--unbias-overall] [--mean M] [--sigma S] [--tolerance
+6] [--cpm-target T] [--lambda L] [--exact-lambda] [--nonnormal zscore|iso] [--confidence 95] [--one-sided]
+[--no-graph]`): every chosen column is a process of its own, in row order, missing values left out; at least one limit
+is needed, and LSL < USL.
 
 - **Within deviation of subgroups** (the values cut into runs of the subgroup size in row order, a short last one kept,
   or the runs of equal IDs in the last chosen column, T587; rows without a number or an ID are left out):
@@ -3166,8 +3342,9 @@ estimates, transformed responses and extrapolation rules are not built.
 
 Origin 2026b's Acceptance Sampling app designs or evaluates lot-acceptance plans; Origin 2016 has nothing to copy,
 so this is Argos's own, checked against scipy (`tools/acceptance-ref.py`, `crates/calc/tests/it/acceptance_reference.rs`;
-no Origin numbers). Statistics > Acceptance Sampling... (a window that needs no worksheet data, one undo step
-"Acceptance sampling") and `argos analyze acceptance [--aql 0.01] [--ltpd 0.05] [--alpha 0.05] [--beta 0.10] [--n N
+no Origin numbers). Statistics > Statistical Process Control > Acceptance Sampling... (a window that needs no worksheet
+data, one undo step "Acceptance sampling") and `argos analyze acceptance [--aql 0.01] [--ltpd 0.05] [--alpha 0.05]
+[--beta 0.10] [--n N
 --c C] [--lot N] [--export oc.csv] [--save p.argos]` (`argos_calc::acceptance`, `Project::acceptance_sampling`):
 
 - **Single sampling plan by attributes**: take `n` items, accept the lot with at most `c` defective. The probability
@@ -3775,7 +3952,9 @@ separated; all agree except where listed below):
 - **The stopping rule**: Newton's method from 0 ends at the first iterate whose deviance `D = -2 ln L` differs from the
   one before by less than `5e-6 (1 + D)`, and the estimates, covariance, -2 ln L and baseline are all taken there. The
   constant lies between 4.5e-6 and 6.49e-6 by the measured cases, and four cases picked on both sides of 5e-6 before
-  Origin ran agreed. It is up to about 1e-5 (relative) short of the maximum; Argos's tool stops at the same place.
+  Origin ran agreed. It is up to about 1e-5 (relative) short of the maximum, more with values far from the rest;
+  Argos's tool stops at the same place, unless one more step still promises more than the rule lets go (below,
+  "Covariates close to redundant").
 - The report: total, events and censored cases; -2 ln L; the likelihood-ratio chi-square with its degrees of freedom;
   per covariate the estimate, standard error, Wald chi-square, its p and the hazard ratio (4 decimals); the
   covariance and correlation matrices. The survival sheet holds the survival and cumulative hazard at the covariate
@@ -3809,12 +3988,14 @@ separated; all agree except where listed below):
   information matrix is singular in a double). With Origin's stopping rule, which the application uses, two of them give
   Origin's numbers and the third both refuse (cases `far_refused638`, `far_refused4371`, `far_refused3870`). The test
   takes 0.6 s on 100000 cases with three covariates.
-- **Far-out values and very steep fits**: 600 further data sets (values 1e4 to 4e9 away, two such values, few failures;
-  `re-workspace/scratch/unmeasured/review/coxfar`) were all answered by Argos. They differ from Origin in estimates only
-  where Origin breaks down: -2 ln L = 0 (19 sets; a 60-digit Newton fit confirms Argos), an error message (1), standard
-  error 0 and no Wald chi-square (1). Cases `outlier`, `steep5`, `steep6` (the log hazard spans more than 1400 across a
-  covariate) are of the first kind; in one of them only the survival at the last time differs (Origin 1, numpy and Argos
-  0). Where the survival at the means is 1 or 0 at several times, the order of its rows is not compared.
+- **Far-out values and very steep fits** (before T830, which goes on where the next step still promises much and so may
+  leave Origin's numbers in about 1 in 100 such sets; not compared again): 600 further data sets (values 1e4 to 4e9
+  away, two such values, few failures; `re-workspace/scratch/unmeasured/review/coxfar`) were all answered by Argos. They
+  differ from Origin in estimates only where Origin breaks down: -2 ln L = 0 (19 sets; a 60-digit Newton fit confirms
+  Argos), an error message (1), standard error 0 and no Wald chi-square (1). Cases `outlier`, `steep5`, `steep6` (the
+  log hazard spans more than 1400 across a covariate) are of the first kind; in one of them only the survival at the
+  last time differs (Origin 1, numpy and Argos 0). Where the survival at the means is 1 or 0 at several times, the order
+  of its rows is not compared.
 - A hazard ratio or limit beyond the largest double is missing in both.
 - Origin 2016's report has no hazard ratio limits, score test, strata, Efron's ties, residuals or
   proportional-hazards test; Argos's are its own.
@@ -3878,6 +4059,74 @@ The deviance residual is computed from the martingale residual and follows it. W
 information is all but singular (variances up to 4e16) the proportional-hazards test is decided by rounding, before and
 after: on such a set the earlier code, this one and residuals summed in twice the precision give three different
 statistics (0.319, 0.296 and 0.277).
+
+**Covariates close to redundant** (T830; Argos's own, nothing here is measured in Origin). A year, its square and its
+cube are no combination of each other, so the two checks above let them pass, but Newton's method on them loses its
+digits: it could stop because no step raised the likelihood, far from the maximum, and report that iterate.
+
+*What counts as an answer* (Argos's choice, not measured), for either fit:
+
+- the run ended at the maximum (one more Newton step promises next to nothing: `g' I^-1 g < 1e-8`), or at the iterate
+  Origin's stopping rule settles on. The rule sees only the step just taken, and a step cut by the halving can gain
+  next to nothing 5 in log-likelihood below the maximum; so the rule settles only where the next step promises little
+  too, `g' I^-1 g <= 5e-6 (1 + D)`, the same limit as for the step before. Elsewhere Newton's method goes on. All
+  measured cases keep their numbers to the last bit with this limit; half of it would change one (`far_big056`);
+- and the information there keeps a pivot of 1e-9 of its diagonal. Below that the standard errors were up to 16 % off,
+  above it 9 % at most (6000 random sets with far values beside near copies, run on to the maximum; at Origin's rule
+  1 % at most);
+- and every variance is positive.
+
+*When is the second fit used*: when, within the strata, less than 1e-2 of some covariate is left after the others (the
+Gram-Schmidt pass of the second check), or when the plain iteration gives no answer or leaves no iterate at all. The
+model is then fitted a second time on columns made orthogonal within the strata (combinations of the stored values,
+summed in twice the precision, about means kept in two parts), and coefficients, covariance, tests, baseline, residuals
+and the proportional-hazards test are turned back. Newton's method takes the same iterates on any basis, so Origin's
+stopping rule ends at the same one. *Of the two fits*:
+
+- the second is an answer and agrees with the plain one (to 1e-6: coefficients in standard errors, the others
+  relative): the plain iteration's numbers, to the last bit;
+- the second is an answer and they differ, or the plain iteration left none: the second's;
+- the second is no answer: the fit is refused, as "... it is (very nearly) a combination of the others: leave one out,
+  or for large values such as years or dates subtract a constant first and use powers of the centred values", or as
+  not converging when no covariate is close to the others and the plain iteration left no usable iterate.
+
+With no covariate close to the others and an answer from the plain iteration there is no second fit: two measured
+cases, `far_refused638` and `far_refused4371`, need this.
+
+Redundant covariates are refused with that same message (before: "did not converge"). Of the far-value fits reported
+before, a few are now refused. With Origin's stopping rule, which the application uses: none of 35000 random sets with
+one to three far values, and 17 of 6000 where far values stand beside near copies. Run on to the maximum
+(`argos_calc::cox::cox`): 15 of the 35000 (about 1 in 2400), and 165 of the 6000.
+
+**Still short of the maximum, as Origin is**: with a value far from the rest the likelihood can be flat over some twenty
+Newton steps before it rises again. Origin's rule stops on that shelf, where the next step promises nothing either, and
+Argos with it (measured: `far_big056`, 0.29 in log-likelihood below the maximum). In 6 to 14 of 100 random far-value
+sets the fit so reported is more than 0.1 below the maximum, in 4 to 11 more than 1, and no warning says so.
+
+The first check still refuses at `b = 0` what is left below about 1e-7 of a covariate, although some such data could be
+fitted. The measured cases of `cox` give the same results as before; none of them is reported from the second fit.
+Separately, where all predictors of a stratum are beyond 500 in size (strata at very different levels of a covariate),
+the baseline is now taken about the stratum's largest one; residuals and the proportional-hazards test were missing
+there before.
+
+Compared with 45-digit Newton fits of the same data, 300 sets of each kind, at Origin's stopping rule (none of the
+sets carries a warning; "wrong" is any of coefficient, error, likelihood, tests, survival, residuals or
+proportional-hazards test off by more than rounding allows, or missing):
+
+| Data | Before: right / refused / wrong | After: right / refused / wrong |
+|---|---|---|
+| year, square, cube (2000 to 2024, 100 cases) | 0 / 0 / 300 | 300 / 0 / 0 |
+| start and end in Unix microseconds and a third covariate | 218 / 0 / 82 | 300 / 0 / 0 |
+| two covariates 1e-12 to 1e-2 apart and a third | 75 / 27 / 198 | 273 / 27 / 0 |
+| three shares of 100, off by 1e-10 to 1e-2 | 41 / 173 / 86 | 127 / 173 / 0 |
+| seconds to microseconds, polynomials, strata that shift | 223 / 55 / 22 | 245 / 55 / 0 |
+| ordinary data (1 to 4 covariates, ties, strata) | 277 / 23 / 0 | 277 / 23 / 0, the same bits |
+
+Found by a probe, not fixed here (Argos's own, not measured in Origin): the life regression (`argos_calc::lifereg`) has
+the same fault. With a year, its square and its cube (300 sets of 100 cases) against the fit in centred powers, the
+Weibull and exponential fits are wrong in 300 sets (log-likelihood off by up to 23) and the lognormal in 290 (up to
+1.0), none refused or warned. A year and its square, two times in microseconds and ordinary data were right. Argos
+has no logistic or probit regression. See the "Left" of `docs/tasks/T830-cox-stalled.md`.
 
 ## 53 Turnbull nonparametric estimate with arbitrary censoring (T409, Origin 2026b; not measured)
 
@@ -4146,10 +4395,10 @@ its page does not say.
 
 ## 59 Control charts (T792, OriginLab's Statistical Process Control app; not measured)
 
-Statistics > Control Chart..., `argos analyze controlchart`, MCP `analyze` with tool `controlchart`. It follows
-OriginLab's published pages "Control Charts", "Tutorial for Control Charts" and "Algorithm for Control Charts"
-(docs.originlab.com/app/). The app is newer than Origin 2016. The X bar R plot of the Plot menu is a separate, measured
-thing (`graphing.md` section 33) and is unchanged.
+Statistics > Statistical Process Control > Control Chart..., `argos analyze controlchart`, MCP `analyze` with tool
+`controlchart`. It follows OriginLab's published pages "Control Charts", "Tutorial for Control Charts" and "Algorithm
+for Control Charts" (docs.originlab.com/app/). The app is newer than Origin 2016. The X bar R plot of the Plot menu is
+a separate, measured thing (`graphing.md` section 33) and is unchanged.
 
 **Charts** (`--chart`): Xbar-R (`xbar-r`), Xbar-S (`xbar-s`), Xbar, R, S, I-MR (`i-mr`), Individuals (`i`), Moving
 Range (`mr`), P, Laney P' (`laney-p`), NP, U, Laney U' (`laney-u`), C, Moving Average (`ma`), EWMA, tabular CUSUM. Every
@@ -4209,6 +4458,118 @@ data transformation, limits of one's own, estimating from a choice of subgroups.
 average and CUSUM (ours: pooled for Xbar, EWMA, moving average and CUSUM, S bar for Xbar-S and S);
 how it flags runs of tests 2, 3, 4, 7 and 8 beyond the K-th point; which tests it offers on R, S and MR charts; the
 layout of its report sheet.
+
+## 60 Gage study (T795, OriginLab's "Algorithm for Gage Study"; reproduces its printed numbers)
+
+Statistics > Statistical Process Control > Gage Study..., `argos analyze gage`, MCP `analyze` with tool `gage`. It
+follows OriginLab's published page "Algorithm for Gage Study" and reproduces the printed numbers of its tutorial. The
+window, the sheet layout and the graphs are Argos's own.
+
+**Types** (`--kind`): `crossed` (crossed gage R&R by ANOVA), `xbar-r` (crossed by Xbar and R), `nested`, `type1` (Type 1
+study) and `linearity` (linearity and bias). The columns are in this order: part, operator, measurement (crossed and
+nested); measurements (Type 1); part, reference, measurement (linearity).
+
+**Crossed, by ANOVA.** The model has part, operator, the interaction part*operator and the error. The interaction is
+tested first; when its p is at or above the level (`--alpha`, 0.05) it is left out, and the error is then the pooled
+repeatability and interaction. The variance components are negative-clipped each on its own (a negative one is set to
+zero and noted). Reproducibility is the operator plus the interaction, and the table lists Total Gage R&R, Repeatability,
+Reproducibility, the operator and the interaction (when kept), Part-To-Part, Part and Total Variation. The percent
+contributions, standard deviations, study variation (K x SD, K = 6 by default), %Study Var, and %Tolerance and %Process
+when given are as OriginLab's algorithm gives them. The number of distinct categories is floor(1.41 x SD part / SD gage).
+
+**Crossed, by Xbar and R.** The repeatability is R bar / d2* and the operator term uses the range of the operator means
+(Hartley's d2* with d3). d2* is computed by numerical integration of the range distribution, not from a printed table;
+it agrees with the control chart table (section 59) to six decimals for 2 to 10 measurements per cell.
+
+**Nested.** Each operator measures its own parts. The ANOVA is operator, part within operator and repeatability. A part
+label that appears under two operators is two parts.
+
+**Historical standard deviation** (`--historical-sd`). The total SD is the historical one, and the part SD is the square
+root of its square minus the gage SD squared. It is used only when it is larger than the gage SD.
+
+**Type 1** (`--kind type1 --reference R`). Bias = mean - R; the t test of the bias uses the sample SD. Cg = (K/100 x
+tolerance) / study variation and Cgk = (K/200 x tolerance - |bias|) / (study variation / 2). %Var (repeatability) =
+study variation / tolerance x 100 and %Var (repeatability and bias) = K / Cgk. A resolution (`--resolution`) is good
+below 5 % of the tolerance, bad above it. Cg and Cgk need a tolerance.
+
+**Linearity and bias** (`--kind linearity`). Bias = measurement - reference, per reference value, with the average. The
+line is the regression of the bias on the reference: slope, intercept, standard errors, t and p. Linearity = |slope| x
+process variation and %Linearity = Linearity / process variation x 100, when `--process-variation` is given.
+
+The test of the bias at one reference value, and of the average bias: T = bias / (s / sqrt(N)) with N the number of
+measurements it is the mean of. s is the repeatability SD:
+
+- By the sample SD (the default): the pooled SD of the parts at that reference (for the average: of all parts), with
+  sum(N_i - 1) degrees of freedom. For several parts the page prints s x sqrt(1/N_1 + ... + 1/N_r); its own printed table
+  contradicts that (the average T is 3.10778, the formula gives 0.31078), so Argos follows the table.
+- By the sample ranges (`--range-method`): the mean range of those parts over d2*(measurements per part, number of parts).
+  The degrees of freedom are `range_df`: solved from `d2 / d2* = c4(nu + 1)` and rounded to one decimal, which gives the
+  printed p values (4.7 for 6 measurements of one part, 31.5 for 6 of each of 7 parts).
+
+Rounding: a bias is a small difference of numbers that are rounded at the size of the measurements, so the spread of the
+biases, the slope, the intercept, the mean biases and the residual sum of squares count as 0 when they are not more than
+that rounding (`util::rounding_at`). A bias that is the same everywhere has slope 0; biases exactly on a line have S = 0.
+Without a residual or without a spread of the repeat measurements the tests are missing values, and a note says why.
+
+**Printed numbers reproduced** (`crates/calc/tests/it/gage_printed.rs`): every number of the report tables in the pictures
+of OriginLab's tutorials, to half a unit of the last printed place (p values also with the 2e-5 of section 6). Where a
+test starts from rounded printed sums of squares, three F values may also move by that rounding.
+
+| Report | Input of the test | Numbers met |
+|---|---|---|
+| Crossed, 10 parts x 3 operators x 3 trials, tolerance 20 | the printed sums of squares | both ANOVA tables, all seven rows of the Gage R&R table, 4 distinct categories |
+| Nested, 3 operators x 10 parts x 3 trials | data built to the printed sums of squares | the ANOVA, all seven rows of the Gage R&R table, 1 distinct category |
+| Type 1, 51 measurements, reference 5, tolerance 0.1 | data of our own with the printed mean and SD | mean 4.99951, SD, bias, T 1.05479 (without sign, as on the page), p 0.29659, Cg 1.00436, Cgk 0.95512, both %Var. The text of the tutorial prints p = 0.2969, its picture 0.29659 |
+| Linearity, SD method, 10 references, process variation 0.083 | own readings with the mean and the SD of each printed row | regression, S, R-square, Linearity, ten bias rows, the average, four fitted values |
+| Linearity, range method, 7 references, process variation 23 | data built to the printed biases, T values and S | regression, S, R-square, Linearity 2.67103, seven bias rows, the average |
+
+**Checks against independent references** (`crates/calc/tests/data/gage/`, made by `tools/gage-ref.py` from our own
+synthetic data, not OriginLab's): the crossed ANOVA with and without the interaction, the Xbar and R study, the nested
+study, the Type 1 study and the linearity, each to a relative 1e-8.
+
+**Refused, with the reason** (`crates/calc/tests/it/gage_edges.rs`): an unbalanced design, an empty cell, one operator,
+one trial per cell (the error term needs two), equal measurements (a sum of squares that is only rounding counts as
+zero), a Type 1 study with no spread, a part with two reference values, one reference value only, a reference whose parts
+have a single measurement each, and unequal numbers of measurements with the range method. The message names the part and
+the operator as they stand in the sheet. Rows with a missing value are left out before that, and a note counts them.
+
+**The sheets.** The main sheet is "GageRR" (Crossed, Xbar and R, Nested) or "GageType1" or "GageLinearity", with the
+table in the order above and the columns of the graphs after it. The ANOVA tables are "GageANOVAAll" (all terms, when
+the interaction was tested) and "GageANOVA" (the model used). The bias per reference is "GageBias". Infinite values are
+written as missing values. Notes say which column was taken as part, operator, reference and measurement, the number of
+rows left out, the distinct categories, the interaction decision, any clipped component and the resolution verdict.
+
+**Graphs.** Crossed and nested studies: the components of variation as grouped columns of four groups (Gage R&R,
+Repeat, Reprod, Part-to-Part) named on the axis, with %Contribution and %Study Var, and a third series %Tolerance when a
+tolerance is given; the measurements by part and by operator with their means; for a crossed study also the
+part-by-operator interaction, one line per operator over the parts. Groups are sorted (numbers by value, text
+alphabetically). An axis names every k-th group when the names would run into one another (at most 20); the sheet lists all
+names beside the group numbers. Type 1: a run chart of the measurements in row order, with the reference and the two lines
+at 10 % of the tolerance on either side (no lines without a tolerance). Linearity: the bias against the reference, with
+the regression line, the zero line and the mean bias of each reference. In every graph the vertical axis ends so far above
+the data that the legend in the top left corner covers none of them; more than four operators stand in columns.
+
+**Not built.** A one-sided tolerance (only an upper or only a lower limit): Origin's window offers it, but the page gives
+no formula for it, so none was guessed. The R chart and Xbar chart by operator, box plots by operator, the confidence
+band, the %Linearity and %Bias bars, the gage name, date and comment fields, the expanded study (a gage with several
+factors), the attribute study and the agreement study.
+
+**Own choices.**
+
+- Where the page's formula and its printed table differ, Argos follows the table. The degrees of freedom of the range
+  method are inferred from the printed p values. No printed example has several parts at one reference value.
+- The number of distinct categories is floor() of the ratio (the two printed reports agree with it), and uses the part SD
+  of the table, so a historical SD that is used changes it.
+- Unbalanced designs and studies with a single trial are refused.
+- Linearity refuses the whole study when a reference value has only parts with a single measurement, although the
+  regression could be done without its repeatability.
+- The range method needs the same number of measurements for every part of the study, at all references: the page does not
+  say what d2* is for unequal numbers.
+- The default repeatability method is the sample SD. In the window of Origin's tutorial Sample Range is selected.
+
+**Not measured.** The app is newer than Origin 2016: nothing here was compared with a run of Origin. Open are the test of
+several parts at one reference value, the degrees of freedom of the range method for other numbers of measurements than
+6, and what Origin does with unbalanced data.
 
 ## 6 What was verified, and what was not
 
@@ -4271,3 +4632,30 @@ statsmodels or the definition.
 | ROC curve from a script | 19 | the dialog was measured |
 
 Cox proportional hazards is **not** in this table: Origin 2016 has it (section 52).
+
+## 60 Level names of a factor column (measured)
+
+Eight rows in a Text column as the factor, one kind of difference per run. Raw: `re-workspace/scratch/numstats/levels/`.
+"ANOVA" is the one-, two- and three-way ANOVA with indexed data (through `op_create`); "rank tests" are `kwanova` and
+`mediantest` with `type:=0` (`mwtest` and `kstest2` took only the sets that make two groups).
+
+| The factor cells | ANOVA | Repeated measures (15.4) | Rank tests | `crosstab` | `discfreqs` |
+|---|---|---|---|---|---|
+| `ctrl`, `Ctrl`, `CTRL` | one level | one level | one level | one level | one level |
+| `a`, `a `, ` a` | three | trailing blank: two | three | three | one (trimmed) |
+| a cell of one blank, a cell of three | two levels | not measured | not measured | two levels | not measured |
+| `1`, `1.0`, `01` as text | three | not measured | three | not measured | three |
+| empty cell | row left out | row left out | row left out | level `--` (15.2) | counted |
+| the text `--` | row left out | row left out | row left out | level `--` | counted |
+| order of the levels | first appearance | first appearance | first appearance | sorted (15.2) | the sort option |
+
+- Argos follows this in the two-way, three-way and repeated measures ANOVA and the cross tabulation
+  (`indexed::factor_text`, `factor_index`). The one-way ANOVA and the rank tests (Kruskal-Wallis, median, Friedman)
+  match names the same way with indexed data: `FactorLevels` (a hash lookup of the lower-case name) for the levels, so
+  `ctrl` and `Ctrl` are one level. The two-sample tests, Mann-Whitney and the two-sample Kolmogorov-Smirnov test, do the same.
+  Their input with one column per group has no names to match. The Friedman subjects are trimmed, as the repeated
+  measures ANOVA reads them, so `S1` and `S1 ` are one subject. Discrete Frequency and the plots keep their own trimmed names.
+- Subjects of the repeated measures ANOVA: how Origin matches them is not measured; Argos trims them and keeps case.
+- A number and the same text in a Text & Numeric column are one level in `crosstab` (15.2); not measured elsewhere.
+- Case of letters outside ASCII is not measured (the script reaches Origin in another code page); Argos ignores it too.
+- The spelling Origin prints for a merged level was read in `crosstab` only (the first met); Argos does that everywhere.

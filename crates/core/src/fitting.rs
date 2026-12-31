@@ -32,7 +32,10 @@ use crate::worksheet::Worksheet;
 pub use argos_fit::FitReport as Report;
 pub use argos_fit::FitStatus;
 pub use argos_fit::compare::{Comparison, Ranked, Verdict};
+use argos_fit::xerr::XErrMethod;
 
+#[cfg(test)]
+mod concat_tests;
 mod datasets;
 pub mod find_xy;
 mod more;
@@ -203,6 +206,8 @@ pub struct FitRequest {
     /// the last iteration, which the NLFit window hands on as long as nothing about the fit changes
     /// (`docs/spec/fitting.md` section 3). Not used with ROUT, the simplex algorithm or a closed-form fit.
     pub damping: Option<f64>,
+    /// Origin's computation method and its options for [`FitModel::LinearXError`] (T832). Other models ignore it.
+    pub xerr: XErrSettings,
 }
 
 impl FitRequest {
@@ -238,7 +243,26 @@ impl FitRequest {
             find_y: None,
             residuals: ResidualOptions::default(),
             damping: None,
+            xerr: XErrSettings::default(),
         }
+    }
+}
+
+/// Origin's options of Linear Fit with X Error beyond the error columns (T832): the computation method, the
+/// correlation of the x and y errors (York only), and the standard deviations of x and y (Deming only).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct XErrSettings {
+    pub method: XErrMethod,
+    /// Between -1 and 1; 0 for unrelated errors.
+    pub correlation: f64,
+    /// Deming's standard deviation of x and of y (only their ratio matters).
+    pub sd_x: f64,
+    pub sd_y: f64,
+}
+
+impl Default for XErrSettings {
+    fn default() -> Self {
+        XErrSettings { method: XErrMethod::York, correlation: 0.0, sd_x: 1.0, sd_y: 1.0 }
     }
 }
 
@@ -275,6 +299,8 @@ pub struct FitData {
     pub rout: Option<f64>,
     /// See [`FitRequest::damping`].
     pub damping: Option<f64>,
+    /// See [`FitRequest::xerr`].
+    pub xerr: XErrSettings,
 }
 
 /// Computes the bands of a fitted model at the given x values and confidence level.
@@ -328,6 +354,8 @@ pub struct FitOutcome {
     pub residuals: Option<Box<ResidualOutcome>>,
     pub fitted_column: ColumnId,
     pub residual_column: ColumnId,
+    /// The residual column of each fitted Y column, in the order of the columns (T836; one for a single fit).
+    pub residual_columns: Vec<ColumnId>,
     pub curve_x: ColumnId,
     pub curve_y: ColumnId,
     /// Bands written to the curve sheet, in the order lower and upper confidence limit, lower and
@@ -421,6 +449,7 @@ fn band_plot(layer: &crate::graph::Layer, x: ColumnId, band: &BandColumn, color:
         indexed: None,
         stat: None,
         sunburst: Default::default(),
+        pie: Default::default(),
         sankey: Default::default(),
         size_from: None,
         color_from: None,
@@ -536,17 +565,55 @@ fn stats_rows(r: &FitReport, derived: &[(String, f64)], source: &str, rows_note:
     out
 }
 
+/// What one Y column contributes to a fit (T836): its rows in the sheet, its input values and the labels its results
+/// carry. [`Project::fit_with`] gathers one; [`Project::fit_concatenated`] gathers several and joins them.
+struct FitPart {
+    id: ColumnId,
+    book: WindowId,
+    sheet_index: usize,
+    /// The chosen rows, as indices into the column (inclusive).
+    first: usize,
+    last: usize,
+    /// Rows of the column (the length of its results).
+    n_rows: usize,
+    source_label: String,
+    source_name: String,
+    y_units: String,
+    x_name: String,
+    x_units: String,
+    x_error_label: String,
+    rows_note: String,
+    data: FitData,
+}
+
+/// The rows of a concatenated fit, in words: "all rows of each column" or the range the rows setting gave (T836).
+fn joined_rows_note(parts: &[FitPart]) -> String {
+    if parts.iter().all(|p| p.first == 0 && p.last + 1 == p.n_rows) {
+        return "all rows of each column".to_string();
+    }
+    let same = parts.iter().all(|p| (p.first, p.last) == (parts[0].first, parts[0].last));
+    if same {
+        return format!("{} to {} of each column", parts[0].first + 1, parts[0].last + 1);
+    }
+    parts.iter().map(|p| format!("{} {} to {}", p.source_name, p.first + 1, p.last + 1)).collect::<Vec<_>>().join("; ")
+}
+
+/// Joins one optional value list per column: all of them present, or none; a mix is an error (T836).
+fn join_optional(values: Vec<Option<&[f64]>>, what: &str) -> Result<Option<Vec<f64>>, FitRequestError> {
+    if values.iter().all(Option::is_none) {
+        return Ok(None);
+    }
+    if values.iter().any(Option::is_none) {
+        return Err(FitRequestError::BadOption(format!(
+            "{what} must be given for every column of a concatenated fit or for none of them"
+        )));
+    }
+    Ok(Some(values.iter().flatten().flat_map(|v| v.iter().copied()).collect()))
+}
+
 impl Project {
-    /// Fits one column with the given engine and places the results (see the module text).
-    ///
-    /// `engine` receives the X, Y and Y-error values of the chosen rows and returns the report
-    /// with the fitted model. Callers normally use [`Project::fit`], which picks the engine of
-    /// `argos-fit` from the request's model; tests and special models pass their own.
-    pub fn fit_with(
-        &mut self,
-        request: &FitRequest,
-        engine: impl FnOnce(&FitData) -> Result<FittedModel, FitError>,
-    ) -> Result<FitOutcome, FitRequestError> {
+    /// The options that every fit needs, checked before anything is read.
+    fn check_fit_options(request: &FitRequest) -> Result<(), FitRequestError> {
         if !(request.confidence_level > 0.0 && request.confidence_level < 1.0) {
             return Err(FitRequestError::BadConfidence(request.confidence_level));
         }
@@ -572,10 +639,13 @@ impl Project {
                 request.curve_points
             )));
         }
-
         find_xy::check(request)?;
+        Ok(())
+    }
 
-        // ----- gather the input (no changes yet) ----------------------------------------
+    /// Reads the input of one column of a fit from its sheet: the chosen rows of the Y column with its X column,
+    /// weights and errors. Changes nothing.
+    fn gather_fit_input(&self, request: &FitRequest) -> Result<FitPart, FitRequestError> {
         let id = request.y;
         let (book, sheet, column) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
         let book_id = book.id;
@@ -620,23 +690,127 @@ impl Project {
             auto_init: request.auto_init,
             rout: request.rout,
             damping: request.damping,
+            xerr: request.xerr,
         };
         let x_error_label =
             self.x_error_column(request, sheet, index)?.map_or_else(|| "none (1 for every point)".into(), column_label);
-        let source_label = column_label(column);
-        let source_name = column.display_name().to_string();
-        let y_units = column.units.clone();
-        let x_name = x_col.map_or_else(|| "Row".to_string(), |c| c.display_name().to_string());
-        let x_units = x_col.map_or_else(String::new, |c| c.units.clone());
         let rows_note = if first == 0 && last + 1 == y_all.len() {
             format!("all {} rows", y_all.len())
         } else {
             format!("{} to {}", first + 1, last + 1)
         };
-        let n_rows = y_all.len();
+        Ok(FitPart {
+            id,
+            book: book_id,
+            sheet_index,
+            first,
+            last,
+            n_rows: y_all.len(),
+            source_label: column_label(column),
+            source_name: column.display_name().to_string(),
+            y_units: column.units.clone(),
+            x_name: x_col.map_or_else(|| "Row".to_string(), |c| c.display_name().to_string()),
+            x_units: x_col.map_or_else(String::new, |c| c.units.clone()),
+            x_error_label,
+            rows_note,
+            data,
+        })
+    }
 
-        // ----- fit (still no changes) ----------------------------------------------------
-        let fitted = engine(&data)?;
+    /// Fits one column with the given engine and places the results (see the module text).
+    ///
+    /// `engine` receives the X, Y and Y-error values of the chosen rows and returns the report
+    /// with the fitted model. Callers normally use [`Project::fit`], which picks the engine of
+    /// `argos-fit` from the request's model; tests and special models pass their own.
+    pub fn fit_with(
+        &mut self,
+        request: &FitRequest,
+        engine: impl FnOnce(&FitData) -> Result<FittedModel, FitError>,
+    ) -> Result<FitOutcome, FitRequestError> {
+        Self::check_fit_options(request)?;
+        // ----- gather the input (no changes yet) -------------------------------------
+        let part = self.gather_fit_input(request)?;
+        // ----- fit (still no changes) ------------------------------------------------
+        let fitted = engine(&part.data)?;
+        self.place_fit(request, std::slice::from_ref(&part), &part.data, fitted)
+    }
+
+    /// Fits several Y columns of one sheet as one data set (Origin's "Concatenate Fit", T836): the points of the
+    /// columns, in the order given, are fitted once with one set of parameters and one curve. Each column keeps its
+    /// own X column, rows and weights. One column is the same as [`Project::fit`].
+    ///
+    /// Refused with a message: a surface fit, ROUT, and residual columns, outliers and residual plots (they would
+    /// need the rows of each column). The statistics are those of one data set holding all the points.
+    pub fn fit_concatenated(&mut self, requests: &[FitRequest]) -> Result<FitOutcome, FitRequestError> {
+        let first = requests.first().ok_or_else(|| FitRequestError::BadOption("no column to fit".into()))?;
+        if requests.len() == 1 {
+            return self.fit(first);
+        }
+        Self::check_fit_options(first)?;
+        for (i, r) in requests.iter().enumerate() {
+            if r.surface.is_some() {
+                return Err(FitRequestError::BadOption("a concatenated fit cannot be a surface fit".into()));
+            }
+            if r.model != first.model {
+                return Err(FitRequestError::BadOption("all columns of a concatenated fit need the same model".into()));
+            }
+            if requests[..i].iter().any(|q| q.y == r.y) {
+                return Err(FitRequestError::BadOption("a column is listed twice in a concatenated fit".into()));
+            }
+            if r.rout.is_some() {
+                return Err(FitRequestError::BadOption(
+                    "ROUT (robust fit and outliers) is not available for a concatenated fit".into(),
+                ));
+            }
+            if !r.residuals.columns.is_empty() || r.residuals.outliers || !r.residuals.plots.is_empty() {
+                return Err(FitRequestError::BadOption(
+                    "residual columns, outliers and residual plots are not available for a concatenated fit; \
+                     R value, Root-MSE, norm and the lack-of-fit test are"
+                        .into(),
+                ));
+            }
+        }
+        let mut parts = Vec::with_capacity(requests.len());
+        for r in requests {
+            Self::check_fit_options(r)?;
+            parts.push(self.gather_fit_input(r)?);
+        }
+        let head = &parts[0];
+        if parts.iter().any(|p| p.book != head.book || p.sheet_index != head.sheet_index) {
+            return Err(FitRequestError::BadOption(
+                "the columns of a concatenated fit must all be in one sheet".into(),
+            ));
+        }
+        let mut data = head.data.clone();
+        data.x = parts.iter().flat_map(|p| p.data.x.iter().copied()).collect();
+        data.y = parts.iter().flat_map(|p| p.data.y.iter().copied()).collect();
+        data.y_error = join_optional(parts.iter().map(|p| p.data.y_error.as_deref()).collect(), "the Y errors")?;
+        data.x_error = join_optional(parts.iter().map(|p| p.data.x_error.as_deref()).collect(), "the X errors")?;
+        let fitted = run_engine(&first.model, &first.params, &data)?;
+        self.place_fit(first, &parts, &data, fitted)
+    }
+
+    /// Writes the results of a fit of one or more columns (T836): the fitted and residual columns beside each Y
+    /// column, the parameter, statistics, curve and band sheets, the Find X and Find Y sheets, and the curve in every
+    /// graph that shows one of the Y columns. `data` holds the points of all parts in order.
+    fn place_fit(
+        &mut self,
+        request: &FitRequest,
+        parts: &[FitPart],
+        data: &FitData,
+        fitted: FittedModel,
+    ) -> Result<FitOutcome, FitRequestError> {
+        let head = &parts[0];
+        let joined = parts.len() > 1;
+        let book_id = head.book;
+        let sheet_index = head.sheet_index;
+        let source_name = parts.iter().map(|p| p.source_name.as_str()).collect::<Vec<_>>().join(", ");
+        let source_label = parts.iter().map(|p| p.source_label.as_str()).collect::<Vec<_>>().join("; ");
+        let rows_note = if joined { joined_rows_note(parts) } else { head.rows_note.clone() };
+        let y_units = head.y_units.clone();
+        let x_name = head.x_name.clone();
+        let x_units = head.x_units.clone();
+
         let mut report = fitted.report;
         if report.fitted.len() != data.y.len() || report.residuals.len() != data.y.len() {
             return Err(FitRequestError::BadOption(format!(
@@ -682,43 +856,58 @@ impl Project {
             residuals::Independent { name: x_name.clone(), units: x_units.clone(), values: data.x.as_slice() };
         let points = fitted.points.as_ref().filter(|_| !request.residuals.is_empty()).map(|f| f());
         let mut analysis =
-            residuals::prepare(&request.residuals, &mut report, &data.y, vec![independent], points, first)?;
+            residuals::prepare(&request.residuals, &mut report, &data.y, vec![independent], points, head.first)?;
         let residual_labels = residuals::Labels { source: &source_name, units: &y_units, model: &report.model };
 
         // ----- change the project ----------------------------------------------------------
-        let align = |values: &[f64]| {
-            let mut out = vec![f64::NAN; n_rows];
-            out[first..=last].copy_from_slice(values);
-            out
-        };
-        let fitted_values = align(&report.fitted);
-        let residuals = align(&report.residuals);
-        let fitted_id = self.new_column_id();
-        let residual_id = self.new_column_id();
-        let residual_at = {
-            let ws = &mut self.workbook_mut(book_id).expect("workbook exists").sheets[sheet_index];
-            let mut at = ws.column_index(id).expect("source column exists") + 1;
-            while at < ws.columns.len()
-                && matches!(ws.columns[at].designation, Designation::YError | Designation::XError | Designation::Label)
-            {
-                at += 1;
+        // One fitted and one residual column beside each Y column, its own rows padded with missing values.
+        let mut result_ids = Vec::with_capacity(parts.len());
+        let mut residual_at = 0;
+        let mut start = 0;
+        for (k, part) in parts.iter().enumerate() {
+            let len = part.last + 1 - part.first;
+            let align = |values: &[f64]| {
+                let mut out = vec![f64::NAN; part.n_rows];
+                out[part.first..=part.last].copy_from_slice(values);
+                out
+            };
+            let fitted_values = align(&report.fitted[start..start + len]);
+            let residual_values = align(&report.residuals[start..start + len]);
+            start += len;
+            let fitted_id = self.new_column_id();
+            let residual_id = self.new_column_id();
+            let at = {
+                let ws = &mut self.workbook_mut(book_id).expect("workbook exists").sheets[sheet_index];
+                let mut at = ws.column_index(part.id).expect("source column exists") + 1;
+                while at < ws.columns.len()
+                    && matches!(
+                        ws.columns[at].designation,
+                        Designation::YError | Designation::XError | Designation::Label
+                    )
+                {
+                    at += 1;
+                }
+                let fitted_name = ws.next_short_name();
+                ws.columns.insert(
+                    at,
+                    Column::new(fitted_id, fitted_name, Designation::Y, ColumnData::numeric(fitted_values))
+                        .with_labels(&format!("Fitted {}", part.source_name), &part.y_units, &report.model)
+                        .as_fit_result(),
+                );
+                let residual_name = ws.next_short_name();
+                ws.columns.insert(
+                    at + 1,
+                    Column::new(residual_id, residual_name, Designation::Y, ColumnData::numeric(residual_values))
+                        .with_labels(&format!("Residual of {}", part.source_name), &part.y_units, &report.model)
+                        .as_fit_result(),
+                );
+                at + 1
+            };
+            if k == 0 {
+                residual_at = at;
             }
-            let fitted_name = ws.next_short_name();
-            ws.columns.insert(
-                at,
-                Column::new(fitted_id, fitted_name, Designation::Y, ColumnData::numeric(fitted_values))
-                    .with_labels(&format!("Fitted {source_name}"), &y_units, &report.model)
-                    .as_fit_result(),
-            );
-            let residual_name = ws.next_short_name();
-            ws.columns.insert(
-                at + 1,
-                Column::new(residual_id, residual_name, Designation::Y, ColumnData::numeric(residuals))
-                    .with_labels(&format!("Residual of {source_name}"), &y_units, &report.model)
-                    .as_fit_result(),
-            );
-            at + 1
-        };
+            result_ids.push((fitted_id, residual_id));
+        }
         if let Some(a) = &mut analysis {
             self.add_residual_columns(a, book_id, sheet_index, residual_at, &residual_labels);
         }
@@ -759,9 +948,35 @@ impl Project {
         matrix_columns(self, &mut param_ws, &report, request);
 
         let mut rows = stats_rows(&report, &fitted.derived, &source_label, &rows_note);
+        if request.model == FitModel::LinearXError {
+            let xerr = request.xerr;
+            let mut extra =
+                vec![("Computation method".to_string(), f64::NAN, xerr_method_label(xerr.method).to_string())];
+            match xerr.method {
+                XErrMethod::York => {
+                    extra.push(("Correlation of X and Y errors".into(), xerr.correlation, String::new()))
+                }
+                XErrMethod::Deming => {
+                    extra.push(("Standard deviation of X".into(), xerr.sd_x, String::new()));
+                    extra.push(("Standard deviation of Y".into(), xerr.sd_y, String::new()));
+                }
+                XErrMethod::Fv => {}
+            }
+            rows.splice(4..4, extra);
+        }
         if fits_x_errors(request) {
             rows.insert(4, ("Iteration algorithm".into(), f64::NAN, request.algorithm.label().into()));
-            rows.insert(5, ("X errors".into(), f64::NAN, x_error_label));
+            // Each column may have its own X-error column: the distinct ones, joined as the Data row joins the columns.
+            let mut x_error_labels: Vec<&str> = Vec::new();
+            for p in parts {
+                if !x_error_labels.contains(&p.x_error_label.as_str()) {
+                    x_error_labels.push(p.x_error_label.as_str());
+                }
+            }
+            rows.insert(5, ("X errors".into(), f64::NAN, x_error_labels.join("; ")));
+        }
+        if joined {
+            rows.insert(4, ("Multiple datasets".into(), f64::NAN, "Concatenate Fit".into()));
         }
         if let Some(a) = &analysis {
             a.add_rows(&mut rows);
@@ -850,13 +1065,15 @@ impl Project {
         let mut graphs = Vec::new();
         if request.add_to_graphs {
             let label = format!("{} fit", report.model);
+            let ids: Vec<ColumnId> = parts.iter().map(|p| p.id).collect();
             for window in &mut self.windows {
                 let crate::project::Window::Graph(g) = window else { continue };
                 let mut touched = false;
                 for layer in &mut g.layers {
-                    if !layer.plots.iter().any(|pl| pl.y == id) {
+                    // The first of the columns (in the order given) that this layer plots owns the curve.
+                    let Some(owner) = ids.iter().copied().find(|c| layer.plots.iter().any(|pl| pl.y == *c)) else {
                         continue;
-                    }
+                    };
                     let used: Vec<Color> = layer.plots.iter().map(|pl| pl.line.color).collect();
                     let color = CURVE_COLORS
                         .iter()
@@ -886,6 +1103,7 @@ impl Project {
                         indexed: None,
                         stat: None,
                         sunburst: Default::default(),
+                        pie: Default::default(),
                         sankey: Default::default(),
                         size_from: None,
                         color_from: None,
@@ -895,7 +1113,7 @@ impl Project {
                         layer.legend.reconstruct();
                     }
                     // In a stacked layer the fitted curve moves with its data.
-                    layer.plot_offset_mut(curve_y_id).follows = Some(id);
+                    layer.plot_offset_mut(curve_y_id).follows = Some(owner);
                     if request.plot_bands {
                         let line_color = layer.plots.last().map_or(CURVE_COLORS[0], |pl| pl.line.color);
                         for band in &band_columns {
@@ -903,7 +1121,7 @@ impl Project {
                             let band_y = plot.y;
                             layer.plots.push(plot);
                             // The confidence bands move with the data too.
-                            layer.plot_offset_mut(band_y).follows = Some(id);
+                            layer.plot_offset_mut(band_y).follows = Some(owner);
                         }
                     }
                     touched = true;
@@ -921,13 +1139,21 @@ impl Project {
         } else {
             String::new()
         };
-        let message = format!(
-            "Fit {} to {}: {} points{r2}; parameters in sheet {param_name}{}",
-            report.model,
-            source_label,
-            report.stats.n_points,
-            if graphs.is_empty() { String::new() } else { ", curve added to the graph".to_string() },
-        );
+        let curve_note = if graphs.is_empty() { String::new() } else { ", curve added to the graph".to_string() };
+        let message = if joined {
+            format!(
+                "Concatenate fit {} to {} columns ({source_label}): {} points{r2}; parameters in sheet {param_name}{curve_note}",
+                report.model,
+                parts.len(),
+                report.stats.n_points,
+            )
+        } else {
+            format!(
+                "Fit {} to {}: {} points{r2}; parameters in sheet {param_name}{curve_note}",
+                report.model, source_label, report.stats.n_points,
+            )
+        };
+        let (fitted_column, residual_column) = result_ids[0];
         Ok(FitOutcome {
             report,
             book: book_id,
@@ -938,8 +1164,9 @@ impl Project {
             find_x_sheet,
             find_y_sheet,
             residuals,
-            fitted_column: fitted_id,
-            residual_column: residual_id,
+            fitted_column,
+            residual_column,
+            residual_columns: result_ids.iter().map(|(_, r)| *r).collect(),
             curve_x: curve_x_id,
             curve_y: curve_y_id,
             band_columns,
@@ -988,6 +1215,10 @@ impl Project {
         last: usize,
     ) -> Result<Option<Vec<f64>>, FitRequestError> {
         if request.model != FitModel::LinearXError && !fits_x_errors(request) {
+            return Ok(None);
+        }
+        // Deming's method uses no error columns (T832).
+        if request.model == FitModel::LinearXError && request.xerr.method == XErrMethod::Deming {
             return Ok(None);
         }
         let Some(err_col) = self.x_error_column(request, sheet, index)? else {
@@ -1046,6 +1277,7 @@ impl Project {
             auto_init: request.auto_init,
             rout: request.rout,
             damping: request.damping,
+            xerr: request.xerr,
         })
     }
 
@@ -1256,12 +1488,29 @@ impl Project {
         outcome: &FitOutcome,
         source: ColumnId,
     ) -> Result<WindowId, crate::project::ProjectError> {
-        let graph = self.plot_columns(crate::template::Template::Scatter, &[source])?;
+        self.plot_fit_columns(outcome, &[source])
+    }
+
+    /// Makes a graph with the fitted data of one or more columns as symbols (one plot per column, the first column
+    /// owns the curve in stacked layers) and the fitted curve as one line (T836, a concatenated fit).
+    pub fn plot_fit_columns(
+        &mut self,
+        outcome: &FitOutcome,
+        sources: &[ColumnId],
+    ) -> Result<WindowId, crate::project::ProjectError> {
+        let Some(&source) = sources.first() else {
+            return Err(crate::project::ProjectError::GraphMaker("the fit has no data column to plot"));
+        };
+        let graph = self.plot_columns(crate::template::Template::Scatter, sources)?;
         let g = self.graph_mut(graph).expect("just made");
         let layer = &mut g.layers[0];
-        let data_color = layer.plots[0].line.color;
-        let color =
-            CURVE_COLORS.iter().copied().find(|c| color_distance(*c, data_color) > 120).unwrap_or(CURVE_COLORS[0]);
+        // The curve differs in colour from every data set of the graph (T836: several columns).
+        let data_colors: Vec<Color> = layer.plots.iter().map(|pl| pl.line.color).collect();
+        let color = CURVE_COLORS
+            .iter()
+            .copied()
+            .find(|c| data_colors.iter().all(|u| color_distance(*c, *u) > 120))
+            .unwrap_or(CURVE_COLORS[0]);
         layer.plots.push(Plot {
             x: Some(outcome.curve_x),
             y: outcome.curve_y,
@@ -1285,6 +1534,7 @@ impl Project {
             indexed: None,
             stat: None,
             sunburst: Default::default(),
+            pie: Default::default(),
             sankey: Default::default(),
             size_from: None,
             color_from: None,
@@ -1354,6 +1604,25 @@ fn weighting(d: &FitData) -> Result<argos_fit::Weighting, FitError> {
 pub fn own_x_error(sheet: &Worksheet, index: usize) -> Option<&Column> {
     let of_x = || sheet.x_error_for(sheet.column_index(sheet.x_for(index)?.id)?);
     sheet.x_error_for(index).or_else(of_x)
+}
+
+/// The scatter of the FV line about it, `sum W r^2 / (n - 2)` with `W = 1/(b^2 sx^2 + sy^2)`, over the points
+/// that have all four values (T832).
+fn fv_scatter(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64], a: f64, b: f64, dof: usize) -> f64 {
+    let s: f64 = (0..x.len())
+        .filter(|&i| [x[i], y[i], sx[i], sy[i]].iter().all(|v| v.is_finite()))
+        .map(|i| (y[i] - a - b * x[i]).powi(2) / (b * b * sx[i] * sx[i] + sy[i] * sy[i]))
+        .sum();
+    s / dof as f64
+}
+
+/// The name of a computation method as Origin's dialog gives it.
+pub fn xerr_method_label(method: XErrMethod) -> &'static str {
+    match method {
+        XErrMethod::York => "York",
+        XErrMethod::Fv => "FV",
+        XErrMethod::Deming => "Deming",
+    }
 }
 
 /// Whether the request is a nonlinear fit by orthogonal distance regression.
@@ -1562,7 +1831,18 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                         .into(),
                 ));
             }
-            let sx = d.x_error.as_deref().ok_or_else(|| FitError::Failed("no X errors were given".into()))?;
+            let method = d.xerr.method;
+            let sx: Vec<f64> = match (&d.x_error, method) {
+                (Some(e), _) => e.clone(),
+                // Deming's method takes no X errors: the engine ignores this column (T832).
+                (None, XErrMethod::Deming) => vec![0.0; d.x.len()],
+                (None, _) => return Err(FitError::Failed("no X errors were given".into())),
+            };
+            if method == XErrMethod::Deming && d.weighting != FitWeighting::None {
+                return Err(FitError::Failed(
+                    "Deming's method takes no weighting: choose no weights, or the X error method York or FV".into(),
+                ));
+            }
             let sy: Vec<f64> = match (d.weighting, &d.y_error) {
                 (FitWeighting::None, _) => vec![1.0; d.x.len()],
                 (FitWeighting::Instrumental, Some(e)) => e.clone(),
@@ -1578,11 +1858,26 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 // Origin's linear fit with X error has no "scale error" option: it scales the errors
                 // only when the reduced chi-square is above 1.
                 scale_errors: None,
+                method,
+                correlation: d.xerr.correlation,
+                sd_x: d.xerr.sd_x,
+                sd_y: d.xerr.sd_y,
             };
-            let report = argos_fit::xerr::fit_linear_xerr(&d.x, &d.y, sx, &sy, &opts)?;
+            let report = argos_fit::xerr::fit_linear_xerr(&d.x, &d.y, &sx, &sy, &opts)?;
             let (a, b) = (report.params[0].value, report.params[1].value);
             let cov = report.covariance.clone();
             let (dof, s2) = (report.stats.dof, report.stats.reduced_chi_sqr);
+            // The scatter of a new observation for the prediction bands: Origin's reduced chi-square for York;
+            // for Deming `L` times it (Argos's choice from the help's formulas, T832); for FV the residual
+            // sum of squares with the FV weights over n - 2, since FV reports no reduced chi-square.
+            let scatter = match method {
+                XErrMethod::York => s2,
+                XErrMethod::Deming => {
+                    let ratio = d.xerr.sd_y / d.xerr.sd_x;
+                    ratio * ratio * s2
+                }
+                XErrMethod::Fv => fv_scatter(&d.x, &d.y, &sx, &sy, a, b, dof),
+            };
             Ok(FittedModel {
                 points: None,
                 saved: Some(find_xy::SavedCurve::XErrorLine { intercept: a, slope: b }),
@@ -1593,7 +1888,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 bands: Some(Box::new(move |xs, level| {
                     let fit: Vec<f64> = xs.iter().map(|x| a + b * x).collect();
                     let var: Vec<f64> = xs.iter().map(|x| cov[0] + 2.0 * x * cov[1] + x * x * cov[3]).collect();
-                    Ok(Bands::from_variances(xs, &fit, &var, s2, dof, level))
+                    Ok(Bands::from_variances(xs, &fit, &var, scatter, dof, level))
                 })),
                 derived: Vec::new(),
             })
@@ -1803,6 +2098,7 @@ mod tests {
             auto_init: true,
             rout: None,
             damping: None,
+            xerr: XErrSettings::default(),
         };
         let m = run_engine(&FitModel::Polynomial { order: 5 }, &[], &d).unwrap();
         let worst = x.iter().zip(&m.report.fitted).map(|(x, f)| ((m.curve)(*x) - f).abs()).fold(0.0, f64::max);
@@ -2579,6 +2875,7 @@ mod tests {
             auto_init: true,
             rout: None,
             damping: None,
+            xerr: XErrSettings::default(),
         }
     }
 
@@ -2666,6 +2963,119 @@ mod tests {
         unscaled.x_error = Some(vec![0.1; unscaled.x.len()]);
         let error = run_engine(&FitModel::LinearXError, &[], &unscaled).err().expect("refused").to_string();
         assert!(error.contains("no switch"), "{error}");
+    }
+
+    /// The T832 data through the engine with the request options: York with correlation 0.5, FV and Deming. The
+    /// expected slopes are from mpmath (the brief's table), not from this code.
+    #[test]
+    fn xerr_methods_take_the_options_of_the_request() {
+        use argos_fit::xerr::XErrMethod;
+        let slope = |r: &FitReport| r.params[1].value;
+        let close = |got: f64, want: f64| assert!((got - want).abs() <= 1e-8 * want.abs(), "{got} != {want}");
+        let base = |d: &mut FitData| {
+            d.x = (1..=8).map(f64::from).collect();
+            d.y = vec![2.3, 3.9, 6.4, 7.7, 10.6, 11.5, 14.4, 15.8];
+            d.x_error = Some(vec![0.1, 0.2, 0.15, 0.3, 0.25, 0.2, 0.1, 0.35]);
+            d.y_error = Some(vec![0.2, 0.3, 0.25, 0.4, 0.3, 0.2, 0.45, 0.3]);
+        };
+        let mut d = weighted_data(FitWeighting::Instrumental, true);
+        base(&mut d);
+        close(slope(&run_engine(&FitModel::LinearXError, &[], &d).unwrap().report), 1.960024452);
+        d.xerr.correlation = 0.5;
+        close(slope(&run_engine(&FitModel::LinearXError, &[], &d).unwrap().report), 1.960429865);
+        d.xerr.correlation = 0.0;
+        d.xerr.method = XErrMethod::Fv;
+        close(slope(&run_engine(&FitModel::LinearXError, &[], &d).unwrap().report), 1.960024452);
+        d.xerr.correlation = 0.5;
+        let e = run_engine(&FitModel::LinearXError, &[], &d).err().expect("refused").to_string();
+        assert!(e.contains("York"), "{e}");
+        // FV's prediction bands use its own scatter, finite for these data.
+        d.xerr.correlation = 0.0;
+        d.xerr.method = XErrMethod::Fv;
+        let fv = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+        let bands = fv.bands.as_ref().expect("bands")(&[1.0, 8.0], 0.95).unwrap();
+        assert!(bands.pred_upper.iter().chain(&bands.conf_upper).all(|v| v.is_finite()), "{bands:?}");
+        // Deming: no weighting, and no X errors needed.
+        d.xerr = XErrSettings { method: XErrMethod::Deming, ..Default::default() };
+        let refused = run_engine(&FitModel::LinearXError, &[], &d).err().expect("refused").to_string();
+        assert!(refused.contains("no weighting"), "{refused}");
+        d.weighting = FitWeighting::None;
+        d.y_error = None;
+        d.x_error = None;
+        let deming = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+        close(slope(&deming.report), 1.976954455);
+        assert!(deming.report.stats.pearson_r.is_some());
+        let bands = deming.bands.as_ref().expect("bands")(&[1.0, 8.0], 0.95).unwrap();
+        assert!(bands.conf_lower.iter().chain(&bands.pred_upper).all(|v| v.is_finite()));
+        // FV's prediction bands use the FV scatter, which is finite.
+        d.xerr.method = XErrMethod::Fv;
+        assert!(run_engine(&FitModel::LinearXError, &[], &d).is_err(), "FV needs X errors");
+    }
+
+    /// Prediction bands of Deming (scatter `L s2`) and of FV (scatter `S/(n-2)`) with the numbers of the brief (T832):
+    /// the half width is `t sqrt(var + scatter)` of the covariance, so a wrong scatter fails here.
+    #[test]
+    fn xerr_prediction_bands_use_the_scatter_of_each_method() {
+        use argos_fit::xerr::XErrMethod;
+        let x: Vec<f64> = (1..=8).map(f64::from).collect();
+        let y = vec![2.3, 3.9, 6.4, 7.7, 10.6, 11.5, 14.4, 15.8];
+        let check = |fitted: &FittedModel, scatter: f64| {
+            let r = &fitted.report;
+            let at = [1.0, 4.5, 8.0];
+            let bands = fitted.bands.as_ref().expect("bands")(&at, 0.95).unwrap();
+            let cov = &r.covariance;
+            for (i, &xv) in at.iter().enumerate() {
+                let var = cov[0] + 2.0 * xv * cov[1] + xv * xv * cov[3];
+                let conf = bands.t * var.sqrt();
+                let pred = bands.t * (var + scatter).sqrt();
+                let (got_c, got_p) = (bands.conf_upper[i] - bands.fit[i], bands.pred_upper[i] - bands.fit[i]);
+                assert!((got_c - conf).abs() <= 1e-9 * conf, "confidence at {xv}: {got_c} != {conf}");
+                assert!((got_p - pred).abs() <= 1e-9 * pred, "prediction at {xv}: {got_p} != {pred}");
+            }
+        };
+        // Deming with SDy = 2 (L = 4): reduced chi-square 0.02259501430 of the brief, scatter L s2.
+        let mut d = weighted_data(FitWeighting::None, true);
+        (d.x, d.y, d.x_error, d.y_error) = (x.clone(), y.clone(), None, None);
+        d.xerr = XErrSettings { method: XErrMethod::Deming, sd_y: 2.0, ..Default::default() };
+        let deming = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+        assert!((deming.report.stats.reduced_chi_sqr - 0.02259501430).abs() < 1e-10);
+        check(&deming, 4.0 * 0.02259501430);
+        // FV: scatter S/(n-2) with the York S of the brief (4.179720733, six degrees of freedom).
+        let mut d = weighted_data(FitWeighting::Instrumental, true);
+        (d.x, d.y) = (x, y);
+        d.x_error = Some(vec![0.1, 0.2, 0.15, 0.3, 0.25, 0.2, 0.1, 0.35]);
+        d.y_error = Some(vec![0.2, 0.3, 0.25, 0.4, 0.3, 0.2, 0.45, 0.3]);
+        d.xerr.method = XErrMethod::Fv;
+        let fv = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+        check(&fv, 4.179_720_733 / 6.0);
+    }
+
+    /// York with a correlation names it on the statistics sheet; the other methods do not (T832).
+    #[test]
+    fn york_with_a_correlation_names_it_on_the_statistics_sheet() {
+        let (mut p, [_, y, _, _]) = york_sheet();
+        let mut req = FitRequest::new(y, FitModel::LinearXError);
+        req.weighting = FitWeighting::Instrumental;
+        req.xerr.correlation = 0.5;
+        let out = p.fit(&req).unwrap();
+        let ws = &p.workbook(out.book).unwrap().sheets[out.stats_sheet];
+        let texts: Vec<String> = ws.columns.iter().flat_map(|c| (0..16).map(|i| c.cell_text(i))).collect();
+        assert!(texts.iter().any(|t| t == "Correlation of X and Y errors"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "York"), "{texts:?}");
+    }
+
+    /// The statistics sheet names the computation method and the setting of Deming's method (T832).
+    #[test]
+    fn the_statistics_sheet_names_the_computation_method() {
+        let (mut p, [_, y, _, _]) = york_sheet();
+        let mut req = FitRequest::new(y, FitModel::LinearXError);
+        req.xerr = XErrSettings { method: argos_fit::xerr::XErrMethod::Deming, sd_y: 2.0, ..Default::default() };
+        let out = p.fit(&req).unwrap();
+        let ws = &p.workbook(out.book).unwrap().sheets[out.stats_sheet];
+        let texts: Vec<String> = ws.columns.iter().flat_map(|c| (0..16).map(|i| c.cell_text(i))).collect();
+        assert!(texts.iter().any(|t| t == "Deming"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "Standard deviation of Y"), "{texts:?}");
+        assert!(!texts.iter().any(|t| t == "Correlation of X and Y errors"), "{texts:?}");
     }
 
     #[test]

@@ -10,11 +10,11 @@
 <path d="M138.237 68.41L138.237 492.753" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="square"/>
 <path d="M138.237 492.753L138.237 501.753M288.547 492.753L288.547 501.753M438.857 492.753L438.857 501.753M589.168 492.753L589.168 501.753M213.392 492.753L213.392 497.253M363.702 492.753L363.702 497.253M514.012 492.753L514.012 497.253M664.323 492.753L664.323 497.253" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M138.237 422.029L129.237 422.029M138.237 280.581L129.237 280.581M138.237 139.134L129.237 139.134M138.237 492.753L133.737 492.753M138.237 351.305L133.737 351.305M138.237 209.858L133.737 209.858M138.237 68.41L133.737 68.41" fill="none" stroke="#000000" stroke-width="1.5"/>
-<text x="138.237" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">−0.5</text>
+<text x="138.237" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">-0.5</text>
 <text x="288.547" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.0</text>
 <text x="438.857" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.5</text>
 <text x="589.168" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">1.0</text>
-<text x="122.937" y="426.619" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−50</text>
+<text x="122.937" y="426.619" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-50</text>
 <text x="122.937" y="285.171" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">0</text>
 <text x="122.937" y="143.724" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">50</text>
 <text x="401.28" y="553.833" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle">Potential (V)</text>
@@ -34,12 +34,12 @@
 <path d="M910.077 68.41L910.077 492.753" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="square"/>
 <path d="M910.077 492.753L910.077 501.753M1060.387 492.753L1060.387 501.753M1210.697 492.753L1210.697 501.753M1361.008 492.753L1361.008 501.753M985.232 492.753L985.232 497.253M1135.542 492.753L1135.542 497.253M1285.852 492.753L1285.852 497.253M1436.163 492.753L1436.163 497.253" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M910.077 450.319L901.077 450.319M910.077 365.45L901.077 365.45M910.077 280.581L901.077 280.581M910.077 195.713L901.077 195.713M910.077 110.844L901.077 110.844M910.077 492.753L905.577 492.753M910.077 407.884L905.577 407.884M910.077 323.016L905.577 323.016M910.077 238.147L905.577 238.147M910.077 153.279L905.577 153.279M910.077 68.41L905.577 68.41" fill="none" stroke="#000000" stroke-width="1.5"/>
-<text x="910.077" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">−0.5</text>
+<text x="910.077" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">-0.5</text>
 <text x="1060.387" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.0</text>
 <text x="1210.697" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.5</text>
 <text x="1361.008" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">1.0</text>
-<text x="894.777" y="454.909" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−40</text>
-<text x="894.777" y="370.04" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−20</text>
+<text x="894.777" y="454.909" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-40</text>
+<text x="894.777" y="370.04" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-20</text>
 <text x="894.777" y="285.171" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">0</text>
 <text x="894.777" y="200.303" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">20</text>
 <text x="894.777" y="115.434" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">40</text>
@@ -60,11 +60,11 @@
 <path d="M138.237 659.17L138.237 1083.513" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="square"/>
 <path d="M138.237 1083.513L138.237 1092.513M288.547 1083.513L288.547 1092.513M438.857 1083.513L438.857 1092.513M589.168 1083.513L589.168 1092.513M213.392 1083.513L213.392 1088.013M363.702 1083.513L363.702 1088.013M514.012 1083.513L514.012 1088.013M664.323 1083.513L664.323 1088.013" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M138.237 1012.789L129.237 1012.789M138.237 871.341L129.237 871.341M138.237 729.894L129.237 729.894M138.237 1083.513L133.737 1083.513M138.237 942.065L133.737 942.065M138.237 800.618L133.737 800.618M138.237 659.17L133.737 659.17" fill="none" stroke="#000000" stroke-width="1.5"/>
-<text x="138.237" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">−0.5</text>
+<text x="138.237" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">-0.5</text>
 <text x="288.547" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.0</text>
 <text x="438.857" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.5</text>
 <text x="589.168" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">1.0</text>
-<text x="122.937" y="1017.379" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−20</text>
+<text x="122.937" y="1017.379" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-20</text>
 <text x="122.937" y="875.931" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">0</text>
 <text x="122.937" y="734.484" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">20</text>
 <text x="401.28" y="1144.593" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle">Potential (V)</text>
@@ -84,16 +84,16 @@
 <path d="M910.077 659.17L910.077 1083.513" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="square"/>
 <path d="M910.077 1083.513L910.077 1092.513M1060.387 1083.513L1060.387 1092.513M1210.697 1083.513L1210.697 1092.513M1361.008 1083.513L1361.008 1092.513M985.232 1083.513L985.232 1088.013M1135.542 1083.513L1135.542 1088.013M1285.852 1083.513L1285.852 1088.013M1436.163 1083.513L1436.163 1088.013" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M910.077 1067.192L901.077 1067.192M910.077 1034.55L901.077 1034.55M910.077 1001.909L901.077 1001.909M910.077 969.267L901.077 969.267M910.077 936.625L901.077 936.625M910.077 903.983L901.077 903.983M910.077 871.341L901.077 871.341M910.077 838.7L901.077 838.7M910.077 806.058L901.077 806.058M910.077 773.416L901.077 773.416M910.077 740.774L901.077 740.774M910.077 708.133L901.077 708.133M910.077 675.491L901.077 675.491M910.077 1083.513L905.577 1083.513M910.077 1050.871L905.577 1050.871M910.077 1018.229L905.577 1018.229M910.077 985.588L905.577 985.588M910.077 952.946L905.577 952.946M910.077 920.304L905.577 920.304M910.077 887.662L905.577 887.662M910.077 855.021L905.577 855.021M910.077 822.379L905.577 822.379M910.077 789.737L905.577 789.737M910.077 757.095L905.577 757.095M910.077 724.454L905.577 724.454M910.077 691.812L905.577 691.812M910.077 659.17L905.577 659.17" fill="none" stroke="#000000" stroke-width="1.5"/>
-<text x="910.077" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">−0.5</text>
+<text x="910.077" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">-0.5</text>
 <text x="1060.387" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.0</text>
 <text x="1210.697" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.5</text>
 <text x="1361.008" y="1111.773" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">1.0</text>
-<text x="894.777" y="1071.782" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−12</text>
-<text x="894.777" y="1039.14" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−10</text>
-<text x="894.777" y="1006.499" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−8</text>
-<text x="894.777" y="973.857" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−6</text>
-<text x="894.777" y="941.215" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−4</text>
-<text x="894.777" y="908.573" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−2</text>
+<text x="894.777" y="1071.782" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-12</text>
+<text x="894.777" y="1039.14" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-10</text>
+<text x="894.777" y="1006.499" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-8</text>
+<text x="894.777" y="973.857" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-6</text>
+<text x="894.777" y="941.215" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-4</text>
+<text x="894.777" y="908.573" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-2</text>
 <text x="894.777" y="875.931" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">0</text>
 <text x="894.777" y="843.29" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">2</text>
 <text x="894.777" y="810.648" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">4</text>

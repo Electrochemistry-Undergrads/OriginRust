@@ -15,12 +15,14 @@ use super::fit_residuals::{Allowed, ResidualControls};
 use crate::buttons::{PushButton as _, push};
 use argos_core::analysis::RowRange;
 use argos_core::fitting::Algorithm;
+use argos_core::fitting::XErrSettings;
 use argos_core::fitting::{
     BandChoice, FindOptions, FitModel, FitOutcome, FitRequest, FitRequestError, FitWeighting, FunctionInfo,
     MultiFitOutcome, ParamSetting, SurfaceColumns, builtin_functions, model_parameters, surface_columns,
     surface_functions,
 };
 use argos_core::{ColumnId, Designation, Document, Project, WindowId};
+use argos_fit::xerr::XErrMethod;
 use eframe::egui::{self, DragValue, RichText};
 use std::path::PathBuf;
 
@@ -166,6 +168,8 @@ pub enum FitDialogOutcome {
 enum MultiMode {
     /// One fit per column.
     Independent,
+    /// One fit of all the columns joined together (Origin's "Concatenate Fit", T836).
+    Concatenate,
     /// One fit of all columns together, with the parameters ticked "Shared" taking one value.
     Global,
 }
@@ -251,6 +255,8 @@ pub struct FitDialog {
     /// `own_x_error`.
     x_error_col: Option<ColumnId>,
     own_x_error: Option<String>,
+    /// Linear Fit with X Error: Origin's Computation Method and its options (T832). Not used by other fits.
+    xerr: XErrSettings,
     /// The Y columns that can be fitted together with `y` (no fit results).
     dataset_choices: Vec<(ColumnId, String)>,
     /// Further columns fitted together with `y`.
@@ -300,9 +306,11 @@ pub struct FitDialog {
     log: Vec<String>,
     /// The table and the data ([`Self::stamps`]) at the moment a trial converged; while both are
     /// still the same, the fit is converged and Done reports it as such.
-    converged_at: Option<(Vec<ParamRow>, Vec<Option<u64>>)>,
+    /// The table, the data stamps, the multi-dataset mode and the further columns of the converged fit (T836: a change
+    /// of mode is not converged any more).
+    converged_at: Option<(Vec<ParamRow>, Vec<Option<u64>>, MultiMode, Vec<ColumnId>)>,
     /// What the lower panel draws, with the request and data it was made for.
-    preview: Option<((FitRequest, Option<u64>), Preview)>,
+    preview: Option<(PreviewKey, Preview)>,
     /// What the fitted columns held when last read ([`Self::read_data`]).
     data: Option<DataRead>,
     /// Iterations made by the Fit and 1 Iteration buttons since the function was chosen.
@@ -319,7 +327,11 @@ pub struct FitDialog {
 
 /// The requests of a fit without their output options, the shared parameters of a global fit and the
 /// stamps of the fitted values.
-type SessionKey = (Vec<FitRequest>, Option<Vec<String>>, Vec<Option<u64>>);
+type SessionKey = (Vec<FitRequest>, Option<Vec<String>>, Vec<Option<u64>>, bool);
+
+/// What the preview of the lower panel was made from: the requests, every data stamp and whether the columns
+/// are concatenated (T836).
+type PreviewKey = (Vec<FitRequest>, Vec<Option<u64>>, bool);
 
 /// [`Project::fit_data_stamp`] of each request, kept until the document or the requests change.
 struct DataRead {
@@ -429,6 +441,7 @@ impl FitDialog {
             weight_choices,
             weight_col,
             x_error_col: None,
+            xerr: XErrSettings::default(),
             own_x_error: None,
             dataset_choices,
             extra: Vec::new(),
@@ -603,6 +616,18 @@ impl FitDialog {
         self.message = None;
         let mut copy = project.clone();
         let result = match self.requests() {
+            Some((mut requests, _)) if self.concatenated() => {
+                for r in &mut requests {
+                    if let Some(n) = max_iterations {
+                        r.max_iterations = n;
+                    }
+                }
+                requests[0].damping = request.damping;
+                copy.fit_concatenated(&requests).map(|o| {
+                    let signs = o.report.warnings.clone();
+                    (o.report, o.message, signs)
+                })
+            }
             Some((mut requests, shared)) if self.multi() => {
                 for r in &mut requests {
                     if let Some(n) = max_iterations {
@@ -673,7 +698,8 @@ impl FitDialog {
             ),
         };
         self.say(text + &warning);
-        self.converged_at = converged.then(|| (self.params.clone(), self.stamps()));
+        self.converged_at =
+            converged.then(|| (self.params.clone(), self.stamps(), self.multi_mode, self.extra.clone()));
         // The key is taken after the values went back into the table.
         self.damping = report.damping.and_then(|l| Some((self.session_key()?, l)));
     }
@@ -691,7 +717,7 @@ impl FitDialog {
             (r.max_iterations, r.tolerance, r.scale_errors) = (d.max_iterations, d.tolerance, d.scale_errors);
             (r.covariance_matrix, r.correlation_matrix) = (d.covariance_matrix, d.correlation_matrix);
         }
-        Some((requests, shared, self.stamps()))
+        Some((requests, shared, self.stamps(), self.concatenated()))
     }
 
     /// Reads the fitted values again when the document or the requests changed. The window is not
@@ -726,7 +752,9 @@ impl FitDialog {
     }
 
     fn converged(&self) -> bool {
-        self.converged_at.as_ref().is_some_and(|(rows, stamps)| *rows == self.params && *stamps == self.stamps())
+        self.converged_at.as_ref().is_some_and(|(rows, stamps, mode, extra)| {
+            *rows == self.params && *stamps == self.stamps() && *mode == self.multi_mode && *extra == self.extra
+        })
     }
 
     /// Ticks Mark EC50 on the Graph (for tests).
@@ -788,6 +816,23 @@ impl FitDialog {
         }
     }
 
+    /// The Data Selection page, where the Multiple datasets radios are (for the pictures, `--show fit-concat`).
+    pub fn open_data_page(&mut self) {
+        (self.tab, self.page) = (FitTab::Settings, FitPage::DataSelection);
+    }
+
+    /// Sets Concatenate Fit with these further columns (T836); also how `--show fit-concat` opens the window.
+    pub(crate) fn join_columns(&mut self, columns: &[ColumnId]) {
+        self.extra = columns.to_vec();
+        self.multi_mode = MultiMode::Concatenate;
+    }
+
+    /// Test hook: fit these columns joined together with the chosen one (Concatenate Fit, T836).
+    #[cfg(test)]
+    pub(crate) fn also_concatenate_for_test(&mut self, columns: &[ColumnId]) {
+        self.join_columns(columns);
+    }
+
     #[cfg(test)]
     pub(crate) fn function_for_test(&self) -> (String, Vec<String>, bool) {
         let only = self.quick.map(|q| q.2);
@@ -844,6 +889,17 @@ impl FitDialog {
         if self.weighting == FitWeighting::Direct {
             r.y_error = self.weight_col;
         }
+        // Linear Fit with X Error: its computation method (T832). Deming's method takes no weights.
+        if self.kind == FitKind::LinearXError {
+            r.xerr = XErrSettings {
+                correlation: if self.xerr.method == XErrMethod::York { self.xerr.correlation } else { 0.0 },
+                ..self.xerr
+            };
+            if self.deming() {
+                r.weighting = FitWeighting::None;
+                r.y_error = None;
+            }
+        }
         // The X-error fit has no such switch (the box is hidden), so a state left from another fit must not reach it.
         r.scale_errors = self.scale_errors || self.kind == FitKind::LinearXError;
         r.covariance_matrix = self.covariance_matrix;
@@ -881,12 +937,26 @@ impl FitDialog {
         (self.tab, self.page) = (FitTab::Settings, FitPage::ResidualPlots);
     }
 
+    /// The Advanced page of Linear Fit with X Error with the computation method `name` (york, fv or deming) chosen,
+    /// for the pictures of the window (`--show fit-xerr:deming`). Other names keep York.
+    pub fn open_xerr_method_page(&mut self, name: &str) {
+        (self.tab, self.page) = (FitTab::Settings, FitPage::Advanced);
+        self.xerr.method = match name.to_ascii_lowercase().as_str() {
+            "fv" => XErrMethod::Fv,
+            "deming" => XErrMethod::Deming,
+            _ => XErrMethod::York,
+        };
+    }
+
     /// Which residual results the chosen model can have.
     fn residuals_allowed(&self) -> Allowed {
         if self.surface() {
             Allowed::Nothing
         } else if self.kind == FitKind::LinearXError || self.odr() {
-            Allowed::RegularOnly
+            // A joined fit of these has no lack-of-fit test (its X errors differ per column) and no residual plots.
+            if self.concatenated() { Allowed::SummaryOnly { lack_of_fit: false } } else { Allowed::RegularOnly }
+        } else if self.concatenated() {
+            Allowed::SummaryOnly { lack_of_fit: true }
         } else if self.global() {
             Allowed::NoLackOfFit
         } else {
@@ -912,13 +982,23 @@ impl FitDialog {
         self.iterative() && self.algorithm == Algorithm::OrthogonalDistance
     }
 
+    /// Linear Fit with X Error by Deming's method, which takes no weights (T832).
+    fn deming(&self) -> bool {
+        self.kind == FitKind::LinearXError && self.xerr.method == XErrMethod::Deming
+    }
+
     /// Whether the window fits several columns at once.
     fn multi(&self) -> bool {
         !self.surface() && !self.extra.is_empty() && self.iterative_or_global()
     }
 
     fn iterative_or_global(&self) -> bool {
-        self.multi_mode == MultiMode::Independent || self.iterative()
+        self.multi_mode != MultiMode::Global || self.iterative()
+    }
+
+    /// Whether the columns are joined into one data set (T836). It is allowed for every model.
+    fn concatenated(&self) -> bool {
+        !self.surface() && !self.extra.is_empty() && self.multi_mode == MultiMode::Concatenate
     }
 
     /// Whether a global fit was asked for (and the function allows it).
@@ -931,6 +1011,13 @@ impl FitDialog {
     fn requests(&self) -> Option<(Vec<FitRequest>, Option<Vec<String>>)> {
         let base = self.request()?;
         let mut out = vec![base.clone()];
+        if self.concatenated() {
+            // One data set: no shared parameters, and the chosen column is not fitted twice.
+            for id in self.extra.iter().filter(|id| **id != base.y) {
+                out.push(FitRequest { y: *id, ..base.clone() });
+            }
+            return Some((out, None));
+        }
         if self.multi() {
             for id in &self.extra {
                 let mut r = base.clone();
@@ -1192,21 +1279,25 @@ impl FitDialog {
 
     fn data_selection_ui(&mut self, ui: &mut egui::Ui) -> bool {
         let mut column_changed = false;
-        ui.horizontal(|ui| {
-            ui.label("Weights");
-            ui.radio_value(&mut self.weighting, FitWeighting::None, "None");
-            ui.add_enabled_ui(self.has_error_column, |ui| {
-                ui.radio_value(&mut self.weighting, FitWeighting::Instrumental, "Error bars (1/err²)")
-                    .on_disabled_hover_text("The column has no Y-error column next to it.");
-            });
-            ui.radio_value(&mut self.weighting, FitWeighting::Statistical, STATISTICAL_LABEL);
-            ui.add_enabled_ui(!self.weight_choices.is_empty(), |ui| {
-                ui.radio_value(&mut self.weighting, FitWeighting::Direct, "Direct").on_hover_text(
-                    "The weights are the values of a column, used as given (1/err\u{b2} for errors err).",
-                );
+        // Deming's method takes no weights (T832): the weights are not offered for it.
+        let weights_allowed = !self.deming();
+        ui.add_enabled_ui(weights_allowed, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Weights");
+                ui.radio_value(&mut self.weighting, FitWeighting::None, "None");
+                ui.add_enabled_ui(self.has_error_column, |ui| {
+                    ui.radio_value(&mut self.weighting, FitWeighting::Instrumental, "Error bars (1/err²)")
+                        .on_disabled_hover_text("The column has no Y-error column next to it.");
+                });
+                ui.radio_value(&mut self.weighting, FitWeighting::Statistical, STATISTICAL_LABEL);
+                ui.add_enabled_ui(!self.weight_choices.is_empty(), |ui| {
+                    ui.radio_value(&mut self.weighting, FitWeighting::Direct, "Direct").on_hover_text(
+                        "The weights are the values of a column, used as given (1/err\u{b2} for errors err).",
+                    );
+                });
             });
         });
-        if self.weighting == FitWeighting::Direct {
+        if self.weighting == FitWeighting::Direct && weights_allowed {
             ui.horizontal(|ui| {
                 ui.label("Weight column");
                 let label = self
@@ -1293,6 +1384,8 @@ impl FitDialog {
                 ui.horizontal(|ui| {
                     ui.label("Multiple datasets");
                     ui.radio_value(&mut self.multi_mode, MultiMode::Independent, "Independent Fit");
+                    ui.radio_value(&mut self.multi_mode, MultiMode::Concatenate, "Concatenate Fit")
+                        .on_hover_text("One fit of all the columns joined together.");
                     ui.add_enabled_ui(self.iterative(), |ui| {
                         ui.radio_value(&mut self.multi_mode, MultiMode::Global, "Global Fit")
                             .on_hover_text("One fit of all the columns; tick Shared on the Parameters tab.");
@@ -1448,8 +1541,54 @@ impl FitDialog {
         ui.weak("Origin's choices of names, tables and the results sheet arrangement are not offered.");
     }
 
+    /// Origin's Computation Method of Linear Fit with X Error, and the options of the method chosen (T832). The
+    /// FV and Deming methods follow OriginLab's published help, not measured results.
+    fn xerr_method_ui(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label("Computation Method");
+            let label = match self.xerr.method {
+                XErrMethod::York => "York",
+                XErrMethod::Fv => "FV",
+                XErrMethod::Deming => "Deming",
+            };
+            egui::ComboBox::from_id_salt("fit_xerr_method").selected_text(label).width(160.0).show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.xerr.method, XErrMethod::York, "York");
+                ui.selectable_value(&mut self.xerr.method, XErrMethod::Fv, "FV")
+                    .on_hover_text("Fasano and Vio (1988). Argos follows OriginLab's published help; not measured.");
+                ui.selectable_value(&mut self.xerr.method, XErrMethod::Deming, "Deming").on_hover_text(
+                    "Needs no X-error column and no weights. Argos follows OriginLab's published help; not measured.",
+                );
+            });
+        });
+        match self.xerr.method {
+            XErrMethod::York => {
+                ui.horizontal(|ui| {
+                    ui.label("Correlation Between X and Y Errors");
+                    ui.add(DragValue::new(&mut self.xerr.correlation).range(-0.999..=0.999).speed(0.01)).on_hover_text(
+                        "One value for all points: 0 for unrelated errors, up to 1 for errors that go together.",
+                    );
+                });
+            }
+            XErrMethod::Deming => {
+                ui.horizontal(|ui| {
+                    ui.label("Standard Deviation of X");
+                    ui.add(DragValue::new(&mut self.xerr.sd_x).range(1e-9..=1e9).speed(0.01))
+                        .on_hover_text("Only the ratio with the standard deviation of Y matters.");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Standard Deviation of Y");
+                    ui.add(DragValue::new(&mut self.xerr.sd_y).range(1e-9..=1e9).speed(0.01));
+                });
+            }
+            XErrMethod::Fv => {}
+        }
+    }
+
     fn advanced_ui(&mut self, ui: &mut egui::Ui) {
         ui.strong("Fit Control");
+        if self.kind == FitKind::LinearXError {
+            self.xerr_method_ui(ui);
+        }
         ui.horizontal(|ui| {
             ui.label("Maximum iterations");
             ui.add(DragValue::new(&mut self.max_iterations).range(1..=100_000).speed(1.0));
@@ -1592,16 +1731,16 @@ impl FitDialog {
     /// fit run with no iterations on a copy of the project, so the curve is the model at the
     /// values of the Parameters table.
     fn refresh_preview(&mut self, project: &Project) {
-        let stamp = self.data.as_ref().and_then(|d| d.stamps.first().copied().flatten());
-        let key = self.request().map(|r| (r, stamp));
-        if self.preview.as_ref().map(|(k, _)| k) == key.as_ref() {
-            return;
-        }
-        let Some(key) = key else {
+        let Some((requests, _)) = self.requests() else {
             self.preview = None;
             return;
         };
-        if key.0.surface.is_some() {
+        let concatenated = self.concatenated();
+        let key: PreviewKey = (requests.clone(), self.stamps(), concatenated);
+        if self.preview.as_ref().map(|(k, _)| k) == Some(&key) {
+            return;
+        }
+        if requests[0].surface.is_some() {
             let preview = Preview {
                 error: Some("A surface fit has no curve to preview; Fit writes the fitted surface to a sheet.".into()),
                 ..Preview::default()
@@ -1609,27 +1748,33 @@ impl FitDialog {
             self.preview = Some((key, preview));
             return;
         }
-        let mut r = key.0.clone();
-        r.max_iterations = 0;
-        r.curve_points = r.curve_points.min(400);
-        r.bands = BandChoice::None;
-        r.add_to_graphs = false;
+        // The columns that the preview shows: all of a concatenated fit, else the chosen one.
+        let shown = if concatenated { requests.len() } else { 1 };
+        let mut rs = requests.clone();
+        for r in &mut rs {
+            r.max_iterations = 0;
+            r.curve_points = r.curve_points.min(400);
+            r.bands = BandChoice::None;
+            r.add_to_graphs = false;
+        }
         let mut copy = project.clone();
         let mut preview = Preview::default();
-        match copy.fit(&r) {
+        let made = if concatenated { copy.fit_concatenated(&rs[..shown]) } else { copy.fit(&rs[0]) };
+        match made {
             Err(e) => preview.error = Some(e.to_string()),
             Ok(o) => {
-                if let Some((_, sheet, col)) = copy.locate(self.y) {
-                    let index = sheet.column_index(self.y).expect("located");
+                for (k, r) in rs[..shown].iter().enumerate() {
+                    let Some((_, sheet, col)) = copy.locate(r.y) else { continue };
+                    let index = sheet.column_index(r.y).expect("located");
                     let ys = col.numeric().unwrap_or(&[]);
                     let xs: Vec<f64> = match sheet.x_for(index).and_then(|c| c.numeric()) {
                         Some(x) => (0..ys.len()).map(|i| x.get(i).copied().unwrap_or(f64::NAN)).collect(),
                         None => (1..=ys.len()).map(|i| i as f64).collect(),
                     };
                     let finite = |p: &(f64, f64)| p.0.is_finite() && p.1.is_finite();
-                    preview.data = xs.iter().copied().zip(ys.iter().copied()).filter(finite).collect();
-                    if let Some(res) = copy.numeric(o.residual_column) {
-                        preview.residual = xs.iter().copied().zip(res.iter().copied()).filter(finite).collect();
+                    preview.data.extend(xs.iter().copied().zip(ys.iter().copied()).filter(finite));
+                    if let Some(res) = o.residual_columns.get(k).and_then(|c| copy.numeric(*c)) {
+                        preview.residual.extend(xs.iter().copied().zip(res.iter().copied()).filter(finite));
                     }
                 }
                 if let (Some(cx), Some(cy)) = (copy.numeric(o.curve_x), copy.numeric(o.curve_y)) {
@@ -1701,6 +1846,30 @@ impl FitDialog {
                     });
             }
         }
+    }
+
+    /// Test hook: ticks these residual plots (`set_plots_for_test` on the residual controls).
+    #[cfg(test)]
+    pub(crate) fn residual_plots_for_test(&mut self, plots: Vec<argos_core::fitting::ResidualPlot>) {
+        self.residuals.set_plots_for_test(plots);
+    }
+
+    /// Test hook: the further columns of the fit.
+    #[cfg(test)]
+    pub(crate) fn extra_for_test(&self) -> Vec<ColumnId> {
+        self.extra.clone()
+    }
+
+    /// Test hook: whether the last iterations converged on the table as it is now.
+    #[cfg(test)]
+    pub(crate) fn converged_for_test(&self) -> bool {
+        self.converged()
+    }
+
+    /// Test hook: what a trial fit is keyed by (the damping is carried only for the same key).
+    #[cfg(test)]
+    pub(crate) fn session_key_for_test(&self) -> Option<SessionKey> {
+        self.session_key()
     }
 
     /// Test hook: what the Fit Curve tab draws (points of the data, points of the curve).
@@ -1871,6 +2040,34 @@ impl FitDialog {
             {
                 self.problem = Some(e);
                 (self.tab, self.page) = (FitTab::Settings, FitPage::FindXY);
+                return if open && !cancel { FitDialogOutcome::Open } else { FitDialogOutcome::Closed };
+            }
+            if self.concatenated() && !requests.is_empty() {
+                for r in &mut requests {
+                    r.max_iterations = request.max_iterations;
+                }
+                requests[0].damping = request.damping;
+                let mark = self.mark_ec50;
+                let sources: Vec<ColumnId> = requests.iter().map(|r| r.y).collect();
+                let result = doc.edit("Fit", |p| -> Result<(FitOutcome, Option<WindowId>), FitRequestError> {
+                    let outcome = p.fit_concatenated(&requests)?;
+                    let graph = if outcome.graphs.is_empty() && !outcome.surface {
+                        Some(
+                            p.plot_fit_columns(&outcome, &sources)
+                                .map_err(|e| FitRequestError::BadOption(e.to_string()))?,
+                        )
+                    } else {
+                        None
+                    };
+                    if mark && let Some(g) = graph.or_else(|| outcome.graphs.first().copied()) {
+                        p.mark_ec50(g, &outcome).map_err(FitRequestError::BadOption)?;
+                    }
+                    Ok((outcome, graph))
+                });
+                match result {
+                    Ok((outcome, graph)) => return FitDialogOutcome::Done(Box::new(outcome), graph),
+                    Err(e) => self.problem = Some(e.to_string()),
+                }
                 return if open && !cancel { FitDialogOutcome::Open } else { FitDialogOutcome::Closed };
             }
             if self.multi() && !requests.is_empty() {

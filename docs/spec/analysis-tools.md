@@ -405,7 +405,7 @@ exact to 1e-13. The box itself cannot be reached from a script (no `percentile` 
 custom percents, `percentile()` and `prctile()` are not functions), so that the window uses method 0 by default
 rests on the quartiles of its report; its column names were not compared. A value outside 0 to 100 is refused.
 
-**The other quantities, weights and the variance divisor (T763, documented, not measured:
+**The other quantities, weights and the variance divisor (T763, built from the documentation and then measured:
 [The Statistics on Columns Dialog Box](https://docs.originlab.com/origin-help/descstats-dialog/)).** With `n` values
 `x`, weights `w` (1 without weights) and `W = sum w`:
 
@@ -414,9 +414,9 @@ rests on the quartiles of its report; its column names were not compared. A valu
 | Uncorrected, Corrected Sum of Squares (`uss`, `css`) | `sum w x^2`, `sum w (x - mean)^2` | squared |
 | Mean Absolute Deviation (`meanabsdev`) | `sum w abs(x - mean) / W` | data |
 | SD times 2, SD times 3 (`sd2`, `sd3`) | `2 s`, `3 s` | data |
-| Geometric Mean (`geomean`) | `exp(mean(ln x))`, without weights | data |
-| Geometric SD (`geosd`) | `exp(sd(ln x))`, divisor n - 1, without weights | none |
-| Mode (`mode`) | the most frequent value, the smallest on a tie (so the minimum when no value repeats) | data |
+| Geometric Mean (`geomean`) | `exp(mean(ln abs(x)))`, without weights; a single value is itself; 0 with a value of 0; missing when the number of negative values is odd | data |
+| Geometric SD (`geosd`) | `exp(sd(ln x))` over the values that are not 0, without weights; divisor n with N and WS, else n - 1; missing with a negative value | none |
+| Mode (`mode`) | the most frequent value, the smallest on a tie; missing when no value occurs twice | data |
 | Sum of Weights (`sumweights`) | `W` | of the weights |
 | Harmonic Mean (`harmonic`) | `W / sum(w / x)`; missing with a negative value, 0 with a value or a weight of 0 | data |
 | Index of Minimum, of Maximum (`indexmin`, `indexmax`) | position in the input data, from 1, missing values counted | none |
@@ -426,24 +426,41 @@ rests on the quartiles of its report; its column names were not compared. A valu
 
 - Weight methods: Direct (`w` = the weight column), Instrumental (`1/error^2`), Statistical (`1/x`). One weight column for
   every data column in the same order, or one for all.
-- Weighted moments: mean `sum w x / W`, sum `sum w x`, `s^2 = sum w (x - mean)^2 / d`, SE of mean `s / sqrt(W)`. The
-  confidence limits are documented with `s / sqrt(n)`, not with that standard error; Argos follows the page and a note under
-  the result says so.
+- Weighted moments: mean `sum w x / W`, sum `sum w x`, `s^2 = sum w (x - mean)^2 / d`, SE of mean `s / sqrt(W)`,
+  missing with the divisors N, WDF and WS. The confidence limits are `mean -/+ t(n - 1) SEM` (Origin's page says
+  `s / sqrt(n)`; its numbers use the SEM), so they are missing where the SEM is.
 - Variance divisor `d`: DF `n - 1` (default), N `n`, WDF `W - 1`, WS `W`, WVR `W - sum w^2 / W`.
 - Skewness, kurtosis: with DF `n/((n-1)(n-2)) sum w^1.5 z^3` and `n(n+1)/((n-1)(n-2)(n-3)) sum w^2 z^4 -
   3(n-1)^2/((n-2)(n-3))`, `z = (x - mean)/s`; with N and WVR `sum w^1.5 z^3 / d` and `sum w^2 z^4 / d - 3`; missing with
   WDF and WS.
-- With weights the percentiles (quartiles and any p) are those of the empirical distribution function with averaging: the
-  value where the running sum of the weights passes `p W`, the mean of two neighbours where it equals `p W`.
+- With weights the percentiles (quartiles and any p; `ocmath_percentiles`):
+  - weights that are all equal give the unweighted percentiles (ten weights of 0.1 too, and weights that
+    are all 0);
+  - else, with the values ascending, `c_i` the running sum of their weights and `T = p W / 100`: a bisection over
+    `lo = 0`, `hi = n`, `m = (lo + hi) / 2` looks for `c_m = T`, compared exactly (`c_m > T` moves `hi` to `m`, `c_m < T`
+    moves `lo` to `m`, until `m` no longer moves). Found, the percentile is `(x_m + x_(m+1)) / 2`; else it is the first
+    value whose `c` passes `T`. Values of weight 0 give several equal `c`, and the bisection decides which one is
+    taken: for 1, 2, 7, 20 the median is 4.5 with the weights 1, 0, 1, 0 and 13.5 with 1, 0, 0, 1.
+  - With no weight at all (all 0) the corrected sum of squares is 0 and the mean is missing (`allw0`).
+  - Measured on 19846 percentiles (p 0 to 99) of 1045 layouts of weights, 0 mismatches; the bisection was found on 360
+    of them and held on 450 more, the exact comparison and the case of equal weights were settled on the later ones.
 
 The page also gives the rule of the unweighted percentiles, "Empirical Distribution with Averaging". It is the rule
 measured above for the quartiles, and what Argos applies to any p. Until T763 a whole `n p` with a rounding error
 (100 values, P7: 7.000000000000001) lost its average.
 
-The page is silent on these; Argos's choices: the first row on a tie of the index; a geometric mean of 0 with a value of 0,
-missing with a negative one, and no geometric SD in either case; a row with a missing weight counts as missing; a weight of
-0 counts in N but not in the percentiles; a negative weight, an error of 0, and Statistical weighting of a value at or below
-0 are refused with the row; both medians of the MAD are weighted. The sums are taken about the mean of the differences, so
+**Measured** (suites `colstats_all`, 218 cases, and `rowstats_all`, 9 cases, `tools/origin-ref/colstats-ref.c`): Origin's
+public statistics functions (`ocmath_basic_summary_stats`, `ocmath_opt_summary_stats`, `ocmath_percentiles`,
+`ocmath_row_desc_stats_ex`), **not the dialog itself**. They have no harmonic mean, median absolute deviation or robust
+CV. Where Argos keeps its own number (`known` in the suites): Origin's t quantile of the confidence limits is up to 5e-4
+of the half width off; values near 1e9 cost it about 9 digits; equal values with WVR give it skewness and kurtosis 0.
+Not measured: weighted data with WVR (the functions change the weights they are given), the 100th percentile with
+weights (they return half the maximum), rows with a missing weight in the geometric SD, the index of minimum and maximum
+on a tie.
+
+Argos's choices: the first row on a tie of the index; a row with a missing weight counts as missing; a weight of 0
+counts in N; a negative weight, an error of 0, and Statistical weighting of a value at or below 0 are refused with the
+row; both medians of the MAD are weighted. The sums are taken about the mean of the differences, so
 a high level costs no digits. The unit of a square is `mA^2` or `(mA/cm2)^2`. With weights that carry a unit
 (Instrumental, Statistical, or a weight column with units) the columns whose size depends on the weights (SD, SEM, Sum,
 Variance, sums of squares, limits) show no unit; with the divisors WS and WVR the unit of the weights cancels, and SD, Variance
@@ -451,8 +468,50 @@ and the limits keep theirs.
 
 In the window the boxes stand under Moments and Quantiles, and Computation Control has Weight Method, Weighting Range and
 Variance Divisor of Moment. Command line: `--weights COLUMNS`, `--weight-method direct|instrumental|statistical`,
-`--divisor df|n|wdf|ws|wvr`; MCP `statistics`: `add`, `weights`, `weight_method`, `divisor`. Not done: Extreme Values, the
-other interpolation rules of the quantiles, grouping columns, Combined as Single Dataset.
+`--divisor df|n|wdf|ws|wvr`; MCP `statistics`: `add`, `weights`, `weight_method`, `divisor`.
+
+**Groups, Combined, Extreme Values and the interpolation rule (T839; OriginLab's published help, not measured:
+[Statistics on Columns](https://docs.originlab.com/origin-help/statistics-on-columns/), [Statistics on Rows](https://docs.originlab.com/origin-help/descstatsrow-dialog/)).**
+- Input data: Independent Columns (each column a data set) or Combined as Single Dataset (the chosen columns appended in the order
+  chosen into one data set labelled `B, C`; units kept when all agree; with weights each column's weights are appended the same way).
+- Group: several group columns; one data set per group and column, in the order of the group keys (numbers first, ascending; then
+  text), data sets first (`A/g1, A/g2, B/g1, ...`). A row with an empty, NaN, masked or filtered group cell is left out, with its
+  data. A group column cannot also be a data column; more than 1000 groups are refused. The group values go into the result sheet
+  right after the `Data` column (text, or numbers when every value is a number). The index of minimum and maximum is the position in
+  the input column (or in the appended list when combined), not in the group.
+- Extreme values (a sheet `ExtremeValues`, with the table of statistics first): for each data set the l lowest and the l highest
+  values, l = 5 for ten or more numbers, else n / 2 rounded down (n counts the non-missing values; fewer than two numbers give no
+  rows and a note). Columns: `Data`, the group columns, `Rank` (1 is the smallest in `Lowest`), `Lowest`, `Highest` (ascending
+  with the rank, so the last row is the maximum). Weights are not used there. Units: the data's unit when all inputs agree.
+- Interpolation of quantiles (`argos_calc::quantile_by`, Origin's six names): Empirical Distribution with Averaging (the default; it
+  is `percentile_origin`, and the default quartiles stay `quantile_origin`), Nearest Neighbor, Empirical Distribution, Weighted
+  Average Right (position `(n + 1) p`, x(n + 1) taken as x(n)), Weighted Average Left (position `n p`, x(0) taken as x(1)), and
+  Tukey Hinges. The rules use `n p = j + g`: whole `j` with `g = 0` (within rounding) is special-cased as Origin's help says. Nearest
+  Neighbor: `g != 1/2` gives `x(k)`, `k` the whole part of `np + 1/2`; `g = 1/2` gives `x(j)` for even `j`, `x(j + 1)` for odd `j`.
+  Tukey Hinges: `m = n/2` (n even) or `(n+1)/2`, `k = m/2` (m even) or `(m+1)/2`; Q1 is `x(k)` when m is odd, else the mean of `x(k), x(k+1)`;
+  Q2 is `x(m)` for odd n, else the mean of `x(m), x(m+1)`; Q3 is `x(n-k+1)` when m is odd (the help prints `x(n-k-1)`, a typing
+  error: with n = 5 it would give Q3 = Q1), else the mean of `x(n-k), x(n-k+1)`. Tukey defines only the quartiles: other percents
+  use averaging, and a note says so. The rule applies to Q1, median, Q3, IQR and the percentiles; MAD and Robust CV keep the median.
+  With weights the weighted averaging rule is used whatever the choice, and a note says so.
+- Checks (`crates/calc/tests/it/quantile_rules.rs`): the brief's sets A = 7 1 12 4 9 15 2 20 5 10 and B = 3 8 1 9 4 6 2 at 25, 50,
+  75, 10 and 90 percent for all six rules, and C = 11 3 5 2 8 13 for the Weighted Average Right and Tukey quartiles; the five non-Tukey rules equal numpy's `averaged_inverted_cdf`,
+  `closest_observation`, `inverted_cdf`, `weibull`, `interpolated_inverted_cdf` on sets A and B (checked in this task; for C only the
+  Weighted Average Right quartiles, 2.75 and 11.5, are tested). Groups, combined, extremes and the
+  refusals: `crates/core/tests/it/colstats_groups.rs`; window: `crates/app/src/app/ui_tests/descriptive_statistics.rs`.
+- Command line: `analyze stats --group COLUMNS --combined --extremes --quantile-method averaging|nearest|empirical|right|left|tukey`.
+  MCP `statistics`: `group`, `combined`, `extremes`, `quantile_method`.
+
+**Statistics on Rows: limits and percentiles (T839).** The window's Confidence limits box (level) and Percentiles (%) box, and
+`analyze rowstats --add limits --level 0.95 --percentiles 10,90 --quantile-method ...` add, after the other columns, `P10`, `P90`
+... and `Lower 95% CL of Mean`, `Upper 95% CL of Mean`: the mean -/+ t(1 - (1 - level)/2, n - 1) * SD / sqrt(n) of the row's numbers,
+checked against scipy.stats.t (row 2, 4, 9, 5: 0.315565877 and 9.684434123). A row with one number or none gives missing limits.
+Percentiles use the chosen rule over the row's finite numbers. Not done: an MCP `rowstats` tool (there is none in Argos yet; the
+options exist on the command line and in the window only), the Group option of Statistics on Rows (T839 leaves it out), and the
+Plots tab, flat-sheet output and the other output options of Origin's dialog.
+
+**Not measured (T839):** the grouped and combined output layout and its headings, the group order, the Extreme Values table layout
+and its rounding of n/2, every interpolation rule except averaging, the Tukey Q3 correction, the row limits and row percentile
+headings. Argos's choices are marked above; none can be checked without Origin.
 
 ## 9. Curve math: subtract a reference curve and simple math (`subtract_ref`, `mathtool`)
 
@@ -1733,6 +1792,12 @@ Observed (Origin, `re-workspace/scratch/levelx/lx.out.txt` and `re-workspace/scr
 - `pts`: with indices 2, 4, 8, 9 and `pts` 3 all four were dropped; with 1, 2, 3, 4, 7 and `pts` 2
   only 7 was left. Argos takes the crossings in pairs in order (first with second, third with
   fourth); a sliding comparison would fit these two cases as well.
+- Deadtime Points (T804, not measured; OriginLab's published `levelcrossing` page): the first crossing counts and
+  every later one within `deadtime` rows of the last counted one is ignored; 1 (the default) is off. The page says
+  the duration (`pts`) must not be larger than the deadtime, and its pictures keep a crossing whose partner is
+  closer than the duration, so with a deadtime above 1 the pairs are not dropped, and a larger `pts` is refused.
+  Argos ignores a crossing exactly `deadtime` rows on. The page's two pictures (pairs 2, 6, 6, 4 rows apart) give
+  #3 to #6 with duration 5, and #1, #3, #5, #7 with deadtime 20; both are tests.
 - No crossing: empty outputs (Origin still wrote the level once into `yval`; Argos writes nothing).
 - Default output (no output columns named): only the X values, in a new column at the end of the input
   sheet with long name `CrossingX1` (then `CrossingX2`, ... for later runs on that sheet), the comment
@@ -1747,7 +1812,7 @@ the sheet) and `Y Crossing Values<n>` (with the input's units) beside it; these 
 the labels of Origin's outputs. With a row range the index counts rows within the range, from 1 (measured T711,
 `re-workspace/scratch/t708`: rows 4..9 of x 0..9, y 0 2 0 2 ... at level 1 give 3.5 .. 7.5 with indices 1..5,
 2..6 with Right); Argos numbers them the same way. Command line: `argos analyze level-crossing FILE --y B [--level L] [--row any|left|right]
-[--min-gap N] [--details]`.
+[--min-gap N] [--deadtime N] [--details]`.
 
 ## 15. FFT (`fft1`)
 
@@ -1938,6 +2003,22 @@ Argos: `argos_calc::trace_interp`, `Tool::TraceInterp(TraceInterpSpec)`: since T
 input go to the end of the input sheet as in Origin (names and comments as above); "New sheet" in the
 window's Output still writes them to a sheet of their own. Command line:
 `argos analyze trace-interp FILE --y B [--method linear|spline|bspline] [--points N]`.
+
+### 16.1 XYZ Trace Interpolation (`interpxyz`; T804, not measured)
+
+Analysis > Mathematics > XYZ Trace Interpolation. Input: an X, a Y and a Z column (boxes as XYZ Surface Area).
+Methods as above, each of X, Y and Z against the path length, which is the chord length in space. Rows with a
+missing value are dropped, and neighbouring rows that are the same point (within 1e-8 of the range in all three
+columns) count once. The merging of neighbours with one equal coordinate (above) is not applied, since a constant
+Z would become one point; with no such neighbours a constant Z gives the 2D result exactly. The result has Number
+of Points points in all (default 100, as `interp1trace`): `InterpolatedX1`, `InterpolatedY1`, `InterpolatedZ1`
+(X, Y, Z; comment "Linear trace interp of C") at the end of the sheet, or on a new sheet.
+
+The published pages differ: the X-Function table gives 10 points by default (an older dialog picture shows 100,
+Auto), and its formula x_i + j/npts (x_(i+1) - x_i) reads as `npts` per segment while its text says the total.
+
+Argos: `argos_calc::trace_interp_xyz`, `Tool::XyzTraceInterp`, `argos analyze xyz-trace-interp FILE [--y X,Y,Z]
+[--method linear|spline|bspline] [--points N]`.
 
 ## 17. IIR Filter and FIR Filter (`dfilter`, the FIR Filter app; T55)
 
@@ -2372,7 +2453,7 @@ samples, signals of 1, 2, 3, 17, 30, 31 samples, Morlet wave numbers 5 to 20, DG
 
 Argos: `argos_calc::cwt::cwt`, `Tool::ContinuousWavelet`, `argos analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`.
 Differences kept: the short names are A, B, ... (Origin's first column is named `Coefficient`), the coefficient matrix, the image
-plot and the pseudo-frequency are not made, and the scale column must be a Y column of the project.
+plot and the pseudo-frequency are not made by the script route (the window makes them, 19.9), and the scale column must be a Y column of the project.
 
 ### 19.7 The windows
 
@@ -2406,10 +2487,80 @@ value in the signal or in the scales (`re-workspace/scratch/t679`).
 
 The comment spelling for Haar in Decompose, what `Recalculate` does for these five, the preview pane's drawing, the Results Log
 lines, the menu itself, the
-image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
-OK), the pseudo-frequency output, `mdwt`, `dwt2`, `idwt2`, missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
+image plot and the coefficient matrix of `cwt` (19.9: built in the window, not compared with Origin), the pseudo-frequency output (19.9: not compared with Origin), missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
 coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth
 wavelets and lengths beyond the six DB2 fixtures in 19.5.
+
+### 19.9 Added in T803 (2026-12-26): pseudo-frequency, CWT outputs, Multi-Scale DWT, 2D transforms
+
+Built from OriginLab's published pages (not measured in Origin; the checks are named in each item).
+
+- **Pseudo-frequency** (`argos_calc::cwt::centre_frequency`, `pseudo_frequency`; OriginLab's CWT algorithm page: `Fa = Fc / (s Delta)`,
+  and its picture prints `fc=0.8125` for Morlet wave number 5 on -8 to 8). `Fc` is the largest DFT bin of the lower half of the
+  wavelet sampled at 1024 points over its support `[-R, R)` (R = 8 for Morlet and Mexican hat, 5 for DGauss), divided by `2R`.
+  Checked: Morlet 5 gives 0.8125; the Mexican hat 0.25 and DGauss orders 1 to 8 (0.2 0.3 0.4 0.5 0.5 0.6 0.6 0.6) equal
+  PyWavelets' `central_frequency` (`mexh`, `gaus1` to `gaus8`); Morlet wave numbers 6 to 20 lie within 1/32 of `m / (2 pi)`
+  (test `centre_frequencies_are_the_pywt_values_and_the_morlet_peaks`). Sampling at unit spacing aliased above 0.5 and is not
+  used. The page's words "maximizing the FFT of the wavelet modulus" are not followed literally (the modulus peaks at bin 1).
+  Origin's values for other wavelets were not measured.
+- **Continuous Wavelet outputs** (`argos_core::cwt_outputs`; the values are made by the run itself, `analysis/wavelet.rs`
+  `cwt_extras`, from the rows the run used). *Use Pseudo-Frequency* adds a column "Pseudo-Frequency" at the end of the scale
+  column's sheet, `Fa` per scale, missing below the last scale. The signals of one run share that column, so they must share
+  their X step; a run with two steps is refused. `Delta` is the mean X step, also when X rises or falls unevenly (as FFT and the
+  filters take it); an X that turns back or is unsorted is refused, as its mean step means nothing (FFT and the filters do not
+  check this). *Coefficient Matrix* adds a matrix book with one sheet per signal (named by its
+  column): rows are the scales, columns are the rows the run used (a masked cell or trailing blank stops the row count), X
+  coordinates are that signal's own X values, and a heat map of the book.
+  - **X range:** the columns of a matrix are evenly spaced, so the X of the first and last row used are the range only when X is
+    even: each X lies within half a step of its place, or 0.1 % of the range with more than 500 rows (falling X and missing X are fine; a missing X at an end is filled in by
+    the mean step). Otherwise (logarithmic X, the sweeps of a CV, unsorted rows, one X) the range is the worksheet's row numbers, and a
+    note in the results log says so. OriginLab's finished tutorial picture (SP_Tutorial_Wavelet_17) shows sample
+    numbers, 0 to about 1000, for X = 0 to 1; Argos uses X when it is even. The range is always finite, as a project file
+    with another range cannot be opened. `Project::adopt_matrix_book` makes any range that is not finite the
+    column or row numbers, so the 2D transforms below cannot pass one on either.
+  - **Y range and tick labels:** the heat map takes its Y tick labels from the Pseudo-Frequency column when that box is ticked
+    (OriginLab's FAQ 698 shows such labels), otherwise from the scale column when the scales are not evenly spaced (one scale and
+    equal scales count as that). The rows then stand at Y = 1 to the number of scales and the tick at k shows row k (graphing spec 14.3).
+    Evenly spaced scales without pseudo-frequency are the Y coordinates themselves, with ordinary labels. The Pseudo-Frequency
+    column has the format `*5*` (5 significant digits: 0.050781); its cells keep every digit. The labels are read live from the
+    scale sheet, so sorting or editing that sheet changes the labels and not the matrix.
+  - **Runs:** Auto Apply is not offered with these outputs, as each run makes a sheet, a column, a matrix and a graph. OK after Apply
+    with the same options adds nothing; with other options it adds a second set, as FFT with result graphs, Histogram and
+    the probability plots do.
+  - Tests: core `pseudo_frequency_and_the_matrix_rows_are_placed...`, `the_rows_stand_at_the_scales_or_at_their_numbers...`,
+    `an_even_x_is_the_range...`, `an_uneven_x_makes_the_matrix_count_the_rows...`, `the_matrix_follows_the_rows_of_the_run...`,
+    `each_signal_keeps_its_own_x...`; io `cwt_outputs.rs` (save and open); plot `cwt_heat_map.rs` (a label in the SVG and its row);
+    UI `continuous_wavelet_apply_then_ok...`, `auto_apply_is_not_offered_while_continuous_wavelet...`.
+- **Multi-Scale DWT** (`mdwt`; Argos `Tool::WaveletMultiScale`, CLI `argos analyze wavelet-mdwt --level N`, MCP `wavelet_mdwt`
+  through the analyze bridge). The page says it is a series of 1D decompositions (`nag_dwt`), so it is the 1D `dwt` applied to the
+  approximation of each level (`argos_calc::wavelet::decompose`). Output in a new sheet, in the order of Origin's sample report
+  (`mdwt` help, Code Sample): the last approximation `CA<L>`, then the details `CD<L>` down to `CD1`. Test: CLI
+  `wavelet_mdwt_writes_the_levels_coarsest_first` (Haar, two levels, by hand); zero-padded levels against PyWavelets
+  `wavedec(mode="zero")` in `wavelet_2d_pywt.rs`.
+  - **Level limit** (`decomposition_max_level`): periodic, how often the length halves evenly (20 points allow 2 levels, 32 allow 5);
+    zero-padded, until one point is left, `ceil(log2 n)` (20 points allow 5). A larger level is refused before anything is
+    computed, and the message gives the limit: "level 5 is too high: 16 points allow 4 levels". Same in the window and the CLI.
+    Tests: calc `multi_scale_levels_are_limited_as_the_lengths_allow`, CLI `wavelet_mdwt_refuses_a_level_above_the_limit_of_the_signal`.
+  - **Missing values** are 0, as in Decompose (measured in T676); the window's note and the CLI help say so.
+  - Not measured: Origin's `mdwt` limits on other lengths and its treatment of missing values.
+- **2D Decompose** (`argos_calc::wavelet2d::dwt2`; OriginLab's 2D Wavelet Decomposition page: separable 1D filtering, periodic
+  extension always). Four quarter-size matrices: `ca` (low along the row index, low along the column index), `ch` (high along the
+  row index, low along the column index; PyWavelets' `cH`), `cv` (low along rows, high along columns; `cV`), `cd` (`cD`). Both sides
+  must be even and no value missing. The direction follows OriginLab's DWT2 algorithm diagram (Algorithm_DWT2.webp, fetched and
+  read: the first stage is a pass on "rows", the second on "columns"; `ch` is low then high, `cv` high then low), and PyWavelets
+  `dwt2(mode="periodization")` for a matrix that varies down the rows only (`cH` = -1, `cV` = 0; test
+  `the_quarters_are_named_as_pywavelets_and_the_diagram_name_them`). Haar agrees with `pywt.dwt2` exactly; DB2 and Bior2.2 against a
+  numpy implementation of the rule (the filters of PyWavelets with the index `2k+1-j` of 19.2, which differs from PyWavelets' own
+  periodization of even-length filters by one sample). Each quarter covers the same X and Y range as the input (test
+  `the_x_and_y_range_goes_to_the_quarters_and_back`). Origin's behaviour for the range is not known and was not measured.
+- **2D Reconstruction** (`argos_calc::wavelet2d::idwt2`): the inverse of `dwt2`; the round trip returns the matrix for all 21
+  wavelets. The four quarters must have the same size and no missing value; otherwise it is refused (`QuartersDiffer`).
+- **Matrix window**: Analysis > Signal Processing > Wavelet > "2D Decompose..." and "2D Reconstruction..." (matrix windows only).
+  OK makes a new matrix book (`ca`, `ch`, `cv`, `cd`, or `Reconstructed`), which becomes the active window, as one undo step.
+  Reconstruction takes the book's four quarter sheets. Wavelet Type is the only setting; the extension is periodic (Origin's 2D
+  window has no choice). Command line: `argos matrix wavelet2d FILE decompose|reconstruct [--wavelet W] [--matrix BOOK]`.
+  No MCP route (no matrix tool has one). Tests: UI `two_d_decompose_and_reconstruction_open_from_the_menu...`, CLI
+  `wavelet2d_decomposes_into_four_sheets_and_reconstructs_the_matrix`, `wavelet2d_refuses_an_odd_size_and_an_unknown_wavelet`.
 
 ## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)
 

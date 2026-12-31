@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use argos_calc::{PAdjust, RankPair};
 
 use super::anova_extras::MAX_COMPARED_LEVELS;
-use super::statistics::{Output, label_column, num, number_column, shown_level};
+use super::statistics::{Output, cell_left_out, label_column, num, number_column, shown_level};
 use super::*;
 
 /// The treatments of indexed Friedman data (factor, data, subject) as inputs like a column per treatment, one number per
@@ -40,8 +40,9 @@ pub(super) fn indexed_blocks<'a>(
             return Err(bad("indexed data has no X column to limit; choose rows with a row range".into()));
         }
     };
-    // Levels in the order they appear, and the number of each (treatment, subject).
-    let mut treatments: (Vec<String>, HashMap<String, usize>) = Default::default();
+    // Levels in the order they appear (names differing only in case are one level), and the number of each
+    // (treatment, subject). Subjects are read as the repeated measures test reads them: trimmed, a blank cell is none.
+    let mut treatments = crate::indexed::FactorLevels::default();
     let mut subjects: (Vec<String>, HashMap<String, usize>) = Default::default();
     let index = |set: &mut (Vec<String>, HashMap<String, usize>), name: String| {
         *set.1.entry(name.clone()).or_insert_with(|| {
@@ -55,7 +56,8 @@ pub(super) fn indexed_blocks<'a>(
             continue;
         }
         let value = ys.get(row).copied().unwrap_or(f64::NAN);
-        let (level, who) = (shown_level(sheet, cf, row), shown_level(sheet, cs, row));
+        let level = shown_level(sheet, cf, row);
+        let who = crate::indexed::level_text(cs, row).filter(|s| !s.is_empty() && !cell_left_out(sheet, cs, row));
         if level.is_none() && who.is_none() && value.is_nan() {
             continue;
         }
@@ -65,15 +67,15 @@ pub(super) fn indexed_blocks<'a>(
                 row + 1
             )));
         };
-        let (t, s) = (index(&mut treatments, level), index(&mut subjects, who));
+        let (t, s) = (treatments.index(&level), index(&mut subjects, who));
         if cells.insert((t, s), value).is_some() {
             return Err(bad(format!(
                 "the Friedman ANOVA needs a balanced design: subject {} has more than one number for {}",
-                subjects.0[s], treatments.0[t]
+                subjects.0[s], treatments.names[t]
             )));
         }
     }
-    let (k, n) = (treatments.0.len(), subjects.0.len());
+    let (k, n) = (treatments.names.len(), subjects.0.len());
     if k < 2 {
         return Err(bad("the Friedman ANOVA needs at least two levels of the factor".into()));
     }
@@ -88,11 +90,11 @@ pub(super) fn indexed_blocks<'a>(
             .expect("fewer numbers than cells");
         return Err(bad(format!(
             "the Friedman ANOVA needs a balanced design: subject {} has no number for {}",
-            subjects.0[s], treatments.0[t]
+            subjects.0[s], treatments.names[t]
         )));
     }
     Ok(treatments
-        .0
+        .names
         .into_iter()
         .enumerate()
         .map(|(t, level)| super::anova_extras::level_input(cy, level, (0..n).map(|s| cells[&(t, s)]).collect()))

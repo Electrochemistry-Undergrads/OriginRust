@@ -148,7 +148,7 @@ exist; deliberately not studied.)
 | 3D XYY | XYY 3D Bars, 3D Ribbons, 3D Walls, 3D Waterfall (+2 colour variants) | |
 | 3D Surface | Color Fill Surface, X Constant with Base, Y Constant with Base, Color Map Surface, Colormap Surface with Projection, Wire Frame, Wire Surface, 3D Ternary Colormap Surface | |
 | 3D Symbol/Bar/Vector | 3D Bars, 3D Scatter, 3D Trajectory, 3D Scatter + Error Bar, 3D Vector XYZ XYZ, 3D Vector XYZ dXdYdZ | |
-| Statistics | Box Chart, Grouped Box Charts (indexed or raw; Argos has indexed only, no dialog), Interval Plot (T83, no dialog), Violin Plot and its variants (Violin with Box, Point, Quartile, Stick, Split Violin, Half Violin; Argos has all but Split Violin), Ridgeline Chart, Histogram, Histogram + Probabilities, Stacked Histograms, Marginal Histograms, Marginal Box Charts, 2D Kernel Density, QC (X bar R) Chart, Pareto (binned or raw; Argos has raw only, no dialog, T83), Scatter Matrix, Probability Plot, Q-Q Plot | |
+| Statistics | Box Chart, Grouped Box Charts (indexed or raw; Argos has indexed only, no dialog), Interval Plot (T83, no dialog), Violin Plot and its variants (Violin with Box, Point, Quartile, Stick, Split Violin, Half Violin; Argos has all of them, and the Distribution tab of violins (T805)), Ridgeline Chart, Histogram, Histogram + Probabilities, Stacked Histograms, Marginal Histograms, Marginal Box Charts, 2D Kernel Density, QC (X bar R) Chart, Pareto (binned or raw; Argos has raw only, no dialog, T83), Scatter Matrix, Probability Plot, Q-Q Plot | |
 | Area | Area, Stacked Area, Fill Area | |
 | Contour/Heat Map | Color Fill, B/W Lines + Labels, Gray Scale Map, Heat Map, Polar Contour theta(X)r(Y), Polar Contour r(X)theta(Y), Ternary Contour | |
 | Profile | Contour Profiles, Image Profiles | |
@@ -168,7 +168,8 @@ tooltips, with command text such as "@DoubleY"). Violin plots are newer than tho
 Origin help names a "Violin with Box" button on the 2D Graphs toolbar, but its internal name is UNKNOWN (not observed).
 
 **Column** (P0)
-- Set As: X, Y, Z, Label, Disregard, Y Error, X Error (plot designation of the selected columns).
+- Set As: X, Y, Z, Label, Disregard, Y Error, X Error (plot designation of the selected columns). The
+  Column toolbar has the buttons for these (T843).
   Set as Categorical.
 - Set Column Values... [Ctrl+Q]; Set Multiple Columns Values... [Ctrl+Shift+Q] (formula dialog, C4).
 - Fill Column With: Row Numbers; Uniform Random Numbers; Normal Random Numbers; A set of
@@ -256,10 +257,11 @@ Labels by folder (paraphrased lists of the English labels, P-tags in brackets):
 
 - **Mathematics**: Simple Curve Math, Simple Column Math, Differentiate [P0], Integrate [P0],
   Interpolate/Extrapolate, Interpolate/Extrapolate Y from X, Trace Interpolation, Linear/Spline/
-  B-Spline Interpolation, 2D and 3D interpolation, Intersect, Normalize (columns/curves), Average
-  Multiple Curves, Polygon Area, XYZ Surface Area, Median Filter, Special Filter, Inverse. [P1]
-  Argos: Intersect, Average Multiple Curves, Polygon Area and Trace Interpolation are live (rules in `analysis-curve-math.md`,
-  unmeasured); the others of this folder not named in their own task stay grey.
+  B-Spline Interpolation, 2D and 3D interpolation, Intersect, Normalize (columns/curves),
+  Average/Merge Multiple Curves, Polygon Area, XYZ Trace Interpolation, XYZ Surface Area, Median Filter,
+  Special Filter, Inverse. [P1]
+  Argos: Intersect, Average/Merge Multiple Curves, Polygon Area, Trace and XYZ Trace Interpolation are
+  live (rules in `analysis-curve-math.md` and `analysis-tools.md` 16, not all measured); the others of this folder not named in their own task stay grey.
 - **Signal Processing**: Smooth [P0], FFT Filters, FFT (submenu FFT: FFT, IFFT, 2D FFT, 2D IFFT),
   Convolution, Deconvolution, Correlation, 2D Correlation, Coherence, Decimation, Envelope,
   Hilbert Transform, IIR Filter (live, T55; Argos adds Apply IIR Filter, Origin's `dfilterapply` (T802), and FIR Filter after it, the FIR app's own menu place unknown), STFT, Wavelet submenu (Decompose, Reconstruction, Denoise,

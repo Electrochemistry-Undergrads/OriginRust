@@ -11,6 +11,7 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject, line_to, move_to};
+use argos_calc::correlation::{CorrKind, correlation};
 use argos_calc::trend::{self, TrendKind};
 use argos_core::Color;
 use argos_core::graph::{Font, Layer, LineStyle, Trendline};
@@ -57,6 +58,8 @@ pub(crate) fn curve(t: &Trendline, xs: &[f64], ys: &[f64], geom: &LayerGeometry)
             (x, fit.eval(x))
         })
         .collect();
+    // The equation and R-square share the first line; Pearson's r and the adjusted R-square each take a line of
+    // their own (T313), so the label lines are separated by '\n'.
     let mut parts = Vec::new();
     if t.show_equation {
         parts.push(fit.equation(4));
@@ -66,7 +69,27 @@ pub(crate) fn curve(t: &Trendline, xs: &[f64], ys: &[f64], geom: &LayerGeometry)
     {
         parts.push(format!("R\\+(2) = {}", trend::sig_str(r2, 4)));
     }
-    Some((pts, parts.join(", ")))
+    let mut lines = Vec::new();
+    if !parts.is_empty() {
+        lines.push(parts.join(", "));
+    }
+    // Pearson's r and the adjusted R-square of a straight line (T313). Pearson's r is the correlation code's
+    // (its sign is the slope's); the adjusted R-square uses the fit's R-square and its points.
+    if t.kind == TrendKind::Linear
+        && let Some(r2) = fit.r2
+    {
+        if t.show_r {
+            let r = correlation(xs, ys, CorrKind::Pearson).r;
+            if r.is_finite() {
+                lines.push(format!("Pearson's r = {}", trend::sig_str(r, 4)));
+            }
+        }
+        if t.show_adj_r2 && fit.n > 2 {
+            let adj = 1.0 - (1.0 - r2) * (fit.n - 1) as f64 / (fit.n - 2) as f64;
+            lines.push(format!("Adj. R\\+(2) = {}", trend::sig_str(adj, 4)));
+        }
+    }
+    Some((pts, lines.join("\n")))
 }
 
 fn clamp(p: (f64, f64)) -> (f64, f64) {
@@ -100,8 +123,9 @@ pub(crate) fn label_lines(pds: &[PlotData], geom: &LayerGeometry) -> usize {
             .decor
             .trendlines
             .iter()
-            .filter(|t| curve(t, &xs, &ys, geom).is_some_and(|(_, text)| !text.is_empty()))
-            .count();
+            .filter_map(|t| curve(t, &xs, &ys, geom))
+            .map(|(_, text)| text.split('\n').filter(|line| !line.is_empty()).count())
+            .sum::<usize>();
     }
     n
 }
@@ -121,7 +145,8 @@ pub(crate) struct Env<'a> {
     pub measurer: &'a dyn TextMeasurer,
 }
 
-/// Draws the trendline curves and returns their labels, one line per trendline from the top left
+/// Draws the trendline curves and returns their labels, one label per written line: the
+/// equation with R-square, Pearson's r and the adjusted R-square each take a line. They go from the top left
 /// corner down, below the `first_line` lines that earlier layers of the same frame wrote.
 pub(crate) fn draw(
     out: &mut Vec<Item>,
@@ -186,15 +211,15 @@ pub(crate) fn draw(
                     object.bounds.h += 2.0 * pad;
                 }
             }
-            if !text.is_empty() {
-                let size = font.size_pt;
-                let f = geom.frame;
-                let font = Font { color, ..font.clone() };
+            let size = font.size_pt;
+            let f = geom.frame;
+            let font = Font { color, ..font.clone() };
+            for text in text.split('\n').filter(|text| !text.is_empty()) {
                 let at = (
                     f.x + LABEL_MARGIN + t.label_offset_pt.0,
                     f.y + LABEL_MARGIN + size + line as f64 * size * 1.3 + t.label_offset_pt.1,
                 );
-                labels.push(Label { plot, trendline, text, font, at });
+                labels.push(Label { plot, trendline, text: text.to_string(), font: font.clone(), at });
                 line += 1;
             }
         }

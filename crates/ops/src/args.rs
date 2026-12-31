@@ -1221,6 +1221,15 @@ pub struct StyleArgs {
     /// Scatter matrices: leave the column names out of the diagonal cells.
     #[arg(long)]
     pub matrix_no_names: bool,
+    /// Scatter matrices: a least-squares line in every off-diagonal cell (Origin's Linear Fit).
+    #[arg(long)]
+    pub matrix_fit: bool,
+    /// Scatter matrices: write Pearson's r of the line in its cell (needs --matrix-fit).
+    #[arg(long)]
+    pub matrix_r: bool,
+    /// Scatter matrices: write the adjusted R-square of the line in its cell (needs --matrix-fit).
+    #[arg(long)]
+    pub matrix_adj_r2: bool,
     /// Sunburst plots (-t sunburst): where the first wedge starts, in degrees counter-clockwise from 3 o'clock
     /// (default 90: 12 o'clock; the wedges go clockwise).
     #[arg(long, value_name = "DEGREES", allow_hyphen_values = true)]

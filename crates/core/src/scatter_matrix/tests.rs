@@ -26,6 +26,7 @@ fn a_square_matrix_has_a_layer_per_cell_with_column_c_on_x_and_row_r_on_y() {
     assert_eq!(graph.layers.len(), 9);
     assert!(graph.page.width_pt > graph.page.height_pt, "Origin's usual landscape page");
     assert_eq!(graph.layers[1].default_symbol.color, crate::Color::rgb(0, 0, 255), "blue squares");
+    assert_eq!(graph.layers[1].plots[0].symbol.color, crate::Color::rgb(0, 0, 255), "the points drawn are blue too");
     for r in 0..3 {
         for c in 0..3 {
             let layer = &graph.layers[r * 3 + c];
@@ -210,4 +211,117 @@ fn an_upper_matrix_mirrors_the_margins_and_names_fit_their_cells() {
     assert!(close(label.x, 0.1));
     let short = name_label(d, "A", page_w, MatrixDiagonal::None);
     assert!(close(short.font.size_pt, 1.25 * 9.0));
+}
+
+#[test]
+fn linear_fit_puts_a_line_with_r_in_every_off_diagonal_cell_and_none_on_the_diagonal() {
+    use crate::graph::TrendKind;
+    let (mut p, cols) = project(3);
+    let options = ScatterMatrixOptions { linear_fit: true, pearson_r: true, ..Default::default() };
+    let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let graph = p.graph(g).unwrap();
+    for r in 0..3 {
+        for c in 0..3 {
+            let layer = &graph.layers[r * 3 + c];
+            let lines: Vec<_> = layer.plots.iter().flat_map(|pl| pl.decor.trendlines.iter()).collect();
+            if r == c {
+                assert!(lines.is_empty(), "diagonal cell {r},{c} has a line");
+                continue;
+            }
+            assert_eq!(lines.len(), 1, "cell {r},{c}");
+            let t = lines[0];
+            assert_eq!(t.kind, TrendKind::Linear);
+            assert!(t.show_r && !t.show_adj_r2, "only Pearson's r is switched on");
+            assert!(!t.show_equation && !t.show_r2, "the cell writes no equation and no R-square");
+            assert_eq!(layer.legend.font.size_pt, layer.x_axis.tick_font.size_pt, "the label follows the tick labels");
+        }
+    }
+}
+
+#[test]
+fn the_adjusted_r_square_switch_is_carried_on_its_own() {
+    let (mut p, cols) = project(3);
+    let options = ScatterMatrixOptions { linear_fit: true, adj_r2: true, ..Default::default() };
+    let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let t = &p.graph(g).unwrap().layers[1].plots[0].decor.trendlines[0];
+    assert!(t.show_adj_r2 && !t.show_r);
+}
+
+#[test]
+fn the_default_matrix_has_no_fit_line_and_the_r_switches_need_the_fit() {
+    let (mut p, cols) = project(3);
+    let g = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    let graph = p.graph(g).unwrap();
+    assert!(graph.layers.iter().all(|l| l.plots.iter().all(|pl| pl.decor.trendlines.is_empty())));
+    let o = ScatterMatrixOptions::default();
+    assert!(!o.linear_fit && !o.pearson_r && !o.adj_r2);
+}
+
+#[test]
+fn fitted_labels_make_room_above_the_data_in_their_row_and_leave_the_x_limits_alone() {
+    let (mut p, cols) = project(3);
+    let plain = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    let options = ScatterMatrixOptions { linear_fit: true, pearson_r: true, adj_r2: true, ..Default::default() };
+    let fitted = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let (a, b) = (p.graph(plain).unwrap(), p.graph(fitted).unwrap());
+    // Cell (0, 1) is in the top row: its Y range is the row's, and the label's two lines sit at its top.
+    let (Some(lo), Some(hi0)) = (a.layers[1].y_axis.min, a.layers[1].y_axis.max) else { panic!("no Y range") };
+    let hi1 = b.layers[1].y_axis.max.expect("a Y range");
+    assert_eq!(b.layers[1].y_axis.min, Some(lo));
+    assert!(hi1 > hi0 && hi1 - lo < 2.0 * (hi0 - lo), "the top of the range grows: {hi0} to {hi1}");
+    // The row's other cells share the range, so they stay level.
+    assert_eq!(b.layers[2].y_axis.max, Some(hi1));
+    // The X limits are the variable's, as before.
+    assert_eq!(b.layers[1].x_axis.max, a.layers[1].x_axis.max);
+    // The label font is smaller than or equal to the tick font, so two lines fit a cell.
+    assert!(b.layers[1].legend.font.size_pt <= a.layers[1].x_axis.tick_font.size_pt);
+}
+
+#[test]
+fn the_tick_step_follows_the_range_that_the_fit_labels_extend_also_when_fitted_again() {
+    let (mut p, cols) = project(3);
+    let plain = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    // Low cells: the labels take about half of their height, so the range about doubles.
+    let options = ScatterMatrixOptions {
+        linear_fit: true,
+        pearson_r: true,
+        adj_r2: true,
+        page_width_pt: Some(360.0),
+        page_height_pt: Some(288.0),
+        ..Default::default()
+    };
+    let fitted = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let x_axes = |p: &Project, g| -> Vec<_> {
+        p.graph(g).unwrap().layers.iter().map(|l| (l.x_axis.min, l.x_axis.max, l.x_axis.major_step)).collect()
+    };
+    let y_axes = |p: &Project, g| -> Vec<(f64, f64, f64)> {
+        let layers = &p.graph(g).unwrap().layers;
+        layers.iter().map(|l| (l.y_axis.min.unwrap(), l.y_axis.max.unwrap(), l.y_axis.major_step.unwrap())).collect()
+    };
+    let before = y_axes(&p, plain);
+    let check = |p: &Project, what: &str| {
+        let after = y_axes(p, fitted);
+        for (k, (&(lo, hi, step), &(_, _, old_step))) in after.iter().zip(&before).enumerate() {
+            let quarter = (hi - lo) / 4.0;
+            assert!(
+                (step - quarter).abs() <= 0.05 * quarter,
+                "{what}, cell {k}: step {step} of the range {lo} to {hi}"
+            );
+            assert!(step > 1.2 * old_step, "{what}, cell {k}: step {step}, {old_step} without the labels");
+            assert_eq!((lo, hi, step), after[k / 3 * 3], "{what}, cell {k}: the row shares its Y axis");
+        }
+        assert_eq!(x_axes(p, fitted), x_axes(p, plain), "{what}: the X axes stay the variables'");
+        after
+    };
+    let first = check(&p, "as made");
+    // Again with the same cells: nothing changes; with lower cells the step follows, and back again.
+    let graph = p.graph(fitted).unwrap();
+    let cells = frames_in_points(&graph.layers, graph.page.width_pt, graph.page.height_pt);
+    p.fit_scatter_matrix_labels(fitted, &cells);
+    assert_eq!(check(&p, "fitted again"), first);
+    let low: Vec<_> = cells.iter().map(|&(w, h)| (w, 0.6 * h)).collect();
+    p.fit_scatter_matrix_labels(fitted, &low);
+    assert_ne!(check(&p, "lower cells"), first);
+    p.fit_scatter_matrix_labels(fitted, &cells);
+    assert_eq!(check(&p, "fitted back"), first);
 }

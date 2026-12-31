@@ -540,6 +540,23 @@ pub fn place_zoom_regions(project: &mut Project, graph: WindowId) {
     }
 }
 
+/// Fits the labels of a scatter matrix's fit lines (T313) to the cells as they are drawn: the frames are drawn smaller
+/// than stored where the tick labels and titles would leave the page. For a matrix just made; without fit lines, or
+/// when the graph cannot be laid out, nothing changes.
+pub fn fit_scatter_matrix_labels(project: &mut Project, graph: WindowId) {
+    let fitted =
+        |g: &argos_core::graph::Graph| g.layers.iter().flat_map(|l| &l.plots).any(|p| !p.decor.trendlines.is_empty());
+    if !project.graph(graph).is_some_and(fitted) {
+        return;
+    }
+    // A new Y range can change the tick labels and with them the frames: a few rounds settle it.
+    for _ in 0..3 {
+        let Ok(geometry) = layout_geometry(project, graph) else { return };
+        let cells: Vec<(f64, f64)> = geometry.iter().map(|l| (l.frame.w, l.frame.h)).collect();
+        project.fit_scatter_matrix_labels(graph, &cells);
+    }
+}
+
 pub fn layout_geometry(project: &Project, graph: WindowId) -> Result<Vec<LayerGeometry>, PlotError> {
     let styled = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?.scaled_layer_elements();
     let g = styled.as_ref();

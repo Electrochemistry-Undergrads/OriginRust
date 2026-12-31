@@ -47,6 +47,8 @@ pub struct TrendlineDialog {
     window: u8,
     show_equation: bool,
     show_r2: bool,
+    show_r: bool,
+    show_adj_r2: bool,
     auto_color: bool,
     color: Color,
     width_pt: f64,
@@ -97,6 +99,8 @@ impl TrendlineDialog {
             window,
             show_equation: t.show_equation,
             show_r2: t.show_r2,
+            show_r: t.show_r,
+            show_adj_r2: t.show_adj_r2,
             auto_color: t.color.is_none(),
             color: t.color.unwrap_or(Color::BLACK),
             width_pt: t.width_pt,
@@ -121,6 +125,8 @@ impl TrendlineDialog {
             kind: self.kind(),
             show_equation: self.show_equation,
             show_r2: self.show_r2,
+            show_r: self.show_r,
+            show_adj_r2: self.show_adj_r2,
             color: (!self.auto_color).then_some(self.color),
             width_pt: self.width_pt,
             dash: self.dash,
@@ -179,6 +185,11 @@ impl TrendlineDialog {
                 ui.add_enabled_ui(self.ty != Type::MovingAverage, |ui| {
                     ui.checkbox(&mut self.show_equation, "Show Equation");
                     ui.checkbox(&mut self.show_r2, "Show R\u{b2}");
+                });
+                // Pearson's r and the adjusted R-square are of a straight line only (T313).
+                ui.add_enabled_ui(self.ty == Type::Linear, |ui| {
+                    ui.checkbox(&mut self.show_r, "Show Pearson's r");
+                    ui.checkbox(&mut self.show_adj_r2, "Show Adj. R\u{b2}");
                 });
                 ui.separator();
                 ui.horizontal(|ui| {

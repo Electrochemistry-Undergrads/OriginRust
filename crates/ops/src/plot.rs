@@ -202,6 +202,12 @@ pub struct Style {
     pub matrix_gap: Option<f64>,
     /// Scatter matrices: false leaves the column names out of the diagonal cells (default true).
     pub matrix_names: Option<bool>,
+    /// Scatter matrices: true draws a least-squares line in every off-diagonal cell (T313).
+    pub matrix_fit: Option<bool>,
+    /// Scatter matrices: true writes Pearson's r of those lines (needs matrix_fit).
+    pub matrix_r: Option<bool>,
+    /// Scatter matrices: true writes the adjusted R-square of those lines (needs matrix_fit).
+    pub matrix_adj_r2: Option<bool>,
     /// Sunburst plots: the start angle in degrees counter-clockwise from 3 o'clock (default 90).
     pub sunburst_start: Option<f64>,
     /// Sunburst plots: the hole as a percentage of the radius, 0 to 90 (default 30).
@@ -428,7 +434,10 @@ impl PlotSpec {
         let matrix_option = st.matrix_display.is_some()
             || st.matrix_diagonal.is_some()
             || st.matrix_gap.is_some()
-            || st.matrix_names.is_some();
+            || st.matrix_names.is_some()
+            || st.matrix_fit.is_some()
+            || st.matrix_r.is_some()
+            || st.matrix_adj_r2.is_some();
         if special == Some(Template::ScatterMatrix) {
             if !self.y2.is_empty() {
                 bail!("a scatter matrix cannot have a --y2 axis; leave it out");
@@ -439,7 +448,9 @@ impl PlotSpec {
                 );
             }
         } else if matrix_option {
-            bail!("--matrix-display, --matrix-diagonal, --matrix-gap and --matrix-no-names need -t scatter-matrix");
+            bail!(
+                "--matrix-display, --matrix-diagonal, --matrix-gap, --matrix-no-names, --matrix-fit, --matrix-r and --matrix-adj-r2 need -t scatter-matrix"
+            );
         }
         let sunburst_option = st.sunburst_start.is_some()
             || st.sunburst_hole.is_some()
@@ -918,7 +929,19 @@ fn scatter_matrix_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -
         options.gap_pct = g;
     }
     options.names = style.matrix_names.unwrap_or(true);
-    Ok(project.plot_scatter_matrix(ys, &options)?)
+    let fit = style.matrix_fit.unwrap_or(false);
+    if !fit && (style.matrix_r == Some(true) || style.matrix_adj_r2 == Some(true)) {
+        bail!("--matrix-r and --matrix-adj-r2 need --matrix-fit");
+    }
+    options.linear_fit = fit;
+    options.pearson_r = style.matrix_r.unwrap_or(false);
+    options.adj_r2 = style.matrix_adj_r2.unwrap_or(false);
+    // The fit labels are sized for the page the graph ends up with.
+    options.page_width_pt = style.width.map(|w| w * 72.0);
+    options.page_height_pt = style.height.map(|h| h * 72.0);
+    let graph = project.plot_scatter_matrix(ys, &options)?;
+    argos_plot::fit_scatter_matrix_labels(project, graph);
+    Ok(graph)
 }
 
 /// Grouped columns or grouped box charts of indexed data: the last numeric column among `ys` is the data, the one or
@@ -1977,5 +2000,122 @@ mod pie_tests {
         assert!(build_graph(&mut p, &spec(vec![3]), Template::Pie).is_ok());
         let mut p = pie_project(None);
         assert!(build_graph(&mut p, &spec(vec![2]), Template::Pie).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod scatter_matrix_fit_tests {
+    use super::*;
+    use argos_core::{ColumnData, Designation, Project};
+
+    /// An X column and two Y columns of five rows, for a 2 x 2 scatter matrix.
+    fn matrix_project() -> Project {
+        let mut p = Project::new();
+        let book = p.add_workbook("data");
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0])).unwrap();
+        p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.1, 5.9, 8.2, 9.9])).unwrap();
+        p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![5.0, 3.0, 4.0, 1.0, 2.0])).unwrap();
+        p
+    }
+
+    fn spec(style: Style) -> PlotSpec {
+        PlotSpec {
+            template: Some("scatter-matrix".into()),
+            y: vec!["B".into(), "C".into()],
+            style,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn explicit_false_r_switches_need_no_matrix_fit() {
+        let style = Style { matrix_r: Some(false), matrix_adj_r2: Some(false), ..Default::default() };
+        let mut p = matrix_project();
+        assert!(build_graph(&mut p, &spec(style), Template::ScatterMatrix).is_ok());
+    }
+
+    #[test]
+    fn fit_labels_are_sized_for_the_page_that_width_and_height_ask_for() {
+        // The font and the top of the Y range of cell (0, 1), and the page, of a matrix with both values written.
+        let cell = |width: Option<f64>, height: Option<f64>| {
+            let mut p = matrix_project();
+            let style = Style {
+                matrix_fit: Some(true),
+                matrix_r: Some(true),
+                matrix_adj_r2: Some(true),
+                width,
+                height,
+                ..Default::default()
+            };
+            let g = build_graph(&mut p, &spec(style), Template::ScatterMatrix).unwrap();
+            let g = p.graph(g).unwrap();
+            let l = &g.layers[1];
+            (l.legend.font.size_pt, l.y_axis.max.unwrap(), g.page.width_pt, g.page.height_pt, l.frame.width)
+        };
+        let usual = cell(None, None);
+        let small = cell(Some(5.0), Some(4.0));
+        assert_eq!((small.2, small.3), (360.0, 288.0));
+        // The longest line, 22 characters of 0.6 em, fits the cell between margins of 6 pt (the drawn cell is
+        // no wider than its frame).
+        assert!(22.0 * 0.6 * small.0 <= small.4 * 360.0 - 12.0 + 1e-9, "font {} pt", small.0);
+        assert!(small.0 < usual.0, "a smaller page has a smaller label: {} and {}", small.0, usual.0);
+        // One side alone counts too: a lower page needs a larger share of the range for the same lines.
+        let low = cell(None, Some(4.0));
+        assert_eq!((low.2, low.3), (usual.2, 288.0));
+        assert!(low.1 > usual.1, "the room above the data: {} and {}", low.1, usual.1);
+    }
+
+    #[test]
+    fn fit_labels_are_sized_for_the_cells_as_drawn_beside_long_tick_labels() {
+        // Tick labels such as 1234570 take so much of a 5 x 4 in page that the left column's cells are drawn
+        // narrower than they are stored; the label must fit the drawn cell.
+        let mut p = Project::new();
+        let book = p.add_workbook("data");
+        for slope in [1.0, -2.0, 0.5] {
+            let v = (0..30).map(|i| 1234567.0 + slope * i as f64 + ((i * 7) % 5) as f64).collect();
+            p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        }
+        let style = Style {
+            matrix_fit: Some(true),
+            matrix_r: Some(true),
+            matrix_adj_r2: Some(true),
+            width: Some(5.0),
+            height: Some(4.0),
+            ..Default::default()
+        };
+        let s = PlotSpec { y: vec!["A".into(), "B".into(), "C".into()], ..spec(style) };
+        let g = build_graph(&mut p, &s, Template::ScatterMatrix).unwrap();
+        let drawn = argos_plot::layout_geometry(&p, g).unwrap();
+        let graph = p.graph(g).unwrap();
+        // Cells (1, 0) and (2, 0): the left column off the diagonal.
+        for k in [3, 6] {
+            let (l, width) = (&graph.layers[k], drawn[k].frame.w);
+            let stored = l.frame.width * graph.page.width_pt;
+            assert!(width < stored - 1.0, "cell {k} is drawn narrower than stored: {width} and {stored} pt");
+            let size = l.legend.font.size_pt;
+            assert!(22.0 * 0.6 * size <= width - 12.0 + 1e-6, "cell {k}: font {size} pt in {width} pt");
+        }
+    }
+
+    #[test]
+    fn a_true_r_switch_without_matrix_fit_is_refused() {
+        let style = Style { matrix_r: Some(true), ..Default::default() };
+        let mut p = matrix_project();
+        let err = build_graph(&mut p, &spec(style), Template::ScatterMatrix).unwrap_err();
+        assert!(err.to_string().contains("need --matrix-fit"), "{err}");
+    }
+
+    #[test]
+    fn the_matrix_options_are_named_in_the_refusal_for_another_template() {
+        let mut p = matrix_project();
+        let s = PlotSpec {
+            template: Some("scatter".into()),
+            y: vec!["B".into()],
+            style: Style { matrix_fit: Some(true), ..Default::default() },
+            ..Default::default()
+        };
+        let err = build_graph(&mut p, &s, Template::Scatter).unwrap_err();
+        let text = err.to_string();
+        assert!(text.contains("--matrix-fit") && text.contains("need -t scatter-matrix"), "{text}");
     }
 }

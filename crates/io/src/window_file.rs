@@ -114,8 +114,9 @@ pub struct SavedWindow {
 }
 
 /// Saves the window `window` of `project` to `path` as a window file: a workbook alone, a graph with
-/// the workbooks it reads. The file is written to a temporary file next to `path` and renamed over
-/// it, so a crash never leaves half a file. `path` is used as given; see [`default_extension`].
+/// the workbooks and matrix books it reads. The file is written to a temporary file next to `path`
+/// and renamed over it, so a crash never leaves half a file. `path` is used as given; see
+/// [`default_extension`].
 pub fn save_window(project: &Project, window: WindowId, path: &Path) -> Result<SavedWindow, IoError> {
     let extract = project.extract_window(window).map_err(|_| IoError::NoSuchWindow { id: window.0 })?;
     let kind = WindowFileKind::of_window(&extract.project.windows[extract.primary])

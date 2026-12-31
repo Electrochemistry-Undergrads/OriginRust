@@ -54,7 +54,7 @@ loses nothing. A project the user saved as `<name>.argos` never has the key and 
 
 `manifest.json` may carry `"window": "workbook"` or `"graph"`. Argos sets it on the file that File > Save
 Window As writes (`.argosbook`, `.argosgraph`): the archive of a small project that holds one window (and,
-for a graph, the workbooks it reads). Such a file is never opened as a project (it is appended; see
+for a graph, the workbooks and matrix books it reads). Such a file is never opened as a project (it is appended; see
 `window-files.md`). A reader that does not know the key ignores it, so the format version stays 1.
 
 ## Copies of unsaved projects (optional manifest key)

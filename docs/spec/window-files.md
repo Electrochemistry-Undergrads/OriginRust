@@ -77,7 +77,7 @@ second copy follow Origin.
 | Choice | Value |
 |---|---|
 | Format | the `.argos` ZIP archive (`project-file-format.md`) of a small project, with the manifest key `"window": "workbook"` or `"graph"` |
-| Extensions | `.argosbook` (workbook), `.argosgraph` (graph and its source books); matched in any letter case |
+| Extensions | `.argosbook` (workbook), `.argosgraph` (graph and the workbooks and matrix books it reads); matched in any letter case |
 | What a workbook file holds | the workbook, all its sheets, columns, labels, cell formats, notes and conditional formats |
 | What a graph file holds | the graph and each workbook that holds a column the graph reads (plot X, Y, errors, labels, size and colour columns, offsets, tick-label columns; whatever `Graph::remap_columns` visits), each once, whole (not only the plotted columns); and each matrix book that a layer's contour, heat map or surface reads (`FieldSource::Matrix`), whole |
 | Comments and view mode | the comments of the graph and of each saved workbook or matrix book, and the graph's view mode (not measured: Argos's choice); opening keeps them with the new ids |

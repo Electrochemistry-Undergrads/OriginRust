@@ -2,7 +2,27 @@
 
 /// How many threads a long calculation is divided over.
 pub(crate) fn threads() -> usize {
-    std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8)
+    // Asked once: on Linux the answer is read from files, which takes longer than many a calculation.
+    static THREADS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *THREADS.get_or_init(|| std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8))
+}
+
+/// `f` of every number below `n`, in order; computed on several threads when there are at least `fewest` for each.
+pub(crate) fn on_threads<T: Send>(n: usize, fewest: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let parts = (n / fewest.max(1)).clamp(1, threads());
+    if parts == 1 {
+        return (0..n).map(f).collect();
+    }
+    let (f, share) = (&f, n.div_ceil(parts));
+    std::thread::scope(|scope| {
+        let run = |k: usize| (k * share..((k + 1) * share).min(n)).map(f).collect::<Vec<T>>();
+        let others: Vec<_> = (1..parts).map(|k| scope.spawn(move || run(k))).collect();
+        let mut all = run(0);
+        for other in others {
+            all.extend(other.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)));
+        }
+        all
+    })
 }
 
 /// Mean of `v` (NaN when empty). Equal values give exactly that value: the rounding of their sum would leave them a
@@ -146,4 +166,22 @@ pub(crate) fn polyfit_centered(xs: &[f64], ys: &[f64], x0: f64, deg: usize) -> O
 /// Compresses the entries where `keep` is true; returns the kept indices.
 pub(crate) fn valid_indices(n: usize, keep: impl Fn(usize) -> bool) -> Vec<usize> {
     (0..n).filter(|&i| keep(i)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn results_of_several_threads_are_in_order() {
+        for n in [0, 1, 7, 100, 1001] {
+            for fewest in [0, 1, 40, usize::MAX] {
+                assert_eq!(
+                    on_threads(n, fewest, |i| i * i),
+                    (0..n).map(|i| i * i).collect::<Vec<_>>(),
+                    "{n}, {fewest}"
+                );
+            }
+        }
+    }
 }

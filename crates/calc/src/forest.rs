@@ -77,12 +77,17 @@ pub struct Tree {
 impl Tree {
     /// The prediction for a row: a class index (as a number) or a value.
     pub fn predict(&self, row: &[f64]) -> f64 {
+        self.predict_with(|f| row[f])
+    }
+
+    /// The prediction for the row whose value of feature `f` is `value(f)`.
+    fn predict_with(&self, value: impl Fn(usize) -> f64) -> f64 {
         let mut i = 0;
         loop {
             match &self.nodes[i] {
                 Node::Leaf(v) => return *v,
                 Node::Split { feature, threshold, left, right } => {
-                    i = if row[*feature] <= *threshold { *left } else { *right };
+                    i = if value(*feature) <= *threshold { *left } else { *right };
                 }
             }
         }
@@ -158,6 +163,9 @@ impl std::fmt::Display for ForestError {
 
 impl std::error::Error for ForestError {}
 
+/// The fewest predictions of one tree that are worth a thread.
+const ROWS: usize = 4096;
+
 struct Rng(u64);
 
 impl Rng {
@@ -195,6 +203,49 @@ struct Grower<'a> {
     max_depth: Option<usize>,
     mtry: usize,
     importance: Vec<f64>,
+    columns: Vec<Column>,
+}
+
+/// One feature with its rows in order, so that no node has to compare values again.
+struct Column {
+    /// The rows by value, equal ones by number.
+    order: Vec<u32>,
+    /// The place of every row in `order`.
+    rank: Vec<u32>,
+    /// The values in this order.
+    values: Vec<f64>,
+}
+
+impl Column {
+    fn new(x: &[Vec<f64>], f: usize) -> Self {
+        let mut order: Vec<u32> = (0..x.len() as u32).collect();
+        order.sort_by(|&a, &b| x[a as usize][f].total_cmp(&x[b as usize][f]));
+        let mut rank = vec![0; x.len()];
+        for (at, &r) in order.iter().enumerate() {
+            rank[r as usize] = at as u32;
+        }
+        let values = order.iter().map(|&r| x[r as usize][f]).collect();
+        Self { order, rank, values }
+    }
+
+    /// The places of `rows` (a row may be there more than once) in rising order.
+    fn sorted(&self, rows: &[usize]) -> Vec<u32> {
+        if rows.len() < self.rank.len() / 16 {
+            let mut places: Vec<u32> = rows.iter().map(|&r| self.rank[r]).collect();
+            places.sort_unstable();
+            return places;
+        }
+        // Most rows are there: counting them is quicker than sorting.
+        let mut times = vec![0u32; self.rank.len()];
+        for &r in rows {
+            times[self.rank[r] as usize] += 1;
+        }
+        let mut places = Vec::with_capacity(rows.len());
+        for (at, &n) in times.iter().enumerate() {
+            places.extend(std::iter::repeat_n(at as u32, n as usize));
+        }
+        places
+    }
 }
 
 impl Grower<'_> {
@@ -235,52 +286,68 @@ impl Grower<'_> {
 
     /// The best split of `rows` over `features`: `(decrease, feature, threshold)`.
     fn best_split(&self, rows: &[usize], features: &[usize], parent: f64) -> Option<(f64, usize, f64)> {
-        let n = rows.len();
+        // One thread for each feature, where a node has so many rows that this pays.
+        let fewest = if rows.len() < 5000 { usize::MAX } else { 1 };
+        let splits = crate::util::on_threads(features.len(), fewest, |i| self.split_on(features[i], rows, parent));
         let mut best: Option<(f64, usize, f64)> = None;
-        for &f in features {
-            let mut sorted = rows.to_vec();
-            sorted.sort_by(|&a, &b| self.x[a][f].total_cmp(&self.x[b][f]).then(a.cmp(&b)));
-            match self.y {
-                Target::Class { y, classes } => {
-                    let mut left = vec![0.0; *classes];
-                    let mut right = vec![0.0; *classes];
-                    for &r in &sorted {
-                        right[y[r]] += 1.0;
+        for (&f, split) in features.iter().zip(splits) {
+            if let Some((dec, threshold)) = split
+                && best.is_none_or(|bst| dec > bst.0)
+            {
+                best = Some((dec, f, threshold));
+            }
+        }
+        best
+    }
+
+    /// The best split of `rows` by feature `f`: `(decrease, threshold)`.
+    fn split_on(&self, f: usize, rows: &[usize], parent: f64) -> Option<(f64, f64)> {
+        let n = rows.len();
+        let mut best: Option<(f64, f64)> = None;
+        let column = &self.columns[f];
+        let places = column.sorted(rows);
+        let sorted: Vec<usize> = places.iter().map(|&at| column.order[at as usize] as usize).collect();
+        let value = |i: usize| column.values[places[i] as usize];
+        match self.y {
+            Target::Class { y, classes } => {
+                let mut left = vec![0.0; *classes];
+                let mut right = vec![0.0; *classes];
+                for &r in &sorted {
+                    right[y[r]] += 1.0;
+                }
+                for i in 0..n - 1 {
+                    let r = sorted[i];
+                    left[y[r]] += 1.0;
+                    right[y[r]] -= 1.0;
+                    let (nl, nr) = ((i + 1) as f64, (n - i - 1) as f64);
+                    let (a, b) = (value(i), value(i + 1));
+                    if a >= b || i + 1 < self.min_leaf || n - i - 1 < self.min_leaf {
+                        continue;
                     }
-                    for i in 0..n - 1 {
-                        let r = sorted[i];
-                        left[y[r]] += 1.0;
-                        right[y[r]] -= 1.0;
-                        let (nl, nr) = ((i + 1) as f64, (n - i - 1) as f64);
-                        let (a, b) = (self.x[r][f], self.x[sorted[i + 1]][f]);
-                        if a >= b || i + 1 < self.min_leaf || n - i - 1 < self.min_leaf {
-                            continue;
-                        }
-                        let il = nl - left.iter().map(|v| v * v).sum::<f64>() / nl;
-                        let ir = nr - right.iter().map(|v| v * v).sum::<f64>() / nr;
-                        let dec = parent - il - ir;
-                        if best.is_none_or(|bst| dec > bst.0) {
-                            best = Some((dec, f, 0.5 * (a + b)));
-                        }
+                    let il = nl - left.iter().map(|v| v * v).sum::<f64>() / nl;
+                    let ir = nr - right.iter().map(|v| v * v).sum::<f64>() / nr;
+                    let dec = parent - il - ir;
+                    if best.is_none_or(|bst| dec > bst.0) {
+                        best = Some((dec, 0.5 * (a + b)));
                     }
                 }
-                Target::Value(y) => {
-                    let (ts, ts2) = sorted.iter().fold((0.0, 0.0), |(s, s2), &r| (s + y[r], s2 + y[r] * y[r]));
-                    let (mut ls, mut ls2) = (0.0, 0.0);
-                    for i in 0..n - 1 {
-                        let r = sorted[i];
-                        ls += y[r];
-                        ls2 += y[r] * y[r];
-                        let (nl, nr) = ((i + 1) as f64, (n - i - 1) as f64);
-                        let (a, b) = (self.x[r][f], self.x[sorted[i + 1]][f]);
-                        if a >= b || i + 1 < self.min_leaf || n - i - 1 < self.min_leaf {
-                            continue;
-                        }
-                        let (rs, rs2) = (ts - ls, ts2 - ls2);
-                        let dec = parent - (ls2 - ls * ls / nl) - (rs2 - rs * rs / nr);
-                        if best.is_none_or(|bst| dec > bst.0) {
-                            best = Some((dec, f, 0.5 * (a + b)));
-                        }
+            }
+            Target::Value(y) => {
+                let (ts, ts2) = sorted.iter().fold((0.0, 0.0), |(s, s2), &r| (s + y[r], s2 + y[r] * y[r]));
+                let (mut ls, mut ls2) = (0.0, 0.0);
+                for i in 0..n - 1 {
+                    let r = sorted[i];
+                    ls += y[r];
+                    ls2 += y[r] * y[r];
+                    let (nl, nr) = ((i + 1) as f64, (n - i - 1) as f64);
+                    let (a, b) = (value(i), value(i + 1));
+                    if a >= b || i + 1 < self.min_leaf || n - i - 1 < self.min_leaf {
+                        continue;
+                    }
+                    let (rs, rs2) = (ts - ls, ts2 - ls2);
+                    let dec = parent - (ls2 - ls * ls / nl) - (rs2 - rs * rs / nr);
+                    if best.is_none_or(|bst| dec > bst.0) {
+                        best = Some((dec, 0.5 * (a + b)));
                     }
                 }
             }
@@ -355,7 +422,8 @@ pub fn tree(
     if min_leaf == 0 {
         return Err(ForestError::BadOption("the smallest leaf must hold at least 1 row"));
     }
-    let mut g = Grower { x, y, min_leaf, max_depth, mtry: p, importance: vec![0.0; p] };
+    let columns = (0..p).map(|f| Column::new(x, f)).collect();
+    let mut g = Grower { x, y, min_leaf, max_depth, mtry: p, importance: vec![0.0; p], columns };
     let mut nodes = Vec::new();
     g.grow((0..x.len()).collect(), 0, &mut nodes, &mut None);
     Ok((Tree { nodes }, g.importance))
@@ -376,7 +444,9 @@ pub fn forest(x: &[Vec<f64>], y: &Target, opts: ForestOptions) -> Result<Forest,
         Target::Class { classes, .. } => *classes,
         Target::Value(_) => 0,
     };
-    let mut g = Grower { x, y, min_leaf: opts.min_leaf, max_depth: opts.max_depth, mtry, importance: vec![0.0; p] };
+    let columns = (0..p).map(|f| Column::new(x, f)).collect();
+    let mut g =
+        Grower { x, y, min_leaf: opts.min_leaf, max_depth: opts.max_depth, mtry, importance: vec![0.0; p], columns };
     let mut rng = Some(Rng(opts.seed));
     let mut trees = Vec::with_capacity(opts.trees);
     let mut oob_preds: Vec<Vec<f64>> = vec![Vec::new(); n];
@@ -402,33 +472,26 @@ pub fn forest(x: &[Vec<f64>], y: &Target, opts: ForestOptions) -> Result<Forest,
         let mut nodes = Vec::new();
         g.grow(rows, 0, &mut nodes, &mut rng);
         let t = Tree { nodes };
-        for (r, seen) in in_bag.iter().enumerate() {
-            if !seen {
-                oob_preds[r].push(t.predict(&x[r]));
-            }
-        }
         // T502: the tree's out-of-bag error, then with each predictor shuffled among its out-of-bag rows.
         let oob_rows: Vec<usize> = (0..n).filter(|r| !in_bag[*r]).collect();
+        let predicted = crate::util::on_threads(oob_rows.len(), ROWS, |i| t.predict(&x[oob_rows[i]]));
+        for (&r, pred) in oob_rows.iter().zip(&predicted) {
+            oob_preds[r].push(*pred);
+        }
         if !oob_rows.is_empty() {
             let m = oob_rows.len() as f64;
-            let base: f64 = oob_rows.iter().map(|&r| row_error(t.predict(&x[r]), r)).sum::<f64>() / m;
-            let mut row = vec![0.0; p];
+            let base: f64 = oob_rows.iter().zip(&predicted).map(|(&r, pred)| row_error(*pred, r)).sum::<f64>() / m;
             for (j, sum) in perm_sum.iter_mut().enumerate() {
                 let mut order = oob_rows.clone();
                 for i in (1..order.len()).rev() {
                     let k = shuffle.below(i + 1);
                     order.swap(i, k);
                 }
-                let e: f64 = oob_rows
-                    .iter()
-                    .zip(&order)
-                    .map(|(&r, &s)| {
-                        row.copy_from_slice(&x[r]);
-                        row[j] = x[s][j];
-                        row_error(t.predict(&row), r)
-                    })
-                    .sum::<f64>()
-                    / m;
+                let errors = crate::util::on_threads(order.len(), ROWS, |i| {
+                    let (r, value) = (oob_rows[i], x[order[i]][j]);
+                    row_error(t.predict_with(|f| if f == j { value } else { x[r][f] }), r)
+                });
+                let e = errors.iter().sum::<f64>() / m;
                 *sum += e - base;
             }
             perm_trees += 1;
@@ -457,7 +520,7 @@ pub fn forest(x: &[Vec<f64>], y: &Target, opts: ForestOptions) -> Result<Forest,
     let permutation_importance =
         perm_sum.iter().map(|s| if perm_trees > 0 { s / perm_trees as f64 } else { f64::NAN }).collect();
     let mut f = Forest { trees, oob, oob_error, importance, permutation_importance, fitted: Vec::new(), classes };
-    f.fitted = x.iter().map(|row| f.predict(row)).collect();
+    f.fitted = crate::util::on_threads(n, ROWS / opts.trees + 1, |r| f.predict(&x[r]));
     Ok(f)
 }
 

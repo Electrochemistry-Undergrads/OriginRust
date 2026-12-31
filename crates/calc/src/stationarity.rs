@@ -174,51 +174,103 @@ pub fn schwert_lags(n: usize) -> usize {
     (12.0 * (n as f64 / 100.0).powf(0.25)).ceil() as usize
 }
 
-/// Least squares of `y` on the columns `x` (rows of regressors): coefficients, their standard errors and SSR. The SSR
-/// is 0 where it is rounding of numbers of the size `level`, those of the series, and so is then a coefficient.
-fn ols(x: &[Vec<f64>], y: &[f64], level: f64) -> Result<(Vec<f64>, Vec<f64>, f64), StationarityError> {
-    let (k, m) = (x[0].len(), y.len());
+/// The regressors of a least-squares fit, prepared once for fits on several choices of them (the lags of the ADF test).
+struct Regressors {
+    /// Whether every number of the column is 1: the constant of the model.
+    ones: Vec<bool>,
+    /// With a constant in the model the other columns and y are taken about their means, and every column is scaled to
+    /// the size 1: a level far from 0 or a small unit would otherwise look like a singular matrix.
+    z: Vec<Vec<f64>>,
+    means: Vec<f64>,
+    sizes: Vec<f64>,
+    /// A column without a spread; a fit with it has no unique solution.
+    flat: Vec<bool>,
+    /// The products of the columns `z`.
+    ztz: Vec<Vec<f64>>,
+    y_mean: f64,
+    yc: Vec<f64>,
+    level: f64,
+}
+
+fn dot(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(u, v)| u * v).sum()
+}
+
+impl Regressors {
+    /// `level` is the size of the numbers of the series.
+    fn new(columns: &[Vec<f64>], y: &[f64], level: f64) -> Self {
+        let ones: Vec<bool> = columns.iter().map(|c| c.iter().all(|v| *v == 1.0)).collect();
+        let constant = ones.contains(&true);
+        let centre = |v: &[f64]| if constant { crate::util::mean(v) } else { 0.0 };
+        let y_mean = centre(y);
+        let (mut means, mut sizes, mut z, mut flat) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for column in columns {
+            let mean = centre(column);
+            let size = column.iter().map(|v| (v - mean).abs()).fold(0.0, f64::max);
+            // A column of differences carries the rounding of the series.
+            flat.push(size <= 0.0 || (constant && flat_at(column, level)));
+            z.push(column.iter().map(|v| (v - mean) / size).collect::<Vec<f64>>());
+            means.push(mean);
+            sizes.push(size);
+        }
+        let mut ztz = vec![vec![0.0; z.len()]; z.len()];
+        for a in 0..z.len() {
+            for b in 0..=a {
+                ztz[a][b] = dot(&z[a], &z[b]);
+                ztz[b][a] = ztz[a][b];
+            }
+        }
+        let yc = y.iter().map(|v| v - y_mean).collect();
+        Self { ones, z, means, sizes, flat, ztz, y_mean, yc, level }
+    }
+
+    /// What the coefficients `g` of the columns `slopes` leave of y.
+    fn residuals(&self, slopes: &[usize], g: &[f64]) -> Vec<f64> {
+        const ROWS: usize = 1024;
+        let mut left = Vec::with_capacity(self.yc.len());
+        for (part, yc) in self.yc.chunks(ROWS).enumerate() {
+            let from = part * ROWS;
+            let mut sums = [std::iter::empty::<f64>().sum::<f64>(); ROWS];
+            for (&j, g) in slopes.iter().zip(g) {
+                for (sum, z) in sums.iter_mut().zip(&self.z[j][from..from + yc.len()]) {
+                    *sum += z * g;
+                }
+            }
+            left.extend(yc.iter().zip(&sums).map(|(y, sum)| y - sum));
+        }
+        left
+    }
+}
+
+/// Least squares of `y` on the columns `used` of `x`: coefficients, their standard errors and SSR. The SSR is 0 where it
+/// is rounding of numbers of the size of the series, and so is then a coefficient.
+fn ols(x: &Regressors, used: &[usize]) -> Result<(Vec<f64>, Vec<f64>, f64), StationarityError> {
+    let (k, m) = (used.len(), x.yc.len());
     if m <= k {
         return Err(StationarityError::TooShort(m));
     }
-    // With a constant in the model the other columns and y are taken about their means, and every column is scaled to
-    // the size 1: a level far from 0 or a small unit would otherwise look like a singular matrix.
-    let constant = (0..k).find(|&j| x.iter().all(|r| r[j] == 1.0));
-    let slopes: Vec<usize> = (0..k).filter(|j| Some(*j) != constant).collect();
-    let centre = |v: &[f64]| if constant.is_some() { crate::util::mean(v) } else { 0.0 };
-    let y_mean = centre(y);
-    let (mut means, mut sizes, mut z) = (Vec::new(), Vec::new(), Vec::new());
-    for &j in &slopes {
-        let column: Vec<f64> = x.iter().map(|r| r[j]).collect();
-        let mean = centre(&column);
-        let size = column.iter().map(|v| (v - mean).abs()).fold(0.0, f64::max);
-        // A column of differences carries the rounding of the series.
-        if size <= 0.0 || (constant.is_some() && flat_at(&column, level)) {
-            return Err(StationarityError::Singular);
-        }
-        z.push(column.iter().map(|v| (v - mean) / size).collect::<Vec<f64>>());
-        means.push(mean);
-        sizes.push(size);
+    let constant = (0..k).find(|&at| x.ones[used[at]]);
+    // The places in `used` of the columns with a slope, and these columns.
+    let places: Vec<usize> = (0..k).filter(|at| Some(*at) != constant).collect();
+    let slopes: Vec<usize> = places.iter().map(|&at| used[at]).collect();
+    if slopes.iter().any(|&j| x.flat[j]) {
+        return Err(StationarityError::Singular);
     }
-    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(u, v)| u * v).sum::<f64>();
-    let yc: Vec<f64> = y.iter().map(|v| v - y_mean).collect();
     let q = slopes.len();
-    let ztz: Vec<Vec<f64>> = z.iter().map(|a| z.iter().map(|b| dot(a, b)).collect()).collect();
+    let ztz: Vec<Vec<f64>> = slopes.iter().map(|&a| slopes.iter().map(|&b| x.ztz[a][b]).collect()).collect();
     let inv = if q > 0 { invert(&ztz).ok_or(StationarityError::Singular)? } else { Vec::new() };
     let mut g = vec![0.0; q];
-    let residuals =
-        |g: &[f64]| -> Vec<f64> { (0..m).map(|r| yc[r] - (0..q).map(|a| z[a][r] * g[a]).sum::<f64>()).collect() };
     // Once more on what the first solution leaves, or its rounding would look like an error.
     for _ in 0..2 {
-        let e = residuals(&g);
-        let zte: Vec<f64> = z.iter().map(|a| dot(a, &e)).collect();
+        let e = x.residuals(&slopes, &g);
+        let zte: Vec<f64> = slopes.iter().map(|&j| dot(&x.z[j], &e)).collect();
         for (c, row) in g.iter_mut().zip(&inv) {
             *c += dot(row, &zte);
         }
     }
-    let e = residuals(&g);
+    let e = x.residuals(&slopes, &g);
     let mut ssr = dot(&e, &e);
-    let noise = rounding_at(m, level, dot(&yc, &yc));
+    let noise = rounding_at(m, x.level, dot(&x.yc, &x.yc));
     if ssr <= noise {
         ssr = 0.0;
         for (a, c) in g.iter_mut().enumerate() {
@@ -229,13 +281,13 @@ fn ols(x: &[Vec<f64>], y: &[f64], level: f64) -> Result<(Vec<f64>, Vec<f64>, f64
     }
     let s2 = ssr / (m - k) as f64;
     let (mut beta, mut se) = (vec![0.0; k], vec![0.0; k]);
-    for (a, &j) in slopes.iter().enumerate() {
-        beta[j] = g[a] / sizes[a];
-        se[j] = (s2 * inv[a][a]).sqrt() / sizes[a];
+    for (a, (&at, &j)) in places.iter().zip(&slopes).enumerate() {
+        beta[at] = g[a] / x.sizes[j];
+        se[at] = (s2 * inv[a][a]).sqrt() / x.sizes[j];
     }
     if let Some(c) = constant {
-        let at: Vec<f64> = means.iter().zip(&sizes).map(|(m, s)| m / s).collect();
-        beta[c] = y_mean - dot(&at, &g);
+        let at: Vec<f64> = slopes.iter().map(|&j| x.means[j] / x.sizes[j]).collect();
+        beta[c] = x.y_mean - dot(&at, &g);
         let spread: f64 = inv.iter().zip(&at).map(|(row, a)| a * dot(row, &at)).sum();
         se[c] = (s2 * (1.0 / m as f64 + spread)).sqrt();
     }
@@ -250,27 +302,21 @@ fn deterministic(terms: AdfTerms) -> usize {
     }
 }
 
-/// The ADF regression with `p` lagged differences on the last `m` differences: rows `[y_{t-1}, dy_{t-1}.., const,
-/// trend]` and the left side `dy_t`.
+/// The ADF regression with `p` lagged differences on the last `m` differences: the columns `y_{t-1}, dy_{t-1}.., const,
+/// trend` and the left side `dy_t`.
 fn adf_design(y: &[f64], p: usize, m: usize, terms: AdfTerms) -> (Vec<Vec<f64>>, Vec<f64>) {
     let d: Vec<f64> = y.windows(2).map(|w| w[1] - w[0]).collect();
     let start = d.len() - m;
-    let mut rows = Vec::with_capacity(m);
-    let mut lhs = Vec::with_capacity(m);
-    for (j, i) in (start..d.len()).enumerate() {
-        let mut r = vec![y[i]];
-        r.extend((1..=p).map(|l| d[i - l]));
-        if terms != AdfTerms::None {
-            r.push(1.0);
-        }
-        if terms == AdfTerms::Trend {
-            // statsmodels' add_trend counts time from 1 within the regression sample.
-            r.push((j + 1) as f64);
-        }
-        rows.push(r);
-        lhs.push(d[i]);
+    let mut columns = vec![y[start..d.len()].to_vec()];
+    columns.extend((1..=p).map(|l| d[start - l..d.len() - l].to_vec()));
+    if terms != AdfTerms::None {
+        columns.push(vec![1.0; m]);
     }
-    (rows, lhs)
+    if terms == AdfTerms::Trend {
+        // statsmodels' add_trend counts time from 1 within the regression sample.
+        columns.push((1..=m).map(|j| j as f64).collect());
+    }
+    (columns, d[start..].to_vec())
 }
 
 /// The augmented Dickey-Fuller test of `y` with `lags` lagged differences, or the AIC choice when `None`.
@@ -290,9 +336,18 @@ pub fn adf(y: &[f64], terms: AdfTerms, lags: Option<usize>) -> Result<Adf, Stati
             let maxlag = schwert_lags(n).min((n / 2).saturating_sub(k_det + 1));
             let m = nd - maxlag;
             let mut best = (f64::INFINITY, 0);
+            // The orders share their columns, so these are prepared only once: y, the differences, constant and trend.
+            let (columns, d) = adf_design(y, maxlag, m, terms);
+            let all = Regressors::new(&columns, &d, largest(y));
+            // A difference that is always 1 is a constant only for the orders that have it.
+            let shared = terms != AdfTerms::None || !all.ones.contains(&true);
             for p in 0..=maxlag {
-                let (x, d) = adf_design(y, p, m, terms);
-                let (_, _, ssr) = ols(&x, &d, largest(y))?;
+                let used: Vec<usize> = (0..=p).chain(maxlag + 1..columns.len()).collect();
+                let (_, _, ssr) = if shared {
+                    ols(&all, &used)?
+                } else {
+                    ols(&Regressors::new(&columns[..=p], &d, largest(y)), &used)?
+                };
                 let mf = m as f64;
                 let ll = -mf / 2.0 * ((2.0 * std::f64::consts::PI).ln() + (ssr / mf).ln() + 1.0);
                 let aic = -2.0 * ll + 2.0 * (p + 1 + k_det) as f64;
@@ -304,8 +359,9 @@ pub fn adf(y: &[f64], terms: AdfTerms, lags: Option<usize>) -> Result<Adf, Stati
         }
     };
     let m = nd - used;
-    let (x, d) = adf_design(y, used, m, terms);
-    let (beta, se, _) = ols(&x, &d, largest(y))?;
+    let (columns, d) = adf_design(y, used, m, terms);
+    let all: Vec<usize> = (0..columns.len()).collect();
+    let (beta, se, _) = ols(&Regressors::new(&columns, &d, largest(y)), &all)?;
     let statistic = beta[0] / se[0];
     if statistic.is_nan() {
         return Err(StationarityError::NoError);
@@ -328,8 +384,8 @@ fn kpss_residuals(y: &[f64], null: KpssNull) -> Result<Vec<f64>, StationarityErr
             y.iter().map(|v| v - m).collect()
         }
         KpssNull::Trend => {
-            let x: Vec<Vec<f64>> = (0..n).map(|t| vec![1.0, (t + 1) as f64]).collect();
-            let (b, _, _) = ols(&x, y, largest(y))?;
+            let x = [vec![1.0; n], (1..=n).map(|t| t as f64).collect()];
+            let (b, _, _) = ols(&Regressors::new(&x, y, largest(y)), &[0, 1])?;
             y.iter().enumerate().map(|(t, v)| v - b[0] - b[1] * (t + 1) as f64).collect()
         }
     })

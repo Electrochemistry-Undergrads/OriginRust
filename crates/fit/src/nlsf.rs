@@ -64,7 +64,9 @@ impl CurveParts {
 
 /// How many of `points` one thread computes: at least `fewest`, as starting a thread takes longer than those.
 fn share(points: usize, fewest: usize) -> usize {
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+    // Asked once: on Linux the answer is read from files, which takes longer than many a calculation.
+    static THREADS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let threads = *THREADS.get_or_init(|| std::thread::available_parallelism().map_or(1, |n| n.get()).min(8));
     points.div_ceil((points / fewest).clamp(1, threads)).max(1)
 }
 

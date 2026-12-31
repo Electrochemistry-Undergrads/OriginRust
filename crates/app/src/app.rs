@@ -196,6 +196,15 @@ pub struct Startup {
     /// The run folders the AI link may listen in, best first. `None` has no folder, so the link
     /// cannot start (the tests; they pass a temporary folder of their own).
     pub mcp_dirs: Option<Vec<PathBuf>>,
+    /// Whether this run may check for and install updates: set by the window of the installed program, never by the
+    /// tests (crates/app/src/updater.rs).
+    pub updates: bool,
+    /// The files of the running program for an update; `None` where they are not known (the tests).
+    pub update_install: Option<crate::updater::Install>,
+    /// The check at start is on (the Options tick box, and not turned off by ARGOS_NO_UPDATE_CHECK).
+    pub update_check_at_start: bool,
+    /// Kept until the first frame is drawn: this is a start of a new version that may still fail (`updater::Start`).
+    pub update_start: Option<std::fs::File>,
 }
 
 /// Something that needs an answer about unsaved changes first.
@@ -464,10 +473,11 @@ pub struct ArgosApp {
     /// The pixel size of the last page put on the clipboard by Copy Page.
     copied_page: Option<[usize; 2]>,
     about: bool,
+    /// The running update: whether Help > Check for Updates... asked for it (only then a window shows), and the
+    /// channel it reports through.
+    update_run: Option<(bool, std::sync::mpsc::Receiver<crate::updater::Outcome>)>,
     /// Help > About > Licences: the window with the licence texts.
     licences: bool,
-    /// Help > Check for Updates...: the running check, which reports through this channel.
-    update_check: Option<std::sync::mpsc::Receiver<crate::update_check::Outcome>>,
     /// Which toolbars are shown.
     toolbars: Toolbars,
     worksheet_format: crate::worksheet_format::Cache,
@@ -503,6 +513,9 @@ pub struct ArgosApp {
     shown_title: String,
     startup: Startup,
     frame: u64,
+    /// The number egui gave the first frame, and whether that frame is on the screen (`first_frame`).
+    first_frame_nr: u64,
+    first_frame_drawn: bool,
     /// The timer and worker that write the recovery file.
     autosave: Autosave,
     autosave_dialog: Option<AutosaveDialog>,
@@ -700,8 +713,8 @@ impl ArgosApp {
             worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard::default(),
             copied_page: None,
             about: false,
+            update_run: None,
             licences: false,
-            update_check: None,
             toolbars: Toolbars::default(),
             worksheet_format: Default::default(),
             status_bar_hidden: false,
@@ -724,6 +737,8 @@ impl ArgosApp {
             shown_title: String::new(),
             startup,
             frame: 0,
+            first_frame_nr: 0,
+            first_frame_drawn: false,
             autosave: Autosave::new(None, AutosaveSettings::default(), None),
             autosave_dialog: None,
             options: None,
@@ -869,6 +884,50 @@ impl ArgosApp {
     fn autosave_failed(&mut self, error: &str) {
         if self.autosave.report_error() {
             self.warn(format!("Autosave could not write the recovery file: {error}"));
+        }
+    }
+
+    /// Help > Check for Updates...: checks now, and reports the answer in a message. Without updates in this run
+    /// (or no program files to update) it says so.
+    fn check_for_updates(&mut self, from_menu: bool) {
+        match (self.startup.updates, self.startup.update_install.clone()) {
+            (true, Some(install)) => self.update_run = Some((from_menu, crate::updater::spawn(install))),
+            _ if from_menu => {
+                let (title, text) = crate::updater::Outcome::Off.message();
+                self.message = Some((title.to_string(), text));
+            }
+            _ => {}
+        }
+    }
+
+    /// The Options tick box: whether the check runs when Argos starts. It is kept in the update settings file.
+    fn set_update_check_at_start(&mut self, on: bool) {
+        // Options OK saves the box as it was shown: with ARGOS_NO_UPDATE_CHECK the box is off, and that is no choice.
+        if on == self.startup.update_check_at_start {
+            return;
+        }
+        self.startup.update_check_at_start = on;
+        if let Some(install) = &self.startup.update_install
+            && let Err(e) = crate::updater::set_check_at_start(install, on)
+        {
+            self.warn(format!("The update setting could not be kept: {e}"));
+        }
+    }
+
+    /// The first frame of the window: a new version has started, so its old copy can go (`updater::frame_drawn`), and
+    /// the check at start runs when it is due.
+    fn first_frame(&mut self) {
+        let Some(install) = self.startup.update_install.clone() else { return };
+        let own = crate::updater::own_build();
+        crate::updater::frame_drawn(&install, own, &crate::updater::Real);
+        // After the trial is over, so that no other start counts it as a failed one.
+        self.startup.update_start = None;
+        if self.startup.updates
+            && self.startup.update_check_at_start
+            && self.update_run.is_none()
+            && crate::updater::check_due(&install, own, crate::updater::now_secs())
+        {
+            self.update_run = Some((false, crate::updater::spawn(install)));
         }
     }
 
@@ -5062,11 +5121,11 @@ impl ArgosApp {
                 n => self.say(format!("Arrange Icons: {n} minimised window(s) lined up along the bottom")),
             },
             Action::About => self.about = true,
-            Action::CheckForUpdates => {
-                if self.update_check.is_none() {
-                    self.update_check = Some(crate::update_check::start());
-                }
-            }
+            Action::CheckForUpdates => match self.update_run.as_mut() {
+                // The check at start is running: its answer is shown when it ends.
+                Some(run) => run.0 = true,
+                None => self.check_for_updates(true),
+            },
             Action::OpenSafetyFolder(which) => self.open_safety_folder(which),
             Action::Toolbars => self.toolbars.dialog = true,
             Action::Options => {
@@ -5082,11 +5141,13 @@ impl ArgosApp {
                     ("Dialog themes", s.themes_dir.clone()),
                     ("Fitting functions", s.fit_functions_dir.clone()),
                 ];
+                let update_check = self.startup.update_install.as_ref().map(|_| self.startup.update_check_at_start);
                 self.options = Some(crate::dialogs::options::OptionsDialog::new(
                     self.autosave.settings,
                     self.autosave.has_session(),
                     self.startup.copy_dirs.is_some(),
                     locations,
+                    update_check,
                 ));
             }
             Action::Autosave => {
@@ -10815,27 +10876,33 @@ impl ArgosApp {
             }
         }
         self.toolbars.show_dialog(ctx);
-        let polled = self.update_check.as_ref().map(|rx| rx.try_recv());
+        let polled = self.update_run.as_ref().map(|(from_menu, rx)| (*from_menu, rx.try_recv()));
         match polled {
             None => {}
-            Some(Err(std::sync::mpsc::TryRecvError::Empty)) => {
-                egui::Window::new("Check for Updates")
-                    .collapsible(false)
-                    .resizable(false)
-                    .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                    .show(ctx, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spinner();
-                            ui.label("Checking for updates. A new version is built on this computer, which can take several minutes.");
+            Some((from_menu, Err(std::sync::mpsc::TryRecvError::Empty))) => {
+                if from_menu {
+                    egui::Window::new("Check for Updates")
+                        .collapsible(false)
+                        .resizable(false)
+                        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                        .show(ctx, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label("Checking for updates. A new version is downloaded and checked, which can take a few minutes.");
+                            });
                         });
-                    });
+                }
                 ctx.request_repaint_after(std::time::Duration::from_millis(200));
             }
-            Some(result) => {
-                let outcome = result.unwrap_or(crate::update_check::Outcome::Failed);
-                let (title, text) = outcome.message();
-                self.message = Some((title.to_string(), text.to_string()));
-                self.update_check = None;
+            Some((from_menu, result)) => {
+                let outcome =
+                    result.unwrap_or_else(|_| crate::updater::Outcome::Failed("The update stopped by itself.".into()));
+                self.update_run = None;
+                // The check at start speaks only when it has changed the program.
+                if from_menu || outcome.is_news() {
+                    let (title, text) = outcome.message();
+                    self.message = Some((title.to_string(), text));
+                }
             }
         }
         if self.about {
@@ -10907,9 +10974,12 @@ impl ArgosApp {
             match d.show(ctx) {
                 OptionsOutcome::Open => {}
                 OptionsOutcome::Cancelled => self.options = None,
-                OptionsOutcome::Done(settings) => {
+                OptionsOutcome::Done(settings, update_check) => {
                     self.options = None;
                     self.apply_autosave_settings(settings);
+                    if let Some(on) = update_check {
+                        self.set_update_check_at_start(on);
+                    }
                 }
             }
         }
@@ -11636,6 +11706,19 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
 impl eframe::App for ArgosApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame += 1;
+        // The first frame is on the screen when the next one starts. The second call of `update` can still belong to
+        // the first frame: egui runs a frame again when something asks it to discard the first try.
+        if self.frame == 1 {
+            self.first_frame_nr = ctx.cumulative_frame_nr();
+        }
+        if !self.first_frame_drawn {
+            if ctx.cumulative_frame_nr() > self.first_frame_nr {
+                self.first_frame_drawn = true;
+                self.first_frame();
+            } else {
+                ctx.request_repaint();
+            }
+        }
         let mut actions: Vec<Action> = Vec::new();
 
         // Files dropped onto the window.
@@ -11864,6 +11947,10 @@ impl eframe::App for ArgosApp {
         #[cfg(target_os = "linux")]
         crate::linuxclip::release();
         self.end_autosave();
+        // Last, as it can wait for the renames of an update. On macOS, Quit may end the program right after this.
+        if self.startup.updates {
+            crate::updater::before_exit();
+        }
     }
 }
 

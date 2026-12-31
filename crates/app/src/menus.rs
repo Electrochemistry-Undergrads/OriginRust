@@ -719,7 +719,7 @@ pub enum Cmd {
     SampleProjects,
     /// Help > Open Folder: the folder in the system's file manager (T787).
     OpenSafetyFolder(SafetyFolder),
-    /// Help > Check for Updates...: update now through the installer (`update_check.rs`).
+    /// Help > Check for Updates...: update now (`updater.rs`).
     CheckForUpdates,
     /// The Data menu's display range and data markers (T118).
     DataMarkers(MarkerOp),

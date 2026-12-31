@@ -18,8 +18,8 @@ pub enum OptionsTab {
 pub enum OptionsOutcome {
     Open,
     Cancelled,
-    /// OK: use these settings (and keep them).
-    Done(AutosaveSettings),
+    /// OK: use these settings (and keep them), and the check at start when this run can update (`None` otherwise).
+    Done(AutosaveSettings, Option<bool>),
 }
 
 pub struct OptionsDialog {
@@ -31,6 +31,8 @@ pub struct OptionsDialog {
     copies: bool,
     /// (what, folder): `None` when this run has no such folder.
     locations: Vec<(&'static str, Option<PathBuf>)>,
+    /// The check at start (Open/Close); `None` hides the tick box, as this run cannot update itself.
+    update_check: Option<bool>,
 }
 
 impl OptionsDialog {
@@ -39,8 +41,9 @@ impl OptionsDialog {
         available: bool,
         copies: bool,
         locations: Vec<(&'static str, Option<PathBuf>)>,
+        update_check: Option<bool>,
     ) -> Self {
-        OptionsDialog { tab: OptionsTab::OpenClose, autosave, available, copies, locations }
+        OptionsDialog { tab: OptionsTab::OpenClose, autosave, available, copies, locations, update_check }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> OptionsOutcome {
@@ -73,6 +76,9 @@ impl OptionsDialog {
                             "After \"Don't save\" the changes are kept for 7 days in the Unsaved Files folder, \
                              when the project is under 20 MB.",
                         );
+                        if let Some(on) = self.update_check.as_mut() {
+                            ui.checkbox(on, "Check for updates when Argos starts");
+                        }
                         let missing = match (self.available, self.copies) {
                             (true, true) => None,
                             (true, false) => Some("This run keeps no backups and no unsaved projects."),
@@ -99,7 +105,7 @@ impl OptionsDialog {
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     if ui.push_button("OK").clicked() {
-                        outcome = OptionsOutcome::Done(self.autosave.clamped());
+                        outcome = OptionsOutcome::Done(self.autosave.clamped(), self.update_check);
                     }
                     if ui.push_button("Cancel").clicked() {
                         outcome = OptionsOutcome::Cancelled;

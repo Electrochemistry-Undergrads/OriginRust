@@ -71,7 +71,7 @@ install them), or `zenity`. Printing uses the `lp` command of CUPS (`cups-client
 | | Windows | macOS | Linux |
 |---|---|---|---|
 | Start Argos | Start menu or desktop: **Argos** | Applications: **Argos** | Menu: **Argos** |
-| Update now | Help > **Check for Updates...** in Argos, or Start menu: **Update Argos** | `"$HOME/Library/Application Support/Argos/Installation/install.sh" --update` | `~/.local/share/argos/installation/install.sh --update` |
+| Update now | Start menu: **Update Argos** | `"$HOME/Library/Application Support/Argos/Installation/install.sh" --update` | `~/.local/share/argos/installation/install.sh --update` |
 | Uninstall | Settings > Apps > **Argos** | `... install.sh --uninstall` | `... install.sh --uninstall` |
 | Command line | `argos`, `argos-mcp` (on `PATH`) | `~/.local/bin/argos`, `~/.local/bin/argos-mcp` | the same |
 
@@ -81,9 +81,9 @@ Running the installer again repairs the installation and updates it.
 in the background at low priority. If the branch has new commits, it rebuilds and replaces the installed
 programs, which is safe while Argos is open, and shows a notification. Restart Argos to use the new
 version. A commit that does not build is skipped until a newer commit arrives, and Argos keeps the
-version it had. **Help > Check for Updates...** in the app does the same check at once and tells you
-what happened (up to date, updated, did not build, or could not run); it runs `argos-launcher --update-now`
-(exit codes 0, 10, 11, 12, 13, 14, see `crates/launcher`). What happened is in `logs/update.log` in the install folder; `install.sh --status`
+version it had. `argos-launcher --update-now` does the same check at once (exit codes 0, 10, 11, 12, 13, 14, see
+`crates/launcher`). In a copy that was built here, **Help > Check for Updates...** only says so: it is for the finished app.
+What happened is in `logs/update.log` in the install folder; `install.sh --status`
 or `install.ps1 -Status` shows a summary.
 
 **Settings.** `settings.conf` in the install folder:

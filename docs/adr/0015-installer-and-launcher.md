@@ -51,7 +51,7 @@ Constraints from the repository:
   example as a `release` channel in `settings.conf` if the repository becomes public.
 - **Update checks inside `argos-app`.** The app crate is under heavy parallel development; keeping
   updates out of it avoids conflicts, and a broken app build cannot break the updater. The one thing in
-  the app is Help > Check for Updates... (`crates/app/src/update_check.rs`): it runs
+  the app is Help > Check for Updates... (until 2026-12-31; the finished app now updates itself, `crates/app/src/updater.rs`): it runs
   `argos-launcher --update-now` on a thread and shows the outcome, so the update logic stays in the
   launcher and the installer.
 - **Scheduled tasks or launch agents for updates.** These would work even when Argos is started some

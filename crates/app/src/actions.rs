@@ -1347,7 +1347,7 @@ pub enum Action {
     SampleProjects,
     /// Help > Open Folder (T787).
     OpenSafetyFolder(SafetyFolder),
-    /// Help > Check for Updates...: ask the installer to update now.
+    /// Help > Check for Updates...: check now and install a newer build (`updater.rs`).
     CheckForUpdates,
     /// Open a sample project by name (it replaces the project, after asking about unsaved changes).
     OpenSample(String),

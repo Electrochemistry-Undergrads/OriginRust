@@ -11636,6 +11636,7 @@ mod system_templates;
 mod time_series;
 #[path = "ui_tests/trendline.rs"]
 mod trendline;
+mod update_app;
 mod user_templates;
 mod vector_plots;
 mod vertical_cursor;

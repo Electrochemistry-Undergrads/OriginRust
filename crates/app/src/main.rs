@@ -80,7 +80,7 @@ mod switcher;
 mod text_format;
 mod theme;
 mod toolbar;
-mod update_check;
+mod updater;
 mod view_modes;
 mod winclip;
 mod winprint;
@@ -117,10 +117,30 @@ fn main() -> std::process::ExitCode {
 fn window() -> eframe::Result {
     #[cfg(target_os = "linux")]
     file_dialog::watch_log();
+    let settings_path = argos_io::recovery::default_settings_path();
+    let update_install = updater::Install::current(settings_path.as_deref());
+    // A new version that did not draw its frame twice is replaced by the old copy, which then runs in its place.
+    let mut update_start = None;
+    if let Some(install) = &update_install {
+        match updater::at_start(install, updater::own_build(), &updater::Real) {
+            updater::Start::Continue(mark) => update_start = mark,
+            updater::Start::Restored => {
+                if std::process::Command::new(&install.exe).args(std::env::args_os().skip(1)).spawn().is_ok() {
+                    return Ok(());
+                }
+            }
+        }
+    }
+    let update_check_at_start = std::env::var_os("ARGOS_NO_UPDATE_CHECK").is_none()
+        && update_install.as_ref().is_some_and(updater::Install::check_at_start);
     let mut startup = app::Startup {
         recovery_dir: argos_io::recovery::default_dir(),
         copy_dirs: safety_copies::default_folders(),
-        settings_path: argos_io::recovery::default_settings_path(),
+        settings_path,
+        updates: true,
+        update_install,
+        update_check_at_start,
+        update_start,
         recent_path: argos_io::recent::default_path(),
         format_clipboard_path: format_clip_ui::default_path(),
         custom_colors_path: custom_colors::default_path(),
@@ -167,7 +187,10 @@ fn window() -> eframe::Result {
             .with_icon(app_icon()),
         ..Default::default()
     };
-    eframe::run_native(app::APP_NAME, options, Box::new(|cc| Ok(Box::new(app::ArgosApp::new(cc, startup)))))
+    let result =
+        eframe::run_native(app::APP_NAME, options, Box::new(|cc| Ok(Box::new(app::ArgosApp::new(cc, startup)))));
+    updater::before_exit();
+    result
 }
 
 #[cfg(test)]

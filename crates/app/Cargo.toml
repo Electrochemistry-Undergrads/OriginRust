@@ -20,7 +20,10 @@ argos-fit.workspace = true
 argos-io.workspace = true
 argos-mcp.workspace = true
 argos-plot.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+# SHA-256 of the downloaded program, checked against argos.txt before it is used (crates/app/src/updater.rs).
+sha2 = "0.10"
 eframe = { version = "0.33", default-features = false, features = ["glow", "default_fonts", "accesskit"] }
 egui_extras = "0.33"
 rfd = "0.15"

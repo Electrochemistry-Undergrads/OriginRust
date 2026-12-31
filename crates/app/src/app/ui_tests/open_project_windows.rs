@@ -190,7 +190,7 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         // Messages (opening a project may set one), the update check and the start-up hooks.
         "message",
         "logged_message",
-        "update_check",
+        "update_run",
         "import_folder",
         "open_menu",
         // The size of the picture on the clipboard.
@@ -221,7 +221,7 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "active",
         "last_analysis",
         "logged_message",
-        "update_check",
+        "update_run",
         "import_folder",
         "open_menu",
         "copied_page",

@@ -20,9 +20,24 @@ fn mode(first: Option<&OsString>) -> Mode {
     }
 }
 
+/// The answer to `--version` alone. It names the build too, which the update reads from a new copy before it is put in
+/// place.
+fn version_answer(args: &[OsString], build: Option<u64>) -> Option<String> {
+    match args {
+        [flag] if flag == "--version" || flag == "-V" => Some(crate::updater::version_text(build)),
+        _ => None,
+    }
+}
+
 /// Runs the command line or the MCP server when the arguments ask for it; `None` means: open the window.
 pub fn without_window() -> Option<ExitCode> {
-    let mut args = std::env::args_os().skip(1).peekable();
+    let argv: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if let Some(text) = version_answer(&argv, crate::updater::own_build()) {
+        use_the_terminal();
+        println!("{text}");
+        return Some(ExitCode::SUCCESS);
+    }
+    let mut args = argv.into_iter().peekable();
     match mode(args.peek()) {
         Mode::Window => None,
         Mode::Commands => {
@@ -65,5 +80,18 @@ mod tests {
             assert_eq!(of(command), Mode::Commands, "{command}");
         }
         assert_eq!(of("mcp"), Mode::Mcp);
+    }
+
+    #[test]
+    fn version_names_the_build_the_update_looks_for() {
+        let answer =
+            |args: &[&str]| version_answer(&args.iter().map(OsString::from).collect::<Vec<_>>(), Some(202612260000));
+        for flag in ["--version", "-V"] {
+            let text = answer(&[flag]).expect("an answer");
+            assert_eq!(crate::updater::build_in_version(&text), Some(202612260000), "{text}");
+        }
+        assert_eq!(answer(&[]), None);
+        assert_eq!(answer(&["plot", "--version"]), None, "of the command");
+        assert_eq!(answer(&["lab.argos"]), None);
     }
 }

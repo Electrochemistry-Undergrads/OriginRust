@@ -124,7 +124,7 @@ fn spawn_update(script: &Path) -> std::io::Result<()> {
 }
 
 /// What `argos-launcher --update-now` did. The app's Help > Check for Updates runs it and reads the exit
-/// code, so the numbers are part of the contract with `crates/app/src/update_check.rs`.
+/// code, so the numbers are part of the contract with the app of the installed copies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum UpdateOutcome {
     /// The installed commit is the newest one.

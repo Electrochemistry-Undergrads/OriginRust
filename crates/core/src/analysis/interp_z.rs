@@ -99,11 +99,26 @@ mod tests {
         for (got, want) in z.iter().zip([3.5, 8.0, 7.0]) {
             assert!((got - want).abs() < 1e-9, "{z:?}");
         }
-        // The new column stands beside the last column of the request, the places' Y.
+        // The new column goes to the end of the sheet, as XYZ Trace Interpolation does.
         let ws = &p.workbook(book).unwrap().sheets[0];
-        let pos = ws.columns.iter().position(|c| c.long_name == "InterpolatedZ1").unwrap();
-        assert_eq!(ws.columns[pos - 1].id, ids[4]);
-        assert_eq!(ws.columns[pos].designation, Designation::Z);
+        let last = ws.columns.last().unwrap();
+        assert_eq!(last.long_name, "InterpolatedZ1");
+        assert_eq!(last.designation, Designation::Z);
+    }
+
+    #[test]
+    fn the_new_column_is_last_when_a_column_follows_the_places_y() {
+        // A sixth column (a note, here numeric) after the places' Y: the result still goes to the end of the sheet.
+        let (mut p, book, ids) = project(None, (vec![0.5, 2.0], vec![0.5, 1.0]));
+        p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![9.0; 16])).unwrap();
+        let request = Request { columns: ids.clone(), rows: RowRange::All, tool: Tool::InterpolateZ(tps()) };
+        p.analyze(&request).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        assert_eq!(ws.columns.len(), 7);
+        assert_eq!(ws.columns[4].id, ids[4]);
+        assert_eq!(ws.columns[5].numeric().unwrap()[0], 9.0);
+        assert_eq!(ws.columns[6].long_name, "InterpolatedZ1");
+        assert!((result(&p, book)[0] - 3.5).abs() < 1e-9);
     }
 
     #[test]

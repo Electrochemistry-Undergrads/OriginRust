@@ -4,7 +4,7 @@
 
 use crate::matrix::{MAX_CELLS, MatrixError, MatrixSheet};
 use crate::matrix_convert::{xyz_grid_fill, xyz_to_matrix_combining};
-use argos_calc::gridding::{Boundary, Method, Surface, merge_duplicates};
+use argos_calc::gridding::{Boundary, GridError, Method, Surface, merge_duplicates};
 pub use argos_calc::gridding::{Duplicates, MAX_DENSE_POINTS};
 
 /// The most points the thin plate spline takes (a dense system of `n + 3` equations is solved).
@@ -129,6 +129,12 @@ const KRIGING_MAX_POINTS: usize = 100;
 
 fn invalid(message: impl Into<String>) -> MatrixError {
     MatrixError::Invalid(message.into())
+}
+
+/// The refusal of a job that is too large for Interpolate Z from XY. It makes no matrix and no grid, so the
+/// gridding's advice ("use a smaller matrix") would not fit it.
+fn too_much_work_for_z() -> MatrixError {
+    invalid("too many points and places for this method; use fewer rows or another method")
 }
 
 /// The columns and rows of the regular grid Automatic lays these columns (inside the ranges) out on: at least
@@ -337,9 +343,14 @@ pub fn interpolate_z(known: [&[f64]; 3], at: [&[f64]; 2], opts: &GridOptions) ->
     let m = at[0].len().max(at[1].len());
     let place = |i: usize| (at[0].get(i).copied().unwrap_or(f64::NAN), at[1].get(i).copied().unwrap_or(f64::NAN));
     let queries: Vec<(f64, f64)> = (0..m).map(place).filter(|(x, y)| x.is_finite() && y.is_finite()).collect();
-    let mut surface = Surface::new(&points, method, queries.len())
-        .map_err(|e| invalid(format!("the data has {} usable points: {e}", points.len())))?;
-    surface.check_work(queries.iter().copied()).map_err(|e| invalid(e.to_string()))?;
+    let mut surface = Surface::new(&points, method, queries.len()).map_err(|e| match e {
+        GridError::TooMuchWork => too_much_work_for_z(),
+        e => invalid(format!("the data has {} usable points: {e}", points.len())),
+    })?;
+    surface.check_work(queries.iter().copied()).map_err(|e| match e {
+        GridError::TooMuchWork => too_much_work_for_z(),
+        e => invalid(e.to_string()),
+    })?;
     let boundary =
         if opts.no_extrapolation { Some(Boundary::new(&points).map_err(|e| invalid(e.to_string()))?) } else { None };
     Ok((0..m)
@@ -492,5 +503,19 @@ mod tests {
         let zero = tps_to_matrix(&x, &y, &[1.0, 2.0, 3.0, 4.0, 0.0], 4, 3, "M").unwrap();
         assert_eq!(missing.x_to, 9.0);
         assert_eq!(missing, zero);
+    }
+
+    #[test]
+    fn interpolate_z_too_large_a_job_gets_its_own_advice() {
+        // 20 000 points times 200 001 places is above the work limit of the Renka-Cline surface.
+        let n = 20_000;
+        let x: Vec<f64> = (0..n).map(|i| (i % 141) as f64).collect();
+        let y: Vec<f64> = (0..n).map(|i| (i / 141) as f64).collect();
+        let z: Vec<f64> = x.iter().zip(&y).map(|(a, b)| a + 2.0 * b).collect();
+        let places = vec![0.5; 200_001];
+        let opts = GridOptions { method: GridMethod::RenkaCline, ..GridOptions::default() };
+        let err = interpolate_z([&x, &y, &z], [&places, &places], &opts).unwrap_err().to_string();
+        assert!(err.contains("fewer rows"), "{err}");
+        assert!(!err.contains("matrix"), "{err}");
     }
 }

@@ -9939,7 +9939,7 @@ impl ArgosApp {
                 Outcome::Closed => self.interp_z = None,
                 Outcome::Done => {
                     self.interp_z = None;
-                    self.say("Interpolated Z from XY: the column is beside the places' Y".to_string());
+                    self.say("Interpolated Z from XY: the column is at the end of the sheet".to_string());
                 }
             }
         }

@@ -7850,7 +7850,7 @@ fn the_xyz_surface_area_window_measures_a_tilted_plane() {
     );
     let mut h = start(vec![plane]);
     show_window(&mut h, "Book1 - plane.csv");
-    menu_path(&mut h, &["Analysis", "Mathematics", "XYZ Surface Area..."]);
+    menu_path(&mut h, &["Analysis", "Mathematics", "XYZ", "XYZ Surface Area..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());

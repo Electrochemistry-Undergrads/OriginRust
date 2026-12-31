@@ -1471,7 +1471,8 @@ pub enum Tool {
     XyzTraceInterp(TraceInterpSpec),
     /// Analysis > Mathematics > Interpolate Z from XY (T789, Origin's `interp2`): the Z of the surface through XYZ
     /// points, read at the places of two more columns (X, Y); the method and its settings are the gridding's
-    /// (`docs/spec/matrices.md`, section 5b). The result is one column beside the places' Y, or a new sheet.
+    /// (`docs/spec/matrices.md`, section 5b). The result is one column at the end of the sheet, as XYZ Trace Interpolation,
+    /// or a new sheet.
     InterpolateZ(crate::matrix_grid::GridOptions),
     /// Analysis > Fitting > Simulate Surface (T91, `docs/spec/fitting.md` section 16): XYZ data of a surface fit function
     /// on a grid, with noise, as X, Y and Z columns on a new sheet. Reads no data.
@@ -3987,7 +3988,7 @@ impl Project {
                 let made = interp_z::run(options, sheet, &request.columns, request.rows)?;
                 let long_name = format!("InterpolatedZ{}", next_label_index(sheet, "InterpolatedZ"));
                 if *output == OutputTarget::NextToInput {
-                    // Beside the places' Y, the last column of the request: the rows of the places.
+                    // At the end of the sheet, as XYZ Trace Interpolation: one row per place of the request.
                     beside.push(NewColumn {
                         after: request.columns[4],
                         long_name,

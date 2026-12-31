@@ -32,6 +32,8 @@ const RELEASE_URL: &str = "https://github.com/Electrochemistry-Undergrads/Origin
 /// The system whose lines of the list this program takes.
 pub const SYSTEM: &str = if cfg!(windows) {
     "windows"
+} else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
+    "macos-intel"
 } else if cfg!(target_os = "macos") {
     "macos"
 } else {
@@ -195,7 +197,7 @@ impl Install {
 }
 
 fn unit_of(exe: &Path, system: &str) -> PathBuf {
-    if system == "macos"
+    if is_mac(system)
         && let Some(bundle) = exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app"))
     {
         return bundle.to_path_buf();
@@ -454,8 +456,10 @@ impl Host for Real {
     }
 
     fn tool(&self, program: &str, args: &[&OsStr]) -> Result<(), String> {
-        let out =
-            Command::new(program).args(args).stdin(Stdio::null()).output().map_err(|e| format!("{program}: {e}"))?;
+        let mut command = Command::new(program);
+        command.args(args).stdin(Stdio::null());
+        without_console(&mut command);
+        let out = command.output().map_err(|e| format!("{program}: {e}"))?;
         if out.status.success() { Ok(()) } else { Err(format!("{program} failed: {}", curl_failure(&out))) }
     }
 }
@@ -463,14 +467,7 @@ impl Host for Real {
 /// curl with the rules of the update: https only, time limits, and a size limit. `--disable` comes first (curl takes it
 /// only there): it leaves out the user's own settings file, which could turn off the check of the certificate.
 fn curl(url: &str, max: u64) -> Command {
-    let program = if cfg!(windows) {
-        std::env::var_os("SystemRoot")
-            .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
-            .join("System32")
-            .join("curl.exe")
-    } else {
-        PathBuf::from("/usr/bin/curl")
-    };
+    let program = if cfg!(windows) { system_folder().join("curl.exe") } else { PathBuf::from("/usr/bin/curl") };
     let mut command = Command::new(program);
     command
         .args([
@@ -493,15 +490,24 @@ fn curl(url: &str, max: u64) -> Command {
         ])
         .arg(max.to_string())
         .stdin(Stdio::null());
+    without_console(&mut command);
+    command.arg(url);
+    command
+}
+
+/// Where Windows has its own tools.
+fn system_folder() -> PathBuf {
+    std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from).join("System32")
+}
+
+/// Windows opens a console window for a tool unless it is told not to.
+fn without_console(_command: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // No console window for the download.
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
+        _command.creation_flags(CREATE_NO_WINDOW);
     }
-    command.arg(url);
-    command
 }
 
 fn curl_failure(out: &std::process::Output) -> String {
@@ -815,7 +821,7 @@ fn check_and_place(
     if sha256_of(download)? != m.package.sha256 {
         return Err("the checksum of the download does not match the list".into());
     }
-    place(system, host, download, new_unit)?;
+    place(system, m.package.file.ends_with(".zip"), host, download, new_unit)?;
     flush_all(new_unit, host).map_err(|e| format!("the new program could not be written to the disk: {e}"))?;
     flush_folder(new_unit.parent());
     let program = inside(&install.exe, &install.unit, new_unit);
@@ -825,21 +831,33 @@ fn check_and_place(
     }
 }
 
-/// Makes the download the new unit: a program file as it is, on macOS the bundle out of the zip (checked with
-/// codesign first).
-fn place(system: &str, host: &dyn Host, download: &Path, new_unit: &Path) -> Result<(), String> {
-    if system == "macos" {
-        let folder = with_suffix(download, ".unpack");
+/// Makes the download the new unit: a program file as it is or out of its zip, on macOS the bundle out of the zip
+/// (checked with codesign first).
+fn place(system: &str, zipped: bool, host: &dyn Host, download: &Path, new_unit: &Path) -> Result<(), String> {
+    let folder = with_suffix(download, ".unpack");
+    if is_mac(system) || zipped {
         remove_path(&folder)?;
         fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    }
+    if is_mac(system) {
         host.tool("/usr/bin/ditto", &[OsStr::new("-x"), OsStr::new("-k"), download.as_os_str(), folder.as_os_str()])?;
-        let bundle = only_bundle(&folder)?;
+        let bundle = only_one(&folder, "app")?;
         host.tool(
             "/usr/bin/codesign",
             &[OsStr::new("--verify"), OsStr::new("--deep"), OsStr::new("--strict"), bundle.as_os_str()],
         )?;
         rename(host, &bundle, new_unit).map_err(|e| e.to_string())?;
         remove_path(&folder)
+    } else if zipped {
+        // The tar of Windows reads zip files; it is there since curl is.
+        let tar = system_folder().join("tar.exe");
+        host.tool(
+            &tar.to_string_lossy(),
+            &[OsStr::new("-xf"), download.as_os_str(), OsStr::new("-C"), folder.as_os_str()],
+        )?;
+        rename(host, &only_one(&folder, "exe")?, new_unit).map_err(|e| e.to_string())?;
+        remove_path(&folder)?;
+        set_program_mode(new_unit)
     } else {
         rename(host, download, new_unit).map_err(|e| e.to_string())?;
         set_program_mode(new_unit)
@@ -870,18 +888,23 @@ fn flush_folder(dir: Option<&Path>) {
     }
 }
 
-fn only_bundle(folder: &Path) -> Result<PathBuf, String> {
+/// The one file or folder with this extension in the unpacked download.
+fn only_one(folder: &Path, extension: &str) -> Result<PathBuf, String> {
     let mut found = Vec::new();
     for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
         let path = entry.map_err(|e| e.to_string())?.path();
-        if path.extension().is_some_and(|e| e == "app") && path.is_dir() {
+        if path.extension().is_some_and(|e| e == extension) && path.is_dir() == (extension == "app") {
             found.push(path);
         }
     }
     match found.len() {
         1 => Ok(found.remove(0)),
-        n => Err(format!("the download holds {n} .app bundles, not one")),
+        n => Err(format!("the download holds {n} .{extension} programs, not one")),
     }
+}
+
+fn is_mac(system: &str) -> bool {
+    system.starts_with("macos")
 }
 
 #[cfg(unix)]
@@ -1226,6 +1249,13 @@ mod tests {
                     Ok(())
                 }
                 "/usr/bin/codesign" if self.signed => Ok(()),
+                tar if Path::new(tar).file_name() == Some(OsStr::new("tar.exe")) => {
+                    fs::write(last.join("README.txt"), b"text").unwrap();
+                    for n in 0..self.bundles {
+                        fs::write(last.join(format!("Argos{n}.exe")), NEW_BYTES).unwrap();
+                    }
+                    Ok(())
+                }
                 _ => Err("refused".into()),
             }
         }
@@ -1803,6 +1833,34 @@ mod tests {
             assert!(failed_start(&install, NEW, &host));
             assert_eq!(read(&install.exe), "old program");
         }
+    }
+
+    #[test]
+    fn a_program_for_windows_comes_out_of_its_zip() {
+        for (programs, outcome) in [(0, None), (1, Some(Outcome::Updated)), (2, None)] {
+            let folder = Folder::new(&format!("zip-{programs}"));
+            let install = installed(&folder);
+            // The bytes of the zip itself are no program: the test fails when they are put in place.
+            let mut host = Fake::new(list(NEW, b"zip", "windows").replace("argos-app\n", "Argos-windows.zip\n"));
+            (host.package, host.bundles) = (b"zip".to_vec(), programs);
+            let got = update(&install, Some(OLD), "windows", &host, NOW);
+            assert!(outcome.as_ref().map_or(matches!(got, Outcome::Failed(_)), |o| *o == got), "{programs}: {got:?}");
+            assert_eq!(read(&install.exe), if programs == 1 { "new program" } else { "old program" });
+            assert!(!beside(&install, ".new").exists());
+            assert!(!beside(&install, ".download.unpack").exists());
+        }
+    }
+
+    #[test]
+    fn a_mac_with_an_intel_chip_has_its_own_lines() {
+        let folder = Folder::new("intel");
+        let install = installed_bundle(&folder);
+        let host = Fake::new(list(NEW, NEW_BYTES, "macos"));
+        assert_eq!(update(&install, Some(OLD), "macos-intel", &host, NOW), Outcome::NoPackage);
+        let host = Fake::new(list(NEW, NEW_BYTES, "macos-intel"));
+        assert_eq!(update(&install, Some(OLD), "macos-intel", &host, NOW), Outcome::Updated);
+        assert_eq!(read(&install.exe), "new program");
+        assert_eq!(unit_of(&install.exe, "macos-intel"), install.unit);
     }
 
     #[test]

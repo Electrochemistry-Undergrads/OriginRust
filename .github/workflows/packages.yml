@@ -1,8 +1,15 @@
-# Builds the finished app for each system and prints its size. It publishes nothing: no release, no file to download.
+# Builds the finished app for Windows and macOS. A push that changes this file only prints the sizes. Started by hand with
+# `draft`, it also makes a draft of a release, which only people who can write to this repository see. Publishing the draft
+# is the owner's decision, by hand; from then on every finished app offers it as an update.
 name: packages
 
 on:
   workflow_dispatch:
+    inputs:
+      draft:
+        description: make a draft of a release
+        type: boolean
+        default: false
   push:
     branches: ["claude/**"]
     paths: [.github/workflows/packages.yml]
@@ -20,22 +27,49 @@ env:
   MACOSX_DEPLOYMENT_TARGET: "11.0"
 
 jobs:
+  # One number for all systems: the app compares it with its own to see whether a release is newer.
+  number:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      build: ${{ steps.now.outputs.build }}
+      tag: ${{ steps.now.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: now
+        run: |
+          build=$(date -u +%Y%m%d%H%M)
+          version=$(python3 -c 'import sys; sys.path.insert(0, "tools"); import package; print(package.version())')
+          echo "build=$build" >> "$GITHUB_OUTPUT"; echo "tag=v$version-$build" >> "$GITHUB_OUTPUT"
+      # The files go from job to job through the draft: other people could download an artifact of a public repository.
+      - if: inputs.draft
+        run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "NOT COMPLETE $TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.now.outputs.tag }}
+
   build:
+    needs: number
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, target: x86_64-pc-windows-msvc, exe: .exe }
-          - { os: macos-latest, target: aarch64-apple-darwin, exe: "" }
-          - { os: macos-latest, target: x86_64-apple-darwin, exe: "" }
-    name: ${{ matrix.target }}
+          - { system: windows, os: windows-latest, target: x86_64-pc-windows-msvc, exe: .exe }
+          - { system: macos, os: macos-latest, target: aarch64-apple-darwin, exe: "" }
+          - { system: macos-intel, os: macos-latest, target: x86_64-apple-darwin, exe: "" }
+    name: ${{ matrix.system }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    permissions:
+      contents: write # for the draft; only the last step gets the token
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -45,13 +79,46 @@ jobs:
       - name: licence texts
         run: |
           cargo fetch --locked
-          py=$(command -v python3 || command -v python)
-          "$py" tools/third-party-licenses.py --strict --target ${{ matrix.target }} --out licences.txt
-          echo "ARGOS_LICENSES=$("$py" -c 'import os; print(os.path.abspath("licences.txt"))')" >> "$GITHUB_ENV"
+          python3 tools/third-party-licenses.py --strict --target ${{ matrix.target }} --out licences.txt
+          echo "ARGOS_LICENSES=$(python3 -c 'import os; print(os.path.abspath("licences.txt"))')" >> "$GITHUB_ENV"
       - run: cargo build --locked --profile dist --target ${{ matrix.target }} -p argos-app
-      - name: size, and does it start
+        env:
+          ARGOS_BUILD: ${{ needs.number.outputs.build }}
+      - run: python3 tools/package.py zip ${{ matrix.system }} target/${{ matrix.target }}/dist/argos-app${{ matrix.exe }} out
+      # The same steps as in the update: unpack with the system's tool, then ask the program for its build.
+      - name: the program in the zip starts
         run: |
-          app=target/${{ matrix.target }}/dist/argos-app${{ matrix.exe }}
-          tar -czf app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
-          echo "SIZE installed $(wc -c < "$app") download $(wc -c < app.tar.gz)"
-          "$app" --version || test "${{ matrix.target }}" = x86_64-apple-darwin
+          mkdir try
+          if [ "$RUNNER_OS" = Windows ]; then
+            /c/Windows/System32/tar.exe -xf out/Argos-windows.zip -C try
+            said=$(try/Argos.exe --version)
+          else
+            /usr/bin/ditto -x -k out/Argos-${{ matrix.system }}.zip try
+            /usr/bin/codesign --verify --deep --strict try/Argos.app
+            [ ${{ matrix.system }} = macos ] || { lipo -archs try/Argos.app/Contents/MacOS/argos-app | grep -x x86_64; arch -x86_64 /usr/bin/true || exit 0; }
+            said=$(try/Argos.app/Contents/MacOS/argos-app --version)
+          fi
+          echo "$said"; [[ "$said" == *"build ${{ needs.number.outputs.build }}"* ]]
+      - if: inputs.draft
+        run: gh release upload "$TAG" out/Argos-${{ matrix.system }}.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.number.outputs.tag }}
+
+  list:
+    needs: [number, build]
+    if: inputs.draft
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh release download "$TAG" --dir out
+          python3 tools/package.py list out --build "$BUILD" --commit "$GITHUB_SHA" --tag "$TAG" --date "$(date -u +%F)"
+          gh release upload "$TAG" out/argos.txt
+          gh release edit "$TAG" --draft --title "Argos ${TAG#v}" --notes "Download the file for your computer, unpack it and start Argos."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.number.outputs.tag }}
+          BUILD: ${{ needs.number.outputs.build }}

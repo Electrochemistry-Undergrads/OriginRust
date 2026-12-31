@@ -2,6 +2,7 @@ use super::*;
 use crate::scene::{Item, Scene};
 use argos_calc::trend::{self, TrendKind};
 use argos_core::graph::{Dash, ScaleKind, Trendline};
+use argos_core::scatter_matrix::ScatterMatrixOptions;
 use argos_core::template::Template;
 use argos_core::{Color, ColumnData, Designation};
 
@@ -372,4 +373,153 @@ fn upper_layer_data_keeps_priority_over_a_lower_fitted_curve() {
     let s = scene(&p, g);
     let at = curves(&s)[0][100];
     assert_eq!(hit::hit_test(&s, at, 2.0), hit::Hit::Object { layer: 1, kind: ObjectKind::Plot(0) });
+}
+
+#[test]
+fn pearson_r_of_a_line_is_negative_for_a_falling_slope() {
+    let ys: Vec<f64> = XS.iter().map(|x| 10.0 - 2.0 * x).collect();
+    let (mut p, g) = project(&XS, &ys, Template::Scatter);
+    let t = add(&mut p, g, TrendKind::Linear);
+    (t.show_equation, t.show_r2, t.show_r) = (false, false, true);
+    let t = texts(&scene(&p, g));
+    assert_eq!(t.len(), 1);
+    assert_eq!(t[0].0, crate::markup::plain("Pearson's r = -1"));
+}
+
+#[test]
+fn adjusted_r_square_and_pearson_r_are_hand_computed_for_a_noisy_line() {
+    // x 1..5, y 1 3 2 5 4: Sxy = 8, Sxx = Syy = 10, so r = 0.8, R-square 0.64 and adjusted
+    // R-square 1 - 0.36 * 4 / 3 = 0.52 with n = 5.
+    let (xs, ys) = ([1.0, 2.0, 3.0, 4.0, 5.0], [1.0, 3.0, 2.0, 5.0, 4.0]);
+    let (mut p, g) = project(&xs, &ys, Template::Scatter);
+    let t = add(&mut p, g, TrendKind::Linear);
+    (t.show_equation, t.show_r2, t.show_r, t.show_adj_r2) = (false, false, true, true);
+    // Each value takes a line of its own, one below the other from the top left corner.
+    let t = texts(&scene(&p, g));
+    assert_eq!(t.len(), 2);
+    assert_eq!(t[0].0, crate::markup::plain("Pearson's r = 0.8"));
+    assert_eq!(t[1].0, crate::markup::plain("Adj. R\\+(2) = 0.52"));
+    assert!(t[1].2 > t[0].2, "the adjusted R-square is written below Pearson's r");
+}
+
+#[test]
+fn fitted_labels_of_an_eight_variable_matrix_stay_inside_their_cells() {
+    // Every off-diagonal cell of an 8 x 8 matrix with Linear Fit, Pearson's r and Adj. R-Square: each label
+    // line, measured as the test measurer does, lies inside its layer's frame, not over a neighbour.
+    let mut p = Project::new();
+    let b = p.add_workbook("Data");
+    let cols: Vec<_> = (0..8)
+        .map(|k| {
+            let v: Vec<f64> =
+                (0..30).map(|i| i as f64 * (1.0 + 0.1 * k as f64) + ((i * 7 + k * 3) % 5) as f64).collect();
+            p.add_column(b, 0, Designation::Y, ColumnData::numeric(v)).unwrap()
+        })
+        .collect();
+    let options = ScatterMatrixOptions { linear_fit: true, pearson_r: true, adj_r2: true, ..Default::default() };
+    let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let s = scene(&p, g);
+    let red = Color::rgb(255, 0, 0);
+    let mut labels = 0;
+    for (k, layer) in s.layers.iter().enumerate() {
+        // The frame is a fraction of the page; the scene is in points.
+        let page = &p.graph(g).unwrap().page;
+        let f = p.graph(g).unwrap().layers[k].frame;
+        let (left, top) = (f.left * page.width_pt, f.top * page.height_pt);
+        let (width, height) = (f.width * page.width_pt, f.height * page.height_pt);
+        for item in &layer.overlay {
+            if let Item::Text(t) = item
+                && t.color == red
+            {
+                labels += 1;
+                let text_w = t.text.chars().count() as f64 * 0.55 * t.size;
+                assert!(t.x >= left && t.x + text_w <= left + width, "layer {k}: {:?} leaves the cell", t.text);
+                assert!(t.y - t.size >= top && t.y <= top + height, "layer {k}: {:?} leaves the cell", t.text);
+            }
+        }
+    }
+    assert!(labels >= 56 * 2, "two label lines in each of the 56 off-diagonal cells, got {labels}");
+}
+
+#[test]
+fn fitted_labels_stay_in_their_cells_above_the_data_on_a_page_of_another_size() {
+    // Pages in inches: small, low and wide, narrow and tall; then values whose long tick labels need room.
+    for (w, h, from) in [(5.0, 4.0, 0.0), (11.0, 2.0, 0.0), (3.0, 9.0, 0.0), (11.0, 8.5, 1234567.0)] {
+        let (page_w, page_h) = (w * 72.0, h * 72.0);
+        let mut p = Project::new();
+        let b = p.add_workbook("Data");
+        let data: Vec<Vec<f64>> = [1.0, -2.0, 0.5]
+            .iter()
+            .map(|slope| (0..30).map(|i| from + slope * i as f64 + ((i * 7) % 5) as f64).collect())
+            .collect();
+        let cols: Vec<_> =
+            data.iter().map(|v| p.add_column(b, 0, Designation::Y, ColumnData::numeric(v.clone())).unwrap()).collect();
+        let options = ScatterMatrixOptions {
+            linear_fit: true,
+            pearson_r: true,
+            adj_r2: true,
+            page_width_pt: Some(page_w),
+            page_height_pt: Some(page_h),
+            ..Default::default()
+        };
+        let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+        crate::fit_scatter_matrix_labels(&mut p, g);
+        let s = scene(&p, g);
+        let drawn = crate::layout_geometry(&p, g).unwrap();
+        let graph = p.graph(g).unwrap();
+        assert_eq!((graph.page.width_pt, graph.page.height_pt), (page_w, page_h));
+        let mut labels = 0;
+        for (k, layer) in s.layers.iter().enumerate() {
+            let l = &graph.layers[k];
+            // The frame as drawn: smaller than stored where the tick labels need the room.
+            let crate::Rect { x: left, y: top, w: width, h: height } = drawn[k].frame;
+            let highest = data[k / 3].iter().copied().fold(f64::MIN, f64::max);
+            let (lo, hi) = (l.y_axis.min.unwrap(), l.y_axis.max.unwrap());
+            // The top edge of the highest symbol.
+            let highest =
+                top + height * (hi - highest) / (hi - lo) - l.plots.first().map_or(0.0, |p| p.symbol.size_pt / 2.0);
+            for item in &layer.overlay {
+                if let Item::Text(t) = item
+                    && t.color == Color::rgb(255, 0, 0)
+                {
+                    labels += 1;
+                    let text_w = t.text.chars().count() as f64 * 0.55 * t.size;
+                    let what = format!("page {w} x {h}, layer {k}: {:?}", t.text);
+                    assert!(t.x >= left && t.x + text_w <= left + width, "{what} leaves the cell");
+                    assert!(t.y - t.size >= top, "{what} leaves the cell");
+                    assert!(t.y <= highest, "{what} lies on the data");
+                }
+            }
+        }
+        assert!(labels >= 12, "two lines in each of the 6 off-diagonal cells, got {labels}");
+    }
+}
+
+#[test]
+fn two_points_give_pearson_r_but_no_adjusted_r_square() {
+    let (mut p, g) = project(&[1.0, 2.0], &[1.0, 3.0], Template::Scatter);
+    let t = add(&mut p, g, TrendKind::Linear);
+    (t.show_equation, t.show_r2, t.show_r, t.show_adj_r2) = (false, false, true, true);
+    let t = texts(&scene(&p, g));
+    assert_eq!(t.len(), 1);
+    assert_eq!(t[0].0, crate::markup::plain("Pearson's r = 1"));
+}
+
+#[test]
+fn a_constant_y_writes_neither_r_nor_adjusted_r_square() {
+    let (mut p, g) = project(&XS, &[4.0; 6], Template::Scatter);
+    let t = add(&mut p, g, TrendKind::Linear);
+    (t.show_equation, t.show_r2, t.show_r, t.show_adj_r2) = (false, false, true, true);
+    assert!(texts(&scene(&p, g)).is_empty());
+}
+
+#[test]
+fn r_switches_are_off_by_default_and_old_trendlines_load_with_them_off() {
+    let json = serde_json::to_string(&Trendline::new(TrendKind::Linear)).unwrap();
+    assert!(!json.contains("\"show_r\":") && !json.contains("show_adj_r2"), "a default saves as before: {json}");
+    let old: Trendline = serde_json::from_str(&json).unwrap();
+    assert!(!old.show_r && !old.show_adj_r2);
+    let mut on = Trendline::new(TrendKind::Linear);
+    on.show_r = true;
+    let back: Trendline = serde_json::from_str(&serde_json::to_string(&on).unwrap()).unwrap();
+    assert!(back.show_r && !back.show_adj_r2);
 }

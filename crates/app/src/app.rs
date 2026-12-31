@@ -6883,7 +6883,12 @@ impl ArgosApp {
             ScatterMatrixOutcome::Make { columns, options } => (columns, options),
         };
         self.scatter_matrix = None;
-        match self.doc.edit("Scatter Matrix", |p| p.plot_scatter_matrix(&columns, &options)) {
+        let made = self.doc.edit("Scatter Matrix", |p| {
+            let graph = p.plot_scatter_matrix(&columns, &options)?;
+            argos_plot::fit_scatter_matrix_labels(p, graph);
+            Ok::<_, argos_core::project::ProjectError>(graph)
+        });
+        match made {
             Ok(graph) => {
                 self.focus(graph);
                 self.say(format!("Plotted a scatter matrix of {} columns", columns.len()));

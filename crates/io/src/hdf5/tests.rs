@@ -316,3 +316,263 @@ fn object_references_are_left_out_with_a_warning() {
     assert_eq!(imp.datasets, ["/a"]);
     assert!(imp.warnings.iter().any(|x| x.contains("/r") && x.contains("references")), "{:?}", imp.warnings);
 }
+
+/// An enumeration datatype message over an 8-bit signed integer, with its members as (name, value).
+fn enum_type(version: u8, members: &[(&str, i8)]) -> Vec<u8> {
+    let mut b = vec![(version << 4) | 8, members.len() as u8, 0, 0];
+    b.extend(1u32.to_le_bytes());
+    // The base type: a signed 8-bit integer (its own datatype message).
+    b.extend([0x10, 0x08, 0, 0]);
+    b.extend(1u32.to_le_bytes());
+    b.extend([0, 0, 8, 0]);
+    for (name, _) in members {
+        let mut n = name.as_bytes().to_vec();
+        n.push(0);
+        if version < 3 {
+            n.resize(n.len().div_ceil(8) * 8, 0);
+        }
+        b.extend(n);
+    }
+    b.extend(members.iter().map(|(_, v)| *v as u8));
+    b
+}
+
+#[test]
+fn enum_datasets_give_value_and_name_text() {
+    // An h5py boolean array (version 1 names, padded to 8): [1, 0, 1, 5] of enum {FALSE 0, TRUE 1}. The value 5 has no
+    // member, so it is the bare number.
+    let mut w = W::new();
+    let flag_raw = vec![1u8, 0, 1, 5];
+    let at = w.alloc(&flag_raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, flag_raw.len() as u64]));
+    let flag = w.ohdr(vec![(1, space(&[4])), (3, enum_type(1, &[("FALSE", 0), ("TRUE", 1)])), (8, layout)]);
+    let root = w.group(vec![("flag", flag)]);
+    let r = read_hdf5(&w.finish_v0(root), "bools.h5").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(r.datasets, ["/flag"]);
+    assert_eq!(col(&r, "flag", 0).text().unwrap(), ["1:TRUE", "0:FALSE", "1:TRUE", "5"]);
+
+    // The same in version 3, where the names are not padded.
+    let mut w = W::new();
+    let at = w.alloc(&flag_raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, flag_raw.len() as u64]));
+    let flag = w.ohdr(vec![(1, space(&[4])), (3, enum_type(3, &[("FALSE", 0), ("TRUE", 1)])), (8, layout)]);
+    let root = w.group(vec![("flag", flag)]);
+    let r = read_hdf5(&w.finish_v0(root), "bools3.h5").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(col(&r, "flag", 0).text().unwrap(), ["1:TRUE", "0:FALSE", "1:TRUE", "5"]);
+}
+
+#[test]
+fn an_enum_member_between_numbers_keeps_the_members_after_it() {
+    // Version 3 record {a i16 @0, flag enum(i8) @2, b i16 @3} of 5 bytes, two records. The enum's bytes must be
+    // counted exactly, or b is read from the wrong place.
+    let mut w = W::new();
+    let i2 = T::I2.message();
+    let t =
+        compound(3, 5, &[("a", 0, i2.clone()), ("flag", 2, enum_type(3, &[("FALSE", 0), ("TRUE", 1)])), ("b", 3, i2)]);
+    let mut raw = Vec::new();
+    for (a, flag, b) in [(1i16, 1i8, 2i16), (-3, 0, 4)] {
+        raw.extend(a.to_le_bytes());
+        raw.push(flag as u8);
+        raw.extend(b.to_le_bytes());
+    }
+    let mut layout = vec![3, 0];
+    layout.extend((raw.len() as u16).to_le_bytes());
+    layout.extend(raw);
+    let rec = w.ohdr(vec![(1, space(&[2])), (3, t), (8, layout)]);
+    let root = w.group(vec![("rec", rec)]);
+    let r = read_hdf5(&w.finish_v0(root), "enum_members.h5").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    let names: Vec<String> = r.workbook.sheets[0].columns.iter().map(|c| c.long_name.clone()).collect();
+    assert_eq!(names, ["rec->a", "rec->flag", "rec->b"]);
+    assert_eq!(col(&r, "rec", 0).numeric().unwrap(), [1.0, -3.0]);
+    assert_eq!(col(&r, "rec", 1).text().unwrap(), ["1:TRUE", "0:FALSE"]);
+    assert_eq!(col(&r, "rec", 2).numeric().unwrap(), [2.0, 4.0]);
+}
+
+#[test]
+fn damaged_enum_types_give_warnings_not_panics() {
+    // Four damaged enum types, each 8-byte aligned so that the writer's padding does not mend the damage: a member
+    // count larger than the names there are; a name without its end mark; values cut short; a base type that is not
+    // an integer. Each must be a warning about its dataset, and the file still reads.
+    let mut w = W::new();
+    let raw = vec![0u8, 1];
+    let at = w.alloc(&raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, raw.len() as u64]));
+    let mut too_many = enum_type(3, &[("A", 0), ("B", 1)]);
+    too_many.truncate(too_many.len() - 2);
+    too_many[1] = 5;
+    let mut unended = enum_type(3, &[("A", 0)]);
+    unended.truncate(8 + 12);
+    unended.extend(b"AAAAAAAAAAAA");
+    let mut short = enum_type(3, &[("A", 0), ("B", 1)]);
+    short.truncate(short.len() - 2);
+    let mut float_base = enum_type(3, &[("A", 0), ("B", 1)]);
+    float_base[8] = 0x11; // the base type's class becomes floating point
+    // The enum's own size (bytes 4 to 8) is 2 over an 8-bit base: its values would be cut into the wrong pieces.
+    let mut wrong_size = enum_type(3, &[("A", 0), ("B", 1)]);
+    wrong_size[4] = 2;
+    let mut datasets = Vec::new();
+    for t in [too_many, unended, short, float_base, wrong_size] {
+        datasets.push(w.ohdr(vec![(1, space(&[2])), (3, t), (8, layout.clone())]));
+    }
+    let ok = w.contiguous(T::F8, &[2], &[1.0, 2.0], vec![]);
+    let root = w.group(vec![
+        ("d1", datasets[0]),
+        ("d2", datasets[1]),
+        ("d3", datasets[2]),
+        ("d4", datasets[3]),
+        ("d5", datasets[4]),
+        ("ok", ok),
+    ]);
+    let r = read_hdf5(&w.finish_v0(root), "damaged.h5").unwrap();
+    assert_eq!(r.datasets, ["/ok"]);
+    assert_eq!(r.warnings.len(), 5, "{:?}", r.warnings);
+    assert!(r.warnings.iter().all(|x| x.starts_with("/d")), "{:?}", r.warnings);
+    // Each damage is named as such (a refusal of the class alone would not say which).
+    for what in ["enum member name", "enum member value", "base type is not an integer", "size differs"] {
+        assert!(r.warnings.iter().any(|x| x.contains(what)), "{what}: {:?}", r.warnings);
+    }
+}
+
+#[test]
+fn an_enum_name_repeated_over_many_values_is_refused_not_copied() {
+    // A member name of 60,000 bytes (a file of about 160 KB) over 100,000 values would be 6 GB of text: a warning,
+    // not an allocation of that size.
+    let mut w = W::new();
+    let raw = vec![0u8; 100_000];
+    let at = w.alloc(&raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, raw.len() as u64]));
+    let long = "N".repeat(60_000);
+    let big = w.ohdr(vec![(1, space(&[100_000])), (3, enum_type(3, &[(long.as_str(), 0)])), (8, layout)]);
+    let ok = w.contiguous(T::F8, &[2], &[1.0, 2.0], vec![]);
+    let root = w.group(vec![("big", big), ("ok", ok)]);
+    let r = read_hdf5(&w.finish_v0(root), "long_names.h5").unwrap();
+    assert_eq!(r.datasets, ["/ok"]);
+    assert!(r.warnings.iter().any(|x| x.starts_with("/big") && x.contains("too large")), "{:?}", r.warnings);
+}
+
+#[test]
+fn enum_data_sets_do_not_take_the_sheet_names_of_the_others() {
+    // /a/flag is an enum (read now) and /b/flag an integer (read before). The integer keeps the name "flag" it had
+    // before, so a Re-Import finds its numbers in that sheet; the enum is "flag2".
+    let mut w = W::new();
+    let raw = vec![1u8, 0];
+    let at = w.alloc(&raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, raw.len() as u64]));
+    let a_flag = w.ohdr(vec![(1, space(&[2])), (3, enum_type(3, &[("FALSE", 0), ("TRUE", 1)])), (8, layout)]);
+    let b_flag = w.contiguous(T::I2, &[2], &[5.0, 6.0], vec![]);
+    let ga = w.group(vec![("flag", a_flag)]);
+    let gb = w.group(vec![("flag", b_flag)]);
+    let root = w.group(vec![("a", ga.0), ("b", gb.0)]);
+    let r = read_hdf5(&w.finish_v0(root), "same_leaf.h5").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(col(&r, "flag", 0).numeric().unwrap(), [5.0, 6.0]);
+    assert_eq!(col(&r, "flag2", 0).text().unwrap(), ["1:TRUE", "0:FALSE"]);
+}
+
+#[test]
+fn the_enum_texts_of_a_file_are_capped_together() {
+    // Each enumeration may give 60 MB of text by its longest member name, under the 256 MB cap; five are over it. No
+    // value has the long name, so the test itself needs little memory.
+    let raw = |n: usize| vec![1u8; n];
+    // Five data sets: the fifth is refused.
+    let mut w = W::new();
+    let at = w.alloc(&raw(1000));
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, 1000]));
+    let long = "N".repeat(60_000);
+    let mut sets = Vec::new();
+    for name in ["d1", "d2", "d3", "d4", "d5"] {
+        let t = enum_type(3, &[(long.as_str(), 0)]);
+        sets.push((name, w.ohdr(vec![(1, space(&[1000])), (3, t), (8, layout.clone())])));
+    }
+    let root = w.group(sets);
+    let r = read_hdf5(&w.finish_v0(root), "many_sets.h5").unwrap();
+    assert_eq!(r.datasets, ["/d1", "/d2", "/d3", "/d4"]);
+    assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+    assert!(r.warnings[0].starts_with("/d5") && r.warnings[0].contains("too large"), "{:?}", r.warnings);
+
+    // Five members of one record: the record is refused, and what its members took does not count for the next one.
+    let mut w = W::new();
+    let long = "N".repeat(12_000);
+    let names = ["a", "b", "c", "d", "e"];
+    let members: Vec<_> = names.iter().zip(0u32..).map(|(n, k)| (*n, k, enum_type(3, &[(long.as_str(), 0)]))).collect();
+    let mut layout = vec![3, 1];
+    let at = w.alloc(&raw(5 * 5000));
+    layout.extend(u64s(&[at, 5 * 5000]));
+    let rec = w.ohdr(vec![(1, space(&[5000])), (3, compound(3, 5, &members)), (8, layout.clone())]);
+    let small = w.ohdr(vec![(1, space(&[5000])), (3, compound(3, 5, &members[..2])), (8, layout)]);
+    let root = w.group(vec![("rec", rec), ("small", small)]);
+    let r = read_hdf5(&w.finish_v0(root), "many_members.h5").unwrap();
+    assert_eq!(r.datasets, ["/small"], "{:?}", r.warnings);
+    assert!(r.warnings.iter().any(|x| x.starts_with("/rec") && x.contains("too large")), "{:?}", r.warnings);
+}
+
+#[test]
+fn a_re_import_leaves_out_the_columns_of_the_sheet_they_were_unticked_in() {
+    // Books of an earlier version, which left out what holds an enumeration: only sheet "m" (t, u, v), with column t or
+    // u unticked. The file's enum dataset, which comes first, is a column alone or a record of three.
+    use crate::{ImportKind, apply_import_column_selection, import_file, import_file_again};
+    let write = |record: bool, with_m: bool, add: f64| {
+        let mut w = W::new();
+        let t = enum_type(3, &[("FALSE", 0), ("TRUE", 1)]);
+        let (t, size) = match record {
+            true => (compound(3, 3, &[("p", 0, t.clone()), ("q", 1, t.clone()), ("r", 2, t)]), 3),
+            false => (t, 1),
+        };
+        let at = w.alloc(&vec![1u8; 2 * size]);
+        let mut layout = vec![3, 1];
+        layout.extend(u64s(&[at, 2 * size as u64]));
+        let flag = w.ohdr(vec![(1, space(&[2])), (3, t), (8, layout)]);
+        let i2 = T::I2.message();
+        let t = compound(3, 6, &[("t", 0, i2.clone()), ("u", 2, i2.clone()), ("v", 4, i2)]);
+        let raw = T::I2.pack(&[1.0, 10.0, 100.0, 2.0, 20.0, 200.0].map(|v| v + add));
+        let at = w.alloc(&raw);
+        let mut layout = vec![3, 1];
+        layout.extend(u64s(&[at, raw.len() as u64]));
+        let m = w.ohdr(vec![(1, space(&[2])), (3, t), (8, layout)]);
+        let mut sets = vec![("flag", flag)];
+        if with_m {
+            sets.push(("m", m));
+        }
+        let root = w.group(sets);
+        w.finish_v0(root)
+    };
+    let dir = std::env::temp_dir().join(format!("argos-hdf5-unticked-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("m.h5");
+    for (record, unticked) in [(false, 0), (false, 1), (true, 0), (true, 1)] {
+        std::fs::write(&path, write(record, true, 0.0)).unwrap();
+        let mut first = import_file(&path, ImportKind::Auto, &Default::default(), &Default::default()).unwrap();
+        first.workbook.sheets.remove(0);
+        apply_import_column_selection(&mut first, &[(0, vec![unticked])].into()).unwrap();
+        let mut p = argos_core::Project::new();
+        let book = p.adopt_workbook(first.workbook);
+        // The second time from what the first saved; the third the file has lost "m"; then it is back.
+        for (with_m, add) in [(true, 1.0), (true, 2.0), (false, 3.0), (true, 4.0)] {
+            std::fs::write(&path, write(record, with_m, add)).unwrap();
+            let source = p.workbook(book).unwrap().source.clone().unwrap();
+            assert_eq!(source.excluded_columns, [(0, vec![unticked])].into());
+            let again = import_file_again(&path, ImportKind::Auto, &source).unwrap();
+            let report = p.replace_book_data(book, &again.workbook).unwrap();
+            assert_eq!((report.ignored, report.missing_sheets.is_empty()), (0, with_m));
+            assert_eq!(report.ignored_sheets, ["flag"]);
+            let b = p.workbook(book).unwrap();
+            let got: Vec<Vec<f64>> = b.sheets[0].columns.iter().map(|c| c.numeric().unwrap().to_vec()).collect();
+            let mut want: Vec<Vec<f64>> = [1.0, 10.0, 100.0].map(|v| vec![v + add, 2.0 * v + add]).to_vec();
+            want.remove(unticked);
+            if !with_m {
+                want = vec![Vec::new(); 2];
+            }
+            assert_eq!(got, want, "record {record}, unticked {unticked}, added {add}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

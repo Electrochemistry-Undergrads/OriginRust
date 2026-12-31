@@ -19,7 +19,7 @@ fails; Argos reads both.
   links; soft and external links are skipped). Groups whose links sit in a fractal heap (dense storage) are refused with
   a warning.
 - **Datasets**: dataspace versions 1 and 2 (scalar, simple); datatypes integer (1, 2, 4, 8 bytes, signed or not, either
-  byte order), float (4, 8 bytes), fixed-length and variable-length (global heap) strings; data layout versions 1 to 4:
+  byte order), float (4, 8 bytes), enumerations over an integer base (T665), fixed-length and variable-length (global heap) strings; data layout versions 1 to 4:
   compact, contiguous, chunked with a version 1 B-tree (layouts 1 to 3), a single chunk, implicit or non-paged fixed
   array index (layout 4); the deflate, shuffle and Fletcher-32 filters.
 - **Attributes** versions 1 to 3 whose value is text or one number.
@@ -30,20 +30,21 @@ fails; Argos reads both.
 |---|---|---|
 | Datasets read | all | the same |
 | Order | datasets of more dimensions first (3-D before 2-D, a 1 x N dataset counts as 2-D); within each group its own datasets, then its subgroups, in name order | the same |
-| Books | a book per dataset, in a project folder named after the file (subfolders per group) | one book, long name the file name, a sheet per dataset named after it (a number added to repeated names) |
+| Books | a book per dataset, in a project folder named after the file (subfolders per group) | one book, long name the file name, a sheet per dataset named after it (a number added to repeated names; datasets that hold an enumeration are numbered after the others, so a Re-Import keeps each sheet's name: T665, Argos's choice) |
 | 1-D | one column, designation X, long name the dataset's name, comment `Member of "/g1/x"` | the same |
 | Numeric scalar | an empty column | one row with the value |
 | Units | none (`units` and `long_name` attributes are not used) | the `units` attribute |
 | 2-D and more, numeric | a matrix (rows the next-to-last dimension, columns the last; a matrix object per index of the leading dimensions) | a column per index of the last dimension ("m 1", "m 2" ...), rows the other dimensions in order |
 | Strings | a text column (fixed or variable length); a variable-length scalar string gives nothing | a text column |
 | Compound (record) types | a column per member, long name "dataset->member", nested "dataset->parent->member", the first column X | the same (T672, T686) |
-| Enum, reference, array types | `value:name`, paths, text | left out with a warning |
+| Enum types (h5py booleans, enum members of compound types) | `value:name` text; a value no member has: not measured | the same (T665); a value no member has is the bare number, and a data set that would bring the file's `value:name` texts over 256 MB is left out with a warning (Argos's choices) |
+| Reference, array types | paths, text | left out with a warning |
 
 ## 3. Not done
 
 - Dense (fractal heap) groups and attributes, extensible-array and version 2 B-tree chunk indexes, paged fixed arrays,
   filters other than deflate, shuffle and Fletcher-32 (szip, n-bit, scale-offset).
-- Enum, array and reference datatypes, compound members that are arrays, matrices for 2-D datasets, images (`CLASS="IMAGE"`), NetCDF-4 and MATLAB 7.3 files
+- Array and reference datatypes, compound members that are arrays, matrices for 2-D datasets, images (`CLASS="IMAGE"`), NetCDF-4 and MATLAB 7.3 files
   (both are HDF5; the NetCDF and MATLAB importers still refuse them).
 
 ## Tests
@@ -55,4 +56,13 @@ fails; Argos reads both.
 - `crates/io/src/hdf5/tests.rs` (T672): compound datasets of datatype versions 1 and 3, with number, string and
   nested record members.
 - `crates/io/src/hdf5/tests.rs` (T686): Origin's dataset order by rank and first-column designation.
+- `crates/io/src/hdf5/tests.rs` (T665): enum datasets of datatype versions 1 and 3, an enum member between numbers of a
+  compound (the members after it are read), damaged enum types (warnings, no panic).
+- `crates/io/src/hdf5/tests.rs` (T665): two datasets of one leaf name, the enum one first, keep their sheet names; damaged
+  enum types of a different size, and a member name repeated over many values, give warnings.
+- `crates/core/src/reimport.rs` (T665): a Re-Import of the whole file pairs each sheet by name when the file gained a
+  sheet before others, so no data goes into another sheet; a fresh sheet goes to one entry only when names repeat;
+  a dataset the file lost is emptied and reported, not filled from another one.
+- `crates/io/src/hdf5/tests.rs` (T665): the limit of the enum texts holds for the whole file; a Re-Import leaves out the
+  unticked columns of their own sheet when an enum dataset comes before it.
 - `crates/cli/tests/it/import_hdf5.rs`: `argos import` of an HDF5 file.

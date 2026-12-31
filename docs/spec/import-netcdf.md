@@ -39,7 +39,9 @@ The import's header facts are the global attributes and the variables not import
 
 - Variables of no or several dimensions (Origin's default import leaves them out too; a matrix of a 2-D variable
   would be Argos's own).
-- NetCDF-4: variables in groups, attributes in dense storage, user-defined types.
+- NetCDF-4: variables in groups, attributes in dense storage, user-defined types; enumeration variables (boolean
+  variables) are left out with a warning (T665, Argos's choice: a Re-Import fills by position, so they stay out),
+  and so are compound variables.
 - Origin's import options (choosing variables, partial import).
 
 ## 4. NetCDF-4 files (T666)

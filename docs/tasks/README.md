@@ -103,7 +103,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T111](T111-qc-chart.md) | Plot > Statistics: QC (X bar R) Chart | M | done 2026-11-16 (graphing 33); left: hatched band, statistics table, Num Sigma |
 | [T112](T112-zoom-plot.md) | Plot > Specialized > Zoom | M | done 2026-11-16 (graphing 34); left: curve over the region |
 | [T113](T113-wind-rose.md) | Plot > Specialized > Wind Rose (Binned Data, Raw Data) | M | done 2026-11-16 (graphing 36), not measured (Origin COM unregistered); left: measure and match |
-| [T114](T114-scatter-matrix.md) | Plot > Statistics > Scatter Matrix (B4 slice) | M | done 2026-11-16 (`scatter-matrix`, graphing 35, measured by T313); left: Mixed display, box/distribution diagonals, tick modes, ellipse, linear fit, grouping, listwise missing |
+| [T114](T114-scatter-matrix.md) | Plot > Statistics > Scatter Matrix (B4 slice) | M | done 2026-11-16 (`scatter-matrix`, graphing 35, measured by T313); left: Mixed display, box/distribution diagonals, tick modes, ellipse, grouping, listwise missing |
 | [T115](T115-smith-chart.md) | Plot > Specialized > Smith Chart | M | done 2026-11-16 (graphing 37), measured by T385 (Origin COM unregistered); left: measure and match |
 | [T116](T116-kernel-density-2d.md) | Plot > Statistics > 2D Kernel Density | M | done 2026-11-16 (graphing 38); grid and bandwidths measured and matched by T289; left: contour drawing, points shown, method choice |
 | [T117](T117-piper.md) | Plot > Specialized > Piper | M | done 2026-11-16 (graphing 39), measured by T389 (Origin COM unregistered); left: measure and match |
@@ -325,7 +325,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T350](T350-explorer-comments.md) | Project Explorer: Comments column (first line, sortable) | S | done 2026-11-25 |
 | [T311](T311-qqplot-measure.md) | Measure Q-Q Plot against Origin (expected values, y = x line ends, band) | S | done 2026-11-21 (statistics 16.2a) |
 | [T312](T312-import-nonnum.md) | Text import: text in a numeric column read as text, stop, new sheet or new columns (NonNum), as Origin 2016 | S | done 2026-11-21, measured |
-| [T313](T313-scatter-matrix-measure.md) | Measure Scatter Matrix against Origin (page, grid, tick labels, titles, symbols, tick step) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: fit lines and r in the Scatter Matrix). done 2026-11-21 (graphing 35) |
+| [T313](T313-scatter-matrix-measure.md) | Measure Scatter Matrix against Origin (page, grid, tick labels, titles, symbols, tick step) | S | done 2026-11-21 (graphing 35); fit lines, r and Adj. R-Square in the cells 2026-12-31 |
 | [T315](T315-import-two-digit-years.md) | Text import: two-digit years (M/d/yy, dd.MM.yy, dd-MMM-yy) with Origin 2016's 00-44 window | S | done 2026-11-21, measured |
 | [T316](T316-interval-pareto-measure.md) | Copy Origin 2016's measured Pareto chart and interval plot title | S | done 2026-11-21 (graphing 14.29) |
 | [T318](T318-baseline-als-dataset.md) | Peak Analyzer baselines Use Existing Dataset and Asymmetric Least Squares Smoothing (window, CLI) | M | done 2026-11-21; ALS not measured (Pro) |
@@ -687,11 +687,11 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T672](T672-hdf5-compound.md) | HDF5 compound (record) datasets as a column per member (Origin's naming) | S | done 2026-12-08 (import-hdf5.md) |
 | [T671](T671-sie-import.md) | Import nCode / Somat SIE files (decoders run in Argos; Origin's layout, not measured) | S | done 2026-12-08 (import-sie.md) |
 | [T670](T670-cdf-import.md) | Import NASA CDF files (Origin's layout) | S | done 2026-12-08 (import-cdf.md) |
-| [T669](T669-sas-import.md) | Import SAS data sets (sas7bdat, uncompressed; Origin's reader, not measured) | S | done 2026-12-08 (import-sas.md) |
+| [T669](T669-sas-import.md) | Import SAS data sets (sas7bdat, uncompressed; Origin's reader, not measured) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: compressed files). done 2026-12-08 (import-sas.md) |
 | [T668](T668-jnb-import.md) | Import SigmaPlot notebook worksheets (Origin's reader, not measured) | S | done 2026-12-08 (import-jnb.md) |
 | [T667](T667-matlab73-import.md) | Import MATLAB 7.3 MAT-files through the HDF5 reader (T653's layout) | S | done 2026-12-08 (import-matlab.md 4) |
 | [T666](T666-netcdf4-import.md) | Import NetCDF-4 files through the HDF5 reader (classic layout; dense links) | S | done 2026-12-08 (import-netcdf.md 4) |
-| [T665](T665-hdf5-import.md) | Import HDF5 files (a sheet per dataset; Origin's order and names, not measured) | M | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: enum and boolean data sets). done 2026-12-08 (import-hdf5.md) |
+| [T665](T665-hdf5-import.md) | Import HDF5 files (a sheet per dataset; Origin's order and names, not measured) | M | done 2026-12-08 (import-hdf5.md); enum and boolean data sets 2026-12-31 |
 | [T664](T664-heka-import.md) | Import HEKA PatchMaster bundle files (Origin's names) | S | done 2026-12-08 (import-heka.md) |
 | [T663](T663-abf-import.md) | Import Axon ABF files from pCLAMP (Origin's layout) | M | done 2026-12-08 (import-abf.md) |
 | [T662](T662-mdf-import.md) | Import ETAS INCA / ASAM MDF 3 measurement files (Origin's layout) | M | done 2026-12-08 (import-mdf.md) |
@@ -709,7 +709,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T649](T649-netcdf-import.md) | Import classic NetCDF files (Origin's layout of the 1-D variables) | S | done 2026-12-04 (import-netcdf.md) |
 | [T648](T648-spc-import.md) | Import Thermo Galactic SPC spectra (Origin's layout and type names) | S | done 2026-12-04 (import-spc.md) |
 | [T647](T647-wav-import.md) | Import WAV sound files (Origin's layout: a column per channel, sampling interval 1/rate) | S | done 2026-12-04 (import-wav.md) |
-| [T646](T646-jcamp-import.md) | Import JCAMP-DX spectra (XYDATA in plain and compressed form, peak tables, compound files) | S | done 2026-12-04 (import-jcamp.md) |
+| [T646](T646-jcamp-import.md) | Import JCAMP-DX spectra (XYDATA in plain and compressed form, peak tables, compound files) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: NTUPLES blocks). done 2026-12-04 (import-jcamp.md) |
 | [T645](T645-graph-maker-kinds.md) | Graph Maker plot types: Area, Bar, Stacked Column, Histogram, Box Chart, Violin | S | done 2026-12-03 (graphing "Graph Maker") |
 | [T644](T644-graph-maker-drag.md) | Graph Maker: drag columns onto the slots | S | done 2026-12-03 (graphing "Graph Maker") |
 | [T643](T643-graph-maker-preview.md) | Graph Maker live preview | S | done 2026-12-03 (graphing "Graph Maker") |

@@ -43,6 +43,11 @@ pub(crate) fn read_netcdf4(
     let mut groups = Vec::new();
     for link in file.group_links(root).map_err(fail)? {
         match file.dataset_at(link.addr, &link.name) {
+            // Enumerations (boolean variables) are left out, as before T665: their texts would be placed by the
+            // Re-Import of an older book by position, where a column the file gained would take another's place.
+            Ok(Some(d)) if matches!(d.dtype, crate::hdf5::format::Dtype::Enum { .. }) => {
+                warnings.push(format!("{}: enumeration variables are not imported", link.name))
+            }
             Ok(Some(d)) => datasets.push(d),
             Ok(None) => groups.push(link.name),
             Err(e) => warnings.push(format!("{}: {e}", link.name)),
@@ -111,8 +116,10 @@ pub(crate) fn read_netcdf4(
                 let fill = attr(d, "_FillValue").and_then(|f| f.parse::<f64>().ok());
                 ColumnData::numeric(v.iter().map(|&x| if fill == Some(x) { f64::NAN } else { x }).collect())
             }
-            // User-defined (compound) NetCDF-4 types are not imported.
-            Values::Records(_) => continue,
+            Values::Records(_) => {
+                warnings.push(format!("{}: compound variables are not imported", d.path));
+                continue;
+            }
         };
         let at = sheet.columns.len();
         let designation = if d.path == dims[k].1 { Designation::X } else { Designation::Y };

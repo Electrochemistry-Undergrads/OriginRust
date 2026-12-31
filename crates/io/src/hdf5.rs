@@ -17,7 +17,7 @@ use argos_core::ColumnId;
 use argos_core::column::{Column, ColumnData, Designation, default_short_name};
 use argos_core::worksheet::ImportSource;
 use argos_core::{WindowId, Workbook, Worksheet};
-use format::{Dataset, File, Values};
+use format::{Dataset, Dtype, File, Values};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -88,6 +88,15 @@ fn sheet(d: Dataset, name: String) -> Worksheet {
     sheet
 }
 
+/// Whether a datatype holds an enumeration, at any depth (a data set that was refused before T665).
+fn holds_enum(t: &Dtype) -> bool {
+    match t {
+        Dtype::Enum { .. } => true,
+        Dtype::Compound(members) => members.iter().any(|(_, _, m)| holds_enum(m)),
+        _ => false,
+    }
+}
+
 /// Reads an HDF5 file; `source` is its path (its file name titles the book).
 pub fn read_hdf5(bytes: &[u8], source: &str) -> Result<Hdf5Import, IoError> {
     let path = Path::new(source);
@@ -101,11 +110,15 @@ pub fn read_hdf5(bytes: &[u8], source: &str) -> Result<Hdf5Import, IoError> {
         let why = warnings.first().cloned().unwrap_or_else(|| "the file holds no datasets".to_string());
         return Err(fail(why));
     }
+    // Names are taken first by the datasets that were readable before enumerations were (T665), then by those that
+    // hold one: a sheet keeps its name when the file gains a dataset of the same leaf name, so a Re-Import still
+    // finds each dataset's own sheet.
+    let mut order: Vec<usize> = (0..datasets.len()).collect();
+    order.sort_by_key(|&i| holds_enum(&datasets[i].dtype));
     let mut used = HashSet::new();
-    let mut sheets = Vec::new();
-    let mut paths = Vec::new();
-    for d in datasets {
-        let leaf: String = d.path.rsplit('/').next().unwrap_or("").chars().take(28).collect();
+    let mut names = vec![String::new(); datasets.len()];
+    for i in order {
+        let leaf: String = datasets[i].path.rsplit('/').next().unwrap_or("").chars().take(28).collect();
         let base = if leaf.trim().is_empty() { "Sheet".to_string() } else { leaf };
         let mut name = base.clone();
         let mut k = 1;
@@ -113,6 +126,11 @@ pub fn read_hdf5(bytes: &[u8], source: &str) -> Result<Hdf5Import, IoError> {
             k += 1;
             name = format!("{base}{k}");
         }
+        names[i] = name;
+    }
+    let mut sheets = Vec::new();
+    let mut paths = Vec::new();
+    for (d, name) in datasets.into_iter().zip(names) {
         paths.push(d.path.clone());
         sheets.push(sheet(d, name));
     }

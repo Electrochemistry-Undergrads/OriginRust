@@ -11,6 +11,8 @@ use std::io::Read;
 const UNDEF: u64 = u64::MAX;
 /// The most values read from one dataset, and the most objects visited.
 pub const MAX_VALUES: usize = 100_000_000;
+/// The most bytes of `value:name` text an enum data set may give (its values repeat the member names).
+const MAX_ENUM_TEXT: usize = 1 << 28;
 const MAX_OBJECTS: usize = 100_000;
 
 type Res<T> = Result<T, String>;
@@ -540,12 +542,15 @@ impl<'a> File<'a> {
                 // Properties: the base type's message, the member names (each ended by a NUL; padded to 8 before
                 // version 3), then one base-size value per member, packed.
                 let count = (bits & 0xFFFF) as usize;
-                let (base, bsize, used) = Self::dtype_at(d.get(8..).ok_or("an enum datatype ends early")?, depth + 1)?;
+                let (base, _, used) = Self::dtype_at(d.get(8..).ok_or("an enum datatype ends early")?, depth + 1)?;
                 let Dtype::Int { size: isize, .. } = base else {
                     return Err("an enum type whose base type is not an integer is not read".into());
                 };
-                if !matches!(isize, 1 | 2 | 4 | 8) || bsize != isize {
+                if !matches!(isize, 1 | 2 | 4 | 8) {
                     return Err("an enum type with this base type is not read".into());
+                }
+                if size != isize {
+                    return Err("an enum type whose size differs from its base type's is not read".into());
                 }
                 let mut p = 8 + used;
                 let mut labels = Vec::with_capacity(count.min(d.len()));
@@ -608,6 +613,12 @@ impl<'a> File<'a> {
                 let Values::Numbers(values) = self.decode(raw, base, n)? else {
                     return Err("an enum type with this base type is not read".into());
                 };
+                // Each value's text repeats its member's name, so a long name over many values is capped (a small file
+                // can hold a name of tens of KB and a hundred thousand values).
+                let longest = names.iter().map(|(_, s)| s.len()).max().unwrap_or(0);
+                if n.saturating_mul(longest + 24) > MAX_ENUM_TEXT {
+                    return Err("the value:name texts of an enum data set would be too large".into());
+                }
                 let by_value: HashMap<u64, &str> = names.iter().map(|(v, s)| (v.to_bits(), s.as_str())).collect();
                 Values::Texts(
                     values
@@ -1102,7 +1113,6 @@ impl<'a> File<'a> {
     }
 }
 
-/// `n` little-endian u32 values from `at`.
 /// The first `n` integers of `size` bytes (1, 2, 4 or 8) in `raw`, as numbers.
 fn ints(raw: &[u8], size: usize, signed: bool, big: bool, n: usize) -> Vec<f64> {
     raw.chunks_exact(size)
@@ -1125,6 +1135,7 @@ fn ints(raw: &[u8], size: usize, signed: bool, big: bool, n: usize) -> Vec<f64> 
         .collect()
 }
 
+/// `n` little-endian u32 values from `at`.
 fn u32s(d: &[u8], at: usize, n: usize) -> Res<Vec<usize>> {
     (0..n)
         .map(|i| {

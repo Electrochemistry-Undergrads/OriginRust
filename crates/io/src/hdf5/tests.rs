@@ -413,19 +413,66 @@ fn damaged_enum_types_give_warnings_not_panics() {
     short.truncate(short.len() - 2);
     let mut float_base = enum_type(3, &[("A", 0), ("B", 1)]);
     float_base[8] = 0x11; // the base type's class becomes floating point
+    // The enum's own size (bytes 4 to 8) is 2 over an 8-bit base: its values would be cut into the wrong pieces.
+    let mut wrong_size = enum_type(3, &[("A", 0), ("B", 1)]);
+    wrong_size[4] = 2;
     let mut datasets = Vec::new();
-    for t in [too_many, unended, short, float_base] {
+    for t in [too_many, unended, short, float_base, wrong_size] {
         datasets.push(w.ohdr(vec![(1, space(&[2])), (3, t), (8, layout.clone())]));
     }
     let ok = w.contiguous(T::F8, &[2], &[1.0, 2.0], vec![]);
-    let root =
-        w.group(vec![("d1", datasets[0]), ("d2", datasets[1]), ("d3", datasets[2]), ("d4", datasets[3]), ("ok", ok)]);
+    let root = w.group(vec![
+        ("d1", datasets[0]),
+        ("d2", datasets[1]),
+        ("d3", datasets[2]),
+        ("d4", datasets[3]),
+        ("d5", datasets[4]),
+        ("ok", ok),
+    ]);
     let r = read_hdf5(&w.finish_v0(root), "damaged.h5").unwrap();
     assert_eq!(r.datasets, ["/ok"]);
-    assert_eq!(r.warnings.len(), 4, "{:?}", r.warnings);
+    assert_eq!(r.warnings.len(), 5, "{:?}", r.warnings);
     assert!(r.warnings.iter().all(|x| x.starts_with("/d")), "{:?}", r.warnings);
     // Each damage is named as such (a refusal of the class alone would not say which).
-    for what in ["enum member name", "enum member value", "base type is not an integer"] {
+    for what in ["enum member name", "enum member value", "base type is not an integer", "size differs"] {
         assert!(r.warnings.iter().any(|x| x.contains(what)), "{what}: {:?}", r.warnings);
     }
+}
+
+#[test]
+fn an_enum_name_repeated_over_many_values_is_refused_not_copied() {
+    // A member name of 60,000 bytes (a file of about 160 KB) over 100,000 values would be 6 GB of text: a warning,
+    // not an allocation of that size.
+    let mut w = W::new();
+    let raw = vec![0u8; 100_000];
+    let at = w.alloc(&raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, raw.len() as u64]));
+    let long = "N".repeat(60_000);
+    let big = w.ohdr(vec![(1, space(&[100_000])), (3, enum_type(3, &[(long.as_str(), 0)])), (8, layout)]);
+    let ok = w.contiguous(T::F8, &[2], &[1.0, 2.0], vec![]);
+    let root = w.group(vec![("big", big), ("ok", ok)]);
+    let r = read_hdf5(&w.finish_v0(root), "long_names.h5").unwrap();
+    assert_eq!(r.datasets, ["/ok"]);
+    assert!(r.warnings.iter().any(|x| x.starts_with("/big") && x.contains("too large")), "{:?}", r.warnings);
+}
+
+#[test]
+fn enum_data_sets_do_not_take_the_sheet_names_of_the_others() {
+    // /a/flag is an enum (read now) and /b/flag an integer (read before). The integer keeps the name "flag" it had
+    // before, so a Re-Import finds its numbers in that sheet; the enum is "flag2".
+    let mut w = W::new();
+    let raw = vec![1u8, 0];
+    let at = w.alloc(&raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, raw.len() as u64]));
+    let a_flag = w.ohdr(vec![(1, space(&[2])), (3, enum_type(3, &[("FALSE", 0), ("TRUE", 1)])), (8, layout)]);
+    let b_flag = w.contiguous(T::I2, &[2], &[5.0, 6.0], vec![]);
+    let ga = w.group(vec![("flag", a_flag)]);
+    let gb = w.group(vec![("flag", b_flag)]);
+    let root = w.group(vec![("a", ga.0), ("b", gb.0)]);
+    let r = read_hdf5(&w.finish_v0(root), "same_leaf.h5").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(col(&r, "flag", 0).numeric().unwrap(), [5.0, 6.0]);
+    assert_eq!(col(&r, "flag2", 0).text().unwrap(), ["1:TRUE", "0:FALSE"]);
 }

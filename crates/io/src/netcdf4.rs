@@ -43,6 +43,11 @@ pub(crate) fn read_netcdf4(
     let mut groups = Vec::new();
     for link in file.group_links(root).map_err(fail)? {
         match file.dataset_at(link.addr, &link.name) {
+            // Enumerations (boolean variables) are left out, as before T665: their texts would be placed by the
+            // Re-Import of an older book by position, where a column the file gained would take another's place.
+            Ok(Some(d)) if matches!(d.dtype, crate::hdf5::format::Dtype::Enum { .. }) => {
+                warnings.push(format!("{}: enumeration variables are not imported", link.name))
+            }
             Ok(Some(d)) => datasets.push(d),
             Ok(None) => groups.push(link.name),
             Err(e) => warnings.push(format!("{}: {e}", link.name)),

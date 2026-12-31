@@ -9,7 +9,8 @@
 //! - An Excel file writes all its columns, adding those the sheet does not have; what a narrower file lost is
 //!   emptied, and is the user's from then on. Each sheet of the import takes the k-th sheet read, wherever the
 //!   user moved it, and its name; one the file no longer has is emptied, and so are those after it; new sheets
-//!   of the file are not added.
+//!   of the file are not added. Other importers with several sheets (HDF5, TDMS ...) pair by name when the names no
+//!   longer match in order, each fresh sheet going to one entry (T665; Argos's choice, not measured).
 //! - Labels the file does not give stay, and so does a column's formula. A text file is not read over a
 //!   column that recalculates.
 //! - Nothing is read when a sheet of the import was deleted, when a column of the user's stands first in the
@@ -141,17 +142,19 @@ fn pair_sheets(imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) ->
         let mut next = 0..fresh.len();
         return imported.iter().map(|e| if e.skipped { None } else { next.next() }).collect();
     }
-    let mut pairs: Vec<Option<usize>> =
-        imported
-            .iter()
-            .map(|e| {
-                if !picked && e.skipped {
-                    None
-                } else {
-                    fresh.iter().position(|s| s.name.eq_ignore_ascii_case(&e.name))
-                }
-            })
-            .collect();
+    // A fresh sheet goes to one entry only: names may repeat (a TDMS file cuts its group names to 31 characters).
+    let mut taken = vec![false; fresh.len()];
+    let mut pairs: Vec<Option<usize>> = imported
+        .iter()
+        .map(|e| {
+            if !picked && e.skipped {
+                return None;
+            }
+            let n = fresh.iter().enumerate().position(|(n, s)| !taken[n] && s.name.eq_ignore_ascii_case(&e.name))?;
+            taken[n] = true;
+            Some(n)
+        })
+        .collect();
     let mut left: Vec<usize> = (0..fresh.len()).filter(|n| !pairs.contains(&Some(*n))).collect();
     left.reverse();
     for (pair, _) in pairs.iter_mut().zip(imported).filter(|(p, e)| p.is_none() && (picked || !e.skipped)) {
@@ -968,5 +971,15 @@ mod tests {
         assert_eq!(pair_sheets(&imported, &sheets(&["new", "a", "b"]), false), [Some(1), Some(2)]);
         // The same sheets in the same order, as before.
         assert_eq!(pair_sheets(&imported, &sheets(&["a", "b", "c"]), false), [Some(0), Some(1)]);
+    }
+
+    #[test]
+    fn a_fresh_sheet_goes_to_one_entry_when_names_repeat() {
+        // Two groups cut to the same 31 characters, then a third whose name changed: each equal name takes its own
+        // sheet, and the changed one the sheet left over (a sheet is never given to two entries).
+        let entry = |name: &str| ImportedSheet { name: name.into(), columns: 1, skipped: false, registered: None };
+        let imported = [entry("G1"), entry("G1"), entry("b")];
+        let sheets = |names: &[&str]| -> Vec<Worksheet> { names.iter().map(|n| Worksheet::new(*n)).collect() };
+        assert_eq!(pair_sheets(&imported, &sheets(&["G1", "G1", "c"]), false), [Some(0), Some(1), Some(2)]);
     }
 }

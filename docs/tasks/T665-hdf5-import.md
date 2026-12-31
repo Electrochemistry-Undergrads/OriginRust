@@ -18,7 +18,8 @@ one book with a sheet per dataset in Origin's order, named and commented as Orig
 ## Left
 
 - (Measured in T686.) dense groups, other chunk indexes and filters, array and reference datatypes, matrices
-  for 2-D data, NetCDF-4 and MATLAB 7.3 on top of this reader.
+  for 2-D data, NetCDF-4 and MATLAB 7.3 on top of this reader. NetCDF-4 enumeration variables are left out with a
+  warning (T665, see `docs/spec/import-netcdf.md`).
 
 ## Tests
 

@@ -27,18 +27,31 @@ little-endian 16-bit (EDF) or 24-bit (BDF) integers.
 | Comment | the rate, samples per record / duration: `2 Hz`, `4 Hz` | the same |
 | Values | `(d - trunc((dmax + dmin) / 2)) * (pmax - pmin) / (dmax - dmin) + (pmax + pmin) / 2`: EEG -100..100 over -2048..2047 gave 0, 99.97558, -100.02442, 50.01221 (the standard's `(d - dmin) * gain + pmin` would add 0.0244) | the same |
 | X | a sampling interval on each column: from the start as a date number (2461378.4309 for 2026-12-04 10:20:30), in steps of the whole duration / (samples - 1) in days (2 s / 3, 2 s / 7, 0.5 s / 2), taken as ((start + duration) - start) / (samples - 1) on the date numbers, so it carries their rounding (7.71600753e-6 rather than 7.71604938e-6 days for 2 s / 3), named by the label, units the dimension | the same, to the last digit |
-| EDF+ | refused (`impEDF` fails on a reserved field starting `EDF+`) | read; `EDF Annotations` signals left out; EDF+D gaps are not kept (a warning) |
+| EDF+ | refused (`impEDF` fails on a reserved field starting `EDF+`) | read; the timed annotations of `EDF Annotations` (BDF+: `BDF Annotations`) become a second sheet `Annotations` (below); EDF+D gaps are not kept (a warning) |
 | Book | long name the file name | the same |
 
-The import's header facts are the patient, recording, start, data records, record duration and format.
+The import's header facts are the patient, recording, start, data records, record duration format and, with annotations, their count.
+
+### Annotations (EDF+ and BDF+)
+
+Each record of an `EDF Annotations` (or `BDF Annotations`) signal holds time-stamped annotations (TALs): entries
+ended by byte 0x00, each a time stamp `+onset`, optionally 0x15 and the duration in seconds, then texts, each ended by
+0x14. The first entry of a record with no text is the time-keeping entry; its onset is the record's start, used by
+the EDF+D gaps. Every non-empty text becomes an annotation, and the sheet `Annotations` (`Annotations2` when the
+signals' sheet has that name) has, sorted by onset: Onset (X, units `s`), Duration (Y, units `s`, missing where the
+entry has none), Text (Y, text). A file with only annotations, such as a hypnogram with a record duration of 0, opens
+with that sheet alone. The header gets an `Annotations` count before `Format`. Damaged entries (a bad time stamp or
+duration, or no end mark) are left out or read as far as they go, with a warning. Origin has no such sheet: the
+layout is Argos's own, not measured in Origin.
+
 
 ## 3. Not done
 
-- EDF+ annotations (the text of the annotation signal) and the gaps of EDF+D recordings.
+- The gaps of EDF+D recordings (the times of the records).
 - Origin's import options (partial import, skipping points).
 
 ## Tests
 
-- `crates/io/src/edf.rs`: two signals as Origin read them, BDF and half-second records, EDF+ annotations left out,
-  short files.
+- `crates/io/src/edf.rs`: two signals as Origin read them, BDF and half-second records, EDF+ and BDF+ annotations as a
+  sheet (and an annotation-only file), TAL entries and damaged files, short files.
 - `crates/cli/tests/it/import_edf.rs`: `argos import` of a one-signal recording.

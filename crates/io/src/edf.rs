@@ -14,7 +14,10 @@
 //! `(d - dmin) * gain + pmin` differs by under a step). Each column has a sampling interval starting at the
 //! recording's start as a date number, in steps of the whole duration / (samples - 1) days (taken from the start and end date numbers, as Origin did, so
 //! it carries their rounding), named by the label. Origin
-//! refuses EDF+ files; Argos reads them and leaves out their `EDF Annotations` signals.
+//! refuses EDF+ files; Argos reads them, and the timed annotations of their `EDF Annotations` (and BDF+'s
+//! `BDF Annotations`) signals become a second sheet `Annotations` (onset, duration, text; Argos's own layout, not
+//! measured in Origin). A file with only annotations, such as a hypnogram with a record duration of 0, opens with
+//! that sheet alone.
 
 use crate::error::IoError;
 use argos_core::ColumnId;
@@ -68,6 +71,60 @@ fn start(date: &str, time: &str) -> Option<f64> {
     Some(datetime::date_value(year, d[1], d[0])? + datetime::time_value(t[0], t[1], f64::from(t[2]))?)
 }
 
+/// One timed annotation (EDF+ TAL text): its onset and duration in seconds from the recording's start.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Annotation {
+    pub onset: f64,
+    pub duration: Option<f64>,
+    pub text: String,
+}
+
+/// Reads the time-stamped annotations (TALs) of one record's annotation samples. Entries are separated by byte 0x00;
+/// in each, the time stamp (`+onset`, then 0x15 and the duration when there is one) comes first and each text
+/// follows its 0x14 mark. Returns the onset of the record's first entry when that entry has no text (the
+/// time-keeping entry, which gives the record's start), the annotations, and how many entries were left out or
+/// read incompletely (a bad time stamp or duration, or no end mark).
+fn tals(raw: &[u8]) -> (Option<f64>, Vec<Annotation>, usize) {
+    let finite = |s: &[u8]| std::str::from_utf8(s).ok().and_then(|t| t.parse::<f64>().ok()).filter(|v| v.is_finite());
+    let mut start = None;
+    let mut out = Vec::new();
+    let mut bad = 0;
+    for (n, entry) in raw.split(|b| *b == 0).filter(|e| !e.is_empty()).enumerate() {
+        let mut parts = entry.split(|b| *b == 0x14);
+        let stamp = parts.next().unwrap_or_default();
+        let mut texts: Vec<String> = parts.map(|t| String::from_utf8_lossy(t).into_owned()).collect();
+        // The piece after the final mark is empty; without that mark the last text is cut short, so it is kept and counted.
+        if entry.ends_with(&[0x14]) {
+            texts.pop();
+        } else {
+            bad += 1;
+        }
+        let (onset_bytes, duration_bytes) = match stamp.iter().position(|b| *b == 0x15) {
+            Some(i) => (&stamp[..i], Some(&stamp[i + 1..])),
+            None => (stamp, None),
+        };
+        let Some(onset) = finite(onset_bytes) else {
+            bad += 1;
+            continue;
+        };
+        let duration = match duration_bytes {
+            None => None,
+            Some(d) => match finite(d).filter(|v| *v >= 0.0) {
+                Some(v) => Some(v),
+                None => {
+                    bad += 1;
+                    None
+                }
+            },
+        };
+        if n == 0 && texts.first().is_some_and(String::is_empty) {
+            start = Some(onset);
+        }
+        out.extend(texts.into_iter().filter(|t| !t.is_empty()).map(|text| Annotation { onset, duration, text }));
+    }
+    (start, out, bad)
+}
+
 /// Reads the bytes of an EDF or BDF file; `source` is its path, which names the sheet.
 pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
     let path = Path::new(source);
@@ -85,7 +142,7 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
     }
     let reserved = field(bytes, 192, 44);
     let plus = reserved.starts_with("EDF+") || reserved.starts_with("BDF+");
-    let duration = number(bytes, 244, 8).filter(|d| *d > 0.0).ok_or_else(|| fail("no record duration".into()))?;
+    let duration_field = number(bytes, 244, 8).filter(|d| *d >= 0.0);
     let sig = |offset: usize, len: usize, i: usize| field(bytes, 256 + offset * ns + len * i, len);
     let num = |offset: usize, i: usize| number(bytes, 256 + offset * ns + 8 * i, 8);
     struct Signal {
@@ -107,13 +164,16 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         let mid_d = (dmax as i64 + dmin as i64) / 2;
         signals.push(Signal { label, dim: sig(96, 8, i), samples, gain, mid_d, mid_p: (pmax + pmin) / 2.0 });
     }
-    let record_samples: usize = signals.iter().map(|s| s.samples).sum();
-    let record_bytes = record_samples * width;
+    let too_large = || fail("the signals are too large for the file".into());
+    let record_samples = signals.iter().try_fold(0usize, |a, s| a.checked_add(s.samples)).ok_or_else(too_large)?;
+    let record_bytes = record_samples.checked_mul(width).ok_or_else(too_large)?;
     if record_bytes == 0 {
         return Err(fail("the signals hold no samples".into()));
     }
     let header_size = 256 * (ns + 1);
-    let available = (bytes.len() - header_size) / record_bytes;
+    let available =
+        bytes.len().checked_sub(header_size).ok_or_else(|| fail("the file is shorter than its header".into()))?
+            / record_bytes;
     let mut warnings = Vec::new();
     let records = match number(bytes, 236, 8) {
         Some(n) if n >= 0.0 && (n as usize) <= available => n as usize,
@@ -122,6 +182,37 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
             available
         }
         _ => available,
+    };
+    let is_annotation = |s: &Signal| (plus && s.label == "EDF Annotations") || s.label == "BDF Annotations";
+    let mut offsets = Vec::with_capacity(ns);
+    let mut next = 0;
+    for s in &signals {
+        offsets.push(next);
+        next += s.samples;
+    }
+    // The timed annotations of every annotation signal.
+    let mut annotations = Vec::new();
+    let mut bad_entries = 0;
+    for (i, s) in signals.iter().enumerate() {
+        if !is_annotation(s) || s.samples == 0 {
+            continue;
+        }
+        for r in 0..records {
+            let base = header_size + r * record_bytes + offsets[i] * width;
+            let raw = bytes.get(base..base + s.samples * width).unwrap_or_default();
+            let (_, found, bad) = tals(raw);
+            annotations.extend(found);
+            bad_entries += bad;
+        }
+    }
+    if bad_entries > 0 {
+        warnings.push(format!("{bad_entries} annotation entries are malformed; the readable parts are kept"));
+    }
+    let has_data = signals.iter().any(|s| s.samples > 0 && !is_annotation(s));
+    let duration = match duration_field {
+        Some(d) if d > 0.0 => d,
+        _ if has_data => return Err(fail("no record duration".into())),
+        _ => 0.0,
     };
     if reserved.starts_with("EDF+D") || reserved.starts_with("BDF+D") {
         warnings.push("an EDF+D recording may have gaps; the time runs on without them".to_string());
@@ -135,14 +226,12 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         let name: String = stem.chars().take(31).collect();
         if name.trim().is_empty() { "Sheet1".to_string() } else { name }
     });
-    let mut first_sample = 0;
-    for s in &signals {
-        let offset = first_sample;
-        first_sample += s.samples;
-        if (plus && s.label == "EDF Annotations") || s.label == "BDF Annotations" || s.samples == 0 {
+    for (i, s) in signals.iter().enumerate() {
+        if is_annotation(s) || s.samples == 0 {
             continue;
         }
-        let n = s.samples * records;
+        let offset = offsets[i];
+        let n = s.samples.saturating_mul(records);
         if n > MAX_SAMPLES {
             return Err(fail(format!("signal {} has {n} samples", s.label)));
         }
@@ -170,29 +259,70 @@ pub fn read_edf(bytes: &[u8], source: &str) -> Result<EdfImport, IoError> {
         col.sampling = Some(SamplingInterval { x0, inc, long_name: s.label.clone(), units: s.dim.clone() });
         sheet.columns.push(col);
     }
-    if sheet.columns.is_empty() {
+    let signal_sheet = !sheet.columns.is_empty();
+    if !signal_sheet && annotations.is_empty() {
         return Err(fail("the file has no signals with samples".into()));
     }
-    let header = vec![
+    let annotation_count = annotations.len();
+    let mut sheets = Vec::new();
+    // The annotations sheet is named after the signals' sheet only when that does not already take the name.
+    let annotation_name =
+        if signal_sheet && sheet.name.eq_ignore_ascii_case("Annotations") { "Annotations2" } else { "Annotations" };
+    if signal_sheet {
+        sheets.push(sheet);
+    }
+    if !annotations.is_empty() {
+        annotations.sort_by(|a, b| a.onset.total_cmp(&b.onset));
+        let mut ann = Worksheet::new(annotation_name);
+        let mut onset = Column::new(
+            ColumnId(1),
+            default_short_name(0),
+            Designation::X,
+            ColumnData::numeric(annotations.iter().map(|a| a.onset).collect()),
+        );
+        onset.long_name = "Onset".to_string();
+        onset.units = "s".to_string();
+        let mut duration_col = Column::new(
+            ColumnId(2),
+            default_short_name(1),
+            Designation::Y,
+            ColumnData::numeric(annotations.iter().map(|a| a.duration.unwrap_or(f64::NAN)).collect()),
+        );
+        duration_col.long_name = "Duration".to_string();
+        duration_col.units = "s".to_string();
+        let mut text = Column::new(
+            ColumnId(3),
+            default_short_name(2),
+            Designation::Y,
+            ColumnData::text(annotations.into_iter().map(|a| a.text).collect()),
+        );
+        text.long_name = "Text".to_string();
+        ann.columns = vec![onset, duration_col, text];
+        sheets.push(ann);
+    }
+    let mut header = vec![
         ("Patient".to_string(), field(bytes, 8, 80)),
         ("Recording".to_string(), field(bytes, 88, 80)),
         ("Start".to_string(), format!("{} {}", field(bytes, 168, 8), field(bytes, 176, 8))),
         ("Data records".to_string(), records.to_string()),
         ("Record duration".to_string(), format!("{duration} s")),
-        (
-            "Format".to_string(),
-            if plus {
-                reserved.chars().take(5).collect()
-            } else if bdf {
-                "BDF".into()
-            } else {
-                "EDF".into()
-            },
-        ),
     ];
+    if annotation_count > 0 {
+        header.push(("Annotations".to_string(), annotation_count.to_string()));
+    }
+    header.push((
+        "Format".to_string(),
+        if plus {
+            reserved.chars().take(5).collect()
+        } else if bdf {
+            "BDF".into()
+        } else {
+            "EDF".into()
+        },
+    ));
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.clone();
-    workbook.sheets = vec![sheet];
+    workbook.sheets = sheets;
     workbook.source = Some(ImportSource::new(source, "edf"));
     Ok(EdfImport { workbook, header, warnings })
 }
@@ -264,6 +394,22 @@ mod tests {
 
     fn close(a: &[f64], b: &[f64]) -> bool {
         a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9)
+    }
+
+    /// One record of an annotation signal: `text` packed into 16-bit (or 24-bit) samples, zero-padded to `samples`.
+    fn tal_samples(text: &[u8], samples: usize, bdf: bool) -> Vec<i64> {
+        let width = if bdf { 3 } else { 2 };
+        let mut b = text.to_vec();
+        b.resize(samples * width, 0);
+        b.chunks(width)
+            .map(|c| {
+                if bdf {
+                    i64::from(i32::from_le_bytes([c[0], c[1], c[2], 0]))
+                } else {
+                    i64::from(i16::from_le_bytes([c[0], c[1]]))
+                }
+            })
+            .collect()
     }
 
     #[test]
@@ -355,6 +501,159 @@ mod tests {
         assert_eq!(r.workbook.sheets[0].columns.len(), 1);
         assert!(r.warnings.iter().any(|w| w.contains("EDF+D")), "{:?}", r.warnings);
         assert_eq!(r.header.last().unwrap().1, "EDF+D");
+    }
+
+    #[test]
+    fn edf_plus_annotations_become_a_sheet() {
+        let bytes = file(
+            &[
+                S {
+                    label: "ECG",
+                    dim: "mV",
+                    p: (-5.0, 5.0),
+                    d: (-32768, 32767),
+                    records: vec![vec![1, 2, 3], vec![4, 5, 6]],
+                },
+                S {
+                    label: "EDF Annotations",
+                    dim: "",
+                    p: (-1.0, 1.0),
+                    d: (-32768, 32767),
+                    records: vec![
+                        tal_samples(b"+0\x14\x14\0+0.5\x152\x14Spike\x14\0", 40, false),
+                        tal_samples(b"+1\x14\x14\0+1.25\x14Lights off\x14\0", 40, false),
+                    ],
+                },
+            ],
+            "1",
+            "EDF+C",
+            false,
+        );
+        let r = read_edf(&bytes, "plus.edf").unwrap();
+        assert_eq!(r.workbook.sheets.len(), 2);
+        assert_eq!(r.workbook.sheets[0].columns.len(), 1);
+        let ann = &r.workbook.sheets[1];
+        assert_eq!(ann.name, "Annotations");
+        assert!(close(ann.columns[0].numeric().unwrap(), &[0.5, 1.25]));
+        let dur = ann.columns[1].numeric().unwrap();
+        assert_eq!(dur[0], 2.0);
+        assert!(dur[1].is_nan());
+        assert_eq!(ann.columns[2].text().unwrap(), ["Spike", "Lights off"].map(String::from).as_slice());
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+        assert_eq!(r.header.iter().find(|h| h.0 == "Annotations").unwrap().1, "2");
+        assert_eq!(r.header.last().unwrap().1, "EDF+C");
+    }
+
+    #[test]
+    fn annotation_only_file_opens() {
+        // A hypnogram: one annotation signal and a record duration of 0 (today this failed to import).
+        let bytes = file(
+            &[S {
+                label: "EDF Annotations",
+                dim: "",
+                p: (-1.0, 1.0),
+                d: (-32768, 32767),
+                records: vec![
+                    tal_samples(b"+0\x14\x14\0+4.5\x1530\x14Stage 2\x14\0", 24, false),
+                    tal_samples(b"+30\x14\x14\0+60\x1530\x14Stage 3\x14\0", 24, false),
+                ],
+            }],
+            "0",
+            "EDF+C",
+            false,
+        );
+        let r = read_edf(&bytes, "hyp.edf").unwrap();
+        assert_eq!(r.workbook.sheets.len(), 1);
+        let ann = &r.workbook.sheets[0];
+        assert_eq!(ann.name, "Annotations");
+        assert!(close(ann.columns[0].numeric().unwrap(), &[4.5, 60.0]));
+        assert!(close(ann.columns[1].numeric().unwrap(), &[30.0, 30.0]));
+        assert_eq!(ann.columns[2].text().unwrap(), ["Stage 2", "Stage 3"].map(String::from).as_slice());
+        assert_eq!(r.header.last().unwrap().1, "EDF+C");
+    }
+
+    #[test]
+    fn bdf_plus_annotations() {
+        let bytes = file(
+            &[
+                S { label: "Ch1", dim: "uV", p: (-1000.0, 1000.0), d: (-8388608, 8388607), records: vec![vec![1, 2]] },
+                S {
+                    label: "BDF Annotations",
+                    dim: "",
+                    p: (-1.0, 1.0),
+                    d: (-8388608, 8388607),
+                    records: vec![tal_samples(b"+1.5\x14Cue\x14\0", 16, true)],
+                },
+            ],
+            "1",
+            "BDF+C",
+            true,
+        );
+        let r = read_edf(&bytes, "b.bdf").unwrap();
+        assert_eq!(r.workbook.sheets.len(), 2);
+        let ann = &r.workbook.sheets[1];
+        assert!(close(ann.columns[0].numeric().unwrap(), &[1.5]));
+        assert_eq!(ann.columns[2].text().unwrap(), ["Cue"].map(String::from).as_slice());
+        assert_eq!(r.header.last().unwrap().1, "BDF+C");
+    }
+
+    #[test]
+    fn tal_entries() {
+        // Two texts after one time stamp give two annotations; a time-keeping entry gives the record's start.
+        let (start, found, bad) = tals(b"+2\x14Alpha\x14Beta\x14\0");
+        assert_eq!((start, bad), (None, 0));
+        assert_eq!(found.len(), 2);
+        assert_eq!((found[0].onset, found[1].text.as_str()), (2.0, "Beta"));
+        assert_eq!(tals(b"+7\x14\x14\0"), (Some(7.0), Vec::new(), 0));
+        // Damaged entries: a bad time stamp is left out, a bad duration is dropped, a missing end mark is counted.
+        assert_eq!(tals(b"+x\x14Bad\x14\0").1.len(), 0);
+        assert_eq!(tals(b"+x\x14Bad\x14\0").2, 1);
+        let (_, found, bad) = tals(b"+5\x15-3\x14A\x14\0");
+        assert_eq!((found[0].duration, bad), (None, 1));
+        let (_, found, bad) = tals(b"+5\x14no end");
+        assert_eq!((found[0].text.as_str(), bad), ("no end", 1));
+        assert_eq!(tals(b"+inf\x14A\x14\0").1.len(), 0);
+        assert_eq!(tals(b"").1.len(), 0);
+    }
+
+    #[test]
+    fn damaged_files_give_errors_not_panics() {
+        let base = file(
+            &[
+                S {
+                    label: "ECG",
+                    dim: "mV",
+                    p: (-5.0, 5.0),
+                    d: (-32768, 32767),
+                    records: vec![vec![1, 2], vec![3, 4]],
+                },
+                S {
+                    label: "EDF Annotations",
+                    dim: "",
+                    p: (-1.0, 1.0),
+                    d: (-32768, 32767),
+                    records: vec![tal_samples(b"+0\x14\x14\0", 8, false), tal_samples(b"+1\x14no end", 8, false)],
+                },
+            ],
+            "1",
+            "EDF+C",
+            false,
+        );
+        assert!(read_edf(&base, "ok.edf").unwrap().warnings.iter().any(|w| w.contains("malformed")));
+        // Samples per record of the ECG field at 256 + 216 * signals: 1e19 overflows the record size.
+        let mut huge = base.clone();
+        huge[688..696].copy_from_slice(&pad("1e19", 8));
+        assert!(read_edf(&huge, "huge.edf").is_err());
+        // A file cut short of its header.
+        assert!(read_edf(&base[..600], "short.edf").is_err());
+        // A record count of -1 means as many records as the file holds.
+        let mut neg = base.clone();
+        neg[236..244].copy_from_slice(&pad("-1", 8));
+        assert_eq!(read_edf(&neg, "neg.edf").unwrap().header[3].1, "2");
+        // A record duration of 0 with data is still an error.
+        let mut zero = base.clone();
+        zero[244..252].copy_from_slice(&pad("0", 8));
+        assert!(read_edf(&zero, "zero.edf").is_err());
     }
 
     #[test]

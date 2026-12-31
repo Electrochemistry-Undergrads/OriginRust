@@ -596,26 +596,39 @@ fn line(out: &mut Vec<Item>, geom: &LayerGeometry, c: &Space3dCoords, a: [f64; 3
     out.push(Item::Path { d, fill: None, stroke: Some(stroke.clone()) });
 }
 
-/// The column names that title the three axes, from the first visible plot: the automatic titles (T164).
+/// The names that title the three axes when their title is Auto (T164): the column names of the first visible
+/// plot, or for a matrix the names the view draws ('X Axis Title' and so on when the matrix names none).
 pub fn space3d_titles(project: &Project, layer: &Layer) -> [String; 3] {
+    if let Some(g) = field_grid(project, layer) {
+        let names = [g.x_label, g.y_label, g.z_label];
+        return std::array::from_fn(|k| {
+            let axis = ["X", "Y", "Z"][k];
+            if names[k].is_empty() { format!("{axis} Axis Title") } else { names[k].clone() }
+        });
+    }
     let name = |id: Option<argos_core::ColumnId>| {
         id.and_then(|id| project.column(id)).map(|c| c.axis_title()).unwrap_or_default()
     };
-    let xyy = layer.coords.space3d().is_some_and(|c| c.xyy);
+    let coords = layer.coords.space3d();
+    let xyy = coords.is_some_and(|c| c.xyy);
+    let ternary = coords.is_some_and(|c| c.ternary);
     match layer.plots.iter().find(|p| p.visible) {
         // XYY (T158): the depth axis names its plots at the ticks; Z is the first plot's column.
         Some(p) if xyy => [name(p.x), String::new(), name(Some(p.y))],
+        // A ternary's height is its colour column (T173); its Z corner keeps the third part's name.
+        Some(p) if ternary => [name(p.x), name(Some(p.y)), name(p.color_from)],
         Some(p) => [name(p.x), name(Some(p.y)), name(p.size_from)],
         None => Default::default(),
     }
 }
 
-/// The titles that title the three axes: the column names unless the layer sets a title (T164). Without a camera
-/// the X and Y titles of the axes are used too (not the Y of an XYY layer, whose depth axis names its plots); a
-/// set title that is empty draws nothing. With a camera `label_camera_box` takes X and Y from the axes itself.
+/// The titles that title the three axes: the automatic names unless the layer sets a title (T164). Without a camera
+/// (and for a ternary, whose box has none) the X and Y titles of the axes are used too (not the Y of an XYY layer,
+/// whose depth axis names its plots); a set title that is empty draws nothing. With a camera `label_camera_box`
+/// takes X and Y from the axes itself.
 fn titles(project: &Project, layer: &Layer) -> [String; 3] {
     let mut names = space3d_titles(project, layer);
-    if let Some(c) = layer.coords.space3d().filter(|c| c.camera.is_none()) {
+    if let Some(c) = layer.coords.space3d().filter(|c| c.camera.is_none() || c.ternary) {
         let y = (!c.xyy).then_some(&layer.y_axis);
         for (dim, axis) in [(0, Some(&layer.x_axis)), (1, y)] {
             if let Some(t) = axis.and_then(|a| a.title.as_ref()) {
@@ -689,15 +702,18 @@ fn draw_ternary_box(
             place(out, at_f(f), &argos_core::format::format_general(f, 6), font, font.size_pt);
         }
     }
-    // The parts' column names at their corners, the height's ticks up the leftmost upright edge.
+    // The titles at the corners: X and Y take the axes' titles or the parts' column names, Z the third part's
+    // column name. The height's ticks go up the leftmost upright edge, its title beside them.
     let plot = layer.plots.iter().find(|p| p.visible);
+    let names = titles(project, layer);
     let name = |id: Option<argos_core::ColumnId>| {
         id.and_then(|id| project.column(id)).map(|c| c.axis_title()).unwrap_or_default()
     };
     let gap = font.size_pt + 2.5 * title_font.size_pt;
-    if let Some(p) = plot {
-        for (corner, id) in [(TERNARY_X, p.x), (TERNARY_Y, Some(p.y)), (TERNARY_Z, p.size_from)] {
-            place(overlay, at(corner, -1.0), &name(id), title_font, gap);
+    let corner_names = [names[0].clone(), names[1].clone(), name(plot.and_then(|p| p.size_from))];
+    for (corner, text) in [TERNARY_X, TERNARY_Y, TERNARY_Z].into_iter().zip(corner_names) {
+        if !text.is_empty() {
+            place(overlay, at(corner, -1.0), &text, title_font, gap);
         }
     }
     let left = *corners.iter().min_by(|p, q| view(c, at(**p, 0.0)).0.total_cmp(&view(c, at(**q, 0.0)).0)).unwrap();
@@ -705,8 +721,8 @@ fn draw_ternary_box(
     for (v, label) in z_axis.major.iter().zip(&z_axis.labels) {
         place(overlay, at(left, b.unit(2, *v)), label, font, font.size_pt);
     }
-    if let Some(p) = plot {
-        place(overlay, at(left, 0.0), &name(p.color_from), title_font, gap);
+    if !names[2].is_empty() {
+        place(overlay, at(left, 0.0), &names[2], title_font, gap);
     }
 }
 
@@ -819,18 +835,8 @@ fn label_camera_box(
     [fx, fy]: [f64; 2],
 ) {
     let edge = Stroke::solid(Color::BLACK, 1.5);
+    // The matrix's names or the columns', then the set titles (the X and Y of the axes, the Z title).
     let mut names = titles(project, layer);
-    if let Some(g) = field_grid(project, layer) {
-        names = [g.x_label, g.y_label, g.z_label];
-        for (name, axis) in names.iter_mut().zip(["X", "Y", "Z"]) {
-            if name.is_empty() {
-                *name = format!("{axis} Axis Title");
-            }
-        }
-    }
-    if let Some(t) = &layer.z_title {
-        names[2].clone_from(t);
-    }
     for (name, axis) in names.iter_mut().zip([&layer.x_axis, &layer.y_axis]) {
         if let Some(t) = axis.title.as_ref().filter(|_| !c.xyy) {
             name.clone_from(t);
@@ -2018,6 +2024,98 @@ mod tests {
         assert_eq!(t[0], "Time");
         assert_eq!(t[1], "", "the depth axis names its plots");
         assert_eq!(t[2], "Load");
+    }
+
+    #[test]
+    fn a_ternary_takes_its_titles_and_its_height_is_the_colour_column() {
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
+        let (mut a, mut bb, mut cc, mut h) = (vec![], vec![], vec![], vec![]);
+        for i in 0..=4 {
+            for j in 0..=(4 - i) {
+                a.push(2.0 * i as f64);
+                bb.push(2.0 * j as f64);
+                cc.push(2.0 * (4 - i - j) as f64);
+                h.push((i * j) as f64);
+            }
+        }
+        let mut p = Project::new();
+        let b = p.add_workbook("Book1");
+        let xa = p.add_column(b, 0, Designation::X, ColumnData::numeric(a)).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(bb)).unwrap();
+        let zc = p.add_column(b, 0, Designation::Y, ColumnData::numeric(cc)).unwrap();
+        let hc = p.add_column(b, 0, Designation::Y, ColumnData::numeric(h)).unwrap();
+        p.column_mut(xa).unwrap().long_name = "Span".into();
+        p.column_mut(y).unwrap().long_name = "Width".into();
+        p.column_mut(zc).unwrap().long_name = "Part".into();
+        p.column_mut(hc).unwrap().long_name = "Height".into();
+        let g = p.plot_columns(Template::TernarySurface3d, &[y]).unwrap();
+        let svg_texts = |p: &Project| crate::tests::texts(&crate::tests::doc(&crate::tests::svg_of(p, g)));
+        // Automatic: the corners and the height name their columns, the height being the colour column.
+        let t = svg_texts(&p);
+        for want in ["Span", "Width", "Part", "Height"] {
+            assert!(t.iter().any(|s| s == want), "{want} in {t:?}");
+        }
+        assert_eq!(space3d_titles(&p, &p.graph(g).unwrap().layers[0])[2], "Height");
+        {
+            let layer = &mut p.graph_mut(g).unwrap().layers[0];
+            layer.x_axis.title = Some("Time".into());
+            layer.y_axis.title = Some("Depth".into());
+            layer.z_title = Some("Load".into());
+        }
+        // The set titles replace the X and Y corner names and the height; the third corner keeps its column.
+        let t = svg_texts(&p);
+        for want in ["Time", "Depth", "Load", "Part"] {
+            assert!(t.iter().any(|s| s == want), "{want} in {t:?}");
+        }
+        // The Y column stays in the legend, so only the X and height names are gone.
+        for gone in ["Span", "Height"] {
+            assert!(!t.iter().any(|s| s == gone), "{gone} still in {t:?}");
+        }
+    }
+
+    #[test]
+    fn an_imported_matrix_names_its_axes_as_the_view_draws_them() {
+        use argos_core::graph::{FieldSource, Grid3d};
+        use argos_core::template::FieldTemplate;
+        let mut p = Project::new();
+        let id = p.add_matrix_book("Book");
+        let sheet = &mut p.matrix_book_mut(id).unwrap().sheets[0];
+        *sheet = argos_core::matrix::MatrixSheet::from_values(
+            "S",
+            0,
+            3,
+            4,
+            (0..12).map(f64::from).collect(),
+            (0.0, 3.0),
+            (0.0, 2.0),
+        )
+        .unwrap();
+        let source = FieldSource::Matrix { window: id, sheet: 0 };
+        let mut g = FieldTemplate::ContourFill.new_graph(argos_core::WindowId(0), "G", source);
+        let grid = Grid3d {
+            fill: GridFill::Color { top: Color::WHITE, bottom: Color::WHITE },
+            line_color: Color::BLACK,
+            line_width_pt: 0.5,
+            x_lines: true,
+            y_lines: true,
+            sides: None,
+            bars: None,
+        };
+        let camera = Camera3d { rotation_deg: [12.1, -10.2, -38.9], distance: Some(6.5), lengths: [1.0; 3] };
+        g.layers[0].coords =
+            Coords::Space3d(Space3dCoords { camera: Some(camera), grid: Some(grid), ..Default::default() });
+        let layer = &g.layers[0];
+        // The names the view draws: the matrix's own, and 'X Axis Title' and so on where it names none.
+        let field = layer.field.as_ref().unwrap();
+        let drawn = crate::field::resolve(&p, field, argos_core::contour_mesh::ContourPlane::Flat).unwrap();
+        let want: Vec<String> = [drawn.x_label, drawn.y_label, drawn.z_label]
+            .into_iter()
+            .zip(["X", "Y", "Z"])
+            .map(|(name, axis)| if name.is_empty() { format!("{axis} Axis Title") } else { name })
+            .collect();
+        assert_eq!(space3d_titles(&p, layer).to_vec(), want);
+        assert!(want.iter().all(|s| !s.is_empty()));
     }
 
     fn plain_axis() -> Axis {

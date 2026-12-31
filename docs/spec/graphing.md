@@ -10457,7 +10457,10 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
     name, as before (`Layer::z_title` for Z, `Layer::x_axis.title` and `y_axis.title` for X and Y). Untick
     it to type a title; an empty title draws nothing. Without a camera the X and Y titles are drawn as
     set; with an imported camera they are drawn as `label_camera_box` has always drawn them (not for the
-    X axis of an XYY layer). The Y row of an XYY layer is not shown, its depth axis names the plots. A
+    X axis of an XYY layer). A ternary layer draws its X and Y titles at the X and Y corners and its Z title
+    as the height's title; Auto names the height with its colour column, the column the height is drawn from.
+    The third corner keeps its column name. A matrix's Auto name is the name the view draws: the matrix's own
+    axis name, or 'X Axis Title' and so on when it names none. The Y row of an XYY layer is not shown, its depth axis names the plots. A
     project without a set title is saved as before (the field is left out). Titles are not measured
     against Origin's 3D dialog, which was not probed.
   - From must be less than To and the Increment more than 0, or the window says so and changes

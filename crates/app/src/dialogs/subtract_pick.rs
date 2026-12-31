@@ -68,6 +68,21 @@ impl SubtractPickDialog {
         true
     }
 
+    /// What is drawn on the graph while picking (T353): the picked points, and the line through them
+    /// once there are two. A point whose value the plot no longer holds is not drawn.
+    pub fn marks(&self, project: &Project) -> reader::PickMarks {
+        let mut marks = reader::PickMarks { layer: self.layer, plot: self.plot, ..Default::default() };
+        if !reader::plot_holds(project, self.graph, self.layer, self.plot, self.y) {
+            return marks;
+        }
+        let picked = reader::lifted_all(project, self.graph, self.layer, self.plot, &self.points);
+        marks.points = picked.iter().flatten().copied().collect();
+        if let [Some(a), Some(b)] = picked[..] {
+            marks.lines.push([a, b]);
+        }
+        marks
+    }
+
     fn request(&self) -> Request {
         let point = |k: usize| LinePoint { x: self.points[k].0, y: Some(self.points[k].1) };
         Request {

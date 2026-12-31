@@ -249,6 +249,8 @@ pub struct GraphUi {
     pub slope_tool: bool,
     /// The first point the Slope tool picked.
     pub slope_first: Option<reader::Point>,
+    /// The points a picking window has taken on this graph, drawn while it picks (T353). Session only.
+    pub pick_marks: Option<reader::PickMarks>,
     /// The drawing tool in use (Line, Arrow, Rectangle, Circle): a drag on the page draws one.
     pub shape_tool: Option<ShapeKind>,
     /// The Data menu tool in use (Mask, Move, Remove Bad Data Points).
@@ -1111,6 +1113,11 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
 
     // Analysis locks (T186): on screen only, where Data > Lock Position puts them.
     draw_analysis_locks(ui, actions, &painter, doc.project(), graph_id, &t.geometry, &to_screen, image_rect);
+
+    // The points a picking window has taken (T353): on screen only, drawn under the Data Reader.
+    if let Some(marks) = &state.pick_marks {
+        reader::draw_marks(&painter, doc.project(), graph_id, &t.geometry, &to_screen, marks);
+    }
 
     // The Data Reader takes the clicks on the page while it is on.
     if state.reader {

@@ -68,6 +68,22 @@ impl CvPickDialog {
         true
     }
 
+    /// What is drawn on the graph while picking (T353): the picked feet, and the line through them once
+    /// there are two. A foot is drawn only while its row is drawn and still holds the picked values,
+    /// because Calculate takes the rows.
+    pub fn marks(&self, project: &Project) -> reader::PickMarks {
+        let mut marks = reader::PickMarks { layer: self.layer, plot: self.plot, ..Default::default() };
+        if !reader::plot_holds(project, self.graph, self.layer, self.plot, self.y) {
+            return marks;
+        }
+        let picked = reader::lifted_picks(project, self.graph, self.layer, self.plot, &self.feet);
+        marks.points = picked.iter().flatten().copied().collect();
+        if let [Some(a), Some(b)] = picked[..] {
+            marks.lines.push([a, b]);
+        }
+        marks
+    }
+
     /// The request: CV Charge over the rows from one foot to the other (1-based, inclusive).
     pub fn request(&self) -> Request {
         let (a, b) = (self.feet[0].0.min(self.feet[1].0), self.feet[0].0.max(self.feet[1].0));
@@ -143,5 +159,38 @@ impl CvPickDialog {
             }
         }
         CvPickOutcome::Open
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use argos_core::{ColumnData, Designation, template::Template};
+
+    #[test]
+    fn a_foot_whose_values_move_to_another_row_is_not_drawn() {
+        let mut p = Project::new();
+        let b = p.add_workbook("Data");
+        let e = p.add_column(b, 0, Designation::X, ColumnData::numeric((1..=10).map(f64::from).collect())).unwrap();
+        let i = p
+            .add_column(b, 0, Designation::Y, ColumnData::numeric((1..=10).map(|v| 2.0 * f64::from(v)).collect()))
+            .unwrap();
+        let g = p.add_graph(Template::Scatter);
+        p.add_plot_xy(g, 0, Some(e), i, None).unwrap();
+        let mut d = CvPickDialog::new(&p, g, i, 0, 0.1).unwrap();
+        assert!(d.pick(&p, reader::Point { layer: 0, plot: 0, row: 2 }));
+        assert!(d.pick(&p, reader::Point { layer: 0, plot: 0, row: 6 }));
+        let marks = d.marks(&p);
+        assert_eq!(marks.points, [(3.0, 6.0), (7.0, 14.0)]);
+        assert_eq!(marks.lines, [[(3.0, 6.0), (7.0, 14.0)]]);
+        // Rows 2 and 3 change places, as a sort does: the point (3, 6) is still drawn, but Calculate takes row 2.
+        for (column, two, three) in [(e, "4", "3"), (i, "8", "6")] {
+            let c = p.column_mut(column).unwrap();
+            c.set_cell_text(2, two);
+            c.set_cell_text(3, three);
+        }
+        let marks = d.marks(&p);
+        assert_eq!(marks.points, [(7.0, 14.0)], "only the foot whose row still holds it");
+        assert!(marks.lines.is_empty(), "the line needs both feet");
     }
 }

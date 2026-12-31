@@ -33,6 +33,9 @@ use argos_core::template::Template;
 use argos_core::{Designation, WindowId};
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, vec2};
 use std::collections::HashSet;
+use std::fs::File;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// One of the toolbars.
@@ -78,14 +81,42 @@ impl Bar {
     }
 }
 
-/// Which bars are shown, and whether the window that lists them is open. Kept for the session.
+/// Which bars are shown, and whether the window that lists them is open. The hidden bars are kept in
+/// a small settings file (`toolbars.json`, T843), so that they stay hidden at the next start; the file is
+/// `None` when nothing is to be kept (tests).
 #[derive(Default)]
 pub struct Toolbars {
     hidden: HashSet<Bar>,
     pub dialog: bool,
+    file: Option<PathBuf>,
 }
 
+/// The settings file of the toolbars: a folder beside the other settings of the program.
+pub fn default_path() -> Option<PathBuf> {
+    argos_io::recovery::default_settings_path().map(|p| p.with_file_name("toolbars.json"))
+}
+
+/// The settings file is read whole only up to this size; a larger one is ignored.
+const MAX_BYTES: u64 = 64 * 1024;
+
 impl Toolbars {
+    /// The toolbars as the file of `file` says them to be. A missing, damaged, too large or newer file
+    /// hides nothing; a name that is not a bar is skipped. A bar that is not in the file is shown, so
+    /// a bar added later is shown.
+    pub fn load(file: Option<PathBuf>) -> Toolbars {
+        let hidden = file.as_deref().map(read_hidden).unwrap_or_default();
+        Toolbars { hidden, dialog: false, file }
+    }
+
+    /// Writes the hidden bars to the file, if there is one.
+    fn save(&self) -> Result<(), String> {
+        let Some(path) = &self.file else { return Ok(()) };
+        let hidden: Vec<&str> = Bar::ALL.iter().filter(|b| self.hidden.contains(b)).map(|b| b.name()).collect();
+        let bytes =
+            serde_json::to_vec(&serde_json::json!({"version": 1, "hidden": hidden})).map_err(|e| e.to_string())?;
+        crate::custom_colors::write_bytes(path, &bytes).map_err(|e| e.to_string())
+    }
+
     pub fn shown(&self, bar: Bar) -> bool {
         !self.hidden.contains(&bar)
     }
@@ -103,19 +134,44 @@ impl Toolbars {
         bars.iter().any(|b| self.shown(*b))
     }
 
-    /// The window of View > Toolbars: a tick box for each bar.
-    pub fn show_dialog(&mut self, ctx: &egui::Context) {
+    /// The window of View > Toolbars: a tick box for each bar. A change is saved at once; the answer is a
+    /// warning when the file could not be written (the bars are shown or hidden for this run all the same).
+    pub fn show_dialog(&mut self, ctx: &egui::Context) -> Option<String> {
         let mut open = self.dialog;
+        let mut changed = false;
         egui::Window::new("Toolbars").open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
             for bar in Bar::ALL {
                 let mut shown = self.shown(bar);
                 if ui.checkbox(&mut shown, bar.name()).changed() {
                     self.set(bar, shown);
+                    changed = true;
                 }
             }
         });
         self.dialog = open;
+        if !changed {
+            return None;
+        }
+        self.save().err().map(|e| format!("Could not save the toolbars: {e}"))
     }
+}
+
+/// The hidden bars of the file, or none when the file is missing, damaged, too large or of another version.
+fn read_hidden(path: &Path) -> HashSet<Bar> {
+    let parse = || -> Option<HashSet<Bar>> {
+        let mut bytes = Vec::new();
+        File::open(path).ok()?.take(MAX_BYTES + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > MAX_BYTES {
+            return None;
+        }
+        let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+        if v.get("version")?.as_u64() != Some(1) {
+            return None;
+        }
+        let names = v.get("hidden")?.as_array()?;
+        Some(Bar::ALL.iter().copied().filter(|b| names.iter().any(|n| n.as_str() == Some(b.name()))).collect())
+    };
+    parse().unwrap_or_default()
 }
 
 // ----- the table ---------------------------------------------------------------------------
@@ -1552,5 +1608,60 @@ mod tests {
         assert!(t.any(&[Bar::Tools, Bar::Standard]) && !t.any(&[Bar::Tools]));
         t.set(Bar::Tools, true);
         assert!(t.shown(Bar::Tools));
+    }
+
+    /// A file of its own in the temporary folder, for one test (never the settings folder of the user).
+    fn file(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("argos-app-toolbars-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("toolbars.json")
+    }
+
+    #[test]
+    fn the_hidden_bars_are_written_and_read_back_at_the_next_start() {
+        let path = file("round");
+        let _ = std::fs::remove_file(&path);
+        let mut t = Toolbars::load(Some(path.clone()));
+        assert!(t.shown(Bar::Mask), "nothing is hidden without a file");
+        t.set(Bar::Mask, false);
+        t.set(Bar::Standard, false);
+        t.save().unwrap();
+        let back = Toolbars::load(Some(path.clone()));
+        assert!(!back.shown(Bar::Mask) && !back.shown(Bar::Standard));
+        assert!(back.shown(Bar::Column) && back.shown(Bar::Edit));
+        // Shown again is saved as shown: the file holds only the hidden bars.
+        let mut back = back;
+        back.set(Bar::Mask, true);
+        back.save().unwrap();
+        assert!(Toolbars::load(Some(path)).shown(Bar::Mask));
+    }
+
+    #[test]
+    fn a_broken_newer_or_unknown_file_hides_nothing_and_unknown_names_are_skipped() {
+        let path = file("broken");
+        for text in ["not json at all", r#"{"version":2,"hidden":["Mask"]}"#, r#"{"hidden":["Mask"]}"#, "[]"] {
+            std::fs::write(&path, text).unwrap();
+            let t = Toolbars::load(Some(path.clone()));
+            assert!(Bar::ALL.iter().all(|b| t.shown(*b)), "nothing hidden from {text}");
+        }
+        // Valid JSON that would hide Mask, but too long to be read.
+        let padded = format!(r#"{{"version":1,"hidden":["Mask"],"pad":"{}"}}"#, " ".repeat(MAX_BYTES as usize));
+        std::fs::write(&path, padded).unwrap();
+        assert!(Toolbars::load(Some(path.clone())).shown(Bar::Mask), "a file over the size limit is ignored");
+        std::fs::write(&path, r#"{"version":1,"hidden":["No such bar","Mask",3,null]}"#).unwrap();
+        let t = Toolbars::load(Some(path));
+        assert!(!t.shown(Bar::Mask));
+        assert!(Bar::ALL.iter().filter(|b| **b != Bar::Mask).all(|b| t.shown(*b)));
+    }
+
+    #[test]
+    fn a_toolbars_file_that_cannot_be_written_is_a_warning_not_a_failure() {
+        // The parent of the settings file is a plain file, so no file can be made in it.
+        let blocker = file("blocked");
+        std::fs::write(&blocker, "not a folder").unwrap();
+        let t = Toolbars::load(Some(blocker.join("toolbars.json")));
+        assert!(t.save().is_err());
+        // Without a file nothing is written and nothing fails.
+        assert!(Toolbars::load(None).save().is_ok());
     }
 }

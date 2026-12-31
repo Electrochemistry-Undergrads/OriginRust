@@ -168,6 +168,9 @@ pub struct Startup {
     pub recovery_dir: Option<PathBuf>,
     /// The folders of the project backups and the unsaved copies (T787); `None` keeps neither.
     pub copy_dirs: Option<argos_io::safety_copies::Folders>,
+    /// Where the hidden toolbars are kept (`toolbars.json`, T843): they stay hidden at the next start. `None`
+    /// shows every bar and writes nothing (the tests).
+    pub toolbars_path: Option<PathBuf>,
     /// Where the autosave switch and interval are kept; `None` keeps the defaults and writes nothing.
     pub settings_path: Option<PathBuf>,
     /// The file of the recent projects and imports (`recent.json`); `None` keeps no lists and writes
@@ -547,6 +550,7 @@ impl ArgosApp {
     pub fn new(cc: &eframe::CreationContext<'_>, startup: Startup) -> Self {
         crate::format_clip_ui::initialize(startup.format_clipboard_path.clone());
         crate::custom_colors::initialize(startup.custom_colors_path.clone());
+        let toolbars = Toolbars::load(startup.toolbars_path.clone());
         theme::apply(&cc.egui_ctx);
         let startup_dirs = startup.mcp_dirs.clone().unwrap_or_default();
         let recent_path = startup.recent_path.clone();
@@ -719,7 +723,7 @@ impl ArgosApp {
             about: false,
             update_run: None,
             licences: false,
-            toolbars: Toolbars::default(),
+            toolbars,
             worksheet_format: Default::default(),
             status_bar_hidden: false,
             full_screen: None,
@@ -10926,7 +10930,9 @@ impl ArgosApp {
                 self.sheet_name = None;
             }
         }
-        self.toolbars.show_dialog(ctx);
+        if let Some(warning) = self.toolbars.show_dialog(ctx) {
+            self.warn(warning);
+        }
         let polled = self.update_run.as_ref().map(|(from_menu, rx)| (*from_menu, rx.try_recv()));
         match polled {
             None => {}

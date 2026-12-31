@@ -140,6 +140,7 @@ mod text_editor_wells;
 mod text_format_toolbar;
 mod title_editors;
 mod toolbar_print;
+mod toolbars_remembered;
 mod treemap;
 mod view_active_layer_only;
 mod view_modes;

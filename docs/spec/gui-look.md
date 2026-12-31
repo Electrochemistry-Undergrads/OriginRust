@@ -2538,6 +2538,10 @@ Swap Mask, Disable/Enable Masking. Buttons are dimmed when the object they act o
 
 Argos's choices:
 - Both bars stand at the bottom beside 2D Graphs and are shown at the start; View > Toolbars hides them.
+- The hidden bars are remembered at the next start (T843 follow-up, not measured in Origin): they are kept in
+  `toolbars.json` beside the other settings, as the names of the hidden bars with `{"version": 1, ...}`. A file that
+  is missing, damaged, newer or larger than 64 KB hides nothing; a bar that is not in the file is shown. A tick box
+  that cannot be saved gives a warning and the bar still changes for this run.
 - The six Set as buttons of the Standard bar moved to the Column bar, with the same icons.
 - On a graph, Mask Range starts the Data > Mask Data Points tool and Unmask Range starts it unmasking. A
   second click on the lit button ends the tool.

@@ -81,7 +81,9 @@ fn save(path: &Path, colors: &[Color]) -> io::Result<()> {
     write_bytes(path, &bytes)
 }
 
-fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
+/// Writes `bytes` to `path` through a temporary file, so a reader never sees half of it (also used by the
+/// saved toolbars, T843).
+pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }

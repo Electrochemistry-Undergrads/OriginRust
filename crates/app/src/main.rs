@@ -144,6 +144,7 @@ fn window() -> eframe::Result {
         recent_path: argos_io::recent::default_path(),
         format_clipboard_path: format_clip_ui::default_path(),
         custom_colors_path: custom_colors::default_path(),
+        toolbars_path: toolbar::default_path(),
         themes_dir: argos_io::themes::default_dir(),
         import_filters_path: argos_io::recovery::default_settings_path()
             .map(|p| p.with_file_name("import-filters.json")),

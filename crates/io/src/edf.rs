@@ -797,6 +797,55 @@ mod tests {
     }
 
     #[test]
+    fn a_changed_designation_does_not_change_the_gap_layout() {
+        let read = |second: &[u8]| read_edf(&d_file(second), "rec.edf").unwrap().workbook;
+        let (plain, gapped) = (read(b"+1\x14\x14\0"), read(b"+10\x14\x14\0"));
+        let mut project = argos_core::Project::new();
+        // One signal against the other: the same file is still read, the one with a gap still refused.
+        let book = project.adopt_workbook(plain.clone());
+        project.workbook_mut(book).unwrap().sheets[0].columns[0].designation = Designation::X;
+        project.replace_book_data(book, &plain).unwrap();
+        assert!(project.replace_book_data(book, &gapped).is_err());
+        // The places of the Time columns are saved with the project.
+        let saved = serde_json::to_string(&project).unwrap();
+        let mut project: argos_core::Project = serde_json::from_str(&saved).unwrap();
+        project.replace_book_data(book, &plain).unwrap();
+        // Time columns that are no longer X, or no longer called Time.
+        let book = project.adopt_workbook(gapped.clone());
+        for column in &mut project.workbook_mut(book).unwrap().sheets[0].columns {
+            column.designation = Designation::Y;
+            column.long_name = "Mine".to_string();
+        }
+        let saved = serde_json::to_string(&project).unwrap();
+        let mut project: argos_core::Project = serde_json::from_str(&saved).unwrap();
+        assert!(project.replace_book_data(book, &plain).is_err());
+        project.replace_book_data(book, &gapped).unwrap();
+    }
+
+    #[test]
+    fn a_book_is_not_filled_from_a_file_with_its_time_columns_elsewhere() {
+        // ECG and Temp with the same samples per record share one Time column; with different ones each has its own.
+        let signal = |label, records| S { label, dim: "mV", p: (-5.0, 5.0), d: (-32768, 32767), records };
+        let starts = vec![tal_samples(b"+0\x14\x14\0", 10, false), tal_samples(b"+10\x14\x14\0", 10, false)];
+        let signals = [
+            signal("ECG", vec![vec![1, 2], vec![3, 4]]),
+            signal("Temp", vec![vec![5, 6], vec![7, 8]]),
+            signal("EDF Annotations", starts),
+        ];
+        let one = read_edf(&file(&signals, "1", "EDF+D", false), "rec.edf").unwrap().workbook;
+        let two = read_edf(&d_file(b"+10\x14\x14\0"), "rec.edf").unwrap().workbook;
+        assert_eq!((one.sheets[0].columns.len(), two.sheets[0].columns.len()), (3, 4));
+        for (mine, other) in [(&one, &two), (&two, &one)] {
+            let mut project = argos_core::Project::new();
+            let book = project.adopt_workbook(mine.clone());
+            let before = project.workbook(book).unwrap().clone();
+            assert!(project.replace_book_data(book, other).is_err());
+            assert_eq!(project.workbook(book).unwrap(), &before);
+            project.replace_book_data(book, mine).unwrap();
+        }
+    }
+
+    #[test]
     fn edf_d_without_gaps_keeps_intervals() {
         let plain = read_edf(&d_file(b"+1\x14\x14\0"), "plain.edf").unwrap();
         let s = &plain.workbook.sheets[0];

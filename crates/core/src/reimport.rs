@@ -235,7 +235,13 @@ impl Project {
                 .iter()
                 .map(|s| {
                     let name = s.name.clone();
-                    ImportedSheet { name, columns: s.columns.len(), skipped: false, registered: None }
+                    ImportedSheet {
+                        name,
+                        columns: s.columns.len(),
+                        skipped: false,
+                        registered: None,
+                        times: Vec::new(),
+                    }
                 })
                 .collect();
         }
@@ -245,15 +251,17 @@ impl Project {
             .enumerate()
             .map(|(k, e)| if legacy { Some(k) } else { sheet_of_import(&b.sheets, k, e) })
             .collect();
-        // An EDF book has a Time column before its data when its recording has gaps, and none when it has not. A file
-        // of the other layout would fill the book's columns by position with the wrong data, so it is refused first.
+        // An EDF book has Time columns before its data when its recording has gaps, one for each change of the
+        // sampling rate, and none when it has not. A file with them in other places would fill the book's columns by
+        // position with the wrong data, so it is refused first. The places are those noted by the import: the user
+        // may have changed the designations since.
         if edf && !legacy {
-            let time = |cols: &[Column]| cols.iter().any(|c| matches!(c.designation, Designation::X));
             for (k, entry) in imported.iter().enumerate().filter(|(_, e)| !e.skipped) {
                 let (Some(n), Some(at)) = (pairs[k], places[k]) else { continue };
-                let own = &b.sheets[at].columns;
-                let book_has = time(&own[..entry.columns.min(own.len())]);
-                if book_has != time(&fresh.sheets[n].columns) {
+                let new = &fresh.sheets[n];
+                let both = entry.columns.min(new.columns.len());
+                let times = new.edf_time_columns();
+                if !entry.times.iter().filter(|c| **c < both).eq(times.iter().filter(|c| **c < both)) {
                     return Err(ProjectError::ReimportGapsChanged(b.sheets[at].name.clone()));
                 }
             }

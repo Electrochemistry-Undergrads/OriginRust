@@ -507,6 +507,10 @@ pub struct ImportedSheet {
     /// count); `None` means `columns`. Fewer now means one was deleted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub registered: Option<usize>,
+    /// Which of those columns the EDF importer filled with times (the Time columns of a recording with gaps, or
+    /// the Onset of its annotations). Noted here because the user can change the columns' designations and names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub times: Vec<usize>,
 }
 
 // JSON object keys are strings. Decode them explicitly because a Workbook inside the
@@ -550,16 +554,27 @@ impl ImportSource {
     }
 }
 
+impl Worksheet {
+    /// The columns of times in a sheet as the EDF importer made it: X, and not sampled as every signal is that
+    /// has no Time column.
+    pub(crate) fn edf_time_columns(&self) -> Vec<usize> {
+        let time = |c: &Column| c.designation == Designation::X && c.sampling.is_none();
+        (0..self.columns.len()).filter(|&i| time(&self.columns[i])).collect()
+    }
+}
+
 impl Workbook {
     /// Notes in the source what an import filled, and marks the columns, when the source does not say yet.
     pub(crate) fn record_imported(&mut self) {
         let Some(source) = self.source.as_mut().filter(|s| s.imported.is_empty()) else { return };
+        let edf = source.importer == "edf";
         for (k, sheet) in self.sheets.iter_mut().enumerate() {
             source.imported.push(ImportedSheet {
                 name: sheet.name.clone(),
                 columns: sheet.columns.len(),
                 skipped: false,
                 registered: None,
+                times: if edf { sheet.edf_time_columns() } else { Vec::new() },
             });
             for col in &mut sheet.columns {
                 col.imported_sheet = Some(k);

@@ -55,8 +55,9 @@ start of record r plus k times the duration over the samples per record (the sta
 the sampling intervals). The data columns then have no sampling interval, and the import warns that the times are in
 a Time column. A record without its own start continues from the record before. Gaps are found only when the first
 record has a readable start; otherwise the import warns as before, whatever the other records hold. A re-import of a
-book whose recording now has gaps, or no longer has them, is refused with a message, as its Time columns would not
-line up with the file's columns (Argos's choice, not measured in Origin). Without gaps nothing changes: the sampling intervals, no warning. Argos's own
+book whose recording now has gaps, or no longer has them, or has its Time columns in other places because the sampling
+rates changed, is refused with a message, as its columns would not line up with the file's (Argos's choice, not
+measured in Origin). The places of the Time columns are noted at the import, so changing a designation refuses nothing. Without gaps nothing changes: the sampling intervals, no warning. Argos's own
 layout, not measured in Origin.
 
 ## 3. Not done

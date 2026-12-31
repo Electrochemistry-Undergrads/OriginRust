@@ -166,6 +166,12 @@ impl Project {
     /// of the column's Set As Begin / End that pass the filters of its sheets, hold a positive number, and are not
     /// masked while Hide Masked Points is on (the same mask rule as `plot_values`).
     pub fn pie_rows(&self, plot: &Plot) -> Vec<usize> {
+        self.pie_rows_sliced(plot, None)
+    }
+
+    /// [`Project::pie_rows`] of a plot in a graph: also without the rows its Graph Slicer hides (`slicer` is
+    /// [`crate::graph::Graph::slicer_filter_in`] of the plot).
+    pub fn pie_rows_sliced(&self, plot: &Plot, slicer: Option<&RowFilter>) -> Vec<usize> {
         let Some(values) = self.numeric(plot.y) else { return Vec::new() };
         let (start, end) = crate::stack::row_range(plot, values.len());
         let column = self.column(plot.y);
@@ -178,7 +184,7 @@ impl Project {
                 values[r].is_finite()
                     && values[r] > 0.0
                     && !mask.is_some_and(|m| m.contains(&r))
-                    && filters.iter().all(|f| f.passes(r))
+                    && filters.iter().copied().chain(slicer).all(|f| f.passes(r))
             })
             .collect()
     }
@@ -187,6 +193,12 @@ impl Project {
     /// column's Set As Begin / End) that pass the filters of its sheets and are not masked while Hide Masked
     /// Points is on.
     pub fn plot_values(&self, plot: &Plot) -> Vec<f64> {
+        self.plot_values_sliced(plot, None)
+    }
+
+    /// [`Project::plot_values`] of a plot in a graph: also without the rows its Graph Slicer hides (`slicer` is
+    /// [`crate::graph::Graph::slicer_filter_in`] of the plot).
+    pub fn plot_values_sliced(&self, plot: &Plot, slicer: Option<&RowFilter>) -> Vec<f64> {
         let Some(values) = self.numeric(plot.y) else { return Vec::new() };
         let (start, end) = crate::stack::row_range(plot, values.len());
         let column = self.column(plot.y);
@@ -195,7 +207,9 @@ impl Project {
         let mask = column.and_then(|c| c.active_mask()).filter(|_| self.hide_masked);
         let filters = self.plot_row_filters(plot);
         (start..end)
-            .filter(|&r| filters.iter().all(|f| f.passes(r)) && !mask.is_some_and(|m| m.contains(&r)))
+            .filter(|&r| {
+                filters.iter().copied().chain(slicer).all(|f| f.passes(r)) && !mask.is_some_and(|m| m.contains(&r))
+            })
             .map(|r| values[r])
             .collect()
     }

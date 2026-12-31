@@ -8,7 +8,7 @@ use argos_core::distribution_look::{
     DistributionCurve, HistHeight, HistScale, HistogramCurve, share_histogram_axes, share_histogram_scale,
 };
 use argos_core::format::format_general;
-use argos_core::graph::{Dash, Graph, HistogramStyle, Layer, Plot, StatPlot};
+use argos_core::graph::{Dash, Graph, HistogramStyle, Plot, StatPlot};
 use argos_core::graph_style::RidgeBandwidth;
 use eframe::egui::{self, DragValue};
 
@@ -83,7 +83,7 @@ enum Binning {
 /// the bins are one for all histograms of the layer; the bins are the plot's.
 pub fn data_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, project: &Project) {
     let Some(plot) = graph.layers.get(l).and_then(|layer| layer.plots.get(p)) else { return };
-    let values = project.plot_values(plot);
+    let values = project.plot_values_sliced(plot, graph.slicer_filter_in(project, l, p, plot.y));
     let mut style = plot.hist;
     let before = style;
     let log = style.scale.log_base();
@@ -168,9 +168,10 @@ pub fn data_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, projec
 }
 
 /// The Distribution tab: the curve, its parameters and its line.
-pub fn distribution_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, project: &Project) {
-    let Some(plot) = layer.plots.get_mut(p) else { return };
-    let mut values = project.plot_values(plot);
+pub fn distribution_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, project: &Project) {
+    let Some(plot) = graph.layers.get(l).and_then(|layer| layer.plots.get(p)) else { return };
+    let mut values = project.plot_values_sliced(plot, graph.slicer_filter_in(project, l, p, plot.y));
+    let plot = &mut graph.layers[l].plots[p];
     values.retain(|v| v.is_finite() && (plot.hist.scale.log_base().is_none() || *v > 0.0));
     let before = plot.decor.distribution_curve.as_ref().map(|c| c.curve);
     let mut kind = before;

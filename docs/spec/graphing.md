@@ -10479,6 +10479,9 @@ Origin 2016 has none, so nothing here is measured.
   have no shown row are not made from the other rows, and a plot without shown values is in neither the layer's
   plots, the drawn legend nor the automatic legend text (the axis titles use the same rows). Checked by tests:
   histogram, box chart, grouped box chart, the layer scope, the automatic legend and the 2D density (its matrix).
+  Plot Details follows the slicer too: a histogram's Data and Distribution tabs take their automatic values from the
+  rows shown, and a pie's Wedges tab lists only the slices drawn, with their share of the drawn total. The checks of
+  the `--hist-*` options on a saved graph read the same rows.
   Not reached by the slicer (not changed; they count their whole column, as a Pareto chart does): the Pareto chart,
   chord, network and UpSet graphs, the counted (Count) treemap, sunburst and alluvial Sankey, the wind rose from binned
   data, 3D surfaces, and the solid walls, ribbons and bars of several Y columns in a 3D box.

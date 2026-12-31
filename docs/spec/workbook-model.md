@@ -1150,8 +1150,8 @@ clamped with a saturating inclusive-end conversion, including persisted ranges
 beyond the available data. Source data and range metadata remain untouched.
 
 This T126 slice changes only Statistics on Columns; the row reader follows in
-T127 below. Inferential tests, distribution/categorical tools, fitting and other
-analysis readers remain T87 leftovers. No shared input-loader, Core model, IO/schema, grid or menu changes.
+T127 below. Inferential tests, distribution/categorical tools and other
+analysis readers remain T87 leftovers (curve fits and gadgets: 13f.3). No shared input-loader, Core model, IO/schema, grid or menu changes.
 
 ### 13f.2 Statistics on Rows (T127, 2026-11-17)
 

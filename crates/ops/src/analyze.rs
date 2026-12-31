@@ -542,9 +542,18 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         bail!("name the training variables and then the group column with --y");
     } else if target.y.is_empty() {
         let mut found = project.default_plot_columns(book, sheet, Template::Line);
-        // The imaginary part belongs to the input; it is not a signal of its own.
-        if let Tool::Fft(analysis::FftSpec { imaginary: Some(im), .. }) = &tool {
-            found.retain(|c| c != im);
+        // The imaginary part belongs to the input; it is not a signal of its own (FFT and IFFT alike).
+        // As in the window, it stays when it is the only column.
+        let imaginary = match &tool {
+            Tool::Fft(analysis::FftSpec { imaginary, .. }) | Tool::Ifft(analysis::IfftSpec { imaginary, .. }) => {
+                *imaginary
+            }
+            _ => None,
+        };
+        if let Some(im) = imaginary
+            && found.iter().any(|c| *c != im)
+        {
+            found.retain(|c| *c != im);
         }
         if let Tool::IirApply(spec) = &tool {
             found.retain(|c| !spec.data.contains(c));

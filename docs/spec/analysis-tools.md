@@ -1943,8 +1943,10 @@ test `inverse_fft_matches_origin`):
 - Shift on (the default) treats the input as shifted the way FFT writes it and puts it back in FFT
   order first; on an unshifted spectrum this gives a rotated (complex) result, as Origin's does.
 - Only the real part given: the imaginary part is 0.
-- The imaginary column chosen in the window is not inverted as a signal of its own, as in the FFT (T765). Only the real
-  column is taken when both are selected.
+- The imaginary column chosen in the window, or with `--imaginary` on the command line when no `--y` is given, is not
+  inverted as a signal of its own, as in the FFT (T765). Only the real column is taken when both are selected; a
+  command line run with only the imaginary column keeps it. (The command line's default columns are Argos's choice, not
+  measured.)
 - The default window gave the same numbers as Rectangle, which is also the default in Argos. (The reference page lists
   Hamming.)
 - Window and correction (T765; documented on <https://docs.originlab.com/origin-help/ifft1-dialog/>, not measured): the

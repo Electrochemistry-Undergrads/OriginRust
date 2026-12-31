@@ -1,6 +1,6 @@
 # T789: XYZ gridding of scattered points
 
-Status: gridding built (window, command line, MCP). Interpolate Z from XY built (window, command line; not measured against Origin). XYZ Log Gridding is not built.
+Status: gridding built (window, command line). Interpolate Z from XY built (window, command line, MCP; not measured against Origin). XYZ Log Gridding is not built.
 Size: L
 
 ## Goal

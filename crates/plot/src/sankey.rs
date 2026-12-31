@@ -106,7 +106,11 @@ fn darker(c: Color) -> Color {
 
 /// A node's name with its total after two spaces (`Power  5`, T379); the name alone when the total is not a number.
 fn with_value(name: &str, value: f64) -> String {
-    let v = crate::treemap::value_text(value);
+    let mut v = crate::treemap::value_text(value);
+    // A flow below the twelve decimals of `value_text` would read 0 although it is drawn: write it in exponent form.
+    if v == "0" && value != 0.0 {
+        v = format!("{value:e}");
+    }
     if v.is_empty() { name.to_string() } else { format!("{name}  {v}") }
 }
 
@@ -207,6 +211,22 @@ mod tests {
             assert!(svg.contains(&format!(">{label}<")), "{label}");
         }
         assert_eq!(svg.matches(" C ").count(), 8, "the bands are the same");
+    }
+
+    #[test]
+    fn a_tiny_flow_is_labelled_in_exponent_form_not_as_zero() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        let s = p.add_column(b, 0, Designation::Y, text(&["A"])).unwrap();
+        let t = p.add_column(b, 0, Designation::Y, text(&["B"])).unwrap();
+        let v = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![4e-13])).unwrap();
+        let g = p.plot_columns(Template::Sankey, &[s, t, v]).unwrap();
+        p.graph_mut(g).unwrap().layers[0].plots[0].sankey.flow_values = true;
+        let svg = crate::render_svg(&p, g).unwrap();
+        // The band is drawn, so both nodes must say what it carries, not 0.
+        assert!(svg.contains(">A  4e-13<") && svg.contains(">B  4e-13<"), "{svg}");
+        assert!(!svg.contains(">A  0<") && !svg.contains(">B  0<"));
     }
 
     #[test]

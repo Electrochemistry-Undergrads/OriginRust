@@ -154,7 +154,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T199](T199-import-binary-2d.md) | File > Import > Binary 2D Array into a matrix (B14 slice) | S | done 2026-11-20 (matrices 7f), measured by T294 |
 | [T196](T196-matrix-fft2.md) | 2D FFT and 2D IFFT of a matrix (B14 slice) | S | done 2026-11-20 (matrices 7e), not measured |
 | [T193](T193-matrix-inverse.md) | Analysis > Mathematics > Inverse of a matrix (B14 slice) | S | done 2026-11-20 (matrices 7d), measured by T290 |
-| [T192](T192-matrices.md) | Matrix books, heat maps, contour plots, `argos matrix` (B14 slice 1, port of the offline originrust-3a branch) | L | slices 1-4 done 2026-11-19 (matrices spec, Origin 2016 measured; app window, New Matrix, Matrix menu, Contour/Heat Map plots, Convert to Matrix); numbers checked 2026-12-22 and 23 (w2m, m2w, mexpand, thin plate spline, contour range; Sparse, Shepard, Renka-Cline are T789); left: options windows, statistics, .opj |
+| [T192](T192-matrices.md) | Matrix books, heat maps, contour plots, `argos matrix` (B14 slice 1, port of the offline originrust-3a branch) | L | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: select and copy matrix cells, statistics in the app). slices 1-4 done 2026-11-19 (matrices spec, Origin 2016 measured; app window, New Matrix, Matrix menu, Contour/Heat Map plots, Convert to Matrix); numbers checked 2026-12-22 and 23 (w2m, m2w, mexpand, thin plate spline, contour range; Sparse, Shepard, Renka-Cline are T789); left: options windows, statistics, .opj |
 | [T178](T178-legend-clipboard.md) | Legend right-click Cut/Copy; `\l(n)` and `%(n)` in free text labels (B2 slice) | S | done 2026-11-19 (graphing "Legend order"), not measured |
 | [T162](T162-object-group.md) | Object Edit Group/Ungroup, dragging a selection or a group (B2 slice) | M | done 2026-11-19 (graphing "Aligning drawn objects and text"), not measured |
 | [T159](T159-object-align.md) | Shift+click multi-selection, Object Edit Align and Make Same Width/Height (B2 slice) | M | done 2026-11-19 (graphing "Aligning drawn objects and text"), not measured; left: Group/Ungroup, distribute |
@@ -699,7 +699,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T660](T660-famos-import.md) | Import imc FAMOS files (Origin's layout) | S | done 2026-12-08 (import-famos.md) |
 | [T659](T659-spss-import.md) | Import SPSS system files (Origin's layout) | S | done 2026-12-08 (import-spss.md) |
 | [T657](T657-opus-import.md) | Import Bruker OPUS spectra (Origin's layout) | S | done 2026-12-07 (import-opus.md) |
-| [T656](T656-tdms-import.md) | Import National Instruments TDMS files (Origin's layout) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: time stamp channels). done 2026-12-07 (import-tdms.md) |
+| [T656](T656-tdms-import.md) | Import National Instruments TDMS files (Origin's layout) | S | done 2026-12-07 (import-tdms.md); time stamp channels, and channels after an unread type, 2026-12-31 |
 | [T655](T655-mzxml-import.md) | Import mzXML, mzML and mzData mass spectra (Origin's layout) | S | done 2026-12-07 (import-mzxml.md) |
 | [T654](T654-spe-import.md) | Import Princeton Instruments / WinView SPE files (Origin's layout) | S | done 2026-12-07 (import-spe.md) |
 | [T653](T653-matlab-import.md) | Import MATLAB MAT-files (level 5, plain or compressed; Origin's layout) | S | done 2026-12-04 (import-matlab.md) |

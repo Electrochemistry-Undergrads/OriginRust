@@ -10480,7 +10480,11 @@ Origin 2016 has none, so nothing here is measured.
   plots, the drawn legend nor the automatic legend text (the axis titles use the same rows). Checked by tests:
   histogram, box chart, grouped box chart, the layer scope, the automatic legend and the 2D density (its matrix).
   Not reached by the slicer (not changed; they count their whole column, as a Pareto chart does): the Pareto chart,
-  chord, network and UpSet graphs, and the counted (Count) treemap, sunburst and alluvial Sankey.
+  chord, network and UpSet graphs, the counted (Count) treemap, sunburst and alluvial Sankey, the wind rose from binned
+  data, 3D surfaces, and the solid walls, ribbons and bars of several Y columns in a 3D box.
+  3D bars of XYZ data leave out the bars of the rows not shown. A slicer on one subgroup plot only (T467) of a grouped
+  box or column plot leaves the levels at the positions of the other subgroup plots; a slicer on all of them leaves
+  out a level without shown rows.
 - **Not built:** the slicer in .opj files.
 
 ## Browser Graph: Graph > Browser Graph... (T410, 2026-11-24; Origin 2020b's Browser Graph, Argos's own)

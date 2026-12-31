@@ -277,8 +277,16 @@ pub(crate) fn box_stats_with(values: &[f64], pos: f64, label: String, form: &Box
 /// value so that all subgroup plots share the positions) and, when the plot has a subset, by a level of the second
 /// group column. A column plot gets the mean of each category (a category without rows in its subset has no bar)
 /// and error values; a box plot gets the boxes of the categories of its subset, dodged next to those of the other
-/// subgroup plots (`slot` of `slots`). Returns false when nothing can be drawn.
-fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize) -> bool {
+/// subgroup plots (`slot` of `slots`). `sliced` is the filter of a Graph Slicer that reaches this plot but not every
+/// subgroup plot (T467): it leaves out values, while the levels keep the positions of the other plots. Returns false
+/// when nothing can be drawn.
+fn indexed_data(
+    project: &Project,
+    pd: &mut PlotData,
+    slot: usize,
+    slots: usize,
+    sliced: Option<&argos_core::rowfilter::RowFilter>,
+) -> bool {
     use argos_core::indexed::{level_text, sort_levels};
     let Some(ix) = pd.plot.indexed.as_ref() else { return false };
     let Some(group) = project.column(ix.group) else { return false };
@@ -292,7 +300,8 @@ fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize)
         .filter_map(|r| {
             let v = pd.y.get(r).copied().filter(|v| v.is_finite())?;
             let level = level_text(group, r)?;
-            let inside = subset.is_none_or(|(c, l)| level_text(c, r).as_deref() == Some(l));
+            let inside = subset.is_none_or(|(c, l)| level_text(c, r).as_deref() == Some(l))
+                && sliced.is_none_or(|f| f.passes(r));
             Some((level, v, inside))
         })
         .collect();
@@ -303,7 +312,7 @@ fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize)
         }
     }
     sort_levels(&mut names);
-    if names.is_empty() {
+    if names.is_empty() || (sliced.is_some() && !rows.iter().any(|(_, _, inside)| *inside)) {
         return false;
     }
     let values_of = |k: usize| -> Vec<f64> {
@@ -755,7 +764,21 @@ pub(crate) fn collect_with<'a>(
             None => y_plot,
         };
         let mut filters = project.plot_row_filters(plot);
-        filters.extend(slicer(index, plot.y));
+        let slicer_filter = slicer(index, plot.y);
+        // A slicer on some of the subgroup plots of indexed data only (T467) leaves their shared positions alone.
+        let from_levels = |p: &argos_core::graph::Plot| {
+            let made = p.visible && p.stat.is_none() && matches!(p.kind, PlotKind::Column | PlotKind::Box);
+            p.indexed.as_ref().filter(|_| made).map(|ix| ix.group)
+        };
+        let sliced_alone = slicer_filter.filter(|_| {
+            from_levels(plot).is_some_and(|group| {
+                let mut others = layer.plots.iter().enumerate().filter(|(_, p)| from_levels(p) == Some(group));
+                others.any(|(i, p)| slicer(i, p.y).is_none())
+            })
+        });
+        if sliced_alone.is_none() {
+            filters.extend(slicer_filter);
+        }
         let mut pd = PlotData {
             plot,
             x,
@@ -832,7 +855,7 @@ pub(crate) fn collect_with<'a>(
             }
             PlotKind::Column | PlotKind::Box if plot.indexed.is_some() => {
                 let slot = indexed_boxes.iter().position(|&i| i == index).unwrap_or(0);
-                if !indexed_data(project, &mut pd, slot, indexed_boxes.len().max(1)) {
+                if !indexed_data(project, &mut pd, slot, indexed_boxes.len().max(1), sliced_alone) {
                     continue;
                 }
             }
@@ -1083,7 +1106,7 @@ pub(crate) fn collect_with<'a>(
         if let Some(c) = layer.coords.space3d()
             && let Some(b) = crate::space3d::data_box(project, layer)
         {
-            crate::space3d::columns(&mut pd, project, layer, c, &b);
+            crate::space3d::columns(&mut pd, project, layer, c, &b, slicer_filter);
         }
         pd.marker_display = layer.markers;
         plots.push(pd);

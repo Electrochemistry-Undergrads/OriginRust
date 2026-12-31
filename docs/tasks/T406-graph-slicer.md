@@ -8,7 +8,7 @@ Remove Slicer takes it off. Argos's own design (Origin 2016 has no slicer).
 
 ## Left
 
-- The slicer in .opj files, and the computed plots it does not reach yet (Pareto, chord, network, UpSet, counted treemap, sunburst and alluvial; see T444 and graphing.md "Graph Slicer"). Plot scope was done in T467, several slicer columns in T487.
+- The slicer in .opj files, and the computed plots it does not reach yet (Pareto, chord, network, UpSet, counted treemap, sunburst and alluvial, binned wind rose, 3D surfaces and solid 3D walls, ribbons and bars; see T444 and graphing.md "Graph Slicer"). Plot scope was done in T467, several slicer columns in T487.
 
 ## Tests
 

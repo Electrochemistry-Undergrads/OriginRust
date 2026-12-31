@@ -7,7 +7,7 @@ slicer and copies the rows it shows of its sheet to a new workbook, which become
 
 ## Left
 
-- The slicer in .opj files. Computed plots read the slicer (2026-12-31, graphing.md "Graph Slicer"), except the Pareto, chord, network and UpSet graphs and the counted treemap, sunburst and alluvial Sankey, which count their whole column (graphing.md, same place). (Plot scope: T467; several slicer columns: T487.)
+- The slicer in .opj files. Computed plots read the slicer (2026-12-31, graphing.md "Graph Slicer"), except the Pareto, chord, network and UpSet graphs and the counted treemap, sunburst and alluvial Sankey, which count their whole column, and the wind rose from binned data, 3D surfaces and the solid 3D walls, ribbons and bars (graphing.md, same place). (Plot scope: T467; several slicer columns: T487.)
 
 ## Tests
 

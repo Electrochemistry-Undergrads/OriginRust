@@ -94,6 +94,35 @@ fn several_fits_mark_only_the_curves_on_the_figure() {
     assert_eq!(out.matches("EC50 marked at X = ").count(), 1, "only the curve on the figure is marked: {out}");
     assert!(out.contains("EC50 marked at X = -0.99"), "{out}");
     assert!(std::fs::read_to_string(&figure).unwrap().contains("<svg"), "the figure was written");
+
+    // Both data sets on one graph: both fitted curves are on the figure, and each gets its own mark.
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    p.add_column(b, 0, Designation::X, ColumnData::numeric(xs.clone())).unwrap();
+    let y1 = p.add_column(b, 0, Designation::Y, ColumnData::numeric(curve(-1.0))).unwrap();
+    let y2 = p.add_column(b, 0, Designation::Y, ColumnData::numeric(curve(0.5))).unwrap();
+    p.plot_columns(Template::Scatter, &[y1, y2]).unwrap();
+    let (input, figure) = (dir.join("one.argos"), dir.join("one.svg"));
+    argos_io::project_file::save(&p, &input).unwrap();
+    let (ok, out, err) = argos(&[
+        "fit",
+        input.to_str().unwrap(),
+        "--y",
+        "B,C",
+        "--model",
+        "DoseResp",
+        "--plot",
+        figure.to_str().unwrap(),
+        "--mark-ec50",
+    ]);
+    assert!(ok, "{err}");
+    let marks: Vec<f64> = out
+        .lines()
+        .filter_map(|l| l.strip_prefix("EC50 marked at X = ")?.split_whitespace().next()?.parse().ok())
+        .collect();
+    assert_eq!(marks.len(), 2, "both curves on the figure are marked: {out}");
+    assert!((marks[0] + 1.0).abs() < 0.02 && (marks[1] - 0.5).abs() < 0.02, "{marks:?}");
+    assert!(std::fs::read_to_string(&figure).unwrap().contains("<svg"), "the figure was written");
 }
 
 fn argos(args: &[&str]) -> (bool, String, String) {

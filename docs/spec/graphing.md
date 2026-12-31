@@ -5750,8 +5750,9 @@ filter, 2026-12-31 T823); each picture becomes a drawn object of the clicked lay
 PNG kept in the project as base64 text: a PNG keeps its bytes, a JPEG, GIF or BMP is decoded and stored as
 PNG) with its top left corner at the clicked point, 96 pixels to the inch (0.75 point a pixel), made smaller
 with its proportions kept to fit two thirds of the page. Several files: the first at the clicked point, each
-next one 18 pt further right and down (Argos's choice, so that they do not cover each other fully); one undo
-step ("Insert Images"). A file that cannot be read or is no picture is named in one message, and the others
+next one 18 pt further right and down (Argos's choice, so that they do not cover each other fully); a next one
+turns back at the page's edge and keeps off the corners already taken, so every corner stays on the page; one
+undo step ("Insert Images"). A file that cannot be read or is no picture is named in one message, and the others
 are still inserted. Like the other drawn objects it is selected, moved, resized, aligned, grouped, cut, copied,
 pasted and deleted; it has no border unless its line width is set. It is drawn on screen and into SVG,
 PNG/TIFF/JPEG/BMP and PDF exports (an SVG `<image>` with a data URL) and into EMF as a 24-bit

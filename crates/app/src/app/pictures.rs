@@ -2,6 +2,7 @@
 //! `argos_io::image_import`, the same reading as on a layout page; a graph page and a cell keep PNG.
 
 use super::ArgosApp;
+use super::layout_paste::{free_corner, step_corner};
 use crate::actions::Action;
 use argos_core::shape::{Picture, Shape};
 use argos_core::{ColumnId, WindowId};
@@ -9,7 +10,7 @@ use eframe::egui;
 use std::path::PathBuf;
 
 /// The distance in points between two pictures of one choice on a graph page: each lies this much further right
-/// and down than the one before, so that they do not cover each other fully.
+/// and down than the one before, so that they do not cover each other fully (`step_corner` turns it at the edge).
 const GRAPH_STEP_PT: f64 = 18.0;
 
 impl ArgosApp {
@@ -74,14 +75,24 @@ impl ArgosApp {
         pictures: Vec<Picture>,
     ) {
         let placed: Vec<Shape> = match self.doc.project().graph(graph) {
-            Some(g) => pictures
-                .into_iter()
-                .enumerate()
-                .filter_map(|(i, picture)| {
-                    let k = i as f64 * GRAPH_STEP_PT;
-                    crate::shape_clip::picture_at(g, layer, (page.0 + k, page.1 + k), picture)
-                })
-                .collect(),
+            Some(g) => {
+                // Each next picture steps from the one before, turning back at the page's edge and off the corners
+                // already taken, so that the copies stay on the page and do not cover each other fully.
+                let bounds = (g.page.width_pt, g.page.height_pt);
+                let mut taken = Vec::with_capacity(pictures.len());
+                let mut step = (GRAPH_STEP_PT, GRAPH_STEP_PT);
+                let mut corner = page;
+                let mut placed = Vec::with_capacity(pictures.len());
+                for (i, picture) in pictures.into_iter().enumerate() {
+                    if i > 0 {
+                        corner = step_corner(corner, &mut step, bounds);
+                    }
+                    corner = free_corner(&taken, corner, &mut step, bounds);
+                    taken.push(corner);
+                    placed.extend(crate::shape_clip::picture_at(g, layer, corner, picture));
+                }
+                placed
+            }
             None => return,
         };
         if placed.is_empty() {

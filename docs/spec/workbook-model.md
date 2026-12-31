@@ -1546,7 +1546,7 @@ picture import, one filter); the picture is kept in the project (the sheet's `ce
 `project.json`, so window files and templates carry it too) as PNG: a PNG keeps its bytes, the others are
 decoded and stored as PNG (2026-12-31, T202). It is drawn fitted into the cell on white, one undo step ("Insert
 Image"). A file that cannot be read or is no picture is refused with a status message that names it. One
-picture per cell, even when the dialog is given several files; Remove Image takes it out ("Remove Image"). It
+picture per cell; the dialog takes one file. Remove Image takes it out ("Remove Image"). It
 follows its column when columns get new ids and goes with a deleted column; it is not written to `.opj`
 and not printed. Origin also reads other formats (TIF and more) and its sizing options were not measured;
 Argos does not read them here.

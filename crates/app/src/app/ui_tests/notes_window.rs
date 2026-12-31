@@ -343,6 +343,37 @@ fn a_broken_file_among_graph_pictures_is_named_and_the_others_are_inserted() {
 }
 
 #[test]
+fn several_graph_pictures_clicked_near_the_page_edge_stay_on_the_page_apart() {
+    let mut h = start(vec![data_file("graph-picture-edge")]);
+    let graph = project(&h).graphs().next().unwrap().id;
+    let ctx = h.ctx.clone();
+    let (w, page_h, shapes) = {
+        let g = project(&h).graph(graph).unwrap();
+        (g.page.width_pt, g.page.height_pt, g.layers[0].shapes.len())
+    };
+    // Right-clicked 30 pt from the right and bottom edges: the steps of 18 pt would carry the 2nd to 4th outside.
+    let paths: Vec<_> =
+        (0..4).map(|k| picture_path("graph-edge", &format!("edge{k}.png"), 40, 20, image::ImageFormat::Png)).collect();
+    h.state_mut().insert_graph_images(graph, 0, (w - 30.0, page_h - 30.0), &paths, &ctx);
+    settle(&mut h);
+    let g = project(&h).graph(graph).unwrap();
+    let frame = g.absolute_frame(0).unwrap();
+    let added = &g.layers[0].shapes[shapes..];
+    assert_eq!(added.len(), 4);
+    // A shape's place is a fraction of its layer's frame: the page point of its top left corner.
+    let corners: Vec<(f64, f64)> = added
+        .iter()
+        .map(|s| ((frame.left + s.x1 * frame.width) * w, (frame.top + s.y1 * frame.height) * page_h))
+        .collect();
+    for (k, &(x, y)) in corners.iter().enumerate() {
+        assert!((0.0..w).contains(&x) && (0.0..page_h).contains(&y), "picture {k} at {:?}", (x, y));
+        for &(ox, oy) in &corners[..k] {
+            assert!((ox - x).abs() > 1e-6 || (oy - y).abs() > 1e-6, "two pictures at {:?}", (x, y));
+        }
+    }
+}
+
+#[test]
 fn a_data_cell_takes_one_picture_file_of_any_of_the_formats_as_png() {
     let mut h = start(vec![data_file("cell-picture")]);
     let book = project(&h).workbooks().next().unwrap().id;

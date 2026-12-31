@@ -10,7 +10,8 @@ something, and is Argos's choice elsewhere. Their names, places and keys were me
 - Copy Page [Ctrl+J], and Ctrl+C with nothing selected: the page as a picture, 40 % size, 300 dpi.
 - Insert Images From Files...: PNG, JPEG, GIF and BMP as a new kind of layout item, the file's own bytes in the
   project, drawn on screen, in print and in every export. Several files at once (2026-12-31): one undo step,
-  stepped from the clicked point; a file that cannot be read is named in one message, the others are inserted.
+  stepped from the clicked point, turning back at the page's edge and keeping off the corners already taken
+  (review fixes 2026-12-31); a file that cannot be read is named in one message, the others are inserted.
   The graph page and the data cell use the same file filter and reading (`argos_io::image_import::read_files`).
 - Paste [Ctrl+V]: a text, copied cells as a table, a picture, or an object copied on a layout page (Ctrl+C and
   Ctrl+X on the selected object).

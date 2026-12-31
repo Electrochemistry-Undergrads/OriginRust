@@ -191,6 +191,10 @@ fn a_broken_picture_file_is_refused_with_a_message() {
     h.state_mut().layout_insert_images_from(id, Some((0.2, 0.2)), &paths, &ctx);
     settle(&mut h);
     assert_eq!(layout(&h, id).items.len(), 2, "the two good files are on the page");
+    // The first at the clicked point, the second stepped right and down from it.
+    let items = layout(&h, id).items;
+    assert!(near(items[0].x, 0.2, 1e-9) && near(items[0].y, 0.2, 1e-9), "{:?}", items[0]);
+    assert!(items[1].x > items[0].x && items[1].y > items[0].y, "{:?} {:?}", items[0], items[1]);
     assert!(h.state().status.contains("b.png"), "{}", h.state().status);
     assert!(!h.state().status.contains("a.png") && !h.state().status.contains("c.png"), "{}", h.state().status);
     h.state_mut().apply(Action::Undo, &ctx);
@@ -210,6 +214,74 @@ fn a_broken_picture_file_is_refused_with_a_message() {
     });
     settle(&mut h);
     assert_eq!(layout(&h, id).items.len(), 1);
+}
+
+/// `n` good PNG files of 40 x 20 pixels in a folder of this test.
+fn good_pictures(tag: &str, n: usize) -> Vec<std::path::PathBuf> {
+    let file = picture_file(40, 20, image::ImageFormat::Png);
+    let names: Vec<String> = (0..n).map(|k| format!("{k}.png")).collect();
+    let files: Vec<(&str, Vec<u8>)> = names.iter().map(|name| (name.as_str(), file.clone())).collect();
+    picture_files(tag, &files)
+}
+
+/// Every corner of the page's items lies on the page, and no two corners are the same.
+fn corners_on_page_and_apart(l: &LayoutPage) {
+    for (k, it) in l.items.iter().enumerate() {
+        assert!((0.0..1.0).contains(&it.x) && (0.0..1.0).contains(&it.y), "item {k} at {:?}", (it.x, it.y));
+        for other in &l.items[..k] {
+            assert!(
+                (other.x - it.x).abs() > 1e-6 || (other.y - it.y).abs() > 1e-6,
+                "two corners at {:?}",
+                (it.x, it.y)
+            );
+        }
+    }
+}
+
+#[test]
+fn several_pictures_keep_on_the_page_and_apart_from_each_other() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    // Right-clicked near the lower right corner: the steps turn back at the edges.
+    h.state_mut().layout_insert_images_from(id, Some((0.97, 0.5)), &good_pictures("edge", 3), &ctx);
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items.len(), 3);
+    corners_on_page_and_apart(&layout(&h, id));
+    // The same two files twice at one point: the second choice keeps off the first.
+    h.state_mut().layout_insert_images_from(id, Some((0.2, 0.2)), &good_pictures("twice-a", 2), &ctx);
+    h.state_mut().layout_insert_images_from(id, Some((0.2, 0.2)), &good_pictures("twice-b", 2), &ctx);
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items.len(), 7);
+    corners_on_page_and_apart(&layout(&h, id));
+    // Six files from a point near the lower right corner.
+    h.state_mut().layout_insert_images_from(id, Some((0.9, 0.9)), &good_pictures("six", 6), &ctx);
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items.len(), 13);
+    corners_on_page_and_apart(&layout(&h, id));
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items.len(), 7, "one undo step takes all six");
+}
+
+#[test]
+fn a_broken_file_is_named_when_one_picture_waits_for_a_click() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    let good = picture_file(40, 20, image::ImageFormat::Png);
+    let paths = picture_files("waiting", &[("ok.png", good), ("bad.png", vec![7, 7])]);
+    // From the ground's menu (no point): one picture is left, so it waits for a click.
+    h.state_mut().layout_insert_images_from(id, None, &paths, &ctx);
+    settle(&mut h);
+    assert!(layout(&h, id).items.is_empty());
+    let status = h.state().status.clone();
+    assert!(status.contains("bad.png") && status.contains("not a picture Argos can read"), "{status}");
+    assert!(status.contains("Click on the page"), "{status}");
+    let point = at(&h, id, 0.1, 0.5);
+    click_at(&mut h, point);
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items.len(), 1, "the click puts the good picture");
 }
 
 #[test]

@@ -18,6 +18,12 @@ use std::collections::{HashMap, HashSet};
 /// The rounds before the cells are worked out one by one.
 const FEW: usize = 5;
 
+#[cfg(test)]
+thread_local! {
+    /// How many times the calculated columns and analyses were taken up after an edit (tests only).
+    pub(crate) static CALCULATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl Project {
     /// Brings everything that is calculated up to date after an edit that turned `before` into `self`.
     /// [`crate::Document`] does it for every edit; a program that changes a project without a document calls it
@@ -41,8 +47,19 @@ impl Project {
 
     fn settle(&mut self, before: &Project, moves: &Moves) {
         if !self.has_cell_links() && !self.has_cell_formulas() {
-            self.recalculate_since(before);
-            self.update_analysis_links(before);
+            if self.analysis_links.is_empty() {
+                self.recalculate_since(before);
+                return;
+            }
+            // Calculated columns and analyses go round until no run gives a result that a formula reads. A link runs
+            // at most once a round, so a chain of them needs one round each; the limit ends a circle.
+            let mut seen: Option<Project> = None;
+            let mut last = LastRound::default();
+            for _ in 0..self.analysis_links.len() + FEW {
+                if !self.calculate(before, &mut seen, &mut last) {
+                    break;
+                }
+            }
             return;
         }
         if !moves.is_empty() && self.has_cell_links() {
@@ -91,10 +108,12 @@ impl Project {
         // What the analyses did then, for those that read one another in a circle.
         let mut last = LastRound::default();
         let mut circles = CellSet::new();
+        // Whether the last calculation gave a result that a formula reads: then another round is needed.
+        let mut feeds = false;
         for round in 1.. {
             let mut changed = self.refresh_links_except(still);
             changed.extend(self.refresh_formulas_except(still, moment).0);
-            if round > 1 && changed.is_empty() {
+            if round > 1 && changed.is_empty() && !feeds {
                 if round <= first && self.columns_go_round(still) {
                     // The values agree with one another, but those of a circle are not the ones from before the edit.
                     let way = crate::solve::solve(self, start, still, moment, true);
@@ -104,14 +123,14 @@ impl Project {
                 }
                 break;
             }
-            self.calculate(before, &mut seen, &mut last);
+            feeds = self.calculate(before, &mut seen, &mut last);
             // Two rounds between, for what is not worked out there: a column that becomes one of texts, an analysis.
             if round >= first && (round - first) % 3 == 0 {
                 let way = crate::solve::solve(self, start, still, moment, true);
                 if way.circles.is_empty() {
                     // The columns take these values before a link reads them again, or it would copy an old one back.
                     self.write_cells(way.values);
-                    self.calculate(before, &mut seen, &mut last);
+                    feeds = self.calculate(before, &mut seen, &mut last);
                 } else if way.sure {
                     return way.circles;
                 }
@@ -179,18 +198,37 @@ impl Project {
     }
 
     /// Calculated columns and analyses take what changed since the last time (`seen`), at first since `before`.
-    fn calculate(&mut self, before: &Project, seen: &mut Option<Project>, last: &mut LastRound) {
+    /// Returns whether a result that an analysis wrote is read by a formula, which then has to be worked out again.
+    fn calculate(&mut self, before: &Project, seen: &mut Option<Project>, last: &mut LastRound) -> bool {
+        #[cfg(test)]
+        CALCULATIONS.with(|c| c.set(c.get() + 1));
         let since = seen.as_ref().unwrap_or(before);
         self.recalculate_since(since);
         let now = self.clone();
         self.update_links_again(since, last);
         *seen = Some(now);
+        self.feeds_on(&last.wrote)
+    }
+
+    /// Whether a calculated column, a cell formula or a cell link reads one of the `written` columns.
+    fn feeds_on(&self, written: &HashSet<ColumnId>) -> bool {
+        if written.is_empty() {
+            return false;
+        }
+        let calculated = self.sheets().flat_map(|s| &s.columns).filter(|c| c.is_locked());
+        let by_column = calculated.into_iter().any(|c| self.formula_sources(c.id).iter().any(|s| written.contains(s)));
+        let by_link = self.sheets().flat_map(|s| &s.cell_links).any(|l| written.contains(&l.source));
+        let by_formula = self.readable_formulas(&CellSet::new()).into_iter().any(|(column, _, expr)| {
+            expr.is_some_and(|e| self.columns_read(column, &e).iter().any(|s| written.contains(s)))
+        });
+        by_column || by_link || by_formula
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::column::{ColumnData, Designation, RecalcMode, Storage};
+    use super::CALCULATIONS;
+    use crate::column::{ColumnData, Designation, FormulaState, RecalcMode, Storage};
     use crate::{ColumnId, Document, Project, WindowId};
 
     fn column(p: &mut Project, b: WindowId, v: &[f64]) -> ColumnId {
@@ -647,5 +685,165 @@ mod tests {
         assert_eq!(shown(&d, total), want(2));
         d.apply("Unmask", |p| p.column_mut(a).unwrap().mask.clear());
         assert_eq!(shown(&d, total), want(1));
+    }
+
+    /// Position of `c` in its sheet, as a formula names it: `col(k)`.
+    fn at(p: &Project, c: ColumnId) -> String {
+        let (_, sheet, _) = p.locate(c).unwrap();
+        format!("col({})", sheet.columns.iter().position(|x| x.id == c).unwrap() + 1)
+    }
+
+    /// A smoothing of `c` into the column next to it, run `mode`.
+    fn smooth_of(p: &mut Project, c: ColumnId, mode: RecalcMode) -> ColumnId {
+        use crate::analysis::*;
+        let method = SmoothMethod::AdjacentAveraging { weighted: false };
+        let tool = Tool::Smooth(SmoothOptions { method, npts: 3, boundary: Boundary::None });
+        let request = Request { columns: vec![c], rows: RowRange::All, tool };
+        p.analyze_linked(&request, &OutputTarget::NextToInput, mode).unwrap().new_columns[0]
+    }
+
+    /// Every column of `d` as numbers, in the order of `ids`; missing values compare as equal.
+    fn numbers(d: &Document, ids: &[ColumnId]) -> Vec<Vec<f64>> {
+        ids.iter().map(|c| d.project().numeric(*c).unwrap().to_vec()).collect()
+    }
+
+    fn same_numbers(a: &[Vec<f64>], b: &[Vec<f64>]) -> bool {
+        a.len() == b.len()
+            && a.iter()
+                .zip(b)
+                .all(|(x, y)| x.len() == y.len() && x.iter().zip(y).all(|(p, q)| p == q || (p.is_nan() && q.is_nan())))
+    }
+
+    /// Builds a project whose first input cell is `first`; returns it with the columns to compare, in order.
+    type Build = fn(f64) -> (Project, Vec<ColumnId>);
+
+    fn input(p: &mut Project, b: WindowId, first: f64) -> ColumnId {
+        let mut v: Vec<f64> = (0..20).map(|k| f64::from((k * k) % 7)).collect();
+        v[0] = first;
+        column(p, b, &v)
+    }
+
+    /// Input, analysis, formula: the formula reads the result of the analysis of the input.
+    fn in_out_formula(first: f64) -> (Project, Vec<ColumnId>) {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let y = input(&mut p, b, first);
+        let o = smooth_of(&mut p, y, RecalcMode::Auto);
+        let at_o = at(&p, o);
+        let f = calculated(&mut p, b, &format!("{at}+1", at = at_o));
+        (p, vec![y, o, f])
+    }
+
+    /// Input, formula, analysis: the analysis reads a formula of the input.
+    fn in_formula_out(first: f64) -> (Project, Vec<ColumnId>) {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let y = input(&mut p, b, first);
+        let at_y = at(&p, y);
+        let f = calculated(&mut p, b, &format!("{at}*2", at = at_y));
+        let o = smooth_of(&mut p, f, RecalcMode::Auto);
+        (p, vec![y, f, o])
+    }
+
+    /// Input, analysis, formula, analysis, formula.
+    fn long_chain(first: f64) -> (Project, Vec<ColumnId>) {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let y = input(&mut p, b, first);
+        let o1 = smooth_of(&mut p, y, RecalcMode::Auto);
+        let at_o1 = at(&p, o1);
+        let f1 = calculated(&mut p, b, &format!("{at}+1", at = at_o1));
+        let o2 = smooth_of(&mut p, f1, RecalcMode::Auto);
+        let at_o2 = at(&p, o2);
+        let f2 = calculated(&mut p, b, &format!("{at}*3", at = at_o2));
+        (p, vec![y, o1, f1, o2, f2])
+    }
+
+    /// Checks that one edit of the first input gives what a project built with the new input gives, and that undo
+    /// and redo restore the values of each.
+    fn edit_matches_fresh(build: Build) {
+        let (p0, ids) = build(1.0);
+        let before = numbers(&Document::new(p0.clone()), &ids);
+        let mut d = Document::new(p0);
+        set(&mut d, ids[0], 0, "100");
+        let (fresh, fresh_ids) = build(100.0);
+        let want = numbers(&Document::new(fresh), &fresh_ids);
+        assert!(same_numbers(&numbers(&d, &ids), &want), "after one edit: {:?} != {want:?}", numbers(&d, &ids));
+        d.undo();
+        assert!(same_numbers(&numbers(&d, &ids), &before), "undo");
+        d.redo();
+        assert!(same_numbers(&numbers(&d, &ids), &want), "redo");
+    }
+
+    /// The formula reads the analysis of the input: right after one edit.
+    #[test]
+    fn a_formula_after_an_analysis_is_right_after_one_edit() {
+        edit_matches_fresh(in_out_formula);
+    }
+
+    /// The analysis reads the formula of the input: right after one edit.
+    #[test]
+    fn an_analysis_after_a_formula_is_right_after_one_edit() {
+        edit_matches_fresh(in_formula_out);
+    }
+
+    /// Analysis, formula, analysis, formula: all right after one edit, and undone in one step.
+    #[test]
+    fn a_long_chain_of_analyses_and_formulas_is_right_after_one_edit() {
+        edit_matches_fresh(long_chain);
+    }
+
+    /// A Manual analysis in the chain waits: the formula that reads it keeps the values it has.
+    #[test]
+    fn a_manual_analysis_leaves_the_formula_that_reads_it_as_it_was() {
+        let (mut p, ids) = in_out_formula(1.0);
+        let (y, o, f) = (ids[0], ids[1], ids[2]);
+        let link = p.analysis_link_of(o).unwrap();
+        p.analysis_links[link].mode = RecalcMode::Manual;
+        let mut d = Document::new(p);
+        let before = numbers(&d, &[o, f]);
+        set(&mut d, y, 0, "100");
+        assert!(same_numbers(&numbers(&d, &[o, f]), &before), "a pending analysis keeps its values");
+        let state = d.project().column(o).unwrap().analysis.unwrap().state;
+        assert_eq!(state, FormulaState::Pending);
+    }
+
+    /// An analysis that reads a formula that reads the analysis itself ends after a few rounds, for any edit.
+    #[test]
+    fn a_circle_through_an_analysis_and_a_formula_ends() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let y = input(&mut p, b, 1.0);
+        let at_y = at(&p, y);
+        let f = calculated(&mut p, b, &at_y);
+        let o = smooth_of(&mut p, f, RecalcMode::Auto);
+        p.set_column_values_with(f, &format!("{}*0+{}", at(&p, o), at(&p, y)), None, RecalcMode::Auto).ok();
+        let mut d = Document::new(p);
+        let before = numbers(&d, &[y, f, o]);
+        set(&mut d, y, 0, "100");
+        set(&mut d, y, 1, "50");
+        d.undo();
+        d.undo();
+        assert!(same_numbers(&numbers(&d, &[y, f, o]), &before), "undo restores the circle");
+    }
+
+    /// A project without links or cell formulas makes no round over its calculated columns after an edit.
+    #[test]
+    fn a_project_without_links_does_no_extra_round() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let y = input(&mut p, b, 1.0);
+        for k in 0..200 {
+            let at_y = at(&p, y);
+            calculated(&mut p, b, &format!("{at}+{k}", at = at_y));
+        }
+        let mut d = Document::new(p);
+        CALCULATIONS.with(|c| c.set(0));
+        set(&mut d, y, 0, "100");
+        assert_eq!(CALCULATIONS.with(|c| c.get()), 0);
+        assert_eq!(
+            d.project().numeric(d.project().workbooks().next().unwrap().sheets[0].columns[200].id).unwrap()[0],
+            100.0 + 199.0
+        );
     }
 }

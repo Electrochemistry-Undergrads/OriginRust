@@ -296,6 +296,8 @@ fn input_changed(before: &Project, sheet: &crate::Worksheet, column: &crate::Col
 pub(crate) struct LastRound {
     /// The columns that links in circles wrote.
     circular: HashSet<ColumnId>,
+    /// The columns that the links of the last update ran and wrote (T03).
+    pub(crate) wrote: HashSet<ColumnId>,
     /// The project after the last round that reached a circle.
     after: Option<Project>,
 }
@@ -789,6 +791,7 @@ impl Project {
     /// [`Project::update_analysis_links`] as one of several rounds after the same edit. What the links of the round
     /// before wrote does not start a link in a circle again, unless something changed it since.
     pub(crate) fn update_links_again(&mut self, before: &Project, last: &mut LastRound) -> Vec<String> {
+        last.wrote.clear();
         if self.analysis_links.is_empty() {
             return Vec::new();
         }
@@ -837,6 +840,7 @@ impl Project {
             }
             for &c in &self.analysis_links[i].outputs {
                 changed.insert(c);
+                last.wrote.insert(c);
                 if circle {
                     last.circular.insert(c);
                 }

@@ -633,6 +633,18 @@ wait. An Auto run that reads them does nothing yet, since those values are still
 the Manual run is recalculated. Projects saved earlier can hold runs that read one another in a circle: each
 runs at most once for an edit, and none writes over a column that the edit itself changed.
 
+**Calculated columns and analyses after one edit (T03, Argos's own rule, not measured).** The calculated
+columns and the linked runs take turns. A turn works out the calculated columns that read what changed,
+then the linked runs in the order above. A further turn follows only when a run of the last turn wrote a
+result that a calculated column, a cell formula or a cell link reads; a Manual run that only becomes pending
+writes nothing and starts no turn, and a formula that reads a pending result keeps the value it has. So one
+edit of an input reaches every chain of input, run, formula, run, formula, and each run of the chain takes one
+turn, all in one undo step. Each run still runs at most once per edit unless a value it reads really changed
+after its run. The number of turns is limited (the runs of the project plus five where the project has no cell
+links or cell formulas), so a circle of runs and formulas ends; the values of such a circle are not Origin's
+(not measured). A project without links, or whose runs write nothing that a formula reads, makes no further
+turn.
+
 Tools whose number of result columns depends on the data (statistics, wavelets, STFT, convolution) still run once.
 
 ## 10. Integrating several ranges at once (`integ1` per range)

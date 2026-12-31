@@ -127,7 +127,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T139](T139-intersect-gadget.md) | Gadgets > Intersect (B9 slice) | S | done 2026-11-18, measured in part 2026-12-07 (graphing "Intersect gadget"): dialog, defaults and ROI rectangle matched; left: crossing values and result sheet (Origin's COM failed), settings dialog, result sheet |
 | [T140](T140-quick-peaks-gadget.md) | Gadgets > Quick Peaks (B9 slice) | S | done 2026-12-07 (graphing "Quick Peaks gadget"), measured against Origin; left: Preferences window, the other menu items |
 | [T141](T141-sigmoid-gadget.md) | Gadgets > Quick Sigmoidal Fit (B9 slice) | S | done 2026-11-18; measured 2026-12-08 (graphing "Quick Sigmoidal Fit gadget"): 20 to 70 % range, function list, labels, New Output curve and report; left: Preferences window, graph text box and legend entry |
-| [T142](T142-fft-gadget.md) | Gadgets > FFT (B9 slice) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: Change Data, Fix ROI and Expand on all range gadgets). done 2026-11-18, measured and matched 2026-12-08 (graphing "FFT gadget"); left: QkFFT sheet, Fix ROI Position, Change Data, themes |
+| [T142](T142-fft-gadget.md) | Gadgets > FFT (B9 slice) | S | done 2026-11-18, measured and matched 2026-12-08 (graphing "FFT gadget"); left: QkFFT sheet, themes; Change Data, Fix ROI and Expand on all range gadgets 2026-12-31 |
 | [T143](T143-statistics-quick-fit-gadgets.md) | Gadgets > Statistics, Quick Fit (B9 slice) | S | done 2026-11-18, measured 2026-12-08 (graphing "Statistics and Quick Fit gadgets"); left: other fit functions, settings dialogs, New Output of Quick Fit; Statistics New Output, Change Data, Quick Fit polynomials 2026-12-31 |
 | [T144](T144-vertical-cursor.md) | Gadgets > Vertical Cursor (B9 slice) | S | done 2026-11-18, measured 2026-12-11 (graphing "Vertical Cursor gadget"); left: Output Report, Preferences, Add Tag and Label, Link/Unlink |
 | [T145](T145-differentiate-interpolate-gadgets.md) | Gadgets > Differentiate, Interpolate (B9 slice) | S | done 2026-11-18, measured 2026-12-11 (graphing "Differentiate and Interpolate gadgets"); left: Fit Limits To, Y at Specified X, the plot New Output adds, Keep Derivative Graph, themes |
@@ -163,11 +163,11 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T157](T157-3d-vectors.md) | 3D Vector XYZ XYZ, XYZ dXdYdZ (B15 slice 3) | M | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured |
 | [T158](T158-3d-xyy.md) | 3D XYY: XYY 3D Bars, 3D Walls, 3D Waterfall (B15 slice 4) | M | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured |
 | [T161](T161-3d-ribbons.md) | 3D XYY: 3D Ribbons (B15 slice 5) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured |
-| [T164](T164-3d-axes.md) | 3D Axis window: Format > Axes > Z Axis..., X/Y Axis... on a 3D layer (B15 slice 6) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; left: 3D axis titles, tick labels, scale types |
+| [T164](T164-3d-axes.md) | 3D Axis window: Format > Axes > Z Axis..., X/Y Axis... on a 3D layer (B15 slice 6) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: titles of the 3D axes). done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; left: 3D axis titles, tick labels, scale types |
 | [T166](T166-3d-surface.md) | 3D Surface from XYZ columns: Color Map, Color Fill, Wire Frame, Wire Surface (B15 slice 7) | M | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; left: matrices, matrices |
 | [T168](T168-3d-projection.md) | 3D Surface: Colormap Surface with Projection (B15 slice 8) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured |
 | [T170](T170-3d-constant-base.md) | 3D Surface: X Constant with Base, Y Constant with Base (B15 slice 9) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured |
-| [T172](T172-3d-view.md) | 3D view Turn and Tilt in the 3D Axis window (B15 follow-up) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; left: mouse rotation |
+| [T172](T172-3d-view.md) | 3D view Turn and Tilt in the 3D Axis window (B15 follow-up) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: turn 3D graphs with the mouse). done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; left: mouse rotation |
 | [T173](T173-3d-ternary-surface.md) | 3D Surface: 3D Ternary Colormap Surface (B15 slice 10) | M | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; 3D Surface submenu fully live |
 | [T175](T175-sparklines.md) | Worksheet Sparklines: column header Add or Update Sparklines..., corner Sparklines switch (B6 slice) | S | done 2026-11-19 (workbook-model 13i), not measured; left: Insert Sparklines in cells, the options dialog |
 | [T186](T135-analysis-markers.md) | Graph analysis locks + Data > Lock Position: Layer Icon, First Point, Last Point (B3) | S | done 2026-11-20 (graphing "Analysis markers"), not measured; lock click menu (Recalculate, Go to Results) added 2026-11-20 as T195; left: Change Parameters |
@@ -208,7 +208,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T236](T236-format-clipboard-race.md) | Format clipboard file: retry an open or rename Windows refuses during a replace (flaky concurrency test) | S | done 2026-11-20 |
 | [T239](T239-hour-minute-second.md) | Formula functions hour, minute, second of a date-time number | S | done 2026-11-20 (expression-language 7), not measured (Origin not installed) |
 | [T240](T240-mcp-link-test-flakes.md) | MCP link tests wait for a queued call or a logged job instead of sleeping (load flakes) | S | done 2026-11-20, tests only |
-| [T242](T242-send-graphs-to-word.md) | Send Graphs window's Word choice and argos export -o .docx: a graph per page | S | done 2026-11-20 (graphing 17.11), not measured |
+| [T242](T242-send-graphs-to-word.md) | Send Graphs window's Word choice and argos export -o .docx: a graph per page | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: paper of Page Setup in Word export). done 2026-11-20 (graphing 17.11), not measured |
 | [T244](T244-statistics-percentiles.md) | Statistics on Columns: Percentiles (%) list, one column per p | S | done 2026-11-22 (analysis-tools), not measured |
 | [T367](T367-date-time-parts-measured.md) | hour/minute/second measured in Origin; T262's date bounds re-checked | S | done 2026-11-22, test + docs |
 | [T369](T369-acceptance-sampling.md) | Statistics > Statistical Process Control > Acceptance Sampling: attribute single sampling plans, OC, AOQ, ATI (scipy-checked) | S | done 2026-11-22 (statistics 39), not measured |
@@ -217,7 +217,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T375](T375-fishbone.md) | Plot > Categorical > Cause-and-Effect Diagram and argos plot -t fishbone | S | done 2026-11-22 (graphing 17.13), not measured |
 | [T378](T378-settings-lock.md) | Settings file lock: refuse a change after a 60 s wait instead of writing unlocked | S | done 2026-11-22 |
 | [T387](T387-settings-lock-queue.md) | Settings lock: wait in the system's queue, not by polling (writer starved on the daily-push run) | S | done 2026-11-23 |
-| [T379](T379-sankey.md) | Plot > Categorical > Sankey Diagram and argos plot -t sankey | M | done 2026-11-22 (graphing 14.32), not measured |
+| [T379](T379-sankey.md) | Plot > Categorical > Sankey Diagram and argos plot -t sankey | M | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: values in the labels). done 2026-11-22 (graphing 14.32), not measured |
 | [T381](T381-alluvial.md) | Plot > Categorical > Alluvial Diagram and argos plot -t alluvial (counts or weights) | S | done 2026-11-22 (graphing 14.32), not measured |
 | [T383](T383-network-plot.md) | Plot > Categorical > Network Plot and argos plot -t network | M | done 2026-11-22 (graphing 14.33), not measured |
 | [T392](T392-nested-frequency.md) | Nested frequency charts: treemap and sunburst of text columns count the rows | S | done 2026-11-23 (graphing 14.27), not measured |
@@ -259,7 +259,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T257](T257-arrange-icons.md) | Window > Arrange Icons (minimised windows lined up in window order) | S | done 2026-11-20 |
 | [T258](T258-operand-masks.md) | Bug: masked reference/operand cells in Simple Curve Math and Simple Column Math | S | done 2026-11-20 |
 | [T259](T259-mask-docs.md) | Parity 'Masking' row corrected (.opj masks are read and written since T10) | S | done 2026-11-20, docs only |
-| [T260](T260-normalize-ref.md) | Normalize: match a statistic of a reference column, divide by a reference cell (Origin's ref, cell), window and CLI | M | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: reference column and cell for AI assistants). done 2026-11-20, not measured |
+| [T260](T260-normalize-ref.md) | Normalize: match a statistic of a reference column, divide by a reference cell (Origin's ref, cell), window and CLI | M | done 2026-11-20, not measured; reference column and cell for AI assistants 2026-12-31 |
 | [T261](T261-tukey-tail.md) | Tukey p-values computed directly in the far tail (~1e-9 relative); Origin 2016 found less accurate (HANDOFF A1) | S | done 2026-11-20, measured |
 | [T262](T262-date-parts.md) | year/month/day/weekday/hour/minute/second as Origin: -1 without a date or for an empty cell, Origin's date range and time rules (measured) | S | done 2026-11-20 |
 | [T263](T263-probit-inc.md) | Probit axis: increment 3 as Origin stores it, ticks at every whole probit whatever it is (HANDOFF A4) | S | done 2026-11-20, measured |
@@ -330,7 +330,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T316](T316-interval-pareto-measure.md) | Copy Origin 2016's measured Pareto chart and interval plot title | S | done 2026-11-21 (graphing 14.29) |
 | [T318](T318-baseline-als-dataset.md) | Peak Analyzer baselines Use Existing Dataset and Asymmetric Least Squares Smoothing (window, CLI) | M | done 2026-11-21; ALS not measured (Pro) |
 | [T319](T319-pareto-binned.md) | Pareto Chart - Binned Data as Origin 2016 (ParetoBin sheet, sort, same chart) | S | done 2026-11-21 (graphing 14.29) |
-| [T398](T398-ec50-marks.md) | Opt-in EC50 marks on dose-response fit graphs (Origin 2027) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: EC50 marks of several data sets). done 2026-11-23 (fitting "EC50 marks") |
+| [T398](T398-ec50-marks.md) | Opt-in EC50 marks on dose-response fit graphs (Origin 2027) | S | done 2026-11-23 (fitting "EC50 marks"); marks of several data sets 2026-12-31 |
 | [T397](T397-qpcr.md) | qPCR relative quantification (ddCt, Pfaffl) and standard-curve efficiency (Origin 2027 assay apps) | S | done 2026-11-23 (statistics 50) |
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
 | [T408](T408-cox.md) | Cox proportional hazards regression with Breslow ties, hazard ratios and tests (Origin 2026b) | S | done 2026-11-23 (statistics 52) |
@@ -745,7 +745,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T507](T507-upset-sort-limit.md) | UpSet plot: order (size, degree, sets) and number of intersections | S | done 2026-11-27 (graphing 14.35) |
 | [T508](T508-marginal-shared-bins.md) | Grouped marginal histograms share their bins | S | done 2026-11-27 (graphing 32) |
 | [T509](T509-lifereg-graph.md) | Life Data Regression graph of percentile lives against a covariate | S | done 2026-11-27 (statistics 48) |
-| [T510](T510-network-directed.md) | Network plot with directed edges (arrows from source to target) | S | claimed 2026-12-31 (`claude/brave-mccarthy-duh05r`: Network tab). done 2026-11-27 (graphing 14.33) |
+| [T510](T510-network-directed.md) | Network plot with directed edges (arrows from source to target) | S | done 2026-11-27 (graphing 14.33); Network tab 2026-12-31 |
 | [T511](T511-upset-degree-colours.md) | UpSet plot coloured by degree | S | done 2026-11-27 (graphing 14.35) |
 | [T512](T512-upset-set-colours.md) | UpSet plot coloured by set | S | done 2026-11-27 (graphing 14.35) |
 | [T583](T583-batch-reports.md) | Batch Processing writes a linked Notes report for each file (rest of T439) | S | done 2026-11-30 (notes-window.md "Linked reports") |

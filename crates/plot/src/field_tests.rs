@@ -2,8 +2,9 @@
 
 use super::*;
 use crate::scene::Item;
+use argos_core::graph::LineStyle;
 use argos_core::template::FieldTemplate;
-use argos_core::{ColumnData, Designation};
+use argos_core::{Color, ColumnData, Designation};
 
 /// A project with a 14 x 11 matrix whose values use only plain arithmetic (so that the golden
 /// images do not depend on the platform's math library).
@@ -842,4 +843,107 @@ fn the_middle_of_a_polar_contour_below_the_radius_axis_stays_empty() {
     p.graph_mut(g).unwrap().layers[0].y_axis.min = Some(0.0);
     let filled: f64 = drawn(&p, g).0.iter().map(|f| polygon_area(f)).filter(|a| *a > 0.0).sum();
     assert!(filled > hull * 0.999, "{filled} of {hull}");
+}
+
+/// The stroked paths without a fill of the plots group: the level lines, the triangles, the points and the border.
+fn strokes(p: &Project, g: WindowId) -> Vec<String> {
+    let scene = layout::build_scene(p, g, &FixedMetrics).unwrap();
+    scene.layers[0]
+        .plots
+        .iter()
+        .filter_map(|item| match item {
+            crate::scene::Item::Path { d, fill: None, stroke: Some(_) } => Some(d.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_border_of_a_triangle_mesh_is_its_three_sides_and_is_off_by_default() {
+    let mut p = Project::new();
+    let book = p.add_workbook("triangle");
+    let col = |p: &mut Project, d, v: &[f64]| p.add_column(book, 0, d, ColumnData::numeric(v.to_vec())).unwrap();
+    let x = col(&mut p, Designation::X, &[0.0, 4.0, 0.0]);
+    let y = col(&mut p, Designation::Y, &[0.0, 0.0, 3.0]);
+    let z = col(&mut p, Designation::Z, &[1.0, 2.0, 3.0]);
+    let g = p.plot_xyz(FieldTemplate::ContourFill, x, y, z).unwrap();
+    field_of(&mut p, g).lines = false;
+    assert!(strokes(&p, g).is_empty(), "no border unless it is asked for");
+    field_of(&mut p, g).border = Some(LineStyle::solid(Color::BLACK, 1.0));
+    let drawn_border = strokes(&p, g);
+    assert_eq!(drawn_border.len(), 1);
+    let d = &drawn_border[0];
+    assert_eq!(d.matches('M').count(), 3, "one piece per side");
+    let geom = &crate::layout_geometry(&p, g).unwrap()[0];
+    let corners = [(0.0, 0.0), (4.0, 0.0), (0.0, 3.0)];
+    for (x, y) in crate::hit::path_points(d) {
+        let (x, y) = geom.page_to_data(x, y);
+        assert!(corners.iter().any(|c| (c.0 - x).abs() < 1e-4 && (c.1 - y).abs() < 1e-4), "({x}, {y})");
+    }
+}
+
+#[test]
+fn the_border_of_a_matrix_goes_round_its_cells_and_round_a_missing_one() {
+    let mut p = Project::new();
+    let m = p.add_matrix_book("holes");
+    {
+        let s = &mut p.matrix_book_mut(m).unwrap().sheets[0];
+        s.set_dimensions(3, 3, Some((0.0, 2.0, 0.0, 2.0))).unwrap();
+        for r in 0..3 {
+            for c in 0..3 {
+                s.set_value(r, c, (r * 3 + c) as f64).unwrap();
+            }
+        }
+        s.set_value(1, 1, f64::NAN).unwrap();
+    }
+    let g = p.plot_matrix(FieldTemplate::ContourFill, m, 0).unwrap();
+    field_of(&mut p, g).lines = false;
+    assert!(strokes(&p, g).is_empty());
+    field_of(&mut p, g).border = Some(LineStyle::solid(Color::BLACK, 1.0));
+    let border = strokes(&p, g);
+    assert_eq!(border.len(), 1);
+    // Eight sides round the outside of the four cells, and the four sides that the missing point cuts off them.
+    assert_eq!(border[0].matches('M').count(), 12);
+}
+
+#[test]
+fn extracted_lines_of_a_plane_are_vertical_at_their_levels() {
+    let mut p = Project::new();
+    let book = p.add_workbook("plane");
+    let pts: Vec<[f64; 2]> = (0..40).map(|i| [f64::from(i * 37 % 101) / 10.0, f64::from(i * 53 % 97) / 10.0]).collect();
+    let col = |p: &mut Project, d, k: usize| {
+        p.add_column(book, 0, d, ColumnData::numeric(pts.iter().map(|q| if k == 2 { q[0] } else { q[k] }).collect()))
+    };
+    let (x, y, z) = (col(&mut p, Designation::X, 0), col(&mut p, Designation::Y, 1), col(&mut p, Designation::Z, 2));
+    let g = p.plot_xyz(FieldTemplate::ContourFill, x.unwrap(), y.unwrap(), z.unwrap()).unwrap();
+    let levels = crate::contour_lines(&p, g, 0).unwrap();
+    assert!(levels.len() >= 3, "{}", levels.len());
+    for level in &levels {
+        assert!(!level.lines.is_empty(), "level {}", level.level);
+        for (line, _) in &level.lines {
+            for q in line {
+                assert!((q.0 - level.level).abs() < 1e-9, "({}, {}) at level {}", q.0, q.1, level.level);
+            }
+        }
+    }
+}
+
+#[test]
+fn extracted_columns_separate_lines_of_one_level_by_an_empty_row_and_close_a_loop() {
+    let levels = vec![
+        ContourLevel {
+            level: 2.5,
+            lines: vec![(vec![(0.0, 0.0), (1.0, 0.0)], false), (vec![(5.0, 5.0), (6.0, 5.0), (6.0, 6.0)], true)],
+        },
+        ContourLevel { level: 3.0, lines: Vec::new() },
+    ];
+    let columns = crate::contour_columns(&levels);
+    assert_eq!(columns.len(), 1, "a level without lines has no columns");
+    let (level, xs, ys) = &columns[0];
+    assert_eq!(*level, 2.5);
+    assert_eq!(xs.len(), 2 + 1 + 4);
+    assert!(xs[2].is_nan() && ys[2].is_nan(), "the empty row");
+    assert_eq!(xs[..2], [0.0, 1.0]);
+    assert_eq!(ys[..2], [0.0, 0.0]);
+    assert_eq!((xs[6], ys[6]), (5.0, 5.0), "the closed line returns to its first point");
 }

@@ -3826,6 +3826,7 @@ impl ArgosApp {
                 let shapes = argos_plot::region::region_shapes(self.doc.project(), graph, layer);
                 self.mask_region(graph, layer, shapes, mask)
             }
+            Action::ExtractContourLines { graph, layer } => self.extract_contour_lines(graph, layer),
             Action::MultiPeakFit { graph, y, layer } => {
                 let graph = match graph {
                     Some(g) => Some(g),
@@ -8142,6 +8143,42 @@ impl ArgosApp {
             }
         });
         self.say(format!("{} {changed} data point(s) in the region", if mask { "Masked" } else { "Unmasked" }));
+    }
+
+    /// Extract Contour Lines (T784): the lines drawn at each level of a contour plot, as X and Y columns of a new
+    /// workbook, one level per pair of columns, one undo step.
+    fn extract_contour_lines(&mut self, graph: WindowId, layer: usize) {
+        let levels = match argos_plot::contour_lines(self.doc.project(), graph, layer) {
+            Ok(levels) => levels,
+            Err(e) => return self.warn(e),
+        };
+        let columns = argos_plot::contour_columns(&levels);
+        let lines: usize = levels.iter().map(|l| l.lines.len()).sum();
+        if lines == 0 {
+            return self.say("The contour has no lines at its levels");
+        }
+        let made = self.doc.edit("Extract contour lines", |p| {
+            let book = p.add_workbook("Contour lines");
+            for (level, xs, ys) in columns {
+                let comment = format!("Contour level {level}");
+                for (designation, name, values) in [(Designation::X, "X", xs), (Designation::Y, "Y", ys)] {
+                    let id =
+                        p.add_column(book, 0, designation, ColumnData::numeric(values)).map_err(|e| e.to_string())?;
+                    if let Some(c) = p.column_mut(id) {
+                        c.long_name = name.to_string();
+                        c.comments = comment.clone();
+                    }
+                }
+            }
+            Ok::<_, String>(book)
+        });
+        match made {
+            Ok(book) => {
+                self.focus(book);
+                self.say(format!("{lines} contour line(s) copied to a new workbook"));
+            }
+            Err(e) => self.warn(e),
+        }
     }
 
     /// Extract Data in Region (T355): the data points of the layer inside the drawn rectangle or ellipse go to a

@@ -118,6 +118,7 @@ impl Kde2dData {
             above_color: None,
             table: Some(table),
             xyz: Default::default(),
+            border: None,
         };
         Some((field, grid))
     }

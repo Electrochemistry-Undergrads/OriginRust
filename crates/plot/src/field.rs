@@ -8,9 +8,10 @@ use crate::fonts::TextMeasurer;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text;
-use argos_calc::tricontour::LevelLine;
 use argos_core::contour_mesh::{ContourData, ContourMesh, ContourPlane};
-use argos_core::graph::{FieldKind, FieldPalette, FieldPlot, FieldSource, Font, LevelTable, Page, ScaleLabels};
+use argos_core::graph::{
+    FieldKind, FieldPalette, FieldPlot, FieldSource, Font, LevelTable, LineStyle, Page, ScaleLabels,
+};
 use argos_core::matrix::spaced;
 use argos_core::matrix_convert::xyz_to_matrix;
 use argos_core::{Color, Project};
@@ -547,6 +548,9 @@ pub(crate) fn draw(
     if field.lines && field.kind == FieldKind::Contour {
         draw_lines(plots, field, grid, geom, &lv, env);
     }
+    if let (Some(style), FieldKind::Contour) = (field.border.as_ref(), field.kind) {
+        draw_border(plots, style, grid, geom);
+    }
     if field.is_xyz_contour() {
         mesh::draw_data(plots, field, grid, geom);
     }
@@ -908,18 +912,11 @@ fn draw_lines(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
     }
     let mut labels: Vec<(f64, P, f64)> = Vec::new();
     let mut d = String::new();
-    let drawn: Vec<(usize, f64)> = match lv.table {
-        Some(t) => t.lines.iter().filter_map(|&k| Some((k, *t.values.get(k)?))).collect(),
-        None => (1..lv.major).map(|j| (j, lv.major_level(j))).collect(),
-    };
-    for (j, level) in drawn {
-        let lines = match &grid.mesh {
-            Some(m) => mesh::level_lines(m, level, geom),
-            None => {
-                let on_page = |(pts, closed): (Vec<P>, bool)| (pts.iter().map(|p| page(geom, *p)).collect(), closed);
-                level_lines(grid, level).into_iter().map(on_page).collect::<Vec<(Vec<P>, bool)>>()
-            }
-        };
+    for (j, level) in drawn_levels(lv) {
+        let lines: Vec<(Vec<P>, bool)> = lines_at(grid, level, geom)
+            .into_iter()
+            .map(|(pts, closed)| (pts.iter().map(|p| page(geom, *p)).collect(), closed))
+            .collect();
         let mut best: Option<(f64, Vec<P>)> = None;
         for (page_pts, closed) in lines {
             if page_pts.len() < 2 || page_pts.iter().any(|p| !p.0.is_finite() || !p.1.is_finite()) {
@@ -982,6 +979,71 @@ fn draw_lines(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
         });
         let baseline = at.1 + (text::ASCENT - text::DESCENT) / 2.0 * h;
         text::place(out, env.measurer, &format_level(level, 2), &font, h, (at.0, baseline), Anchor::Middle, 0.0);
+    }
+}
+
+/// The levels whose lines are drawn, with their index: the table's lines, or the major levels without the ends.
+fn drawn_levels(lv: &Levels) -> Vec<(usize, f64)> {
+    match lv.table {
+        Some(t) => t.lines.iter().filter_map(|&k| Some((k, *t.values.get(k)?))).collect(),
+        None => (1..lv.major).map(|j| (j, lv.major_level(j))).collect(),
+    }
+}
+
+/// The lines of a level in the units of the axes, and whether each one closes on itself: what is drawn and what
+/// is extracted. A contour of triangles is cut by its boundary and by the hole of a polar layer.
+fn lines_at(grid: &FieldGrid, level: f64, geom: &LayerGeometry) -> Vec<(Vec<P>, bool)> {
+    match &grid.mesh {
+        Some(m) => mesh::level_lines(m, level, geom),
+        None => level_lines(grid, level),
+    }
+}
+
+/// The line along the border of the drawn cells of a grid: the sides of the polygons of the cells with at least
+/// three values that no other such polygon shares. A cell with a missing value is a triangle of the other three, so
+/// its diagonal is border too.
+fn grid_border_path(grid: &FieldGrid, geom: &LayerGeometry) -> String {
+    use std::collections::BTreeMap;
+    let id = |(r, c): (usize, usize)| r * grid.cols + c;
+    // Per side: how many polygons have it, and its ends.
+    let mut sides: BTreeMap<(usize, usize), (usize, (usize, usize), (usize, usize))> = BTreeMap::new();
+    for r in 0..grid.rows.saturating_sub(1) {
+        for c in 0..grid.cols.saturating_sub(1) {
+            let live: Vec<(usize, usize)> = [(r, c), (r, c + 1), (r + 1, c + 1), (r + 1, c)]
+                .into_iter()
+                .filter(|&(r, c)| grid.at(r, c).is_finite())
+                .collect();
+            if live.len() < 3 {
+                continue;
+            }
+            for k in 0..live.len() {
+                let (a, b) = (live[k], live[(k + 1) % live.len()]);
+                let key = (id(a).min(id(b)), id(a).max(id(b)));
+                sides.entry(key).and_modify(|e| e.0 += 1).or_insert((1, a, b));
+            }
+        }
+    }
+    let mut d = String::new();
+    for (_, a, b) in sides.into_values().filter(|s| s.0 == 1) {
+        let p = page(geom, (grid.x_at(a.1), grid.y_at(a.0)));
+        let q = page(geom, (grid.x_at(b.1), grid.y_at(b.0)));
+        move_to(&mut d, p.0, p.1);
+        line_to(&mut d, q.0, q.1);
+    }
+    d
+}
+
+/// The border of the drawn area in the style of the line (`FieldPlot::border`).
+fn draw_border(out: &mut Vec<Item>, style: &LineStyle, grid: &FieldGrid, geom: &LayerGeometry) {
+    if style.width_pt <= 0.0 {
+        return;
+    }
+    let d = match &grid.mesh {
+        Some(m) => mesh::border_path(m, geom),
+        None => grid_border_path(grid, geom),
+    };
+    if !d.is_empty() {
+        out.push(Item::Path { d, fill: None, stroke: Some(line_stroke(style)) });
     }
 }
 
@@ -1102,6 +1164,65 @@ pub(crate) fn draw_scale(
             0.0,
         );
     }
+}
+
+/// One level of a contour plot and its lines, in the units of the axes (what is drawn, not page or log units).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContourLevel {
+    pub level: f64,
+    /// Each line's points, and whether it closes on itself.
+    pub lines: Vec<(Vec<(f64, f64)>, bool)>,
+}
+
+/// The level lines of the contour plot of `layer` (Extract Contour Lines): the lines drawn at each level, with the
+/// same function as the drawing. Refused for a heat map and for a layer without a contour.
+pub fn contour_lines(
+    project: &Project,
+    graph: argos_core::WindowId,
+    layer: usize,
+) -> Result<Vec<ContourLevel>, String> {
+    let l = project.graph(graph).and_then(|g| g.layers.get(layer)).ok_or("The layer is missing")?;
+    let field =
+        l.field.as_ref().filter(|f| f.kind == FieldKind::Contour).ok_or("Only a contour plot has contour lines")?;
+    let geom = crate::layout_geometry(project, graph).map_err(|e| e.to_string())?;
+    let geom = geom.get(layer).ok_or("The layer has no geometry")?;
+    let grid = resolve(project, field, ContourPlane::of(l)).ok_or("The contour has no data to draw")?;
+    let lv = levels(field, &grid).ok_or("The contour has no levels to draw")?;
+    let finite = |p: &[(f64, f64)]| p.iter().all(|q| q.0.is_finite() && q.1.is_finite());
+    Ok(drawn_levels(&lv)
+        .into_iter()
+        .map(|(_, level)| {
+            let lines = lines_at(&grid, level, geom)
+                .into_iter()
+                .map(|(pts, closed)| (pts.into_iter().map(|p| (p.0, p.1)).collect::<Vec<_>>(), closed))
+                .filter(|(pts, _)| pts.len() >= 2 && finite(pts))
+                .collect();
+            ContourLevel { level, lines }
+        })
+        .collect())
+}
+
+/// The columns of extracted contour lines: per level with lines, its X and Y, one row per point. A closed line
+/// repeats its first point at the end; an empty row (NaN) separates two lines of one level.
+pub fn contour_columns(levels: &[ContourLevel]) -> Vec<(f64, Vec<f64>, Vec<f64>)> {
+    levels
+        .iter()
+        .filter(|l| !l.lines.is_empty())
+        .map(|l| {
+            let (mut xs, mut ys) = (Vec::new(), Vec::new());
+            for (i, (pts, closed)) in l.lines.iter().enumerate() {
+                if i > 0 {
+                    xs.push(f64::NAN);
+                    ys.push(f64::NAN);
+                }
+                for p in pts.iter().chain(closed.then(|| &pts[0])) {
+                    xs.push(p.0);
+                    ys.push(p.1);
+                }
+            }
+            (l.level, xs, ys)
+        })
+        .collect()
 }
 
 #[cfg(test)]

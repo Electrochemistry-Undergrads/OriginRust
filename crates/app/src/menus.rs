@@ -826,6 +826,10 @@ pub enum Cmd {
     ExtractAllRegions {
         layer: usize,
     },
+    /// The level lines of a contour plot, copied to a new workbook (T784).
+    ExtractContourLines {
+        layer: usize,
+    },
     /// Masks (or unmasks) the data points inside any drawn rectangle or ellipse of the layer (T422).
     MaskAllRegions {
         layer: usize,
@@ -3703,6 +3707,11 @@ fn new_layer_menu() -> Entry {
 /// The menu of the page outside the plots and axes, or of the inside of a layer.
 /// The menu of the page or of a layer's empty area; `page` is the clicked page point (Paste puts a
 /// copied drawn object there, T125).
+/// The entries a contour plot's layer adds to its menu (T784): Extract Contour Lines, then a separator.
+pub fn graph_contour_menu(layer: usize) -> Vec<Entry> {
+    vec![item("Extract Contour Lines", Cmd::ExtractContourLines { layer }), sep()]
+}
+
 pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
     let paste = crate::shape_clip::has().then(|| item("Paste", Cmd::PasteShape { layer, page }));
     let mut v: Vec<Entry> = paste.into_iter().collect();
@@ -4895,6 +4904,9 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::ExtractAllRegions { layer } => {
             Action::ExtractAllRegions { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer }
+        }
+        Cmd::ExtractContourLines { layer } => {
+            Action::ExtractContourLines { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer }
         }
         Cmd::MaskAllRegions { layer, mask } => {
             Action::MaskAllRegions { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, mask: *mask }

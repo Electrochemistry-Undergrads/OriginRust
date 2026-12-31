@@ -2883,6 +2883,7 @@ impl FieldTemplate {
             above_color: None,
             table: None,
             xyz: XyzContour::default(),
+            border: None,
         });
         g
     }

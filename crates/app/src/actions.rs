@@ -1544,6 +1544,11 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
+    /// Writes the level lines of a contour plot to a new workbook: X and Y per level (Extract Contour Lines).
+    ExtractContourLines {
+        graph: WindowId,
+        layer: usize,
+    },
     /// Masks or unmasks the Y cells of the data points inside any drawn rectangle or ellipse of the layer (T422).
     MaskAllRegions {
         graph: WindowId,

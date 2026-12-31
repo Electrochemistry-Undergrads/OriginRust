@@ -2,7 +2,7 @@
 //! XYZ columns"), and the triangles and data points shown over them.
 
 use super::*;
-use argos_calc::tricontour::{Corner, between, line_outside_circle, outside_circle};
+use argos_calc::tricontour::{Corner, LevelLine, between, clip_to_triangle, line_outside_circle, outside_circle};
 
 /// The diameter of a data point, in points of the page.
 const POINT_PT: f64 = 3.0;
@@ -109,11 +109,63 @@ pub(super) fn draw_bands(out: &mut Vec<Item>, field: &FieldPlot, m: &ContourMesh
     }
 }
 
-/// The lines of a level in page points, and whether each one closes on itself.
+/// The lines of a level in the units of the axes, and whether each one closes on itself.
 pub(super) fn level_lines(m: &ContourMesh, level: f64, geom: &LayerGeometry) -> Vec<(Vec<P>, bool)> {
     let hole = hole(m, geom);
     let lines = m.mesh.level_lines(level).into_iter().flat_map(|l| cut_line(m, l, hole));
-    lines.map(|l| (l.points.iter().map(|p| on_page(m, *p, geom)).collect(), l.closed)).collect()
+    lines.map(|l| (l.points.iter().map(|p| m.plane.axes(*p)).collect(), l.closed)).collect()
+}
+
+/// The sides of the drawn triangles that border no other drawn triangle, and the parts of the custom boundary inside
+/// the drawn triangles, as a path on the page. A triangle is drawn unless the boundary leaves it out.
+pub(super) fn border_path(m: &ContourMesh, geom: &LayerGeometry) -> String {
+    use std::collections::HashMap;
+    let hole = hole(m, geom);
+    let drawn: Vec<usize> = (0..m.mesh.triangles.len())
+        .filter(|&t| m.outline.as_ref().and_then(|o| o.holds(&m.mesh.corners(t).0)) != Some(false))
+        .collect();
+    let mut count: HashMap<(usize, usize), usize> = HashMap::with_capacity(drawn.len() * 2);
+    for &t in &drawn {
+        let [a, b, c] = m.mesh.triangles[t];
+        for (i, j) in [(a, b), (b, c), (c, a)] {
+            *count.entry((i.min(j), i.max(j))).or_default() += 1;
+        }
+    }
+    let mut lines: Vec<LevelLine> = Vec::new();
+    for &t in &drawn {
+        let [a, b, c] = m.mesh.triangles[t];
+        for (i, j) in [(a, b), (b, c), (c, a)] {
+            if count.get(&(i.min(j), i.max(j))) == Some(&1) {
+                let points = vec![m.mesh.points[i], m.mesh.points[j]];
+                lines.extend(cut_line(m, LevelLine { points, closed: false }, hole));
+            }
+        }
+    }
+    if let Some(outline) = &m.outline {
+        for (a, b) in outline.sides() {
+            for &t in &drawn {
+                let (corners, _) = m.mesh.corners(t);
+                if let Some((p, q)) = clip_to_triangle(a, b, &corners) {
+                    let line = LevelLine { points: vec![p, q], closed: false };
+                    lines.extend(match hole {
+                        Some(radius) => line_outside_circle(&line, radius),
+                        None => vec![line],
+                    });
+                }
+            }
+        }
+    }
+    let mut d = String::new();
+    for line in lines {
+        let pts: Vec<P> = line.points.iter().map(|p| on_page(m, *p, geom)).collect();
+        if let [a, b] = pts[..]
+            && finite(&pts)
+        {
+            move_to(&mut d, a.0, a.1);
+            line_to(&mut d, b.0, b.1);
+        }
+    }
+    d
 }
 
 /// The triangles (inside the custom boundary, in half the width of the level lines) and the data points.

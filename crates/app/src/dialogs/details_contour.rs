@@ -6,7 +6,7 @@ use argos_core::graph::{ContourBoundary, FieldPlot, FieldSource, Layer};
 use argos_core::{ColumnId, Project};
 use eframe::egui;
 
-use super::graph_props::{grid, group_box};
+use super::graph_props::{color_button, dash_ui, grid, group_box};
 
 /// The plot in the tree: its book, sheet and columns, as the plots of curves are named.
 pub(super) fn name(project: &Project, field: &FieldPlot) -> String {
@@ -27,6 +27,27 @@ pub(super) fn color_map_tab(ui: &mut egui::Ui, field: &mut FieldPlot) {
         ui.checkbox(&mut field.xyz.show_triangles, "Show Grid Lines")
             .on_hover_text("The triangles between neighbouring data points. The plot is drawn on them.");
         ui.checkbox(&mut field.xyz.show_points, "Show Data Points");
+    });
+    group_box(ui, "Boundary", |ui| {
+        let mut on = field.border.is_some();
+        ui.checkbox(&mut on, "Show").on_hover_text(
+            "A line along the border of the drawn area: the outline of the triangles or of the cells with data, and a custom boundary. It is drawn over the fill and the lines.",
+        );
+        let mut style = field.border.clone().unwrap_or_else(|| field.line.clone());
+        ui.add_enabled_ui(on, |ui| {
+            grid(ui, "contour_border", |ui| {
+                ui.label("Color");
+                color_button(ui, &mut style.color);
+                ui.end_row();
+                ui.label("Width");
+                ui.add(egui::DragValue::new(&mut style.width_pt).range(0.0..=20.0).speed(0.05).suffix(" pt"));
+                ui.end_row();
+                ui.label("Dash");
+                dash_ui(ui, "contour_border_dash", &mut style.dash);
+                ui.end_row();
+            });
+        });
+        field.border = on.then_some(style);
     });
 }
 

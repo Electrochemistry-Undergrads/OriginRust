@@ -1,6 +1,7 @@
-# Builds the finished app for Windows and macOS. A push that changes this file only prints the sizes. Started by hand with
-# `draft`, it also makes a draft of a release, which only people who can write to this repository see. Publishing the draft
-# is the owner's decision, by hand; from then on every finished app offers it as an update.
+# Builds the finished app for Windows and macOS and opens its window there. Every Monday it publishes the newest tested
+# commit of main as a release, if the app has changed since the last one (`tools/weekly-release.py`); every finished app
+# then offers it as an update. The owner wants it so. Started by hand with `draft`, it makes a draft of a release instead,
+# which only people who can write to this repository see. A push that changes this file only builds and prints the sizes.
 name: packages
 
 on:
@@ -10,6 +11,12 @@ on:
         description: make a draft of a release
         type: boolean
         default: false
+      weekly:
+        description: do now what is done every Monday, and publish
+        type: boolean
+        default: false
+  schedule:
+    - cron: "23 10 * * 1"
   push:
     branches: ["claude/**"]
     paths: [.github/workflows/packages.yml]
@@ -19,7 +26,7 @@ permissions:
 
 concurrency:
   group: packages-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'push' }} # never a release that is being made
 
 env:
   CARGO_TERM_COLOR: never
@@ -32,25 +39,39 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read # which commits passed their tests
     outputs:
       build: ${{ steps.now.outputs.build }}
       tag: ${{ steps.now.outputs.tag }}
+      sha: ${{ steps.weekly.outputs.sha || github.sha }}
+      # Empty: build only. `draft`: leave the release a draft. `publish`: the weekly one.
+      release: ${{ steps.weekly.outputs.sha && 'publish' || (inputs.draft && 'draft' || '') }}
+      go: ${{ steps.weekly.outcome == 'skipped' || steps.weekly.outputs.sha != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: weekly
+        if: github.event_name == 'schedule' || inputs.weekly
+        run: python3 tools/weekly-release.py "$GITHUB_REPOSITORY" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: now
         run: |
           build=$(date -u +%Y%m%d%H%M)
           version=$(python3 -c 'import sys; sys.path.insert(0, "tools"); import package; print(package.version())')
           echo "build=$build" >> "$GITHUB_OUTPUT"; echo "tag=v$version-$build" >> "$GITHUB_OUTPUT"
       # The files go from job to job through the draft: other people could download an artifact of a public repository.
-      - if: inputs.draft
-        run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "NOT COMPLETE $TAG"
+      - if: inputs.draft || steps.weekly.outputs.sha != ''
+        run: gh release create "$TAG" --draft --target "$SHA" --title "NOT COMPLETE $TAG"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.now.outputs.tag }}
+          SHA: ${{ steps.weekly.outputs.sha || github.sha }}
 
   build:
     needs: number
+    if: needs.number.outputs.go == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.number.outputs.sha }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -99,7 +121,7 @@ jobs:
             said=$(try/Argos.app/Contents/MacOS/argos-app --version)
           fi
           echo "$said"; [[ "$said" == *"build ${{ needs.number.outputs.build }}"* ]]
-      - if: inputs.draft
+      - if: needs.number.outputs.release != ''
         run: gh release upload "$TAG" out/Argos-${{ matrix.system }}.zip
         env:
           GH_TOKEN: ${{ github.token }}
@@ -121,20 +143,41 @@ jobs:
             python3 tools/try-window.py try/Argos.app/Contents/MacOS/argos-app
           fi
 
+  # Only when all of them were built and opened their window.
   list:
     needs: [number, build]
-    if: inputs.draft
+    if: needs.number.outputs.release != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.number.outputs.sha }}
       - run: |
           gh release download "$TAG" --dir out
-          python3 tools/package.py list out --build "$BUILD" --commit "$GITHUB_SHA" --tag "$TAG" --date "$(date -u +%F)"
+          python3 tools/package.py list out --build "$BUILD" --commit "$SHA" --tag "$TAG" --date "$(date -u +%F)"
           gh release upload "$TAG" out/argos.txt
-          gh release edit "$TAG" --draft --title "Argos ${TAG#v}" --notes "Download the file for your computer, unpack it and start Argos."
+          gh release edit "$TAG" --draft --title "Argos ${TAG#v}" --notes "Download the file for your computer, unpack it and start Argos. [How to open it the first time]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY#install)"
+          if [ "$RELEASE" = publish ]; then gh release edit "$TAG" --draft=false --latest; fi
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.number.outputs.tag }}
+          SHA: ${{ needs.number.outputs.sha }}
           BUILD: ${{ needs.number.outputs.build }}
+          RELEASE: ${{ needs.number.outputs.release }}
+
+  # A release that did not get ready is taken away; it was a draft, so nobody has seen it.
+  tidy:
+    needs: [number, build, list]
+    if: ${{ always() && needs.number.outputs.release != '' && needs.list.result != 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: |
+          [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ] && gh release delete "$TAG" --yes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.number.outputs.tag }}

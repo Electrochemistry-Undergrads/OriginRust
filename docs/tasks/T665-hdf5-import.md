@@ -21,6 +21,8 @@ one book with a sheet per dataset in Origin's order, named and commented as Orig
 - (Measured in T686.) dense groups, other chunk indexes and filters, array and reference datatypes, matrices
   for 2-D data, NetCDF-4 and MATLAB 7.3 on top of this reader. NetCDF-4 enumeration and compound variables are left out
   with a warning (T665, see `docs/spec/import-netcdf.md`).
+- Re-Import pairs sheets by the dataset's own name, not its path: with `/a/x` and `/b/x` (sheets x and x2), a file that lost
+  `/a/x` puts `/b/x` in sheet x and empties x2.
 
 ## Tests
 

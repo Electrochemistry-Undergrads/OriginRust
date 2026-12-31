@@ -11,7 +11,8 @@
 //!   user moved it, and its name; one the file no longer has is emptied, and so are those after it; new sheets
 //!   of the file are not added. Other importers with several sheets (HDF5, TDMS ...) pair by name when the names no
 //!   longer match in order, each fresh sheet going to one entry (T665; Argos's choice, not measured). An HDF5 dataset takes only the sheet
-//!   of its own name: one the file lost is emptied, never filled from another dataset.
+//!   of its own name: one the file lost is emptied. Datasets of one name in several groups are numbered in the
+//!   order of the file (x, x2), so losing the first moves the next into its sheet; the column comment has the path.
 //! - Labels the file does not give stay, and so does a column's formula. A text file is not read over a
 //!   column that recalculates.
 //! - Nothing is read when a sheet of the import was deleted, when a column of the user's stands first in the

@@ -84,11 +84,26 @@ interactive app check or new comparisons with Origin.
 
 ## Install
 
-This repository is public; downloading and building it does not require a GitHub account. You need
-an internet connection and about 5 GB of free disk space. The installer builds from source rather
-than downloading a prebuilt release.
+Download the finished app, unpack it and start **Argos**. You need no account and nothing else.
 
-The installer builds Argos on your computer, adds it to the Start menu (Windows) or Applications
+| Your computer | Download |
+|---|---|
+| Windows 10 or 11 | [Argos-windows.zip](https://github.com/Electrochemistry-Undergrads/OriginRust/releases/latest/download/Argos-windows.zip) (23 MB) |
+| Mac with an Apple chip (M1 or newer) | [Argos-macos.zip](https://github.com/Electrochemistry-Undergrads/OriginRust/releases/latest/download/Argos-macos.zip) (20 MB) |
+| Mac with an Intel chip | [Argos-macos-intel.zip](https://github.com/Electrochemistry-Undergrads/OriginRust/releases/latest/download/Argos-macos-intel.zip) (22 MB) |
+
+The app is not signed with a paid developer account, so your computer warns you the first time:
+
+- **Windows:** choose **More info**, then **Run anyway**.
+- **macOS:** move Argos to Applications and open it once. Close the warning, go to **System Settings > Privacy & Security**
+  and choose **Open Anyway**.
+
+Argos then looks for new versions itself and tells you when there is one. The app also holds the
+[command line](#command-line) and the server for [AI tools](#use-argos-from-claude-or-other-ai-tools).
+
+### Linux, or build it on your computer
+
+The installer builds Argos from its source code, which needs an internet connection and about 5 GB of free disk space. It adds it to the Start menu (Windows) or Applications
 (macOS), and keeps it up to date: when Argos starts, it checks GitHub for new commits and rebuilds in
 the background, and the next start uses the new version. It installs what is missing (Git, Rust, and on
 Windows the Visual Studio C++ Build Tools) after asking.

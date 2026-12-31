@@ -18,6 +18,16 @@ use std::collections::{HashMap, HashSet};
 /// The rounds before the cells are worked out one by one.
 const FEW: usize = 5;
 
+/// What the turns after one edit have taken (T03).
+#[derive(Default)]
+struct Turns {
+    /// The project when the formulas were last worked out: what changed since is what they take.
+    formulas: Option<Project>,
+    /// The project when the linked runs last finished: what changed since is what they take.
+    links: Option<Project>,
+    last: LastRound,
+}
+
 #[cfg(test)]
 thread_local! {
     /// How many times the calculated columns and analyses were taken up after an edit (tests only).
@@ -53,10 +63,9 @@ impl Project {
             }
             // Calculated columns and analyses go round until no run gives a result that a formula reads. A link runs
             // at most once a round, so a chain of them needs one round each; the limit ends a circle.
-            let mut seen: Option<Project> = None;
-            let mut last = LastRound::default();
+            let mut turns = Turns::default();
             for _ in 0..self.analysis_links.len() + FEW {
-                if !self.calculate(before, &mut seen, &mut last) {
+                if !self.calculate(before, &mut turns) {
                     break;
                 }
             }
@@ -103,10 +112,7 @@ impl Project {
             let calculated = self.sheets().flat_map(|s| &s.columns).filter(|c| c.is_locked()).map(|c| c.len());
             first + (10_000_000 / (cells + calculated.sum::<usize>() + 1)).clamp(FEW, 50)
         };
-        // The project when its columns were last calculated.
-        let mut seen: Option<Project> = None;
-        // What the analyses did then, for those that read one another in a circle.
-        let mut last = LastRound::default();
+        let mut turns = Turns::default();
         let mut circles = CellSet::new();
         // Whether the last calculation gave a result that a formula reads: then another round is needed.
         let mut feeds = false;
@@ -123,14 +129,14 @@ impl Project {
                 }
                 break;
             }
-            feeds = self.calculate(before, &mut seen, &mut last);
+            feeds = self.calculate(before, &mut turns);
             // Two rounds between, for what is not worked out there: a column that becomes one of texts, an analysis.
             if round >= first && (round - first) % 3 == 0 {
                 let way = crate::solve::solve(self, start, still, moment, true);
                 if way.circles.is_empty() {
                     // The columns take these values before a link reads them again, or it would copy an old one back.
                     self.write_cells(way.values);
-                    feeds = self.calculate(before, &mut seen, &mut last);
+                    feeds = self.calculate(before, &mut turns);
                 } else if way.sure {
                     return way.circles;
                 }
@@ -197,17 +203,17 @@ impl Project {
         self.analysis_links = analyses;
     }
 
-    /// Calculated columns and analyses take what changed since the last time (`seen`), at first since `before`.
-    /// Returns whether a result that an analysis wrote is read by a formula, which then has to be worked out again.
-    fn calculate(&mut self, before: &Project, seen: &mut Option<Project>, last: &mut LastRound) -> bool {
+    /// One turn: the calculated columns take what changed since the formulas were last worked out (at first since
+    /// `before`), then the linked runs take what changed since the links last ran. Returns whether a result that a
+    /// run wrote is read by a formula, a cell formula or a cell link, which then has to be worked out again.
+    fn calculate(&mut self, before: &Project, turns: &mut Turns) -> bool {
         #[cfg(test)]
         CALCULATIONS.with(|c| c.set(c.get() + 1));
-        let since = seen.as_ref().unwrap_or(before);
-        self.recalculate_since(since);
-        let now = self.clone();
-        self.update_links_again(since, last);
-        *seen = Some(now);
-        self.feeds_on(&last.wrote)
+        self.recalculate_since(turns.formulas.as_ref().unwrap_or(before));
+        turns.formulas = Some(self.clone());
+        self.update_links_again(turns.links.as_ref().unwrap_or(before), &mut turns.last);
+        turns.links = Some(self.clone());
+        self.feeds_on(&turns.last.wrote)
     }
 
     /// Whether a calculated column, a cell formula or a cell link reads one of the `written` columns.
@@ -216,7 +222,9 @@ impl Project {
             return false;
         }
         let calculated = self.sheets().flat_map(|s| &s.columns).filter(|c| c.is_locked());
-        let by_column = calculated.into_iter().any(|c| self.formula_sources(c.id).iter().any(|s| written.contains(s)));
+        let by_column = calculated.into_iter().any(|c| {
+            self.formula_sources(c.id).iter().chain(&self.formula_header_sources(c.id)).any(|s| written.contains(s))
+        });
         let by_link = self.sheets().flat_map(|s| &s.cell_links).any(|l| written.contains(&l.source));
         let by_formula = self.readable_formulas(&CellSet::new()).into_iter().any(|(column, _, expr)| {
             expr.is_some_and(|e| self.columns_read(column, &e).iter().any(|s| written.contains(s)))
@@ -228,6 +236,7 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::CALCULATIONS;
+    use crate::analysis::{OutputTarget, Request, RowRange, Tool};
     use crate::column::{ColumnData, Designation, FormulaState, RecalcMode, Storage};
     use crate::{ColumnId, Document, Project, WindowId};
 
@@ -808,7 +817,7 @@ mod tests {
         assert_eq!(state, FormulaState::Pending);
     }
 
-    /// An analysis that reads a formula that reads the analysis itself ends after a few rounds, for any edit.
+    /// An analysis that reads a formula that reads the analysis itself: it runs once for an edit and the circle ends.
     #[test]
     fn a_circle_through_an_analysis_and_a_formula_ends() {
         let mut p = Project::new();
@@ -817,11 +826,15 @@ mod tests {
         let at_y = at(&p, y);
         let f = calculated(&mut p, b, &at_y);
         let o = smooth_of(&mut p, f, RecalcMode::Auto);
-        p.set_column_values_with(f, &format!("{}*0+{}", at(&p, o), at(&p, y)), None, RecalcMode::Auto).ok();
+        p.set_column_values_with(f, &format!("{}+{}", at(&p, o), at(&p, y)), None, RecalcMode::Auto).unwrap();
         let mut d = Document::new(p);
         let before = numbers(&d, &[y, f, o]);
+        let l = link_index(&d, o);
+        clear_runs();
         set(&mut d, y, 0, "100");
+        assert_eq!(runs_of(l), 1, "the analysis of the circle runs once for one edit");
         set(&mut d, y, 1, "50");
+        assert_eq!(runs_of(l), 2, "and once for the next");
         d.undo();
         d.undo();
         assert!(same_numbers(&numbers(&d, &[y, f, o]), &before), "undo restores the circle");
@@ -845,5 +858,114 @@ mod tests {
             d.project().numeric(d.project().workbooks().next().unwrap().sheets[0].columns[200].id).unwrap()[0],
             100.0 + 199.0
         );
+    }
+
+    /// The index of the analysis link that makes `c`.
+    fn link_index(d: &Document, c: ColumnId) -> usize {
+        d.project().analysis_link_of(c).unwrap()
+    }
+
+    /// How many times the link `index` ran since the log was cleared.
+    fn runs_of(index: usize) -> usize {
+        crate::analysis_link::RUNS.with(|r| r.borrow().iter().filter(|i| **i == index).count())
+    }
+
+    fn clear_runs() {
+        crate::analysis_link::RUNS.with(|r| r.borrow_mut().clear());
+    }
+
+    /// Input, run, run, and a formula that reads both results: the second run runs once for one edit.
+    #[test]
+    fn a_run_behind_a_run_runs_once_per_edit() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let y = input(&mut p, b, 1.0);
+        let o1 = smooth_of(&mut p, y, RecalcMode::Auto);
+        let o2 = smooth_of(&mut p, o1, RecalcMode::Auto);
+        let at_o1 = at(&p, o1);
+        let at_o2 = at(&p, o2);
+        calculated(&mut p, b, &format!("{at_o2}+1"));
+        calculated(&mut p, b, &format!("{at_o1}+1"));
+        let mut d = Document::new(p);
+        let (l1, l2) = (link_index(&d, o1), link_index(&d, o2));
+        clear_runs();
+        set(&mut d, y, 0, "100");
+        assert_eq!((runs_of(l1), runs_of(l2)), (1, 1), "each run of the chain runs once");
+    }
+
+    /// A run that reads a result of a circle of formula and run: the run runs once per edit, whatever the other
+    /// links of the project are.
+    #[test]
+    fn a_circle_through_a_formula_and_a_run_runs_once_per_edit() {
+        for extra in [0, 10] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let y = input(&mut p, b, 1.0);
+            for _ in 0..extra {
+                let u = input(&mut p, b, 2.0);
+                smooth_of(&mut p, u, RecalcMode::Auto);
+            }
+            let at_y = at(&p, y);
+            let f = calculated(&mut p, b, &at_y);
+            let o = smooth_of(&mut p, f, RecalcMode::Auto);
+            p.set_column_values_with(f, &format!("{}+{}", at(&p, o), at(&p, y)), None, RecalcMode::Auto).unwrap();
+            let mut d = Document::new(p);
+            let l = link_index(&d, o);
+            clear_runs();
+            set(&mut d, y, 0, "100");
+            assert_eq!(runs_of(l), 1, "{extra} other links");
+        }
+    }
+
+    /// A circle of a column formula and two runs, one of which writes over the input of the edit: the edited value
+    /// stays, the other run takes it, whatever the other links of the project are.
+    #[test]
+    fn a_run_that_writes_over_a_column_of_a_circle_keeps_it() {
+        use crate::analysis::{ColumnMathSpec, CurveOperand};
+        for extra in [0, 10] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let data = column(&mut p, b, &[1.0, 2.0, 3.0]);
+            let e = column(&mut p, b, &[0.0, 0.0, 0.0]);
+            let c = column(&mut p, b, &[0.0, 0.0, 0.0]);
+            let math = |from: ColumnId, add: f64| {
+                let spec = ColumnMathSpec { op: argos_calc::CurveOp::Add, operand: CurveOperand::Constant(add) };
+                Request { columns: vec![from], rows: RowRange::All, tool: Tool::ColumnMath(spec) }
+            };
+            p.analyze_linked(&math(data, 10.0), &OutputTarget::Existing(vec![c]), RecalcMode::Auto).unwrap();
+            p.analyze_linked(&math(e, 10.0), &OutputTarget::Existing(vec![data]), RecalcMode::Auto).unwrap();
+            p.set_column_values_with(e, &at(&p, c), None, RecalcMode::Auto).unwrap();
+            for _ in 0..extra {
+                let u = column(&mut p, b, &[1.0, 2.0, 3.0]);
+                smooth_of(&mut p, u, RecalcMode::Auto);
+            }
+            assert_eq!(p.analysis_links.len(), 2 + extra);
+            let mut d = Document::new(p);
+            set(&mut d, data, 0, "5");
+            let got = |d: &Document, c: ColumnId| d.project().numeric(c).unwrap()[0];
+            assert_eq!((got(&d, data), got(&d, c)), (5.0, 15.0), "{extra} other links: the edited input stays");
+            assert_eq!(got(&d, e), 15.0, "{extra} other links");
+        }
+    }
+
+    /// A calculated column that reads the comment of a normalized result follows the reference cell.
+    #[test]
+    fn a_formula_that_reads_the_comment_of_a_result_follows_it_after_one_edit() {
+        use crate::analysis::NormalizeRef;
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let ramp = column(&mut p, b, &[0.0, 1.0, 2.0, 3.0]);
+        let reference = column(&mut p, b, &[2.0, 4.0, 6.0, 8.0]);
+        let tool = Tool::NormalizeRef(NormalizeRef::Cell { column: reference, row: 1 });
+        let request = Request { columns: vec![ramp], rows: RowRange::All, tool };
+        let d_col = p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap().new_columns[0];
+        let formula = format!("{}[C]$", at(&p, d_col));
+        let f = calculated(&mut p, b, &formula);
+        let mut d = Document::new(p);
+        set(&mut d, reference, 1, "8");
+        let comment = d.project().column(d_col).unwrap().comments.clone();
+        assert!(comment.contains("= 8"), "the result takes the new comment: {comment}");
+        let text = d.project().column(f).unwrap().cell_text(0);
+        assert!(text.contains("= 8"), "the formula reads the new comment: {text}");
     }
 }

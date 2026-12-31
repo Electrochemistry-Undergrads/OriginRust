@@ -9797,7 +9797,8 @@ sloping baseline and Gaussian peaks:
 - **What it draws:** the grey peak areas, the red baseline, a red tick above each peak with its X (four significant
   digits), and the label "N peak(s) found".
 - **Menu:** Origin's list; New Output (O) appends the peaks to workbook `QkPeak`, sheet `Result`, with Origin's
-  columns (one undo step "Quick Peaks"); Delete closes the gadget. The other items are grey.
+  columns (one undo step "Quick Peaks"); Change Data, Expand to Full Plot(s) Range and Fix ROI Position work (T142, see
+  "Range gadgets" below); Delete closes the gadget. The other items are grey.
 - **Not done:** the Preferences window, the grey menu items, the Tag sheet and the legend entries.
 
 ## Quick Sigmoidal Fit gadget: Gadgets > Quick Sigmoidal Fit... (T141, 2026-11-18; measured 2026-12-08)
@@ -9869,7 +9870,8 @@ curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
   The label reads "Sigmoidal fit failed in the range" when there is no fit.
 - **Menu:** Origin's list; New Output (O) and Change Function work (the current function ticked), the rest is grey.
   New Output adds the two fit curve columns to the plot's sheet and the report to the Results Log (one undo step
-  "Quick Sigmoidal Fit"). Delete (Esc) closes the gadget.
+  "Quick Sigmoidal Fit"). Change Data, Expand to Full Plot(s) Range and Fix ROI Position work (T142, below); Delete
+  (Esc) closes the gadget.
 - **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, Show
   Asymptote off, the Parameters, Fit Control and Fit Curve options.
 
@@ -9904,7 +9906,7 @@ then its menu and Preferences clicked and the preview window and the sheet it fi
   to Full Plot(s) Range, Fix ROI Position, Save Theme..., Save as <default>, Load Theme (a submenu), Preferences.... There
   is no New Output: the sheet is the preview's. Expand to Full Plot(s) Range moved the range to -3.99179 to 103.752 for
   data 0 to 99.75 (4 % of the extent beyond each end) and gave all 400 rows (201 rows, step 0.01).
-- **Not measured:** Fix ROI Position and Change Data's effect, Save Theme and Load Theme, the Preferences' "Fixed" and
+- **Not measured:** Fix ROI Position and Change Data's effect (see "Range gadgets" below), Save Theme and Load Theme, the Preferences' "Fixed" and
   fill colour, a second plot, noisy data, the preview's grid and exact tick choice.
 
 **Argos** follows this. Each item below is pinned by a test in `crates/app/src/app/ui_tests/fft_gadget.rs`.
@@ -9917,10 +9919,10 @@ then its menu and Preferences clicked and the preview window and the sheet it fi
 - **Preview:** a floating window FFTPREVIEW with Rescale, Log Scale and Keep DC Offset (all on), amplitude against
   frequency on a yellow ground, Y logarithmic with Origin's 2.35 margin (`gadget::fft_plot`); without Keep DC Offset the
   zero frequency's amplitude is plotted as 0.
-- **Menu:** Origin's list; Expand to Full Plot(s) Range (4 % beyond each end) and Preferences... (X From and To in a
-  window titled FFT Preferences) work, Delete (Esc) closes the gadget; the rest is grey.
-- **Not done:** the QkFFT workbook and sheet (the spectrum is not written to the project), Fix ROI Position, Change Data,
-  themes, the preview's rescale-off behaviour, a single row.
+- **Menu:** Origin's list; Change Data, Expand to Full Plot(s) Range (4 % beyond each end), Fix ROI Position and
+  Preferences... (X From and To in a window titled FFT Preferences) work, Delete (Esc) closes the gadget; the rest is grey.
+- **Not done:** the QkFFT workbook and sheet (the spectrum is not written to the project), All Plots and Select..., themes,
+  the preview's rescale-off behaviour, a single row.
 
 ## Statistics and Quick Fit gadgets: Gadgets > Statistics..., Quick Fit... (T143, 2026-11-18; measured 2026-12-08)
 
@@ -10103,14 +10105,22 @@ instead); OK starts the gadget.
   to 70 % of the axis and drags as the Integrate gadget's does.
 - **Differentiate** (`Integrator::derivative`): `argos_calc::differentiate` of the rows strictly inside the range at the
   window's order and smoothing (agrees with the numbers above). No label; a floating gDerivative window plots the curve
-  above its derivative ("1st Deriv", "2nd Deriv"). The menu is Origin's list; Expand, Show 1st and 2nd Derivative and
-  Preferences work, the rest is grey.
+  above its derivative ("1st Deriv", "2nd Deriv"). The menu is Origin's list; Change Data, Expand, Fix ROI Position,
+  Show 1st and 2nd Derivative and Preferences work, the rest is grey.
 - **Interpolate** (`Integrator::interpolated`): the chosen method (natural cubic spline) through the rows strictly inside, at
   the number of points between the two edges with the end segments continued, an orange line and the two-line label. At
   least two rows (three for the splines). New Output writes the sheet above (one undo step "Interpolate"; a second output
   adds a numbered pair of columns).
-- **Not done:** the plot added to the graph by New Output, Fit Limits To, Y at Specified X, Fixed, line colour and width,
-  Keep Derivative Graph, the wDerivative workbook, themes.
+- **Not done:** the plot added to the graph by New Output, Fit Limits To, Y at Specified X, line colour and width,
+  Keep Derivative Graph, the wDerivative workbook, All Plots and Select..., themes.
+
+**Range gadgets (T142, 2026-12-31; not measured in Origin):** on every range gadget whose menu offers them, Change Data
+lists the visible plots of the gadget's layer as `Plot(n): name` with the measured one ticked, and switches the input
+with no undo step. The range keeps its X values (Argos's choice; not measured) and the gadget keeps its own settings:
+Quick Sigmoidal Fit keeps its function, the peaks and the derivative are found again on the new curve, and every
+number, label, output and Go To uses it. Fix ROI Position (ticked while on) stops dragging the range; Expand to Full
+Plot(s) Range still moves it, and a typed range in Preferences still works. Neither makes an undo step. Pinned by
+`crates/app/src/app/ui_tests/range_gadgets.rs`.
 
 ## Cluster gadget: Gadgets > Cluster... (T146, 2026-11-19; measured 2026-12-11)
 

@@ -1838,26 +1838,22 @@ SD = {}",
             return Some(range);
         }
         body.context_menu(|ui| {
+            // Change Data lists the visible plots of the layer, for every range gadget (T142).
+            let plots = self.visible_plots(project, graph);
+            let fixed = self.rise.fixed;
             let menu = match self.kind {
                 GadgetKind::Integrate => menus::integrate_gadget_menu(self.end_point_baseline),
-                GadgetKind::QuickPeaks => menus::quick_peaks_gadget_menu(),
-                GadgetKind::Sigmoid => menus::sigmoid_gadget_menu(self.sigmoid_function()),
-                GadgetKind::Fft => menus::fft_gadget_menu(),
-                GadgetKind::Differentiate => menus::differentiate_gadget_menu(self.di.order),
-                GadgetKind::Interpolate => menus::interpolate_gadget_menu(),
+                GadgetKind::QuickPeaks => menus::quick_peaks_gadget_menu(&plots, self.plot, fixed),
+                GadgetKind::Sigmoid => menus::sigmoid_gadget_menu(self.sigmoid_function(), &plots, self.plot, fixed),
+                GadgetKind::Fft => menus::fft_gadget_menu(&plots, self.plot, fixed),
+                GadgetKind::Differentiate => menus::differentiate_gadget_menu(self.di.order, &plots, self.plot, fixed),
+                GadgetKind::Interpolate => menus::interpolate_gadget_menu(&plots, self.plot, fixed),
                 GadgetKind::RiseTime => {
-                    let plots = self.visible_plots(project, graph);
                     let report = crate::gadget_rise::report_book(project, graph).is_some();
-                    menus::rise_time_gadget_menu(&plots, self.plot, self.rise.fixed, report)
+                    menus::rise_time_gadget_menu(&plots, self.plot, fixed, report)
                 }
-                GadgetKind::Statistics | GadgetKind::QuickFit => {
-                    let plots = self.visible_plots(project, graph);
-                    if self.kind == GadgetKind::Statistics {
-                        menus::statistics_gadget_menu(&plots, self.plot, self.rise.fixed)
-                    } else {
-                        menus::quick_fit_gadget_menu(&plots, self.plot, self.fit_order(), self.rise.fixed)
-                    }
-                }
+                GadgetKind::Statistics => menus::statistics_gadget_menu(&plots, self.plot, fixed),
+                GadgetKind::QuickFit => menus::quick_fit_gadget_menu(&plots, self.plot, self.fit_order(), fixed),
                 GadgetKind::Intersect | GadgetKind::VerticalCursor | GadgetKind::Cluster => menus::plain_gadget_menu(),
                 GadgetKind::Integrate2d => menus::integrate_2d_gadget_menu(self.circle, self.end_point_baseline),
             };

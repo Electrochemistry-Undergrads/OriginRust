@@ -114,7 +114,8 @@ fn show_2nd_derivative_and_the_menu_follow_origin() {
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::DerivOrder(2) }, &ctx);
     assert_eq!(h.state().graphs[&graph].gadget.unwrap().di.order, 2);
-    let names: Vec<String> = crate::menus::differentiate_gadget_menu(2)
+    let plots = vec![(0, "v".to_string())];
+    let names: Vec<String> = crate::menus::differentiate_gadget_menu(2, &plots, 0, false)
         .iter()
         .filter_map(|e| match e {
             crate::menus::Entry::Item(i) => Some(i.label.clone()),

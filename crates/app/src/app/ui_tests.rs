@@ -107,6 +107,7 @@ mod recent;
 mod recent_lists;
 mod redraw_only_changed;
 mod reduce_by_group;
+mod results_log_saved;
 mod rm_anova_dialog;
 mod row_height_drag;
 mod rows_and_cells;

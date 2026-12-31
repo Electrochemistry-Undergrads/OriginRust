@@ -800,7 +800,7 @@ impl ArgosApp {
     /// the work is never held by nothing.
     fn recover_newest(&mut self) {
         let Some(newest) = self.recovery_offer.as_ref().and_then(|o| o.orphans.first().cloned()) else { return };
-        let project = match recovery::load(&newest) {
+        let mut project = match recovery::load(&newest) {
             Ok(p) => p,
             Err(e) => {
                 self.message = Some(("Could not recover the project".to_string(), e.to_string()));
@@ -808,11 +808,14 @@ impl ArgosApp {
             }
         };
         let original = newest.sidecar.as_ref().and_then(|s| s.original_path());
+        let log = std::mem::take(&mut project.results_log);
         self.doc.replace(project);
         self.doc.mark_unsaved();
         self.reset_views();
+        self.logs.set_results(log);
         self.belongs_to(original);
-        let copy = self.autosave.write_now(self.doc.project(), self.recovered_from.as_deref(), self.doc.revision());
+        let copy =
+            self.autosave.write_now(&self.project_for_saving(), self.recovered_from.as_deref(), self.doc.revision());
         let name = crate::dialogs::recovery::name(&newest);
         match copy.and_then(|()| recovery::discard(&newest).map_err(|e| e.to_string())) {
             Ok(()) => self.say(format!("Recovered {name}; it has no file name yet, so Save asks for one")),
@@ -875,8 +878,16 @@ impl ArgosApp {
     /// A copy of the project with the current window places, for the recovery file. It adds no undo
     /// step and does not change the modified flag.
     fn autosave_snapshot(&self) -> Project {
-        let mut project = self.doc.project().clone();
+        let mut project = self.project_for_saving();
         project.window_places = self.workspace.places();
+        project
+    }
+
+    /// The open project as a file keeps it: with the Results Log (T825). The log is not in the document
+    /// (so that undo does not copy it), and this copy is the only place it is added.
+    fn project_for_saving(&self) -> Project {
+        let mut project = self.doc.project().clone();
+        project.results_log = self.logs.saved_results();
         project
     }
 
@@ -1201,15 +1212,18 @@ impl ArgosApp {
     /// file cannot be opened.
     fn load_project(&mut self, path: PathBuf) -> bool {
         match argos_io::open_project(&path) {
-            Ok(opened) => {
+            Ok(mut opened) => {
                 // Opened from Find in Project Files (T449): its search runs on this project next.
                 if let Some((p, spec)) = self.jump_after_open.take()
                     && p == path
                 {
                     self.jump_now = Some(spec);
                 }
+                // The reports of the project come back into the log after the reset (T825).
+                let log = std::mem::take(&mut opened.project.results_log);
                 self.doc.replace(opened.project);
                 self.reset_views();
+                self.logs.set_results(log);
                 self.recovered_from = None;
                 self.foreign_source = opened.foreign.then(|| path.clone());
                 if opened.foreign {
@@ -1293,6 +1307,8 @@ impl ArgosApp {
 
     fn reset_views(&mut self) {
         self.workspace = Workspace::default();
+        // The Results Log belongs to the project: a new or another project starts without the old reports (T825).
+        self.logs.results.clear();
         self.apply_formats = None;
         self.known.clear();
         self.books.clear();
@@ -1511,7 +1527,8 @@ impl ArgosApp {
         if self.doc.project().window_places != places {
             self.doc.adjust_view(|p| p.window_places = places);
         }
-        match argos_io::save::save_project(self.doc.project(), &path) {
+        let saved = self.project_for_saving();
+        match argos_io::save::save_project(&saved, &path) {
             Ok(outcome) => {
                 // The project is safe on disk either way: in the .opj, or in the companion when
                 // the .opj was refused.

@@ -53,6 +53,8 @@ impl Project {
             }
         }
         copy.analysis_links.clear();
+        // The reports hold values (the results of the data that is taken out).
+        copy.results_log.clear();
         copy
     }
 }

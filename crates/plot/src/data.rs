@@ -614,20 +614,9 @@ pub(crate) struct LayerData<'a> {
 pub(crate) use argos_core::stack::row_range;
 
 /// [`collect`] for every layer of a graph, with the hexbin plots binned for the nominal frame of their layer.
+/// Graph Slicer (T406, T444): each layer's plots are computed from the rows the slicer shows.
 pub(crate) fn collect_graph<'a>(project: &'a Project, g: &'a argos_core::graph::Graph) -> Vec<LayerData<'a>> {
-    let mut all: Vec<LayerData> = g.layers.iter().map(|layer| collect(project, layer)).collect();
-    // Graph Slicer (T406): the plots from the slicer's sheet show only its rows.
-    if g.slicer.is_some() {
-        for (li, d) in all.iter_mut().enumerate() {
-            for pd in &mut d.plots {
-                // The plot's index in its layer (hidden plots count), for a plot scope (T467).
-                let index = g.layers[li].plots.iter().position(|p| std::ptr::eq(p, pd.plot)).unwrap_or(usize::MAX);
-                if let Some(f) = g.slicer_filter_in(project, li, index, pd.plot.y) {
-                    pd.filters.push(f);
-                }
-            }
-        }
-    }
+    let mut all: Vec<LayerData> = (0..g.layers.len()).map(|li| collect_layer(project, g, li)).collect();
     for (layer, d) in g.layers.iter().zip(&mut all) {
         let aspect = crate::hexbin::nominal_aspect(layer, g.page.width_pt, g.page.height_pt);
         for pd in &mut d.plots {
@@ -686,6 +675,22 @@ fn column_jitter(g: usize, k: usize) -> f64 {
 /// or whose Y column is missing or not numeric is skipped (a hidden plot still keeps its place in
 /// the stack).
 pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'a> {
+    collect_with(project, layer, &|_, _| None)
+}
+
+/// Layer `li` of graph `g` as [`collect_graph`] makes it: its plots read the rows the Graph Slicer shows (T444).
+pub(crate) fn collect_layer<'a>(project: &'a Project, g: &'a argos_core::graph::Graph, li: usize) -> LayerData<'a> {
+    collect_with(project, &g.layers[li], &|index, y| g.slicer_filter_in(project, li, index, y))
+}
+
+/// [`collect`] with the Graph Slicer's filter of a plot (its index in the layer, hidden plots counted, and its Y
+/// column) added to the plot's filters from the start (T444): the histogram, box, statistics and other computed
+/// plots are made from the rows the slicer shows, as the line and symbol plots are drawn.
+pub(crate) fn collect_with<'a>(
+    project: &'a Project,
+    layer: &'a Layer,
+    slicer: &dyn Fn(usize, argos_core::ColumnId) -> Option<&'a argos_core::rowfilter::RowFilter>,
+) -> LayerData<'a> {
     let (places, members) = stack::places(project, layer);
     let mut cumulative = argos_core::stack::cumulative_add(project, layer);
     let piled = argos_core::stack::cumulative_piles(project, layer);
@@ -749,6 +754,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             Some(add) => Cow::Owned(y_plot.iter().zip(&add).map(|(v, a)| v + a).collect()),
             None => y_plot,
         };
+        let mut filters = project.plot_row_filters(plot);
+        filters.extend(slicer(index, plot.y));
         let mut pd = PlotData {
             plot,
             x,
@@ -757,7 +764,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             stacked_raw,
             mask,
             mask_color: project.mask_color_rgb(),
-            filters: project.plot_row_filters(plot),
+            filters,
             err: err.map(Cow::Borrowed),
             xerr,
             err_minus: plot.error.minus_column.and_then(|id| project.numeric(id)),

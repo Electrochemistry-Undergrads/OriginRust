@@ -411,3 +411,74 @@ fn a_graph_slicer_leaves_out_the_rows_of_unticked_values() {
     p.clear_graph_slicer(g);
     assert_eq!(rows(&p), [0, 1, 2, 3, 4]);
 }
+
+// ---- Graph Slicer on the computed plots (T444) ----
+
+/// Groups a, b, a, c, b with the values 1, 2, 3, 4, 100 in one sheet: the text column is the slicer's column.
+fn sliced_groups() -> (Project, ColumnId, ColumnId) {
+    let mut p = Project::new();
+    let b = p.add_workbook("sliced");
+    let groups = ["a", "b", "a", "c", "b"].iter().map(|s| s.to_string()).collect();
+    let g_col = p.add_column(b, 0, Designation::Y, ColumnData::text(groups)).unwrap();
+    let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 100.0])).unwrap();
+    (p, g_col, y)
+}
+
+fn layers_of(p: &Project, g: WindowId) -> Vec<data::LayerData<'_>> {
+    data::collect_graph(p, p.graph(g).unwrap())
+}
+
+#[test]
+fn the_slicer_reaches_histograms_and_boxes() {
+    let (mut p, groups, y) = sliced_groups();
+    let boxes = p.plot_columns(Template::BoxChart, &[y]).unwrap();
+    let histogram = p.plot_columns(Template::Histogram, &[y]).unwrap();
+    let shown = vec!["a".to_string(), "c".to_string()];
+    p.set_graph_slicer(boxes, groups, shown.clone()).unwrap();
+    p.set_graph_slicer(histogram, groups, shown).unwrap();
+    let box_values = |p: &Project| layers_of(p, boxes)[0].plots[0].boxed.as_ref().unwrap().values.clone();
+    assert_eq!(box_values(&p), [1.0, 3.0, 4.0]);
+    {
+        let layers = layers_of(&p, histogram);
+        let pd = &layers[0].plots[0];
+        assert_eq!(pd.hist_raw.as_deref(), Some(&[1.0, 3.0, 4.0][..]));
+        // Every bin stays in the plot; the bins count the three rows shown.
+        assert_eq!(pd.rows().count(), pd.y.len());
+        assert_eq!(pd.y.iter().sum::<f64>(), 3.0);
+    }
+    p.clear_graph_slicer(boxes);
+    p.clear_graph_slicer(histogram);
+    assert_eq!(box_values(&p), [1.0, 2.0, 3.0, 4.0, 100.0]);
+    let layers = layers_of(&p, histogram);
+    assert_eq!(layers[0].plots[0].hist_raw.as_deref(), Some(&[1.0, 2.0, 3.0, 4.0, 100.0][..]));
+}
+
+#[test]
+fn the_slicer_reaches_grouped_box_charts_of_indexed_data() {
+    let (mut p, groups, y) = sliced_groups();
+    let g = p.plot_indexed(Template::GroupedBox, &[groups], y).unwrap();
+    let all_values = |p: &Project| {
+        let layers = layers_of(p, g);
+        let pd = &layers[0].plots[0];
+        let mut values: Vec<f64> = pd.boxed.iter().chain(&pd.gboxes).flat_map(|b| b.values.clone()).collect();
+        values.sort_by(f64::total_cmp);
+        values
+    };
+    p.set_graph_slicer(g, groups, vec!["a".into(), "c".into()]).unwrap();
+    assert_eq!(all_values(&p), [1.0, 3.0, 4.0]);
+    p.clear_graph_slicer(g);
+    assert_eq!(all_values(&p), [1.0, 2.0, 3.0, 4.0, 100.0]);
+}
+
+#[test]
+fn a_layer_scoped_slicer_leaves_the_other_layers_computed_plots_whole() {
+    let (mut p, groups, y) = sliced_groups();
+    let g = p.plot_columns(Template::BoxChart, &[y]).unwrap();
+    let layer = p.graph(g).unwrap().layers[0].clone();
+    p.graph_mut(g).unwrap().layers.push(layer);
+    p.set_graph_slicer(g, groups, vec!["a".into(), "c".into()]).unwrap();
+    p.set_graph_slicer_layer(g, Some(0)).unwrap();
+    let layers = layers_of(&p, g);
+    assert_eq!(layers[0].plots[0].boxed.as_ref().unwrap().values, [1.0, 3.0, 4.0]);
+    assert_eq!(layers[1].plots[0].boxed.as_ref().unwrap().values, [1.0, 2.0, 3.0, 4.0, 100.0]);
+}

@@ -7,7 +7,7 @@ slicer and copies the rows it shows of its sheet to a new workbook, which become
 
 ## Left
 
-- Several slicer columns, computed plots reading the slicer, the slicer in .opj files. (Plot scope: T467.)
+- The slicer in .opj files. Computed plots read the slicer (2026-12-31, graphing.md "Graph Slicer"); a Pareto chart still counts its whole column. (Plot scope: T467; several slicer columns: T487.)
 
 ## Tests
 

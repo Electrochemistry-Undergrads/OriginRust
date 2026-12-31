@@ -10473,8 +10473,13 @@ Origin 2016 has none, so nothing here is measured.
   needs a tick in every column. The further columns are kept in `GraphSlicer::more` (`SlicerColumn`), applied with
   `Project::set_graph_slicer_columns` (a column of another sheet or given twice is refused) and shown again when the
   window reopens; Extract copies the rows they all show.
-- **Not built:** plots whose values are computed (histograms, box charts) reading the slicer,
-  and the slicer in .opj files.
+- **Computed plots (T444, 2026-12-31, Argos's choice, not measured in Origin):** the slicer's filter is added to
+  each plot's rows before its values are computed, so histograms, box charts, grouped box charts of indexed data
+  and the other computed plots that read the plot's rows count the rows the slicer shows. Bins and boxes that
+  have no shown row are not made from the other rows, and a plot without shown values is in neither the layer's
+  plots nor the legend's list. A Pareto chart still counts its whole column, as its worksheet filter does not
+  reach it either (not changed). Checked by tests: histogram, box chart, grouped box chart and the layer scope.
+- **Not built:** the slicer in .opj files.
 
 ## Browser Graph: Graph > Browser Graph... (T410, 2026-11-24; Origin 2020b's Browser Graph, Argos's own)
 

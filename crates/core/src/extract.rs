@@ -1,8 +1,9 @@
 //! Taking one window out of a project, for File > Save Window As. The result is a small project
-//! that holds the window (and, for a graph, the workbooks it reads) and nothing that points outside
+//! that holds the window (and, for a graph, the workbooks and matrix books it reads) and nothing that points outside
 //! it. Opening the file appends that project ([`Project::append_windows`]).
 
 use crate::column::{FormulaState, RecalcMode};
+use crate::graph::FieldSource;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError, Window};
 use argos_expr::{ColumnRef, Expr};
@@ -12,8 +13,9 @@ use std::collections::HashSet;
 /// One window taken out of a project.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WindowExtract {
-    /// The window and, for a graph, the workbooks it reads, in the order of the source project, with
-    /// their ids unchanged. No folders, window places or analysis links.
+    /// The window and, for a graph, the workbooks and matrix books it reads, in the order of the source
+    /// project, with their ids unchanged; with their comments and view modes. No folders, window places or
+    /// analysis links.
     pub project: Project,
     /// The position of the asked-for window in `project.windows`.
     pub primary: usize,
@@ -23,8 +25,9 @@ pub struct WindowExtract {
 
 impl Project {
     /// The window `id` as a small project of its own. A workbook is taken alone; a graph is taken
-    /// with every workbook that holds a column it reads (each once), so that the file plots by
-    /// itself. Then, so that nothing dangles:
+    /// with every workbook that holds a column it reads (each once) and every matrix book that a
+    /// layer's contour, heat map or surface reads, so that the file plots by itself. The comments
+    /// and view modes of the windows kept come too. Then, so that nothing dangles:
     ///
     /// - a formula that names another workbook (`[Book2]Sheet1!col(A)`) that is not in the result is
     ///   removed from its column, the values stay;
@@ -47,6 +50,14 @@ impl Project {
                     wanted.insert(book.id);
                 }
             }
+            // A matrix source names its book, not columns (T821).
+            for field in graph.layers.iter().filter_map(|l| l.field.as_ref()) {
+                if let FieldSource::Matrix { window, .. } = field.source
+                    && matches!(self.window(window), Some(Window::Matrix(_)))
+                {
+                    wanted.insert(window);
+                }
+            }
         }
         // Cells that its labels and tables name (T756).
         wanted.extend(self.label_linked_books(id));
@@ -58,6 +69,8 @@ impl Project {
             }
             out.windows.push(w.clone());
         }
+        out.window_comments = self.window_comments.iter().filter(|c| wanted.contains(&c.window)).cloned().collect();
+        out.view_modes = self.view_modes.iter().filter(|(w, _)| wanted.contains(w)).copied().collect();
         let mut notes = Vec::new();
         drop_outside_formulas(&mut out, &mut notes);
         let kept: HashSet<ColumnId> =
@@ -120,7 +133,8 @@ fn drop_outside_formulas(project: &mut Project, notes: &mut Vec<String>) {
 mod tests {
     use super::*;
     use crate::analysis::{OutputTarget, Request, RowRange, Tool};
-    use crate::template::Template;
+    use crate::project::ViewMode;
+    use crate::template::{FieldTemplate, Template};
     use crate::{ColumnData, Designation};
     use argos_calc::{Boundary, SmoothMethod, SmoothOptions};
 
@@ -221,6 +235,47 @@ mod tests {
         assert_eq!(e.project.numeric(out), p.numeric(out));
         assert_eq!(e.notes.len(), 1);
         assert!(e.notes[0].contains("1 analysis result"), "{:?}", e.notes);
+    }
+
+    #[test]
+    fn a_matrix_contour_graph_comes_with_its_matrix_book_and_no_other() {
+        let mut p = Project::new();
+        let m = p.add_matrix_book("grid");
+        p.matrix_sheet_mut(m, 0).unwrap().set_values("i + j").unwrap();
+        let unused = p.add_matrix_book("unused");
+        let g = p.plot_matrix(FieldTemplate::ContourFill, m, 0).unwrap();
+        let e = p.extract_window(g).unwrap();
+        assert_eq!(e.project.windows.len(), 2, "the graph and its matrix book");
+        assert!(matches!(e.project.windows[e.primary], Window::Graph(_)));
+        assert_eq!(e.project.matrix_book(m), p.matrix_book(m));
+        assert!(e.project.matrix_book(unused).is_none());
+        assert!(e.notes.is_empty(), "{:?}", e.notes);
+    }
+
+    #[test]
+    fn comments_and_the_view_mode_of_a_graph_and_its_book_come_with_it() {
+        let mut p = Project::new();
+        let (a, _, ya) = book(&mut p, "a", &[1.0, 2.0]);
+        let (b, _, _) = book(&mut p, "b", &[3.0, 4.0]);
+        let g = p.plot_columns(Template::Line, &[ya]).unwrap();
+        assert!(p.set_window_comments(a, "book note"));
+        assert!(p.set_window_comments(g, "graph note"));
+        assert!(p.set_window_comments(b, "other note"));
+        p.set_view_mode(g, ViewMode::Window);
+        let e = p.extract_window(g).unwrap();
+        assert_eq!(e.project.window_comments(a), "book note");
+        assert_eq!(e.project.window_comments(g), "graph note");
+        assert_eq!(e.project.window_comments.len(), 2, "the comment of the unrelated book stays out");
+        assert_eq!(e.project.view_mode(g), ViewMode::Window);
+        assert!(e.project.view_modes.iter().all(|(w, _)| *w == g));
+        // Opened into another project, the comments and the view follow the new ids.
+        let mut other = Project::new();
+        other.add_workbook("mine");
+        let (ids, _) = other.append_windows(e.project);
+        let new_graph = ids[e.primary];
+        assert_eq!(other.window_comments(new_graph), "graph note");
+        assert_eq!(other.window_comments(ids[0]), "book note");
+        assert_eq!(other.view_mode(new_graph), ViewMode::Window);
     }
 
     #[test]

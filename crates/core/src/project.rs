@@ -375,6 +375,9 @@ pub enum ProjectError {
     /// Plot > Graph Maker (T640): the slots cannot make a graph.
     #[error("{0}")]
     GraphMaker(&'static str),
+    /// Plot > User Templates (T821): the template cannot plot (see [`crate::user_template::UserTemplateError`]).
+    #[error("{0}")]
+    Template(crate::user_template::UserTemplateError),
     #[error("there is no window with id {0:?}")]
     NoSuchWindow(WindowId),
     #[error("column '{0}' recalculates its formula, so the file cannot be read into it")]

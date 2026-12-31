@@ -365,3 +365,63 @@ fn a_template_keeps_the_pie_settings_but_not_the_exploded_rows() {
         (Some(75.0), true, Some(60.0), Some(20.0), 20.0)
     );
 }
+
+/// Six numeric columns and two text columns of one book: the data of the plots below.
+fn data_book(p: &mut Project) -> (Vec<ColumnId>, ColumnId, ColumnId) {
+    let b = p.add_workbook("data");
+    p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 2.0, 3.0])).unwrap();
+    let ys = (0..6)
+        .map(|k| {
+            p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0 + k as f64, 2.0, 3.0, 5.0 + k as f64]))
+                .unwrap()
+        })
+        .collect();
+    let names = vec!["a".to_string(), "b".into(), "a".into(), "b".into()];
+    let from = p.add_column(b, 0, Designation::Label, ColumnData::text(names.clone())).unwrap();
+    let to = p.add_column(b, 0, Designation::Label, ColumnData::text(names.into_iter().rev().collect())).unwrap();
+    (ys, from, to)
+}
+
+#[test]
+fn plots_of_several_columns_or_a_matrix_cannot_be_templates() {
+    let mut p = Project::new();
+    let (ys, from, to) = data_book(&mut p);
+    let vector = p.plot_vectors(Template::VectorXyam, &ys[..3]).unwrap();
+    let stock = p.plot_stock(Template::Candlestick, &ys[..4]).unwrap();
+    let piper = p.plot_piper(&ys).unwrap();
+    let sankey = p.plot_sankey(from, to, ys[0]).unwrap();
+    let m = p.add_matrix_book("grid");
+    p.matrix_sheet_mut(m, 0).unwrap().set_values("i + j").unwrap();
+    let contour = p.plot_matrix(crate::template::FieldTemplate::ContourFill, m, 0).unwrap();
+    for g in [vector, stock, piper, sankey, contour] {
+        let refused = UserTemplate::from_graph("t", p.graph(g).unwrap());
+        assert!(matches!(refused, Err(UserTemplateError::Unsupported(_))), "{refused:?}");
+    }
+}
+
+#[test]
+fn a_slicer_a_browser_and_slope_annotations_are_not_kept() {
+    let mut p = Project::new();
+    let (ys, from, _) = data_book(&mut p);
+    let g = p.plot_columns(Template::Line, &ys[..2]).unwrap();
+    p.set_graph_slicer(g, from, vec!["a".into()]).unwrap();
+    p.set_graph_browser(g, 0, 0, crate::browser::BrowseBy::Columns).unwrap();
+    p.graph_mut(g).unwrap().layers[0].slopes.push(crate::graph::SlopeAnnotation::new(ys[0], 0, 2));
+    let t = template_of(&p, g);
+    assert!(t.graph.slicer.is_none() && t.graph.browser.is_none());
+    assert!(t.graph.layers.iter().all(|l| l.slopes.is_empty()));
+    assert_eq!(t.plot_count(), 2, "the plots themselves stay");
+}
+
+#[test]
+fn a_template_that_holds_data_bound_looks_cannot_plot_and_adds_no_window() {
+    let mut p = Project::new();
+    let (ys, _, _) = data_book(&mut p);
+    let vector = p.plot_vectors(Template::VectorXyam, &ys[..3]).unwrap();
+    // A template saved by an earlier version: the look of the vector plot with its column ids.
+    let stale = UserTemplate { name: "old".into(), graph: p.graph(vector).unwrap().clone() };
+    let windows = p.windows.len();
+    let r = p.plot_with_user_template(&stale, &[ys[3], ys[4]]);
+    assert!(matches!(r, Err(ProjectError::Template(UserTemplateError::Stale(_)))), "{r:?}");
+    assert_eq!(p.windows.len(), windows);
+}

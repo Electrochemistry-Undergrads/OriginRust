@@ -8,8 +8,9 @@ clicks are built by the app part (`crates/app`).
 ## 1. Purpose
 
 File > Save Window As... writes the active window to a file of its own: a workbook as
-`<name>.argosbook`, a graph as `<name>.argosgraph` together with the workbooks its plots read, so the
-graph opens with its data. Opening such a file (File > Open, drag and drop, command line, Recent Books,
+`<name>.argosbook`, a graph as `<name>.argosgraph` together with the workbooks its plots read and the matrix books of its
+contour, heat map and surface plots, so the graph opens with its data. A window's comments (Window
+Properties) and, for a graph, its view mode (Print, Page, Window or Draft View) are saved with it (T821). Opening such a file (File > Open, drag and drop, command line, Recent Books,
 Recent Graphs) adds its windows to the open project, as File > Append does, and renames them on name
 clashes. It never replaces the project.
 
@@ -76,10 +77,11 @@ second copy follow Origin.
 | Choice | Value |
 |---|---|
 | Format | the `.argos` ZIP archive (`project-file-format.md`) of a small project, with the manifest key `"window": "workbook"` or `"graph"` |
-| Extensions | `.argosbook` (workbook), `.argosgraph` (graph and its source books); matched in any letter case |
+| Extensions | `.argosbook` (workbook), `.argosgraph` (graph and the workbooks and matrix books it reads); matched in any letter case |
 | What a workbook file holds | the workbook, all its sheets, columns, labels, cell formats, notes and conditional formats |
-| What a graph file holds | the graph and each workbook that holds a column the graph reads (plot X, Y, errors, labels, size and colour columns, offsets, tick-label columns; whatever `Graph::remap_columns` visits), each once, whole (not only the plotted columns) |
-| Other workbooks | a workbook the graph does not read is not saved |
+| What a graph file holds | the graph and each workbook that holds a column the graph reads (plot X, Y, errors, labels, size and colour columns, offsets, tick-label columns; whatever `Graph::remap_columns` visits), each once, whole (not only the plotted columns); and each matrix book that a layer's contour, heat map or surface reads (`FieldSource::Matrix`), whole |
+| Comments and view mode | the comments of the graph and of each saved workbook or matrix book, and the graph's view mode (not measured: Argos's choice); opening keeps them with the new ids |
+| Other workbooks | a workbook or matrix book the graph does not read is not saved |
 | Ids | window and column ids are kept as in the project; opening shifts them past the open project's ids |
 | Folders | flattened: the file has no folders and no window places; windows that were in folders are saved without them |
 | Project settings | page setup, mask colour, hide masked and masking switch are not saved (the columns keep their own mask state) |
@@ -107,7 +109,8 @@ second copy follow Origin.
 - `load_window(&Path) -> Result<WindowFile { kind, project, primary }, IoError>`: `project` is appended with
   `Project::append_windows`; `primary` is the position of the saved window in `project.windows` (the first
   graph of a graph file).
-- `Project::extract_window(id) -> Result<WindowExtract { project, primary, notes }, ProjectError>`.
+- `Project::extract_window(id) -> Result<WindowExtract { project, primary, notes }, ProjectError>`; it keeps the
+  comments and view modes of the windows it keeps.
 - `Project::append_windows(other) -> (new ids, dropped links)`; `Project::append` is unchanged except that
   appended formulas follow renamed books.
 - `argos_io::recent`: `RecentList.books` and `.graphs`, `push_window(kind, path)`, `clear_books`,

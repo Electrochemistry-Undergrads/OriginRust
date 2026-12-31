@@ -341,7 +341,7 @@ pub enum Action {
     SaveProject,
     SaveProjectAs,
     /// File > Save Window As...: ask for a name and write this window (a workbook, or a graph with
-    /// the workbooks it reads) to a window file.
+    /// the workbooks and matrix books it reads) to a window file.
     SaveWindowAs(WindowId),
     /// File > Save Template As...: ask for a name and save the graph's look, or the workbook's
     /// structure (T160), as a user template.

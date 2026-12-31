@@ -65,7 +65,7 @@ The ids 507, 510, 511, 532 are assigned by guess from their contents (INFER).
   Close.
 - Save Project [Ctrl+S]; Save Project As...
 - New > Graph, Save Project without Data... and Duplicate Project without Data (work, T77).
-- Save Window As... (works, T54: a workbook or a graph with its books to a `.argosbook` or `.argosgraph`);
+- Save Window As... (works, T54: a workbook or a graph with the workbooks and matrix books it reads to a `.argosbook` or `.argosgraph`);
   Save Template As...: writes the active window as a template (still greyed).
 - Save Workbook As Analysis Template...; Add Word Bookmarks to Analysis Template...;
   Batch Processing... (run a saved analysis template over many files).

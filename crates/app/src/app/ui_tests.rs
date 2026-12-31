@@ -1187,6 +1187,63 @@ fn the_fit_window_marks_the_ec50_of_a_dose_response_fit() {
 }
 
 #[test]
+fn the_fit_window_marks_the_ec50_of_each_of_several_dose_response_fits() {
+    // T398: two response columns fitted independently; each curve on the graph gets its two marks.
+    let mut text = String::from("logdose,response,response2\n");
+    for i in 0..21 {
+        let x = -3.0 + 0.2 * f64::from(i);
+        let wobble = 0.3 * (f64::from(i) * 1.7).sin();
+        let y = 5.0 + 90.0 / (1.0 + 10f64.powf((-1.0 - x) * 1.2)) + wobble;
+        let y2 = 5.0 + 90.0 / (1.0 + 10f64.powf((0.5 - x) * 1.2)) + wobble;
+        text.push_str(&format!("{x},{y},{y2}\n"));
+    }
+    let mut h = start(vec![csv_file("ec50many", "dr", &text)]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let b = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("b").unwrap().id;
+    let c = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("response2").unwrap().id;
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
+    settle(&mut h);
+    h.state_mut().fit.as_mut().unwrap().choose_for_test("DoseResp");
+    h.state_mut().fit.as_mut().unwrap().also_fit_for_test(&[c], None);
+    h.state_mut().fit.as_mut().unwrap().mark_ec50_for_test(true);
+    settle(&mut h);
+    click(&mut h, "Fit");
+    assert!(h.state().fit.is_none(), "{:?}", h.state().status);
+    let g =
+        project(&h).graphs().find(|g| g.layers.iter().any(|l| !l.straight_lines.is_empty())).expect("a marked graph");
+    let layer = g.layers.iter().find(|l| !l.straight_lines.is_empty()).unwrap();
+    let lines: usize = g.layers.iter().map(|l| l.straight_lines.len()).sum();
+    assert_eq!(lines, 4, "two marks for each of the two curves");
+    // Each curve's pair of marks sits at its own LOGx0 (-1 and 0.5), in the colour of its fitted curve (the plot
+    // of "Fit of <column>", not the data).
+    let name_of = |column| project(&h).column(column).unwrap().long_name.clone();
+    let fitted_colour = |column| {
+        let want = format!("Fit of {}", name_of(column));
+        layer
+            .plots
+            .iter()
+            .find(|p| project(&h).column(p.y).is_some_and(|c| c.long_name == want))
+            .map(|p| p.line.color)
+            .expect("the fitted curve")
+    };
+    let (cb, cc) = (fitted_colour(b), fitted_colour(c));
+    assert_ne!(cb, cc, "the two fitted curves have their own colours");
+    let verticals: Vec<_> = layer.straight_lines.iter().filter(|l| l.vertical).collect();
+    assert_eq!(verticals.len(), 2, "one vertical mark for each curve");
+    for (want, curve) in [(-1.0, cb), (0.5, cc)] {
+        let mark = verticals.iter().find(|l| (l.value - want).abs() <= 0.05).unwrap_or_else(|| {
+            panic!("no vertical mark at {want}: {:?}", verticals.iter().map(|l| l.value).collect::<Vec<_>>())
+        });
+        assert_eq!(mark.color, curve, "the mark at {want} takes the colour of its fitted curve");
+    }
+    // The undo of the fit takes its marks with it.
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert!(!project(&h).graphs().any(|g| g.layers.iter().any(|l| !l.straight_lines.is_empty())));
+}
+
+#[test]
 fn the_fit_window_fits_several_columns_independently_or_as_a_global_fit() {
     let mut h = start(vec![decays_file("fitglobal")]);
     let book = project(&h).workbooks().next().unwrap().id;
@@ -9469,6 +9526,33 @@ fn plot_categorical_network_joins_the_sheets_first_two_text_columns() {
     let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
     assert_eq!(plot.kind, argos_core::graph::PlotKind::Network);
     assert!(plot.sankey.source.is_some() && plot.sankey.target.is_some());
+}
+
+#[test]
+fn network_plot_details_has_a_directed_switch_with_undo() {
+    // T510: Plot Details has a Network tab whose "Directed (arrows)" switch sets the plot's arrows, in one undo step.
+    let mut h = start(vec![data_file("network-directed")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+    h.state_mut().doc.apply("text", |p| {
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["a", "a", "b", "c"])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
+    });
+    menu_path(&mut h, &["Plot", "Categorical", "Network Plot"]);
+    let id = project(&h).graphs().last().unwrap().id;
+    let directed = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.directed;
+    assert!(!directed(&h));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
+    settle(&mut h);
+    h.query_all_by_label("Network").last().expect("the Network tab").click();
+    settle(&mut h);
+    click(&mut h, "Directed (arrows)");
+    click(&mut h, "OK");
+    assert!(directed(&h));
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(!directed(&h));
 }
 
 #[test]

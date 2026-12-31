@@ -78,6 +78,8 @@ pub enum DetailTab {
     PieWedges,
     /// A chord diagram's Ring tab: ticks (T598) and names (T599), Argos's own (graphing spec 14.34).
     ChordTicks,
+    /// A network plot's Network tab: arrows from source to target (T510, Argos's own; graphing spec 14.33).
+    NetworkEdges,
     Vector,
     Display,
     PageDisplay,
@@ -184,6 +186,9 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if plot.kind == PlotKind::Chord {
                 tabs.push((DetailTab::ChordTicks, "Ring", true));
             }
+            if plot.kind == PlotKind::Network {
+                tabs.push((DetailTab::NetworkEdges, "Network", true));
+            }
             let curve = plot.kind.has_line() || plot.kind.has_symbols();
             if curve && !plot.kind.is_bar() && !plot.kind.is_area() {
                 tabs.push((DetailTab::DropLines, "Drop Lines", true));
@@ -220,6 +225,7 @@ fn first_tab(tabs: &[(DetailTab, &str, bool)]) -> DetailTab {
         DetailTab::TreemapLayout,
         DetailTab::SunburstGeometry,
         DetailTab::ChordTicks,
+        DetailTab::NetworkEdges,
         DetailTab::Vector,
         DetailTab::Line,
         DetailTab::Pattern,
@@ -993,6 +999,7 @@ fn plot_tab_body(
         // Drawn by `dialog_body`, which has the project.
         DetailTab::PieWedges => {}
         DetailTab::ChordTicks => chord_tab(ui, &mut graph.layers[l].plots[p].sankey),
+        DetailTab::NetworkEdges => network_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::Spacing => {
             let bars = &mut graph.layers[l].bars;
             grid(ui, "plot_spacing", |ui| {
@@ -2446,6 +2453,13 @@ fn chord_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
     ui.weak(
         "A tick at every step of flow along each arc, labelled with its value; off, the ring grows into their room.",
     );
+}
+
+/// A network plot's Network tab (T510): the arrows of the edges, from source to target. The rows A to B and B to A are
+/// drawn apart when both are there (graphing spec 14.33).
+fn network_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
+    ui.checkbox(&mut s.directed, "Directed (arrows)");
+    ui.weak("Arrows from source to target; rows from A to B and from B to A are drawn apart.");
 }
 
 /// Origin's Plot Details Pie Geometry and Labels tabs of a sunburst plot (Rotation, Doughnut hole, label contents;

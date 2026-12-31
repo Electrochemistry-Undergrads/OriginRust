@@ -175,11 +175,18 @@ pub fn registry() -> Vec<ToolDesc> {
                 "max",
                 &[
                     "max", "range", "range100", "z_score", "min", "mean", "median", "sd", "norm", "mode", "sum",
-                    "divide",
+                    "divide", "ref", "cell",
                 ],
                 "How to normalize.",
             ),
             maybe("value", "number", "The divisor for method divide."),
+            maybe(
+                "reference",
+                "string",
+                "The reference column for method ref or cell (short or long name, same sheet).",
+            ),
+            choice("stat", "min", &["min", "max", "mean", "median", "sum"], "The statistic method ref matches."),
+            int("row", 1, "The row of the reference cell for method cell, from 1."),
         ],
         None,
     );
@@ -565,6 +572,28 @@ struct Opts<'a> {
     map: &'a Map<String, Value>,
 }
 
+/// T260: an option that the normalize method does not use is refused by its name, never ignored.
+fn normalize_refuses_unused_options(o: &Opts<'_>, method: &str) -> Result<()> {
+    let uses = [
+        ("reference", matches!(method, "ref" | "cell")),
+        ("stat", method == "ref"),
+        ("row", method == "cell"),
+        ("value", method == "divide"),
+    ];
+    for (name, used) in uses {
+        if !used && o.get(name).is_some() {
+            let owner = match name {
+                "reference" => "methods ref and cell",
+                "stat" => "method ref",
+                "row" => "method cell",
+                _ => "method divide",
+            };
+            bail!("option \"{name}\" of normalize is for {owner}, not for method {method}");
+        }
+    }
+    Ok(())
+}
+
 impl Opts<'_> {
     fn get(&self, name: &str) -> Option<&Value> {
         self.map.get(name).filter(|v| !v.is_null())
@@ -794,17 +823,38 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
         })),
         "normalize" => {
             use analysis::NormalizeMethod as M;
-            let method = match o
-                .pick(
-                    "method",
-                    "max",
-                    &[
-                        "max", "range", "range100", "z_score", "min", "mean", "median", "sd", "norm", "mode", "sum",
-                        "divide",
-                    ],
-                )?
-                .as_str()
-            {
+            let picked = o.pick(
+                "method",
+                "max",
+                &[
+                    "max", "range", "range100", "z_score", "min", "mean", "median", "sd", "norm", "mode", "sum",
+                    "divide", "ref", "cell",
+                ],
+            )?;
+            normalize_refuses_unused_options(&o, &picked)?;
+            let method = match picked.as_str() {
+                // T260: Origin's ref (a statistic of the reference column) and cell (one reference cell).
+                kind @ ("ref" | "cell") => {
+                    let reference = o
+                        .opt_str("reference")?
+                        .ok_or_else(|| anyhow!("methods ref and cell need the option \"reference\""))?;
+                    let row = o.usize_up_to("row", 1, ROW_CAP)?;
+                    if row == 0 {
+                        bail!("row counts from 1");
+                    }
+                    let stat = if kind == "ref" {
+                        Some(match o.pick("stat", "min", &["min", "max", "mean", "median", "sum"])?.as_str() {
+                            "min" => analysis::RefStat::Min,
+                            "max" => analysis::RefStat::Max,
+                            "mean" => analysis::RefStat::Mean,
+                            "median" => analysis::RefStat::Median,
+                            _ => analysis::RefStat::Sum,
+                        })
+                    } else {
+                        None
+                    };
+                    return Ok(Job::NormalizeRef { reference, stat, row: row - 1 });
+                }
                 "max" => M::Max,
                 "range" => M::ZeroToOne,
                 "range100" => M::ZeroToHundred,
@@ -1139,6 +1189,68 @@ mod tests {
         assert_eq!(d.options.order, 30);
         let Job::Tool(Tool::Translate(t)) = build("translate", &opts(json!({"by": 1}))).unwrap() else { panic!() };
         assert_eq!(t.axis, analysis::TranslateAxis::X);
+    }
+
+    #[test]
+    fn normalize_ref_and_cell_map_to_the_reference_jobs() {
+        // T260: the methods of the window and the command line: a statistic of the reference column, or one cell.
+        let Job::NormalizeRef { reference, stat, row } =
+            build("normalize", &opts(json!({"method": "ref", "reference": "B", "stat": "mean"}))).unwrap()
+        else {
+            panic!("ref is a reference job")
+        };
+        assert_eq!((reference.as_str(), stat, row), ("B", Some(analysis::RefStat::Mean), 0));
+        let Job::NormalizeRef { reference, stat, row } =
+            build("normalize", &opts(json!({"method": "cell", "reference": "B", "row": 2}))).unwrap()
+        else {
+            panic!("cell is a reference job")
+        };
+        assert_eq!((reference.as_str(), stat, row), ("B", None, 1));
+        let Job::NormalizeRef { stat, .. } =
+            build("normalize", &opts(json!({"method": "ref", "reference": "B"}))).unwrap()
+        else {
+            panic!("ref is a reference job")
+        };
+        assert_eq!(stat, Some(analysis::RefStat::Min), "the command line's default");
+        let e = build("normalize", &opts(json!({"method": "cell", "row": 2}))).err().unwrap().to_string();
+        assert!(e.contains("\"reference\""), "{e}");
+        let e =
+            build("normalize", &opts(json!({"method": "cell", "reference": "B", "row": 0}))).err().unwrap().to_string();
+        assert!(e.contains("counts from 1"), "{e}");
+        let e = build("normalize", &opts(json!({"method": "ref", "reference": "B", "stat": "mode"})))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(e.contains("one of min, max, mean, median, sum"), "{e}");
+        // The listing names the two methods, as the builder accepts them.
+        let listed = registry().into_iter().find(|t| t.name == "normalize").unwrap();
+        let method = listed.options.iter().find(|o| o.name == "method").unwrap();
+        assert!(method.choices.contains(&"ref") && method.choices.contains(&"cell"));
+    }
+
+    #[test]
+    fn normalize_refuses_the_options_its_method_does_not_use() {
+        // T260: an option of another method is refused by name, never ignored.
+        let err = |v: Value| build("normalize", &opts(v)).err().unwrap().to_string();
+        let e = err(json!({"method": "max", "reference": "R"}));
+        assert!(e.contains("\"reference\"") && e.contains("not for method max"), "{e}");
+        let e = err(json!({"method": "ref", "reference": "R", "value": 5}));
+        assert!(e.contains("\"value\"") && e.contains("method divide"), "{e}");
+        let e = err(json!({"method": "ref", "reference": "R", "row": 7}));
+        assert!(e.contains("\"row\"") && e.contains("method cell"), "{e}");
+        let e = err(json!({"method": "cell", "reference": "R", "stat": "mean", "row": 2}));
+        assert!(e.contains("\"stat\"") && e.contains("method ref"), "{e}");
+        let e = err(json!({"method": "cell", "reference": "R", "stat": "bogus", "row": 2}));
+        assert!(e.contains("\"stat\""), "{e}");
+        let e = err(json!({"method": "divide", "value": 2, "reference": "R"}));
+        assert!(e.contains("\"reference\""), "{e}");
+        let e = err(json!({"reference": "R", "stat": "mean"}));
+        assert!(e.contains("\"reference\"") && e.contains("not for method max"), "{e}");
+        let e = err(json!({"value": 5}));
+        assert!(e.contains("\"value\""), "{e}");
+        // The options each method uses still build.
+        assert!(build("normalize", &opts(json!({"method": "divide", "value": 5}))).is_ok());
+        assert!(build("normalize", &opts(json!({"method": "ref", "reference": "R", "stat": "max"}))).is_ok());
     }
 
     #[test]

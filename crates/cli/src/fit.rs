@@ -208,12 +208,17 @@ pub fn fit(a: FitArgs) -> Result<()> {
         let sources = argos_ops::fit::plot_sources(columns, outcomes.len());
         let graph = argos_ops::fit::fit_graph_columns(&mut project, &outcomes[0], sources)?;
         if a.mark_ec50 {
-            let m = project.mark_ec50(graph, &outcomes[0]).map_err(anyhow::Error::msg)?;
-            println!(
-                "EC50 marked at X = {} with the half response {}",
-                argos_core::format::format_general(m.x, 6),
-                argos_core::format::format_general(m.y, 6)
-            );
+            // T398: the fitted curves on the --plot figure get their marks (one for a single fit, as before). A
+            // curve that another graph of the project shows is not on the figure and is not marked.
+            let on_figure: Vec<_> = outcomes.iter().filter(|o| project.shows_fit_curve(graph, o)).collect();
+            for outcome in on_figure {
+                let m = project.mark_ec50(graph, outcome).map_err(anyhow::Error::msg)?;
+                println!(
+                    "EC50 marked at X = {} with the half response {}",
+                    argos_core::format::format_general(m.x, 6),
+                    argos_core::format::format_general(m.y, 6)
+                );
+            }
         }
         argos_plot::export_file(&project, graph, path, a.dpi)
             .with_context(|| format!("could not write '{}'", path.display()))?;

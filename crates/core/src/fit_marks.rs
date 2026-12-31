@@ -65,6 +65,25 @@ impl Project {
         }
         Ok(Ec50Mark { x, y })
     }
+
+    /// Whether `graph` shows the curve that `outcome` fitted (T398): one of its layers plots that column.
+    pub fn shows_fit_curve(&self, graph: WindowId, outcome: &FitOutcome) -> bool {
+        self.graph(graph).is_some_and(|g| g.layers.iter().any(|l| l.plots.iter().any(|p| p.y == outcome.curve_y)))
+    }
+
+    /// Marks the EC50 of each outcome of a multiple or global fit (T398). An outcome goes on the graph its fit already
+    /// put its curve on; otherwise on `made`, the graph the caller made for the fits, when that graph shows the
+    /// outcome's curve. An outcome whose curve is on no graph is not marked. An error (no EC50, say) is returned as
+    /// `mark_ec50` returns it, and the marks made before it stay for the caller to undo.
+    pub fn mark_ec50s(&mut self, outcomes: &[FitOutcome], made: Option<WindowId>) -> Result<Vec<Ec50Mark>, String> {
+        let mut marks = Vec::new();
+        for outcome in outcomes {
+            let shown_on_made = made.filter(|&g| self.shows_fit_curve(g, outcome));
+            let Some(graph) = outcome.graphs.first().copied().or(shown_on_made) else { continue };
+            marks.push(self.mark_ec50(graph, outcome)?);
+        }
+        Ok(marks)
+    }
 }
 
 #[cfg(test)]
@@ -100,6 +119,40 @@ mod tests {
         // A straight line has no EC50.
         let lin = p.fit(&FitRequest::new(y, FitModel::Linear)).unwrap();
         assert!(p.mark_ec50(g, &lin).is_err());
+    }
+
+    #[test]
+    fn several_fits_on_one_graph_each_get_their_marks_in_their_own_colour() {
+        // Two dose-response columns (LOGx0 -1 and 0.5) on one graph, fitted independently and then as a global fit.
+        for shared in [None, Some(&[][..])] {
+            let mut p = Project::new();
+            let book = p.add_workbook("dr");
+            let xs: Vec<f64> = (0..21).map(|i| -3.0 + 0.2 * f64::from(i)).collect();
+            let curve = |logx0: f64| -> Vec<f64> {
+                xs.iter()
+                    .enumerate()
+                    .map(|(i, x)| 5.0 + 90.0 / (1.0 + 10f64.powf((logx0 - x) * 1.2)) + 0.3 * (i as f64 * 1.7).sin())
+                    .collect()
+            };
+            p.add_column(book, 0, Designation::X, ColumnData::numeric(xs.clone())).unwrap();
+            let y1 = p.add_column(book, 0, Designation::Y, ColumnData::numeric(curve(-1.0))).unwrap();
+            let y2 = p.add_column(book, 0, Designation::Y, ColumnData::numeric(curve(0.5))).unwrap();
+            let g = p.plot_columns(crate::template::Template::Scatter, &[y1, y2]).unwrap();
+            let requests = [y1, y2].map(|y| FitRequest::new(y, FitModel::BuiltIn("DoseResp".into())));
+            let out = p.fit_multi(&requests, shared).unwrap();
+            let marks = p.mark_ec50s(&out.outcomes, None).unwrap();
+            assert_eq!(marks.len(), 2, "one mark per fitted curve");
+            let layer = &p.graph(g).unwrap().layers[0];
+            assert_eq!(layer.straight_lines.len(), 4, "two lines for each curve");
+            for (outcome, expect) in out.outcomes.iter().zip([-1.0, 0.5]) {
+                let colour = layer.plots.iter().find(|pl| pl.y == outcome.curve_y).unwrap().line.color;
+                let vertical: Vec<_> =
+                    layer.straight_lines.iter().filter(|l| l.vertical && l.color == colour).collect();
+                assert_eq!(vertical.len(), 1, "one vertical mark in the colour of its curve");
+                assert!((vertical[0].value - expect).abs() < 0.05, "{} vs {expect}", vertical[0].value);
+                assert_eq!(layer.straight_lines.iter().filter(|l| !l.vertical && l.color == colour).count(), 1);
+            }
+        }
     }
 
     /// The functions of T780: a log dose under another parameter name, asymptotes under other names, and an EC50 that

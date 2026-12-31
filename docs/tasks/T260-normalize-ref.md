@@ -16,9 +16,11 @@ ref|cell --ref COLUMN [--stat ...] [--row N]`.
 - `crates/app/src/app/ui_tests.rs`: `normalize_can_match_a_reference_columns_mean`.
 - `crates/cli/tests/analyze.rs`: `normalize_matches_a_reference_column_or_divides_by_a_reference_cell`
   and two refusals.
+- `crates/mcp/src/analysis_tools.rs`: `normalize_ref_and_cell_map_to_the_reference_jobs`;
+  `crates/mcp/tests/it/normalize.rs`: `normalize_cell_and_ref_divide_and_match_a_reference_statistic` (T260, MCP).
 
 ## Left
 
 - Row-wise normalize (`rnormalize`); (measured in T269: `ref` scales, `type` defaults to min, now copied);
-  Recalculate links; MCP access; the method list's two new entries sit at the end of a long popup
+  Recalculate links; the method list's two new entries sit at the end of a long popup
   (a test picks them through `choose_normalize_reference`).

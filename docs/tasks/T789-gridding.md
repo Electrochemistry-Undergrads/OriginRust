@@ -1,6 +1,6 @@
 # T789: XYZ gridding of scattered points
 
-Status: gridding built (window, command line). Interpolate Z from XY built (window, command line; not measured against Origin). XYZ Log Gridding is not built.
+Status: gridding built (window, command line, MCP). Interpolate Z from XY built (window, command line; not measured against Origin). XYZ Log Gridding is not built.
 Size: L
 
 ## Goal
@@ -47,7 +47,7 @@ scattered points. MCP has no matrix conversion tool, so nothing changed there.
 ## Left
 
 - Interpolate Z from XY: Origin's Spline method of that tool (a smoothing bicubic spline on scattered data) is not
-  in Argos; its numbers are not compared with Origin's `interp2`. Not in MCP (the XYZ trace tool is not there either).
+  in Argos; its numbers are not compared with Origin's `interp2`. MCP offers it as `interpolate_z` through its `analyze` bridge, as XYZ Trace Interpolation.
 - XYZ Log Gridding.
 - The window's preview panel, virtual-matrix output, several Z columns at once.
 - Automatic never chooses Sparse (Origin's window is documented to).

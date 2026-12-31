@@ -126,7 +126,7 @@ pub fn function_bands(
     }
     let p = &fitted.values;
     let s2 = fitted.reduced_chi_sqr;
-    let fit: Vec<f64> = xs.iter().map(|&x| func.eval(p, x)).collect();
+    let fit = func.values(p, xs, &[]);
     // The gradient by parameter, then by x.
     let gradient: Vec<Vec<f64>> = (0..np)
         .map(|j| {
@@ -136,7 +136,7 @@ pub fn function_bands(
             let mut q = p.clone();
             crate::derivative::central(p[j], 6e-6 * p[j].abs().max(1e-3), &fit, |v| {
                 q[j] = v;
-                xs.iter().map(|&x| func.eval(&q, x)).collect()
+                func.values(&q, xs, &[])
             })
         })
         .collect();

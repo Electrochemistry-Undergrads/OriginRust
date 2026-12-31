@@ -185,14 +185,14 @@ fn derivative(p: f64, f0: &[f64], mut values: impl FnMut(f64) -> Vec<f64>) -> (V
 /// relative error.
 fn derivatives(func: &FitFunction, report: &FitReport, x: &[f64]) -> Vec<(usize, Vec<f64>, f64)> {
     let p: Vec<f64> = report.params.iter().map(|q| q.value).collect();
-    let f0: Vec<f64> = x.iter().map(|&x| func.eval(&p, x)).collect();
+    let f0: Vec<f64> = func.values(&p, x, &[]);
     (0..p.len())
         .filter(|&j| !report.params[j].fixed)
         .map(|j| {
             let mut q = p.clone();
             let (column, error) = derivative(p[j], &f0, |v| {
                 q[j] = v;
-                x.iter().map(|&x| func.eval(&q, x)).collect()
+                func.values(&q, x, &[])
             });
             (j, column, error)
         })

@@ -52,6 +52,37 @@ pub enum Model {
     Stacked(Arc<crate::global::Stacked>),
 }
 
+/// The curve of a formula at the points of a fit, in parts that are computed at the same time when there are many points.
+pub(crate) struct CurveParts(Vec<Curve>);
+
+impl CurveParts {
+    /// See [`Curve::values`].
+    pub(crate) fn values(&mut self, params: &[f64]) -> Vec<f64> {
+        on_threads(self.0.iter_mut().collect(), |part| part.values(params))
+    }
+}
+
+/// How many of `points` one thread computes: at least `fewest`, as starting a thread takes longer than those.
+fn share(points: usize, fewest: usize) -> usize {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+    points.div_ceil((points / fewest).clamp(1, threads)).max(1)
+}
+
+/// `run` for each of `parts`, the first on this thread and every other one on a thread of its own; the results in order.
+fn on_threads<T: Send>(parts: Vec<T>, run: impl Fn(T) -> Vec<f64> + Sync) -> Vec<f64> {
+    let mut parts = parts.into_iter();
+    let Some(first) = parts.next() else { return Vec::new() };
+    std::thread::scope(|scope| {
+        let run = &run;
+        let others: Vec<_> = parts.map(|part| scope.spawn(move || run(part))).collect();
+        let mut all = run(first);
+        for other in others {
+            all.extend(other.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)));
+        }
+        all
+    })
+}
+
 /// One parameter of a [`FitFunction`] with its constraints.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParamSpec {
@@ -318,13 +349,15 @@ impl FitFunction {
             return s.values(params, xs);
         }
         if x2s.is_empty() {
-            return self.with_curve(params, |curve| xs.iter().map(|&x| curve(x)).collect());
+            return on_threads(xs.chunks(share(xs.len(), 1024)).collect(), |xs| {
+                self.with_curve(params, |curve| xs.iter().map(|&x| curve(x)).collect())
+            });
         }
         xs.iter().zip(x2s).map(|(&x, &y)| self.eval2(params, x, y)).collect()
     }
 
     /// The formula prepared for many sets of parameters at the same points, if the model is one that can be.
-    pub(crate) fn curve(&self, xs: &[f64]) -> Option<RefCell<Curve>> {
+    pub(crate) fn curve(&self, xs: &[f64]) -> Option<RefCell<CurveParts>> {
         let Model::Formula(e) = &self.model else { return None };
         if self.x2_name.is_some() {
             return None;
@@ -337,7 +370,8 @@ impl FitFunction {
             let name = name.strip_suffix("__").unwrap_or(name);
             self.params.iter().position(|p| p.name == name).map(Read::Param)
         };
-        e.curve(xs, &read).map(RefCell::new)
+        let parts: Option<Vec<Curve>> = xs.chunks(share(xs.len(), 8192)).map(|xs| e.curve(xs, &read)).collect();
+        parts.map(|parts| RefCell::new(CurveParts(parts)))
     }
 
     /// [`values`](Self::values) of a one-variable function for many sets of parameters at the same points: much quicker
@@ -516,7 +550,7 @@ pub struct Fitter<'a> {
     /// The second independent variable of a surface fit; empty for a one-variable fit.
     x2s: Vec<f64>,
     /// The formula prepared for these points.
-    curve: Option<RefCell<Curve>>,
+    curve: Option<RefCell<CurveParts>>,
     pub(crate) ys: Vec<f64>,
     pub(crate) ws: Vec<f64>,
     pub(crate) sw: Vec<f64>,

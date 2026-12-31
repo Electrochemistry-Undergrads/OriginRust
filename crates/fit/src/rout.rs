@@ -113,7 +113,7 @@ pub fn rout(
         let new: Vec<f64> = next.params.iter().map(|p| p.value).collect();
         let change = new.iter().zip(&values).map(|(a, b)| (a - b).abs() / b.abs().max(1e-12)).fold(0.0, f64::max);
         values = new;
-        resid = x.iter().zip(y).map(|(xi, yi)| yi - func.eval(&values, *xi)).collect();
+        resid = func.values(&values, x, &[]).iter().zip(y).map(|(f, yi)| yi - f).collect();
         if change < 1e-9 {
             break;
         }

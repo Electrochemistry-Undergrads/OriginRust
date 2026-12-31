@@ -982,6 +982,18 @@ mod tests {
         }
     }
 
+    /// Many points are computed in parts at the same time: a formula kept for the fit, one computed anew and Rust code.
+    #[test]
+    fn many_points_have_the_values_of_single_ones() {
+        let xs: Vec<f64> = (0..40_001).map(|i| f64::from(i) * 1e-3 - 15.0).collect();
+        for (name, p) in [("Gauss", vec![1.0, 2.0, 3.0, 4.0]), ("Voigt", vec![1.0, 2.0, 3.0, 4.0, 0.5])] {
+            let f = get(name).unwrap();
+            let want: Vec<u64> = xs.iter().map(|x| f.eval(&p, *x).to_bits()).collect();
+            let same = |got: Vec<f64>| got.iter().map(|v| v.to_bits()).eq(want.iter().copied());
+            assert!(same(f.values(&p, &xs, &[])) && same(f.sampled(&xs)(&p)), "{name}");
+        }
+    }
+
     #[test]
     fn lookup_ignores_case_and_gives_derived_values() {
         let f = get("gauss").unwrap();

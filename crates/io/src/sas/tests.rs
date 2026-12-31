@@ -314,6 +314,92 @@ fn a_compressed_file_with_rdc_rows_reads_its_rows() {
     check(&r);
 }
 
+/// Turns a file of `file` into a big-endian one: the numbers of the header, the pages, their pointers and their plain
+/// subheaders, and the signatures as big-endian files hold them. Rows are left alone (`big_rows` turns them).
+fn to_big(f: &mut [u8], wide: bool) {
+    let (a1, w, base, e) = if wide { (4, 8, 32, 24) } else { (0, 4, 16, 12) };
+    let mut fields = vec![(196 + a1, 4), (200 + a1, 4), (204 + a1, w)];
+    f[37] = 0;
+    let word = |f: &[u8], at: usize, n: usize| f[at..at + n].iter().rev().fold(0usize, |a, &c| a << 8 | usize::from(c));
+    let mut signatures = Vec::new();
+    for page in (1024..f.len()).step_by(PAGE) {
+        fields.extend([(page + base, 2), (page + base + 2, 2), (page + base + 4, 2)]);
+        for k in 0..word(f, page + base + 4, 2) {
+            let at = page + base + 8 + k * e;
+            fields.extend([(at, w), (at + w, w)]);
+            if f[at + 2 * w] != 0 || f[at + 2 * w + 1] != 0 {
+                continue;
+            }
+            let (s, len) = (page + word(f, at, w), word(f, at + w, w));
+            signatures.push(s);
+            let first = if wide { 16 } else { 12 };
+            let refs = |at: usize| [(at, 2), (at + 2, 2), (at + 4, 2)];
+            match f[s..s + 2] {
+                [0xF7, _] => fields.extend([(s + 5 * w, w), (s + 6 * w, w), (s + 15 * w, w)]),
+                [0xF6, _] => fields.push((s + w, w)),
+                [0xFF, _] => (first..len - 8).step_by(8).for_each(|o| fields.extend(refs(s + o))),
+                [0xFC, _] => {
+                    (first..len - first).step_by(first).for_each(|o| fields.extend([(s + o, w), (s + o + w, 4)]))
+                }
+                [0xFE, 0xFB] => [2, 8].iter().for_each(|o| fields.extend(refs(s + if wide { 44 } else { 32 } + o))),
+                _ => {}
+            }
+        }
+    }
+    for (at, n) in fields {
+        f[at..at + n].reverse();
+    }
+    for s in signatures {
+        if !matches!(f[s], 0xF7 | 0xF6) {
+            f[s..s + w].reverse();
+        } else if wide {
+            f[s + 4..s + 8].copy_from_slice(&[0xFF, 0xFF, 0xFB, 0xFE]);
+        }
+    }
+}
+
+/// The rows of `cols()` with their numbers big-endian.
+fn big_rows(cols: &[C]) -> Vec<u8> {
+    let mut rows = data_rows(cols);
+    for row in rows.chunks_mut(34) {
+        let mut at = 0;
+        for c in cols {
+            if !c.text {
+                row[at..at + c.width].reverse();
+            }
+            at += c.width;
+        }
+    }
+    rows
+}
+
+#[test]
+fn big_endian_files_with_plain_and_packed_rows() {
+    let cols = cols();
+    let rows = big_rows(&cols);
+    for wide in [false, true] {
+        let mut f = file(wide, &[page(wide, 512, &subheaders(wide, &cols, 3, 3), 0, &rows)]);
+        to_big(&mut f, wide);
+        check(&read_sas(&f, "trial.sas7bdat").unwrap());
+        for (mark, encode) in [(b"SASYZCRL", rle_encode as fn(&[u8]) -> Vec<u8>), (b"SASYZCR2", rdc_encode)] {
+            let mut subs = subheaders(wide, &cols, 3, 0);
+            subs[2].extend(mark);
+            let mut entries: Vec<(Vec<u8>, u8, u8)> = subs.into_iter().map(|s| (s, 0, 0)).collect();
+            // The column list, with a pointer as a row has: not a row.
+            let mut list = vec![0xFF; if wide { 7 } else { 3 }];
+            list.extend([0xFE, 0, 0, 0, 0]);
+            entries.push((list, 0, 1));
+            entries.extend(rows.chunks(34).take(2).map(|r| (encode(r), 4, 1)));
+            entries.push((rows[68..].to_vec(), 0, 1));
+            let mut f = file(wide, &[page_with(wide, 0, &entries, 0, &[])]);
+            to_big(&mut f, wide);
+            let r = read_sas(&f, "trial.sas7bdat").unwrap();
+            assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+            check(&r);
+        }
+    }
+}
+
 #[test]
 fn a_damaged_packed_row_is_an_error_naming_it() {
     let cols = cols();
@@ -362,10 +448,13 @@ fn rle_commands() {
     assert_eq!(rle(&[0x50, 0x00], 17), Some(vec![b'@'; 17]));
     assert_eq!(rle(&[0x60, 0x00], 17), Some(vec![b' '; 17]));
     assert_eq!(rle(&[0x70, 0x00], 17), Some(vec![0u8; 17]));
-    // 0x91: low + 17 literal bytes (18 here); 0xB0: low + 49 (49 here).
+    // 0x91: low + 17 literal bytes (18 here); 0xA0: low + 33 (33 here); 0xB0: low + 49 (49 here).
     let mut input = vec![0x91];
     input.extend(0..18u8);
     assert_eq!(rle(&input, 18), Some((0..18u8).collect()));
+    let mut input = vec![0xA0];
+    input.extend(0..33u8);
+    assert_eq!(rle(&input, 33), Some((0..33u8).collect()));
     let mut input = vec![0xB0];
     input.extend(0..49u8);
     assert_eq!(rle(&input, 49), Some((0..49u8).collect()));
@@ -455,6 +544,43 @@ fn a_hostile_file_of_text_is_refused() {
 }
 
 #[test]
+fn a_hostile_file_of_short_texts_is_refused() {
+    // 1000 text columns of one character, and 640 rows from the same 3 packed bytes on each page: a file of 42 KB. The
+    // characters and numbers alone are 6 MB, within the limit of 43 MB, but as cells they take about 60 MB.
+    let names = |n: usize| (0..n).map(|_| c("", "", "", true, 1)).collect::<Vec<_>>();
+    let mut subs = subheaders(true, &names(1), 640, 0);
+    subs.truncate(3);
+    subs[0][40..48].copy_from_slice(&le(1000, 8));
+    subs[1][8..16].copy_from_slice(&le(1000, 8));
+    subs[2].extend(b"SASYZCRL");
+    let mut pages = vec![page(true, 0, &subs, 0, &[])];
+    for k in 0..5u64 {
+        let mut attrs = subheaders(true, &names(200), 1, 0).swap_remove(4);
+        for j in 0..200u64 {
+            let at = 16 * (j as usize + 1);
+            attrs[at..at + 8].copy_from_slice(&le(200 * k + j, 8));
+        }
+        pages.push(page(true, 0, &[attrs], 0, &[]));
+    }
+    let row = [0x43, 0xD6, b'A'];
+    assert_eq!(rle(&row, 1000), Some(vec![b'A'; 1000]));
+    let read = |data_pages: usize| {
+        let mut entries = vec![(row.to_vec(), 4, 1)];
+        entries.extend((1..160).map(|_| (Vec::new(), 4, 1)));
+        let mut p = page_with(true, 0, &entries, 0, &[]);
+        for k in 1..160 {
+            p.copy_within(40..64, 40 + 24 * k);
+        }
+        let all: Vec<_> = pages.iter().cloned().chain(std::iter::repeat_n(p, data_pages)).collect();
+        read_sas(&file(true, &all), "z.sas7bdat")
+    };
+    let e = read(4).map(|r| r.rows).unwrap_err().to_string();
+    assert!(e.contains("cells") && e.contains("too many"), "{e}");
+    // One such page is within the limit.
+    assert_eq!(read(1).unwrap().rows, 160);
+}
+
+#[test]
 fn a_hostile_file_of_blanks_is_refused() {
     // Blank rows leave nothing in memory, but 20 of them from the same 512 bytes are more than any packing gives.
     let cols = vec![c("t", "", "", true, MIB)];
@@ -527,18 +653,28 @@ fn a_plain_row_that_starts_like_a_signature_is_a_row() {
 
 #[test]
 fn a_data_page_with_packed_rows_gives_no_raw_rows() {
-    // The data page's pointer table is read as the packed row, not as 3 raw rows of pointer bytes (T669).
+    // The data page's pointer table is read as the packed row, not as 3 raw rows of pointer bytes; a mix page's free
+    // space is not read as the 3 raw rows a mix page may hold (T669).
     let cols = cols();
     let rows = data_rows(&cols);
-    let mut subs = subheaders(true, &cols, 3, 0);
-    subs[2].extend(b"SASYZCRL");
-    let meta: Vec<(Vec<u8>, u8, u8)> = subs.into_iter().map(|s| (s, 0, 0)).collect();
-    let data = vec![(rle_encode(&rows[..34]), 4, 1)];
-    let f = file(true, &[page_with(true, 0, &meta, 0, &[]), page_with(true, 256, &data, 3, &[])]);
-    let r = read_sas(&f, "trial.sas7bdat").unwrap();
-    assert_eq!(r.rows, 1);
-    assert_eq!(r.workbook.sheets[0].columns[0].numeric().unwrap(), [1.5]);
-    assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+    for (kind, mix_rows) in [(256, 0), (512, 3), (640, 3)] {
+        let mut subs = subheaders(true, &cols, 3, mix_rows);
+        subs[2].extend(b"SASYZCRL");
+        let meta: Vec<(Vec<u8>, u8, u8)> = subs.into_iter().map(|s| (s, 0, 0)).collect();
+        let read = |packed: usize| {
+            let data: Vec<_> = rows.chunks(34).take(packed).map(|r| (rle_encode(r), 4, 1)).collect();
+            let f = file(true, &[page_with(true, 0, &meta, 0, &[]), page_with(true, kind, &data, 3, &[])]);
+            read_sas(&f, "trial.sas7bdat").unwrap()
+        };
+        let r = read(1);
+        assert_eq!(r.rows, 1, "kind {kind}");
+        assert_eq!(r.workbook.sheets[0].columns[0].numeric().unwrap(), [1.5]);
+        assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+        // All the rows packed: they are all there, and nothing is missing.
+        let r = read(3);
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+        check(&r);
+    }
 }
 
 #[test]

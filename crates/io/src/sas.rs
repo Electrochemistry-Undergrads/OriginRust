@@ -6,7 +6,8 @@
 //! (byte 32 = 0x33, which also widens the page count), the byte order (byte 37: 1 little-endian), the page size (200)
 //! and the page count (204). Each page has its type at 32 (64-bit) or 16 (0 meta, 256 data, 512 and 640 mix), its
 //! data row count 2 bytes later and its subheader count 4 bytes later, then a table of subheader pointers (offset and
-//! length, 24 or 12 bytes each). Subheaders are told apart by their first 4 bytes: F7F7F7F7 row size (row length,
+//! length, 24 or 12 bytes each). Subheaders are told apart by their first word (in big-endian files its bytes are the
+//! other way round, see `signature`), here its first 4 bytes in little-endian files: F7F7F7F7 row size (row length,
 //! total rows, rows on a mix page), F6F6F6F6 column size (column count), FDFFFFFF column text, FFFFFFFF column names
 //! (text references: subheader index, offset after the signature, length), FCFFFFFF column attributes (data offset,
 //! width, type 1 number or 2 text), FEFBFFFF format and label (references at 46 and 52, or 34 and 40). Rows follow the
@@ -41,8 +42,12 @@ const MAX_PACKED_ROW: usize = 1 << 24;
 /// unpack to more than this times the file's size share their packed bytes, which only a damaged file does (T669).
 const UNPACK_RATIO: usize = 2056;
 
-/// The most bytes (8 for each number, and the text without its padding) that the packed rows of a file of `len` bytes
-/// may leave in memory: 1024 times the file up to 2 GiB, and 64 times the file where that is more (T669).
+/// What a text cell takes beside its characters and its place among the numbers: its entry in the map (32 bytes, in
+/// nodes that are little more than half full: about 56) and the overhead of its heap block (up to 24) (T669).
+const TEXT_COST: usize = 80;
+
+/// The most bytes (as `push_row` counts them) that the packed rows of a file of `len` bytes may leave in memory: 1024
+/// times the file up to 2 GiB, and 64 times the file where that is more (T669).
 fn keep_limit(len: usize) -> usize {
     len.saturating_mul(1024).min(1 << 31).max(len.saturating_mul(64))
 }
@@ -133,17 +138,37 @@ fn pointers(f: Fmt, page: &[u8], base: usize, count: usize) -> Vec<(usize, usize
         .collect()
 }
 
+/// The signature of a subheader as little-endian files write it (4 bytes). Big-endian files hold the word the other way
+/// round (FFFFFFFD for FDFFFFFF, after FFFFFFFF in 64-bit files), but in 64-bit ones F7F7F7F7 and F6F6F6F6 come first
+/// too, with FFFFFBFE after them (seen in real files of both kinds, T669).
+fn signature(f: Fmt, s: &[u8]) -> Option<[u8; 4]> {
+    let word = |at: usize| s.get(at..at + 4).and_then(|b| <[u8; 4]>::try_from(b).ok());
+    let first = word(0)?;
+    if !f.big || matches!(first, [0xF7, 0xF7, 0xF7, 0xF7] | [0xF6, 0xF6, 0xF6, 0xF6]) {
+        return Some(first);
+    }
+    let mut b = if !f.wide {
+        first
+    } else if first == [0xFF; 4] {
+        word(4)?
+    } else {
+        return None;
+    };
+    b.reverse();
+    Some(b)
+}
+
 /// Whether a subheader starts with one of the metadata signatures: those `subheader` reads, and the column list and
 /// subheader counts it ignores (T669: such a subheader is not a compressed row, even with a pointer as one).
 /// In 64-bit files the signature is 8 bytes: a row whose first number is 0.9999999999999999 starts with FFFFFFFF too.
-/// Big-endian files have other second halves, and no such number, so there the first 4 bytes decide.
+/// (`signature` looks at the other half in big-endian files, where no such number starts like one.)
 fn known(f: Fmt, s: &[u8]) -> bool {
     let half: [u8; 4] = if matches!(s.first(), Some(0xF7 | 0xF6)) { [0; 4] } else { [0xFF; 4] };
     if f.wide && !f.big && s.get(4..8) != Some(&half[..]) {
         return false;
     }
     matches!(
-        s.get(..4),
+        signature(f, s),
         Some(
             [0xF7, 0xF7, 0xF7, 0xF7]
                 | [0xF6, 0xF6, 0xF6, 0xF6]
@@ -163,7 +188,7 @@ fn span(b: &[u8], off: usize, len: usize) -> Option<&[u8]> {
 }
 
 /// Adds the cells of one row to the columns: a number or NaN for a text, and the text keyed by the row number.
-/// Gives the bytes it kept: 8 for each column and the length of each text.
+/// Gives the bytes it kept: 8 for each column, and for each text that is not blank its characters and `TEXT_COST`.
 fn push_row(
     m: &Meta,
     f: Fmt,
@@ -181,7 +206,7 @@ fn push_row(
             let len = cell.iter().rposition(|&b| b != b' ' && b != 0).map_or(0, |i| i + 1);
             if len > 0 {
                 let s: String = cell[..len].iter().map(|&b| char::from(b)).collect();
-                kept += s.len();
+                kept += s.capacity() + TEXT_COST;
                 texts[c].insert(rows, s);
             }
         } else {
@@ -201,7 +226,7 @@ fn push_row(
 
 fn subheader(f: Fmt, m: &mut Meta, s: &[u8]) {
     let w = f.w();
-    let sig = &s[..4.min(s.len())];
+    let Some(sig) = signature(f, s) else { return };
     let refs = |at: usize| -> Option<TextRef> {
         Some((f.uint(s, at, 2)? as usize, f.uint(s, at + 2, 2)? as usize, f.uint(s, at + 4, 2)? as usize))
     };
@@ -317,8 +342,9 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
     let mut rows = 0usize;
     for (p, kind, count, packed) in pages {
         let (start, n) = match kind {
-            // A data page of a compressed file with packed rows holds them in its pointer table: no raw rows (T669).
-            256 if unpack.is_some() && !packed.is_empty() => (base + 8, 0),
+            // A page of a compressed file with packed rows has no raw rows, whatever its kind and counts say: those
+            // would be read from the pointer table or free space (T669). Rows missed so give the row count warning.
+            _ if unpack.is_some() && !packed.is_empty() => (0, 0),
             256 => (base + 8, f.i16(p, base + 2).unwrap_or(0).max(0) as usize),
             512 | 640 => {
                 let s = base + 8 + count * if wide { 24 } else { 12 };

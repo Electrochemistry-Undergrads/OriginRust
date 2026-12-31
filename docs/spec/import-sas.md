@@ -24,14 +24,18 @@ where the table below says otherwise.
   unpacked to it by RLE (text "SASYZCRL") or RDC ("SASYZCR2"). A row that does not unpack to exactly that length, or input left over after a full row, is an error;
   so are columns that are together wider than the row. Against damaged files the import is refused when the packed rows
   unpack to more than 2056 times the file's size (the most RLE can give), or when their cells (8 bytes for each column,
-  and the text without its padding) take more than 1024 times the file's size up to 2 GiB, or 64 times where that is
-  more. A data page of a
-  compressed file that holds packed rows gives no raw rows.
-- **Subheaders**, told apart by their first 4 bytes: F7F7F7F7 row size (row length at 5, total rows at 6 and rows on a
-  mix page at 15 words); F6F6F6F6 column size (column count at 1 word); FDFFFFFF column text; FFFFFFFF column names
-  (from 16 or 12: subheader index, offset after the signature and length, 8 bytes each); FCFFFFFF column attributes
-  (from 16 or 12 bytes in: data offset, width, type at 14 or 10: 1 number, 2 text); FEFBFFFF format and label (text
-  references at 46 and 52, or 34 and 40), one per column in order.
+  and for each text that is not blank its characters without the padding and 80 bytes more, about what it takes in
+  memory) take more than 1024 times the file's size up to 2 GiB, or 64 times where that is more. A page of a compressed
+  file that holds packed rows gives no raw rows, whatever its kind and counts say; if rows are then missing, the warning
+  about the row count says so. (No real file with both on a page is known: in those of section 4 the packed rows are on
+  meta pages.)
+- **Subheaders**, told apart by their first word. Big-endian files hold its bytes the other way round: FFFFFFFD for
+  FDFFFFFF, FFFFFBFE for FEFBFFFF and so on, after FFFFFFFF in 64-bit files, where F7F7F7F7 and F6F6F6F6 come first and
+  FFFFFBFE follows. As the first 4 bytes of little-endian files: F7F7F7F7 row size (row length at 5, total rows at 6 and
+  rows on a mix page at 15 words); F6F6F6F6 column size (column count at 1 word); FDFFFFFF column text; FFFFFFFF column
+  names (from 16 or 12: subheader index, offset after the signature and length, 8 bytes each); FCFFFFFF column
+  attributes (from 16 or 12 bytes in: data offset, width, type at 14 or 10: 1 number, 2 text); FEFBFFFF format and label
+  (text references at 46 and 52, or 34 and 40), one per column in order.
 - **Rows** follow the pointer table on data pages and the subheaders, aligned to 8, on mix pages (as many as the row
   size subheader says a mix page holds, never beyond the total). A number narrower than 8 bytes holds the high bytes of
   a little-endian double; text is padded with spaces.
@@ -54,15 +58,34 @@ where the table below says otherwise.
 
 ## 3. Not done
 
-- Deleted-row bitmaps, encodings other than Latin-1 (text is read byte for byte). Compressed data sets are read (T669) but
-  not checked against a real SAS file (the decoders are tested with hand-made rows and damaged input only).
+- Deleted-row bitmaps, encodings other than Latin-1 (text is read byte for byte).
+- A real file with a page that holds both packed and raw rows, and the RLE and RDC commands that section 4 names as not
+  met, are only tested with hand-made data.
 - Origin's import options (partial import).
+
+## 4. Checked against real files
+
+On 2026-12-31 every value Argos reads was compared with what pandas 3.1.2 reads from the same file, numbers exactly
+(dates after the change of origin; every missing value as missing) and texts without their padding, and the column
+names. No difference in 23 real files (33,429 values). They are the test data of the source archives of pandas 0.18.1
+(19 files), odo 0.5.0 (1) and sas7bdat_converter 4.0.1 (3) on PyPI; none is in this repository.
+
+- Compressed: 10 of them (all from pandas), each of 10 rows and 100 columns (75 of numbers, two of these dates, and 25
+  of text), 10,000 values together. RLE: `test2` and `test5` (32-bit little-endian), `test9` (64-bit little-endian),
+  `test12` (32-bit big-endian), `test15` (64-bit big-endian). RDC: `test3` and `test6`, `test8`, `test11`, `test14` in
+  the same order. All their rows are packed (pointer compression 4) and on one meta page.
+- Commands met in these rows: RLE 6, 8, 9, 10, 12, 13, 14 and 15 (not 0, 1, 2, 4, 5, 7 and 11); RDC literals and
+  commands 0 to 9, 14 and 15 (not 10 to 13, which are read as 3 to 9 are).
+- Real big-endian files were refused before this check (their signatures were read the wrong way round).
+- Not checked against a real file: compressed files with rows on more than one page, rows kept plain in a compressed
+  file, deleted rows, TIME and DATETIME formats in a compressed file.
 
 ## Tests
 
 - `crates/io/src/sas/tests.rs`: a 64-bit data set with a meta page and a data page, a 32-bit one on a mix page (numbers
-  of 8 and 4 bytes, text, DATE and TIME formats, a label), refusals of a non-SAS file; RLE and RDC files whose rows are packed (round trip, through the unpackers'
-  commands and damaged input); a column list subheader among packed rows is not a row; a plain row that starts like a
-  signature is one; hostile files (rows of text or blanks that share their packed bytes, overlapping columns) are
-  refused, and wide blank rows of more than 1024 times the file's size are read; a data page with packed rows gives no raw rows.
+  of 8 and 4 bytes, text, DATE and TIME formats, a label), refusals of a non-SAS file; RLE and RDC files whose rows are
+  packed (round trip, through the unpackers' commands and damaged input); a column list subheader among packed rows is
+  not a row; a plain row that starts like a signature is one; big-endian files, plain and packed; hostile files (rows of
+  text, short texts or blanks that share their packed bytes, overlapping columns) are refused, and wide blank rows of
+  more than 1024 times the file's size are read; a data or mix page with packed rows gives no raw rows.
 - `crates/cli/tests/it/import_sas.rs`: `argos import` of a data set.

@@ -1587,7 +1587,13 @@ impl SetValuesDialog {
             }
             if !keep_open {
                 self.search = None;
-                self.focus = true;
+                // The box edited last gets the focus back (T423). A picked function is inserted there below, which
+                // requests the focus itself; the formula box must not take it on the next frame.
+                if self.in_scripts && self.show_scripts {
+                    ctx.memory_mut(|m| m.request_focus(egui::Id::new("set_values_scripts")));
+                } else if picked.is_none() {
+                    self.focus = true;
+                }
             }
         }
 

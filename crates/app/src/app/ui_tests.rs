@@ -565,6 +565,39 @@ fn a_reference_picked_while_the_scripts_box_is_edited_goes_into_the_scripts() {
 }
 
 #[test]
+fn a_function_picked_from_the_search_while_the_scripts_box_is_edited_goes_into_the_scripts() {
+    // T423: the search closes, the box edited last keeps the focus, and the column that follows goes there too.
+    let mut h = start(vec![data_file("pick_search")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    right_click_text(&mut h, "C(Y1)");
+    click_containing(&mut h, "Set Column Values...");
+    settle(&mut h);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheet = project(&h).workbook(book).unwrap().sheet().clone();
+    let b = sheet.column_by_name("B").unwrap().id;
+    click(&mut h, "Before Formula Scripts box");
+    h.event(egui::Event::Text("m = ".to_string()));
+    settle(&mut h);
+    click(&mut h, "Find...");
+    h.get_by_label("Search functions").type_text("mean");
+    settle(&mut h);
+    click(&mut h, "Add Function");
+    // The cursor is after the inserted "mean()": step back into its brackets.
+    h.key_press(egui::Key::ArrowLeft);
+    settle(&mut h);
+    {
+        let ui = h.state_mut().books.get_mut(&book).unwrap();
+        (ui.sel, ui.selected) = (Sel::Columns, vec![b]);
+    }
+    settle(&mut h);
+    let set = h.state().set_values.as_ref().unwrap();
+    // The first function the search finds is inserted (its name is not asserted here).
+    let name = set.scripts().strip_prefix("m = ").and_then(|t| t.strip_suffix("(col(B))")).unwrap_or_default();
+    assert!(!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric()), "{}", set.scripts());
+    assert_eq!(set.formula(), "", "the formula box is not touched");
+}
+
+#[test]
 fn an_auto_column_follows_an_edited_source_cell_and_a_manual_one_waits_to_be_recalculated() {
     let mut h = start(vec![data_file("recalc")]);
     show_window(&mut h, "Book1 - sample.csv");

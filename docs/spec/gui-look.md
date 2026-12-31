@@ -2488,7 +2488,9 @@ one column as `col(B)[2:5]` (1-based rows). A sheet other than the window's gets
 workbook `[Book2]Sheet1!`. Selections of several columns, rows or the whole sheet insert nothing; the selection the
 sheet has when the window opens does not count. The reference goes to the box edited last, the formula or the Before
 Formula Scripts box (T423, not measured: Argos's choice), at its cursor; a click on the sheet does not change which
-box that is, and the function menu inserts into the same box.
+box that is, and the function menu inserts into the same box. Also a function picked in the Find... search goes there:
+when the search closes, the box edited last keeps the focus, so the next click or typing stays in it (T423, not
+measured).
 
 ### Find in Project Files (T361, 2026-11-22, not measured)
 

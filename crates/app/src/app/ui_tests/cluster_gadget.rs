@@ -236,3 +236,59 @@ fn a_hidden_plot_and_a_point_beyond_a_fixed_axis_limit_are_not_seen() {
     assert!(g.cluster_hits(project(&h), graph, false, false).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The 1-based rows and Y values the gadget's first plot takes, inside the rectangle or outside it (`outer`).
+fn hits_of(h: &Harness<'static, ArgosApp>, graph: WindowId, outer: bool) -> Vec<(usize, f64)> {
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    g.cluster_hits(project(h), graph, outer, false).into_iter().flat_map(|p| p.hits).map(|h| (h.row + 1, h.y)).collect()
+}
+
+#[test]
+fn a_reversed_x_axis_counts_its_points_as_the_window_draws_them() {
+    // X from 20 down to 0 (min above max) draws every point: the rectangle takes the same rows as on the normal axis.
+    let (mut h, graph, dir) = open_parabola("reversed");
+    set_rect(&mut h, graph, HOLDS_8);
+    let rows: Vec<usize> = hits_of(&h, graph, false).iter().map(|p| p.0).collect();
+    assert_eq!(rows, [7, 13, 14, 15, 16, 17, 18, 19]);
+    edit_graph(&mut h, |g| {
+        g.layers[0].x_axis.min = Some(20.0);
+        g.layers[0].x_axis.max = Some(0.0);
+    });
+    assert_eq!(hits_of(&h, graph, false).iter().map(|p| p.0).collect::<Vec<_>>(), rows);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn outer_points_on_a_log_axis_leave_out_the_values_the_axis_does_not_draw() {
+    // Y = -0.55 at X = 9 and the other negative values are not drawn on a log axis, so Outer Points must not take them.
+    let (mut h, graph, dir) = open_parabola("log");
+    set_rect(&mut h, graph, HOLDS_8);
+    let before = hits_of(&h, graph, true);
+    assert!(before.iter().any(|p| p.1 <= 0.0), "a value the log axis rejects: {before:?}");
+    edit_graph(&mut h, |g| g.layers[0].y_axis.scale = argos_core::graph::ScaleKind::Log10);
+    let after = hits_of(&h, graph, true);
+    let expect: Vec<(usize, f64)> = before.iter().copied().filter(|p| p.1 > 0.0).collect();
+    assert_eq!(after, expect);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_linked_panel_counts_the_limits_its_parent_draws() {
+    // Two panels with a straight X link: the parent's X is fixed to 12, so X 13 to 19 is not drawn in the child
+    // either, and the rectangle takes only row 7 there.
+    let (mut h, graph, dir) = open_parabola("linked");
+    set_rect(&mut h, graph, HOLDS_8);
+    h.state_mut().doc.apply("Link a panel", |p| {
+        let g = p.graph_mut(graph).unwrap();
+        let base = g.layers[0].clone();
+        g.layers.push(base);
+        assert!(g.set_link(1, Some(0)));
+        g.layers[1].link.as_mut().unwrap().x = argos_core::graph::ScaleLink::Straight;
+        g.layers[0].x_axis.max = Some(12.0);
+    });
+    settle(&mut h);
+    h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap().layer = 1;
+    settle(&mut h);
+    assert_eq!(hits_of(&h, graph, false).iter().map(|p| p.0).collect::<Vec<_>>(), [7]);
+    let _ = std::fs::remove_dir_all(&dir);
+}

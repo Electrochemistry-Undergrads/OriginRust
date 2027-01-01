@@ -84,6 +84,9 @@ impl Integrator {
     /// `masked`, which looks at the masked rows only (what Unmask Data Points works on).
     pub fn cluster_hits(&self, project: &Project, graph: WindowId, outer: bool, masked: bool) -> Vec<PlotHits> {
         let Some(layer) = project.graph(graph).and_then(|g| g.layers.get(self.layer)) else { return Vec::new() };
+        // The layer's geometry as it is drawn: linked, reversed and log axes and axis breaks count as the window draws them.
+        let geometry = argos_plot::layout_geometry(project, graph).unwrap_or_default();
+        let Some(geom) = geometry.get(self.layer) else { return Vec::new() };
         let (xl, xh) = (self.x0.min(self.x1), self.x0.max(self.x1));
         let (yl, yh) = (self.y0.min(self.y1), self.y0.max(self.y1));
         let mut out = Vec::new();
@@ -108,8 +111,9 @@ impl Integrator {
                     m == masked
                 })
                 .filter(|&r| x[r].is_finite() && y[r].is_finite())
-                // Points beyond a fixed axis limit are not drawn, so they are not seen either.
-                .filter(|&r| within(&layer.x_axis, x[r]) && within(&layer.y_axis, y[r]))
+                // A point the layer does not draw (beyond a fixed limit, a value a log axis rejects, outside the frame)
+                // is not seen either.
+                .filter(|&r| drawn(geom, x[r], y[r]))
                 .filter(|&r| {
                     let inside = x[r] >= xl && x[r] <= xh && y[r] >= yl && y[r] <= yh;
                     inside != outer
@@ -123,9 +127,17 @@ impl Integrator {
     }
 }
 
-/// Whether a value lies inside the fixed limits of an axis (an automatic limit takes every value).
-fn within(axis: &argos_core::graph::Axis, v: f64) -> bool {
-    axis.min.is_none_or(|m| v >= m) && axis.max.is_none_or(|m| v <= m)
+/// Whether the point (x, y) is drawn in the layer's frame: its page place is finite and inside the frame, edges included.
+fn drawn(geom: &argos_plot::LayerGeometry, x: f64, y: f64) -> bool {
+    const EDGE: f64 = 1e-6;
+    let (px, py) = geom.data_to_page(x, y);
+    let f = geom.frame;
+    px.is_finite()
+        && py.is_finite()
+        && px >= f.x - EDGE
+        && px <= f.x + f.w + EDGE
+        && py >= f.y - EDGE
+        && py <= f.y + f.h + EDGE
 }
 
 /// What Copy Data puts on the clipboard: a line per point, its 1-based worksheet row and its Y value in full

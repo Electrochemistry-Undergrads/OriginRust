@@ -8,7 +8,7 @@
 
 use crate::actions::Action;
 use crate::dialogs::axis3d::ELEVATION;
-use argos_core::graph::Space3dCoords;
+use argos_core::graph::{Layer, Space3dCoords};
 use argos_core::{Document, Project, WindowId};
 use argos_plot::LayerGeometry;
 use eframe::egui::{self, Color32, Pos2, Stroke};
@@ -41,18 +41,36 @@ pub struct View<'a> {
     pub to_screen: &'a dyn Fn((f64, f64)) -> Pos2,
 }
 
+/// Which layers of a graph are 3D but draw no box (no data to scale it by), with the document revision they were
+/// found at. Finding them reads all data of the layers, so it is done only while R is held, once for each revision.
+pub type Boxless = Option<(u64, Vec<bool>)>;
+
+fn boxless<'a>(cache: &'a mut Boxless, doc: &Document, graph: WindowId) -> &'a [bool] {
+    let revision = doc.revision();
+    if cache.as_ref().is_none_or(|(r, _)| *r != revision) {
+        let project = doc.project();
+        let empty = |l: &Layer| l.coords.space3d().is_some() && argos_plot::space3d_scales(project, l).is_none();
+        let layers = project.graph(graph).map_or_else(Vec::new, |g| g.layers.iter().map(empty).collect());
+        *cache = Some((revision, layers));
+    }
+    cache.as_ref().map_or(&[], |(_, layers)| layers)
+}
+
 /// The view of the layer `project` shows at `page` if R turns it: the top visible layer under the point, when it is
-/// 3D and has no imported camera. Its coordinates are returned too.
-pub fn turnable(
+/// 3D and has no imported camera. A 3D layer without a box (`boxless`) shows nothing to turn, so the layer under it
+/// is taken. Its coordinates are returned too.
+fn turnable(
     project: &Project,
     graph: WindowId,
     geometry: &[LayerGeometry],
+    boxless: &[bool],
     (px, py): (f64, f64),
 ) -> Option<(usize, Space3dCoords)> {
     let g = project.graph(graph)?;
     let (layer, _) = geometry.iter().enumerate().rev().find(|(i, geo)| {
         let f = &geo.frame;
         g.layers.get(*i).is_some_and(|l| !l.display.hidden)
+            && !boxless.get(*i).copied().unwrap_or(false)
             && px >= f.x
             && px <= f.x + f.w
             && py >= f.y
@@ -92,17 +110,22 @@ pub fn update(
     view: &View,
     menus_open: bool,
     drag: &mut Option<Drag>,
+    empty: &mut Boxless,
     actions: &mut Vec<Action>,
 ) -> bool {
     let doc = view.doc;
     let project = doc.project();
-    let turn = response.hover_pos().and_then(|p| turnable(project, view.graph, view.geometry, (view.to_page)(p)));
     // R typed into a text field (a floating window's, a panel's, a cell) turns nothing. This asks which widget has the
     // keyboard, not for egui's text-input output: that is still empty here for a window drawn after the graph. A
     // focused button does not count, so R still turns the graph after a click on the toolbar. `menus_open` covers the
     // graph's own gadgets and every other tool of the graph.
     let typing = text_field_has_keyboard(ui.ctx());
-    let key = turn.is_some() && !menus_open && !typing && ui.input(|i| i.key_down(KEY) && i.modifiers.is_none());
+    let held = !menus_open && !typing && ui.input(|i| i.key_down(KEY) && i.modifiers.is_none());
+    let mut turn_at = |p: Pos2| {
+        let boxless = boxless(empty, doc, view.graph);
+        turnable(project, view.graph, view.geometry, boxless, (view.to_page)(p))
+    };
+    let key = held && response.hover_pos().and_then(&mut turn_at).is_some();
     if key || drag.is_some() {
         ui.ctx().set_cursor_icon(if drag.is_some() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
     }
@@ -137,15 +160,11 @@ pub fn update(
             }
         }
         *drag = response.dragged().then_some(Drag { angles, ..d });
-    } else if !menus_open
-        && !typing
-        && ui.input(|i| i.key_down(KEY) && i.modifiers.is_none())
-        && response.drag_started_by(egui::PointerButton::Primary)
-    {
+    } else if held && response.drag_started_by(egui::PointerButton::Primary) {
         // The drag is judged by where the button went down: the pointer may have left the layer by the time the drag
         // is recognised.
         let press = ui.input(|i| i.pointer.press_origin());
-        let start = press.and_then(|p| turnable(project, view.graph, view.geometry, (view.to_page)(p)));
+        let start = press.and_then(turn_at);
         if let (Some(p), Some((layer, c))) = (press, start) {
             let angles = (c.azimuth_deg, c.elevation_deg);
             *drag = Some(Drag { layer, revision: doc.revision(), press: p, start: angles, angles });

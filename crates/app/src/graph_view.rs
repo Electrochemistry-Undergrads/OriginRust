@@ -216,6 +216,8 @@ pub struct GraphUi {
     pub rotate_key: bool,
     /// The drag that turns a 3D layer's view, from its press to the pointer (T172).
     pub rotate_drag: Option<crate::graph_rotate::Drag>,
+    /// The 3D layers that draw no box, which R passes over.
+    rotate_boxless: crate::graph_rotate::Boxless,
     pub texture: Option<GraphTexture>,
     pub error: Option<String>,
     /// The active layer: menu commands such as Rescale and Plot Setup act on it.
@@ -1033,7 +1035,19 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         to_page: &to_page,
         to_screen: &to_screen,
     };
-    state.rotate_key = crate::graph_rotate::update(ui, &response, &turn, menus_open, &mut state.rotate_drag, actions);
+    state.rotate_key = crate::graph_rotate::update(
+        ui,
+        &response,
+        &turn,
+        menus_open,
+        &mut state.rotate_drag,
+        &mut state.rotate_boxless,
+        actions,
+    );
+    // The turn has the whole gesture, until the button goes up: no object under the press moves with it.
+    if state.rotate_drag.is_some() {
+        state.cancelled_shape_gesture = true;
+    }
     // A computed label belongs to its plot for the existing selection and context-menu commands.
     let pick = |p: Pos2| match pick_raw(p) {
         Hit::Object {

@@ -10474,9 +10474,10 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
     the viewer, in the same undo step as the scales. The labelled edges and the back planes follow
     the turn. Tools > 3D OpenGL Settings... stays grey: Argos draws 3D without OpenGL.
   - **Mouse turn (T172):** hold R and drag over a 3D layer (the layer under the pointer turns, the
-    others keep their gestures). Right and left turn it, up and down tilt it, and a drag of one frame
-    width is 180 degrees (Argos's speed, not measured); the Turn and Tilt limits hold. While the button
-    is down only the outline of the box follows the pointer (the picture is not drawn again); letting go
+    others keep their gestures; a 3D layer that draws no box, such as a new one without plots, is passed
+    over). The turn has the whole drag: a legend, text or object under the press stays.
+    Right and left turn it, up and down tilt it, and a drag of one frame width is 180 degrees (Argos's
+    speed, not measured); the Turn and Tilt limits hold. While the button is down only the outline of the box follows the pointer (the picture is not drawn again); letting go
     makes one undo step, "Rotate 3D view", to a tenth of a degree. No step when nothing changed, and
     Escape during the drag gives it up. R over a 2D layer, or over an imported 3D graph with its own
     camera, does nothing. R typed while a text field has the keyboard does nothing, and so does R while

@@ -325,3 +325,86 @@ fn held_r_on_a_2d_graph_changes_nothing() {
     assert!(project(&h).graph(g).unwrap().layers[0].coords.space3d().is_none());
     assert_eq!(h.state().doc.revision(), revision);
 }
+
+/// A 3D Scatter of the sample, and its window.
+fn scatter3d() -> (Harness<'static, ArgosApp>, WindowId) {
+    let mut h = start(vec![data_file("axis3d")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    apply_cmd(&mut h, menus::Cmd::Plot(Template::Scatter3d));
+    let g = project(&h).graphs().last().unwrap().id;
+    (h, g)
+}
+
+fn view_of(h: &Harness<'static, ArgosApp>, g: WindowId, i: usize) -> (f64, f64) {
+    let c = project(h).graph(g).unwrap().layers[i].coords.space3d().unwrap();
+    (c.azimuth_deg, c.elevation_deg)
+}
+
+/// Holds R with the pointer at `from`, drags to `to` and lets R go.
+fn turn(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
+    h.event(egui::Event::PointerMoved(from));
+    h.step();
+    h.key_down(egui::Key::R);
+    h.step();
+    drag(h, from, to);
+    h.key_up(egui::Key::R);
+    settle(h);
+}
+
+#[test]
+fn an_empty_3d_layer_on_top_leaves_the_turn_to_the_visible_one() {
+    // New Layer copies the 3D coordinates of its parent, and without plots it draws no box.
+    let (mut h, g) = scatter3d();
+    apply_cmd(&mut h, menus::Cmd::AddLayer(argos_core::layers::NewLayerKind::Normal));
+    let layers = &project(&h).graph(g).unwrap().layers;
+    assert!(layers.len() == 2 && layers[1].plots.is_empty());
+    assert_eq!((view_of(&h, g, 0), view_of(&h, g, 1)), ((40.0, 25.0), (40.0, 25.0)));
+    let [below, top] = [0, 1].map(|i| h.state().graphs[&g].layer_screen_rect(i).expect("the layer has a place"));
+    let centre = below.center();
+    assert!(top.contains(centre), "{top:?} lies over {below:?}");
+    let w = below.width();
+    turn(&mut h, centre, centre + egui::vec2(w * 0.25, w * 0.1));
+    assert_eq!(view_of(&h, g, 0), (85.0, 43.0), "the layer that shows a box turns");
+    assert_eq!(view_of(&h, g, 1), (40.0, 25.0), "the empty one does not");
+}
+
+#[test]
+fn a_turn_that_starts_on_the_legend_leaves_the_legend_in_place() {
+    let (mut h, g) = scatter3d();
+    let graph = |h: &Harness<'static, ArgosApp>| project(h).graph(g).unwrap().clone();
+    let legend = |h: &Harness<'static, ArgosApp>| graph(h).layers[0].legend.position;
+    let at = |h: &Harness<'static, ArgosApp>| h.state().graphs[&g].point_on(0, ObjectKind::Legend).expect("a legend");
+    let before = graph(&h);
+    let frame = h.state().graphs[&g].layer_screen_rect(0).expect("the layer is drawn");
+    let (from, w) = (at(&h), frame.width());
+    assert!(frame.contains(from), "the legend at {from:?} is inside {frame:?}");
+    let by = egui::vec2(-w * 0.25, w * 0.1);
+    turn(&mut h, from, from + by);
+    assert_eq!(view_of(&h, g, 0), (-5.0, 43.0));
+    assert_eq!(legend(&h), before.layers[0].legend.position, "the legend stays");
+    assert_eq!(h.state().doc.undo_label(), Some("Rotate 3D view"));
+    menu(&mut h, "Edit", "Undo Rotate 3D view");
+    assert_eq!(graph(&h), before, "one undo brings the whole graph back");
+    // Escape gives the turn up, and the rest of that drag moves nothing either.
+    let from = at(&h);
+    h.event(egui::Event::PointerMoved(from));
+    h.step();
+    h.key_down(egui::Key::R);
+    h.step();
+    drag_then_escape(&mut h, from, from + by);
+    h.key_up(egui::Key::R);
+    settle(&mut h);
+    assert_eq!(graph(&h), before);
+    // The next click and the next drag are ordinary ones again.
+    pause(&mut h);
+    h.event(egui::Event::PointerMoved(from));
+    button_at(&mut h, from, egui::PointerButton::Primary, true);
+    button_at(&mut h, from, egui::PointerButton::Primary, false);
+    settle(&mut h);
+    assert_eq!(h.state().graphs[&g].selected, Some((0, ObjectKind::Legend)));
+    pause(&mut h);
+    drag(&mut h, from, from + by);
+    assert_ne!(legend(&h), before.layers[0].legend.position, "without R the legend moves");
+    assert_eq!(view_of(&h, g, 0), (40.0, 25.0));
+}

@@ -4165,7 +4165,7 @@ impl AnalysisDialog {
             | AnalysisKind::KaplanMeier
             | AnalysisKind::WeibullFit
             | AnalysisKind::Gage
-            | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
+            | AnalysisKind::Kmeans => self.multi.options(ui, self.kind, &self.sheet_columns),
             AnalysisKind::Discriminant => self.multi.discriminant_options(ui, &self.sheet_columns),
             AnalysisKind::ControlChart => self.control.ui(ui, &self.sheet_columns),
             AnalysisKind::DiscreteFreq => {

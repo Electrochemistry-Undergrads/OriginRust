@@ -8747,7 +8747,8 @@ https://www.originlab.com/doc/origin-help/bubblescale):
 Argos (this slice):
 - Model: `Layer::scales: Vec<LayerScale>` (`argos_core::layer_scale`; serde default, skipped while empty,
   `FORMAT_VERSION` unchanged). `LayerScale` stores a kind, an optional title and an optional manual position. A scale describes the
-  first visible plot of its layer that has `color_from` (colour) or `size_from` (bubble); there is no Map setting.
+  first visible plot of its layer that has `color_from` or is a 3D colour map surface (`LayerScale::surface_z`, T166)
+  (colour), or that has `size_from` (bubble); there is no Map setting.
   A scale whose layer has no such plot draws nothing and takes no room.
 - Placement of a colour scale added by Graph > New Color Scale or the legend: the page's top left corner, without
   resizing or moving the layer (`LayerScale::page_corner`, measured 27b). Other scales (bubble, the CLI's colour scale,
@@ -8759,13 +8760,24 @@ Argos (this slice):
   boundaries, the level bounds `lo + k (hi - lo) / 8` over the rounded range of 27c, with 4 significant digits.
   No title unless Title > Show is on or a title text is given; before T80 a 64-strip blue-to-red ramp titled with
   the Z column. The settings of Color Scale Control (27b) are kept in `LayerScale::settings`.
+- Colour scale of a 3D colour map surface (T166: Color Map Surface, Colormap Surface with Projection, 3D Ternary
+  Colormap Surface; `LayerScale::surface_z`, the Z column is the size column, or the height in a ternary): the same
+  object, settings and menu items as the colour scale above, with the colours of the surface. The blocks sample the
+  colour map's ramp (`plots::map_color`, blue at the bottom to red at the top) over the surface's exact Z range, not
+  the eight symbol levels over the rounded range: 64 joined blocks with nine labels `lo + k (hi - lo) / 8` (k = 0 to 8)
+  at every eighth of the bar, or 8 blocks when Separated with eight labels, each block's lower bound. The labels have
+  4 significant digits. There are no black or grey blocks, so Hide Head and Tail Levels has no effect. A flat surface
+  (all Z equal) shows one block in the middle colour with one label. The ramp's look and the label steps are Argos's
+  choice, not measured in Origin. A surface without a colour map (Color Fill, Wire Frame, Wire Surface) gets no scale,
+  and a matrix surface keeps its own. No new field is stored: the range and colours are
+  taken from the data when drawing.
 - Bubble scale: four circles of the plot's symbol style, sized as the symbols are (`BUBBLE_MIN_PT` to
   `BUBBLE_MAX_PT`, linear in Z) at Z = lo + k * step, smallest at the top, labels with two decimals in the Y tick font,
   titled with the Z column; one circle when all values are equal. The step follows the measured 14.16 rule: `(hi -
   lo) / 3` truncated to two decimals (Z 1..9 gives 2.66 and labels 1.00, 3.66, 6.32, 8.98), and the exact step when
   that truncation gives zero. The truncation rule is inferred from that one measurement, not confirmed on other ranges.
-- Items: Graph > New Color Scale (active layer) is enabled when the active layer has a colour mapped plot, else
-  grey with a reason; the legend context menu's Add Color Scale / Add Bubble Scale are enabled when the layer has a
+- Items: Graph > New Color Scale (active layer) is enabled when the active layer has a colour mapped plot or a
+  3D colour map surface, else grey with a reason; the legend context menu's Add Color Scale / Add Bubble Scale are enabled when the layer has a
   colour (size) mapped plot. One undo step each ("Add color scale", "Add bubble scale"). Graph > New Bubble Scale
   (listed in ui-command-map) is not in Argos's menu.
 - Selecting: a click picks a scale (`ObjectKind::Scale(i)`, rank of the legend), Delete or its context menu removes
@@ -8788,8 +8800,8 @@ Argos (this slice):
   remain outside this editor.
 - Files: `.argos` keeps scales; `.opj` writer leaves them out and the save warns (the companion keeps them).
 - CLI (2026-12-08, Argos choice; not an Origin measurement): `argos plot ... --color-scale`
-  ensures a colour scale on each layer with a visible colour-mapped symbol plot, including graphs
-  selected with `--graph`. Existing colour scales, their titles/positions and bubble scales are
+  ensures a colour scale on each layer with a visible colour-mapped symbol plot or 3D colour map
+  surface (`LayerScale::surface_z`), including graphs selected with `--graph`. Existing colour scales, their titles/positions and bubble scales are
   preserved; repeating the command does not add duplicates. Unmapped layers and hidden plots are
   skipped. A graph without an eligible layer gives an error before output or project saving;
   the shared plot operation also leaves its input project unchanged on failure. For example,
@@ -9622,7 +9634,19 @@ dataset. What its OK draws was not read back (the collapsible menu moved the ite
 - **Where the points go:** Origin keeps such a curve as a function dataset. Argos writes the points to a
   new workbook, `FuncN` (long name "y = <expression>"), with an X column `x` and a Y column whose long name
   is the expression. The curve is therefore an ordinary plot that saves, exports and edits like any other.
-- **Argos internals:** `argos_core::function_graph::sample`, `Project::add_function_graph`.
+- **Parametric x(t), y(t) (T213, not measured):** the same window, with the radio choice "Parametric x(t), y(t)":
+  the boxes x(t) = (default `cos(t)`) and y(t) = (default `sin(t)`), t From and t To (default 0 and 2 pi), and the
+  same Points and Plot Type. The formulas use the variable `t`; the X range boxes are not used. OK samples both at
+  evenly spaced values of t (a range of t must have some width, at least two points) and adds the curve as a line
+  plot of the active layer, one undo step. The worksheet has t first, disregarded by plots, then x and y; its long
+  names are "t", the x formula and the y formula, and its name `FuncN` as for y(x). A point where one formula has no
+  value is missing from the curve as NaN, and the rows keep the order of t, so a curve that goes back on itself stays
+  closed or open as calculated. A wrong formula is reported as "x(t): ..." or "y(t): ...", the window stays open.
+  A reversed t range (From above To) is accepted, as a reversed X range is for y(x). A circle looks round only when
+  both axes have the same scale; Argos does not change the axes for it. Argos's choice, not measured in Origin.
+  Not offered: the command line and MCP (function graphs have none), 3D function plots.
+- **Argos internals:** `argos_core::function_graph::{sample, sample_parametric}`, `Project::add_function_graph`,
+  `Project::add_parametric_function`.
 - **Left:** a curve that follows the X axis as it changes (Origin's Auto), Before Formula Script, the function as
   a dataset of its own.
 
@@ -10660,7 +10684,7 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
 - **Not done:**
   - a 3D Rotation toolbar; tick label and scale type settings of the 3D axes;
   - hiding points behind each other (points are drawn in row order);
-  - surfaces from matrices, a colour scale for colour map surfaces, and 3D OpenGL settings.
+  - surfaces from matrices, and 3D OpenGL settings. (A colour scale for colour map surfaces is in section 27, T166.)
   - The Data Reader shows the view's coordinates, not X, Y and Z.
 
 ## Graph Slicer: Graph > Graph Slicer... (T406, 2026-11-23; Origin 2025's Graph Slicer, base slice, Argos's own)

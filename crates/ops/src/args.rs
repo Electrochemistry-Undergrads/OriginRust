@@ -1418,7 +1418,7 @@ pub struct PlotArgs {
     /// the desktop app; see --templates-dir).
     #[arg(short, long)]
     pub template: Option<String>,
-    /// Ensure a colour scale on each layer with a visible colour-mapped symbol plot. Existing scales are kept.
+    /// Ensure a colour scale on each layer with a visible colour-mapped symbol plot or colour map surface. Existing scales are kept.
     #[arg(long)]
     pub color_scale: bool,
     /// The folder of the user graph templates (default: `$ARGOS_TEMPLATES_DIR`, else `templates` in the

@@ -133,3 +133,31 @@ fn color_scale_flag_rejects_an_unmapped_graph_without_writing_outputs() {
     assert!(error.contains("--color-scale") && error.contains("colour-mapped"), "{error}");
     assert!(!output.exists() && !save.exists());
 }
+
+#[test]
+fn color_scale_flag_scales_a_colour_map_surface_by_its_z_column() {
+    let dir = scratch("surface");
+    // A 3 x 3 grid with Z = X * Y, plotted as a Color Map Surface (T166).
+    let mut p = Project::new();
+    let book = p.add_workbook("grid");
+    let (mut xs, mut ys, mut zs) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..3 {
+        for j in 0..3 {
+            xs.push(i as f64);
+            ys.push(j as f64);
+            zs.push((i * j) as f64);
+        }
+    }
+    p.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+    let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(ys)).unwrap();
+    p.add_column(book, 0, Designation::Z, ColumnData::numeric(zs)).unwrap();
+    let id = p.plot_columns(Template::ColorMapSurface3d, &[y]).unwrap();
+    let name = p.graph(id).unwrap().name.clone();
+    let input = dir.join("surface.argos");
+    argos_io::project_file::save(&p, &input).unwrap();
+    let save = dir.join("scaled.argos");
+    succeeds(plot(&input, &["--graph", &name, "--color-scale"], &dir.join("scaled.svg"), &save));
+    let project = argos_io::project_file::load(&save).unwrap();
+    let graph = project.graphs().next().unwrap();
+    assert_eq!(graph.layers[0].scales, vec![LayerScale::new(LayerScaleKind::Color)]);
+}

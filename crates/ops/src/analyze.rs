@@ -75,6 +75,12 @@ pub struct SheetSpec {
 /// works on Y columns.
 pub enum Job {
     Tool(Tool),
+    /// Principal component analysis whose points are labelled with the texts of a named column (T29); the column
+    /// is looked up once the project is loaded.
+    PcaColumn {
+        spec: analysis::PcaSpec,
+        column: String,
+    },
     /// Coherence; the second signal is looked up once the project is loaded.
     Coherence {
         other: String,
@@ -410,6 +416,11 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
     };
     let tool = match job {
         Job::Tool(tool) => tool,
+        Job::PcaColumn { mut spec, column } => {
+            let id = named_columns(project, book, sheet, std::slice::from_ref(&column))?[0];
+            spec.labels = analysis::ObservationLabels::Column(id);
+            Tool::Pca(spec)
+        }
         Job::Math { op, operand, column } => {
             math_tool(project, book, sheet, op, &operand, column, &target.read, &mut run)?
         }
@@ -557,6 +568,12 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         }
         if let Tool::IirApply(spec) = &tool {
             found.retain(|c| !spec.data.contains(c));
+        }
+        // A numeric label column holds the names of the points, not a variable: it stays out of the PCA.
+        if let Tool::Pca(analysis::PcaSpec { labels: analysis::ObservationLabels::Column(label), .. }) = &tool
+            && found.iter().any(|c| c != label)
+        {
+            found.retain(|c| c != label);
         }
         found
     } else {

@@ -2115,6 +2115,14 @@ pub struct Pca {
     /// The component on the vertical axis of those plots.
     #[arg(long, default_value_t = 2)]
     pub y_component: usize,
+    /// Label the points of the score plot and the biplot with their row numbers of the sheet (written to the result
+    /// sheet as the column Observation). Not with --label-column.
+    #[arg(long, conflicts_with = "label_column")]
+    pub label_rows: bool,
+    /// Label the points of the score plot and the biplot with the texts of this column, as the worksheet shows
+    /// them (short or long name). Not with --label-rows.
+    #[arg(long, value_name = "NAME", conflicts_with = "label_rows")]
+    pub label_column: Option<String>,
 }
 
 #[derive(Args, Debug)]

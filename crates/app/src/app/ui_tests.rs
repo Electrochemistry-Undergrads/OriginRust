@@ -6589,6 +6589,37 @@ fn the_principal_component_window_switches_the_plots() {
     assert_eq!(names, ["Scores Plot", "Biplot"]);
 }
 
+/// T29: the window labels the points of the biplot with the row numbers; one undo removes the graphs with them.
+#[test]
+fn the_principal_component_window_labels_the_biplot_points_by_row_number() {
+    let mut h = start(vec![data_file("pca-labels")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Multivariate Analysis", "Principal Component Analysis..."]);
+    // The Row numbers radio sits below the scrolled part of the window.
+    h.get_by_label("Row numbers").scroll_to_me();
+    settle(&mut h);
+    click(&mut h, "Row numbers");
+    click(&mut h, "OK");
+    let graphs: Vec<_> = project(&h).graphs().skip(graphs_before).cloned().collect();
+    let biplot = graphs.last().expect("the biplot");
+    assert_eq!(biplot.long_name, "Biplot");
+    assert!(biplot.layers[0].plots[0].decor.labels.enable, "the points of the biplot are labelled");
+    // The Observation column holds the row numbers of the sheet (the fixture has four rows).
+    let b = project(&h).workbooks().next().unwrap();
+    let observation = b
+        .sheets
+        .iter()
+        .rev()
+        .find_map(|ws| ws.columns.iter().find(|c| c.long_name == "Observation"))
+        .expect("an Observation column");
+    assert_eq!(observation.text(), Some(&["1", "2", "3", "4"].map(String::from)[..]));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs_before, "one undo removes the analysis");
+}
+
 /// Statistics > ROC Curve...: the test variable and the state column (last) give the area, the curve and a graph;
 /// one undo removes both.
 #[test]

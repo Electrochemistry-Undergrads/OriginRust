@@ -1835,9 +1835,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             score_plot,
             x_component,
             y_component,
-        }) => (
-            target,
-            Job::Tool(Tool::Pca(analysis::PcaSpec {
+            label_rows,
+            label_column,
+        }) => {
+            let spec = analysis::PcaSpec {
                 correlation: !covariance,
                 pairwise,
                 components,
@@ -1849,8 +1850,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 biplot: !no_graph && !no_biplot,
                 x_component,
                 y_component,
-            })),
-        ),
+                labels: if label_rows { analysis::ObservationLabels::Rows } else { Default::default() },
+            };
+            let job = match label_column {
+                Some(column) => Job::PcaColumn { spec, column },
+                None => Job::Tool(Tool::Pca(spec)),
+            };
+            (target, job)
+        }
         AnalyzeTool::Roc(tool::Roc {
             target,
             positive,

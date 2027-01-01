@@ -8,7 +8,7 @@
 //! decimals, titled with the Z column.
 
 use crate::LayerGeometry;
-use crate::color_scale::Place;
+use crate::color_scale::{Place, Ramp};
 use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::hexbin::{BAR_GAP_PT, BAR_W_PT, LABEL_GAP_PT, scale_reserve};
@@ -50,15 +50,21 @@ fn at_page_corner(s: &LayerScale) -> bool {
     s.page_corner || (s.kind == LayerScaleKind::Color && s.settings.arrangement == ScaleArrangement::Horizontal)
 }
 
-/// The plot data a scale of `kind` describes and its Z range, when the scale can be drawn: the plot's Z
-/// column resolves and has a finite value. `reserve` and `draw` share this test.
+/// The plot data a scale of `kind` describes, its range and how its blocks are coloured, when the scale can be
+/// drawn: the plot's Z column resolves and has a finite value. `reserve` and `draw` share this test.
+///
+/// A 3D colour map surface (T166) has the range of its triangles' Z, not rounded, and the colour map's ramp.
 fn drawable<'a, 'b>(
     layer: &Layer,
     kind: LayerScaleKind,
     pds: &'b [PlotData<'a>],
-) -> Option<(&'b PlotData<'a>, (f64, f64))> {
+) -> Option<(&'b PlotData<'a>, (f64, f64), Ramp)> {
     let plot = LayerScale::plot_of(layer, kind)?;
     let pd = pds.iter().find(|pd| std::ptr::eq(pd.plot, plot))?;
+    if kind == LayerScaleKind::Color && LayerScale::surface_z(layer, plot).is_some() {
+        let (lo, hi) = pd.surface.as_ref()?.z_range;
+        return (lo.is_finite() && hi.is_finite()).then_some((pd, (lo, hi), Ramp::Smooth));
+    }
     let z = match kind {
         LayerScaleKind::Color => pd.color_z,
         LayerScaleKind::Bubble => pd.size_z,
@@ -71,7 +77,7 @@ fn drawable<'a, 'b>(
         LayerScaleKind::Color => crate::plots::color_levels(lo, hi),
         LayerScaleKind::Bubble => (lo, hi),
     };
-    Some((pd, range))
+    Some((pd, range, Ramp::Levels))
 }
 
 /// The title: the scale's own, or the name of the Z column of the plot. A colour scale shows none unless Title >
@@ -83,7 +89,7 @@ fn title_of(project: &Project, layer: &Layer, s: &LayerScale) -> Option<String> 
     let name = || {
         let plot = LayerScale::plot_of(layer, s.kind)?;
         let id = match s.kind {
-            LayerScaleKind::Color => plot.color_from?,
+            LayerScaleKind::Color => LayerScale::surface_z(layer, plot).or(plot.color_from)?,
             LayerScaleKind::Bubble => plot.size_from?,
         };
         Some(project.column(id).map(|c| c.display_name().to_string()).unwrap_or_default())
@@ -115,7 +121,7 @@ pub(crate) fn draw(
     let mut offset = 0.0;
     let mut measured = Vec::new();
     for (k, s) in layer.scales.iter().enumerate() {
-        let Some((pd, (lo, hi))) = drawable(layer, s.kind, pds) else { continue };
+        let Some((pd, (lo, hi), ramp)) = drawable(layer, s.kind, pds) else { continue };
         let title = title_of(project, layer, s);
         let draw_at = |items: &mut Vec<Item>, shift: (f64, f64)| match s.kind {
             LayerScaleKind::Color => {
@@ -127,7 +133,7 @@ pub(crate) fn draw(
                     Place { x: f.x + f.w + BAR_GAP_PT, y: f.y, length: f.h, thickness: BAR_W_PT }
                 };
                 let from = items.len();
-                crate::color_scale::draw(items, layer, page, m, set, title.as_deref(), (lo, hi), &place, shift);
+                crate::color_scale::draw(items, layer, page, m, set, title.as_deref(), (lo, hi), ramp, &place, shift);
                 let back = crate::color_scale::background(&items[from..], page, m, set);
                 items.splice(from..from, back);
             }

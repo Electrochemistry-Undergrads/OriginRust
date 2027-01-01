@@ -7,10 +7,10 @@ use argos_core::analysis::{
     CoxSpec, CutRule, Damping, DecomposeModel, DecomposeSpec, DiscrimFunction, DiscrimPriors, DiscriminantSpec,
     ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec, ForestTask, GLimits, GageSpec, KaplanMeierSpec,
     KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, ManhattanSpec,
-    MixtureDesignSpec, MixtureKind, MonteCarloSpec, MovingAverageSpec, PcaSpec, PivotBy, PivotPeriod, PivotStat,
-    QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec, RocSpec, SmoothModel,
-    SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution, TimePivotSpec, Tool,
-    TrendAnalysisSpec, TrendModel, TurnbullSpec, WeibullFitSpec, WesternSpec,
+    MixtureDesignSpec, MixtureKind, MonteCarloSpec, MovingAverageSpec, ObservationLabels, PcaSpec, PivotBy,
+    PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec,
+    RocSpec, SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution,
+    TimePivotSpec, Tool, TrendAnalysisSpec, TrendModel, TurnbullSpec, WeibullFitSpec, WesternSpec,
 };
 use eframe::egui;
 
@@ -37,10 +37,24 @@ fn forecast_steps(ui: &mut egui::Ui, horizon: &mut usize) {
     });
 }
 
+/// The observation labels of the PCA window (T29): none, the row numbers, or the texts of a column of the sheet
+/// (`None` until one is chosen).
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum PcaLabelChoice {
+    #[default]
+    Off,
+    Rows,
+    Column(Option<argos_core::ColumnId>),
+}
+
 /// What the windows keep between frames.
 #[derive(Default)]
 pub struct MultiOptions {
     pca: PcaSpec,
+    /// Which points of the score plot and the biplot are labelled, and from which column.
+    pca_labels: PcaLabelChoice,
+    /// The columns of the input sheet when the PCA window was last drawn: a label column must be one of them.
+    pca_sheet: Vec<argos_core::ColumnId>,
     roc: RocSpec,
     quantreg: QuantRegSpec,
     changepoint: ChangePointSpec,
@@ -138,7 +152,21 @@ impl MultiOptions {
                 if self.pca.components == 0 {
                     return Err("the number of components must be at least 1".to_string());
                 }
-                Ok(Tool::Pca(self.pca))
+                let mut spec = self.pca;
+                if spec.score_plot || spec.biplot {
+                    spec.labels = match self.pca_labels {
+                        PcaLabelChoice::Off => ObservationLabels::None,
+                        PcaLabelChoice::Rows => ObservationLabels::Rows,
+                        PcaLabelChoice::Column(None) => {
+                            return Err("choose the column whose texts label the points".to_string());
+                        }
+                        PcaLabelChoice::Column(Some(id)) if !self.pca_sheet.contains(&id) => {
+                            return Err("the label column is no longer in the sheet; choose another".to_string());
+                        }
+                        PcaLabelChoice::Column(Some(id)) => ObservationLabels::Column(id),
+                    };
+                }
+                Ok(Tool::Pca(spec))
             }
             AnalysisKind::Roc => {
                 if self.roc.positive.trim().is_empty() {
@@ -504,9 +532,11 @@ impl MultiOptions {
         ui.checkbox(&mut s.summary_plot, "Classification Summary Plot");
     }
 
-    pub fn options(&mut self, ui: &mut egui::Ui, kind: AnalysisKind) {
+    /// The options of the window; `columns` are those of the input sheet, for the label column of the PCA.
+    pub fn options(&mut self, ui: &mut egui::Ui, kind: AnalysisKind, columns: &[(argos_core::ColumnId, String)]) {
         match kind {
             AnalysisKind::Pca => {
+                self.pca_sheet = columns.iter().map(|(id, _)| *id).collect();
                 let s = &mut self.pca;
                 ui.label("Every chosen column is a variable, every row a case (at least two columns).");
                 ui.horizontal(|ui| {
@@ -535,6 +565,36 @@ impl MultiOptions {
                 ui.checkbox(&mut s.loading_plot, "Loading plot (the loadings as vectors from the origin)");
                 ui.checkbox(&mut s.score_plot, "Score plot");
                 ui.checkbox(&mut s.biplot, "Biplot (scores as points, loadings as vectors on the top and right axes)");
+                ui.add_enabled_ui(s.score_plot || s.biplot, |ui| {
+                    ui.label("Label the points of the score plot and biplot");
+                    let mut kind = match self.pca_labels {
+                        PcaLabelChoice::Off => 0,
+                        PcaLabelChoice::Rows => 1,
+                        PcaLabelChoice::Column(_) => 2,
+                    };
+                    ui.horizontal(|ui| {
+                        ui.radio_value(&mut kind, 0, "None");
+                        ui.radio_value(&mut kind, 1, "Row numbers");
+                        ui.radio_value(&mut kind, 2, "Column");
+                    });
+                    self.pca_labels = match kind {
+                        0 => PcaLabelChoice::Off,
+                        1 => PcaLabelChoice::Rows,
+                        _ => PcaLabelChoice::Column(match self.pca_labels {
+                            PcaLabelChoice::Column(id) => id,
+                            _ => None,
+                        }),
+                    };
+                    if let PcaLabelChoice::Column(id) = &mut self.pca_labels {
+                        let shown = id.and_then(|c| columns.iter().find(|(x, _)| *x == c));
+                        let shown = shown.map_or("", |(_, text)| text.as_str());
+                        egui::ComboBox::from_id_salt("pca_label_column").selected_text(shown).show_ui(ui, |ui| {
+                            for (c, text) in columns {
+                                ui.selectable_value(&mut *id, Some(*c), text);
+                            }
+                        });
+                    }
+                });
                 ui.weak(
                     "The sign of each eigenvector is chosen so that its components add up to a positive number, as \
                      Origin does. A covariance analysis also gives the test that the remaining eigenvalues are equal.",

@@ -700,6 +700,32 @@ fn best_subsets_ranks_every_subset_of_the_regressors() {
     assert!(!ok && stderr.contains("regress"), "{stderr}");
 }
 
+/// `--force` and `--max-predictors` (T347): only the subsets with b and at most two predictors are fitted.
+#[test]
+fn best_subsets_can_force_a_predictor_and_limit_the_size() {
+    let dir = scratch("best-subsets-force");
+    let mut text = String::from("a,b,c,y\n");
+    for i in 0..30 {
+        let (a, b, c) = (f64::from(i) / 3.0, (f64::from(i) * 1.7).sin(), (f64::from(i) * 0.4).cos() * 2.0);
+        text.push_str(&format!("{a},{b},{c},{}\n", 3.0 + 1.5 * a + 0.8 * c + 0.02 * (f64::from(i) * 5.1).sin()));
+    }
+    let data = dir.join("mr.csv");
+    std::fs::write(&data, text).unwrap();
+    let d = data.to_str().unwrap();
+    let (ok, stdout, stderr) =
+        argos(&["fit", d, "--y", "y", "--regress", "a,b,c", "--best-subsets", "--force", "b", "--max-predictors", "2"]);
+    assert!(ok, "stderr: {stderr}");
+    let rows: Vec<&str> =
+        stdout.lines().filter(|l| l.starts_with('a') || l.starts_with('b') || l.starts_with('c')).collect();
+    assert_eq!(rows.len(), 3, "{stdout}");
+    assert!(rows.iter().all(|l| l.contains('b')), "{stdout}");
+    let (ok, _, stderr) = argos(&["fit", d, "--y", "y", "--best-subsets", "--force", "b"]);
+    assert!(!ok && stderr.contains("--best-subsets") && !stderr.is_empty(), "{stderr}");
+    let (ok, _, stderr) = argos(&["fit", d, "--y", "y", "--regress", "a,b", "--best-subsets", "--force", "c"]);
+    assert!(!ok && stderr.contains("--force c is not one of the --regress columns"), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Find X from Y and Find Y from X (T779): printed, and written to sheets that keep working.
 #[test]
 fn find_x_and_find_y_print_the_values_of_the_standard_curve_with_limits() {

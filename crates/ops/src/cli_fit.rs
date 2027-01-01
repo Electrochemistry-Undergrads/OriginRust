@@ -26,6 +26,8 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
         sd_y: a.sd_y,
         regress: a.regress.clone(),
         best_subsets: a.best_subsets,
+        force: a.force.clone(),
+        max_predictors: a.max_predictors,
         compare: a.compare.clone(),
         rank: a.rank.clone(),
         no_scale_errors: a.no_scale_errors,

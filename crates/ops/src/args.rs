@@ -277,6 +277,13 @@ pub struct FitArgs {
     /// Mallows Cp, AIC and BIC; the table goes to a new sheet BestSubsets<n>.
     #[arg(long, requires = "regress")]
     pub best_subsets: bool,
+    /// With --best-subsets: predictors that must be in every model (comma-separated, each one of the
+    /// --regress columns).
+    #[arg(long, value_delimiter = ',', value_name = "COLUMNS", requires = "best_subsets")]
+    pub force: Vec<String>,
+    /// With --best-subsets: the largest number of predictors in a model (at least 1).
+    #[arg(long, value_name = "N", requires = "best_subsets")]
+    pub max_predictors: Option<usize>,
     /// Compare --model with this model (a model as for --model) on the first Y column: AIC,
     /// Akaike weights, BIC and the F-test.
     #[arg(long, value_name = "MODEL", conflicts_with_all = ["rank", "global"])]

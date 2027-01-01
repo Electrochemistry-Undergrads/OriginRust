@@ -9,7 +9,7 @@ use super::statistics::num as shown;
 use super::survival::group_cell;
 use super::*;
 use crate::color::Color;
-use crate::graph::{PlotKind, ScaleKind};
+use crate::graph::{PlotKind, ScaleKind, SymbolShape};
 use calc::gage::{
     Crossed, GageError, GageOptions, GageRow, LinearityOptions, RepeatabilityMethod, Resolution, Type1Options,
     crossed_anova, crossed_xbar_r, linearity, nested_anova, type1,
@@ -253,6 +253,9 @@ fn study_graphs(
             shown.extend(means.iter().copied());
             let yi = push_numbers(main, &format!("Mean {operator}"), name, Designation::Y, means);
             look.colors.push((plots.len(), graph_colour(j)));
+            if let Some(shape) = graph_symbol(j) {
+                look.symbols.push((plots.len(), shape, SYMBOL_PT, None));
+            }
             plots.push(plot(xi, yi, PlotKind::LineSymbol, operator));
         }
         push_names(main, "Part name", name, groups.parts);
@@ -262,12 +265,32 @@ fn study_graphs(
     graphs
 }
 
-/// A colour of the series `j` (the operators of an interaction graph): the palette of the app's graphs.
+/// The colours of the operators of an interaction graph, in turn: the palette of the app's graphs.
+const PALETTE: [(u8, u8, u8); 6] =
+    [(31, 119, 180), (214, 39, 40), (44, 160, 44), (148, 103, 189), (255, 127, 14), (140, 86, 75)];
+
+/// The symbol size (pt) of the lines of an interaction graph: the size of a plain graph's symbols.
+const SYMBOL_PT: f64 = 9.0;
+
+/// A colour of the series `j` (the operators of an interaction graph).
 fn graph_colour(j: usize) -> Color {
-    const PALETTE: [(u8, u8, u8); 6] =
-        [(31, 119, 180), (214, 39, 40), (44, 160, 44), (148, 103, 189), (255, 127, 14), (140, 86, 75)];
     let (r, g, b) = PALETTE[j % PALETTE.len()];
     Color::rgb(r, g, b)
+}
+
+/// The symbol shape of the series `j` from the seventh on (T795): it changes with every round of the colours, so
+/// each line stays recognisable. `None` keeps the plain graph's symbol (a square) for the first six; the shapes
+/// here leave the square out.
+fn graph_symbol(j: usize) -> Option<SymbolShape> {
+    const SHAPES: [SymbolShape; 6] = [
+        SymbolShape::TriangleUp,
+        SymbolShape::Circle,
+        SymbolShape::Diamond,
+        SymbolShape::TriangleDown,
+        SymbolShape::Pentagon,
+        SymbolShape::Hexagon,
+    ];
+    (j >= PALETTE.len()).then(|| SHAPES[(j / PALETTE.len() - 1) % SHAPES.len()])
 }
 
 /// The run chart of a Type 1 study: the measurements in row order, the reference, and the lines at 10 % of the tolerance
@@ -1310,6 +1333,38 @@ mod tests {
         let c = analyze(&mut q, &cols2, GageSpec::default()).unwrap();
         let interaction = q.graph(c.more_graphs[2]).unwrap();
         assert_eq!(interaction.layers[0].plots.len(), 2, "one line per operator");
+    }
+
+    #[test]
+    fn the_interaction_graph_tells_operators_beyond_the_sixth_apart_by_their_symbol() {
+        // Fourteen operators, three parts, two trials: the colours come round again from the seventh, the shapes from the thirteenth.
+        let mut rows = Vec::new();
+        for j in 0..14 {
+            for i in 0..3 {
+                for k in 0..2 {
+                    let v = 10.0 + 1.0 * i as f64 + 0.2 * j as f64 + 0.1 * ((i + k + j) % 3) as f64;
+                    rows.push((format!("P{}", i + 1), format!("Op{}", j + 1), v));
+                }
+            }
+        }
+        let (mut q, _, cols) = project_with(&rows, false);
+        let c = analyze(&mut q, &cols, GageSpec::default()).unwrap();
+        let interaction = q.graph(c.more_graphs[2]).unwrap();
+        let symbols: Vec<_> = interaction.layers[0].plots.iter().map(|p| p.symbol.clone()).collect();
+        assert_eq!(symbols.len(), 14, "one line per operator");
+        for (a, sa) in symbols.iter().enumerate() {
+            for sb in &symbols[a + 1..] {
+                assert!(
+                    (sa.color, sa.shape) != (sb.color, sb.shape),
+                    "two operators look alike: {:?} and {:?}",
+                    sa.shape,
+                    sb.shape
+                );
+            }
+        }
+        assert_eq!(symbols[6].color, symbols[0].color, "the seventh has the first colour again");
+        assert_ne!(symbols[6].shape, symbols[0].shape, "and another shape");
+        assert!(symbols.iter().all(|s| s.size_pt == symbols[0].size_pt), "all symbols of one size");
     }
 
     #[test]

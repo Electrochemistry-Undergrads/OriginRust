@@ -4570,7 +4570,9 @@ rows left out, the distinct categories, the interaction decision, any clipped co
 **Graphs.** Crossed and nested studies: the components of variation as grouped columns of four groups (Gage R&R,
 Repeat, Reprod, Part-to-Part) named on the axis, with %Contribution and %Study Var, and a third series %Tolerance when a
 tolerance is given; the measurements by part and by operator with their means; for a crossed study also the
-part-by-operator interaction, one line per operator over the parts. Groups are sorted (numbers by value, text
+part-by-operator interaction, one line per operator over the parts. Its colours are six in turn; from the seventh operator on
+each round of colours gets its own symbol (triangle up, circle, diamond, triangle down, pentagon, hexagon; the plain
+square is kept for the first six), all of one size (T795; Argos's choice, not measured in Origin). Groups are sorted (numbers by value, text
 alphabetically). An axis names every k-th group when the names would run into one another (at most 20); the sheet lists all
 names beside the group numbers. Type 1: a run chart of the measurements in row order, with the reference and the two lines
 at 10 % of the tolerance on either side (no lines without a tolerance). Linearity: the bias against the reference, with

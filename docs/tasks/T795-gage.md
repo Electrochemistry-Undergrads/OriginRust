@@ -84,6 +84,5 @@ The window, the sheet layout and the graphs are Argos's own.
   one-sided tolerance. Not built rather than guessed.
 - Origin's R chart and Xbar chart by operator, box plots by operator, the confidence band, the %Linearity and %Bias bars,
   and the gage name, date and comment fields.
-- An interaction graph has six colours: with more than six operators they repeat.
 - d2* comes from numerical integration (Hartley's formula), not from AIAG's printed table of two or three decimals.
 - Expanded, attribute and agreement studies are not built.

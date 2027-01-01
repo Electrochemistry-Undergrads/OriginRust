@@ -133,3 +133,26 @@ fn exponential_smoothing_takes_origins_initial_states_and_arima_constants() {
     let plots = &project(&h).graphs().last().unwrap().layers[0].plots;
     assert_eq!(plots[1].label.as_deref(), Some("Smoothed"));
 }
+
+/// Statistics > Time Series Analysis > Stationarity Tests (T372): the Phillips-Perron tick adds its row to the table.
+#[test]
+fn the_stationarity_window_ticks_phillips_perron_and_adds_its_row() {
+    let mut text = String::from("t,walk\n");
+    let (mut st, mut y) = (7u64, 0.0);
+    for i in 0..150 {
+        st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        y += (st >> 11) as f64 / (1u64 << 53) as f64 - 0.5;
+        text.push_str(&format!("{i},{y}\n"));
+    }
+    let mut h = start(vec![csv_file("stationarity-pp", "ts", &text)]);
+    show_window(&mut h, "Book1 - ts.csv");
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Stationarity Tests (ADF, KPSS)..."]);
+    click(&mut h, "Phillips-Perron test");
+    let Tool::Stationarity(s) = tool(&h) else { panic!("the stationarity tool") };
+    assert!(s.pp && s.pp_lags.is_none(), "{s:?}");
+    ok(&mut h);
+    // ADF, KPSS and Phillips-Perron rows for the one series.
+    let (_, crit) = result_column(&h, "Critical 5%");
+    assert_eq!(crit.len(), 3, "{crit:?}");
+    assert!(crit[2] < -2.8, "{crit:?}");
+}

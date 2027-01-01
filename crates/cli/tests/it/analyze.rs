@@ -3382,6 +3382,14 @@ fn stationarity_tests_run_from_the_command_line() {
     assert!(ok && out.contains("with 2 lag(s)") && out.contains("trend stationarity"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "stationarity", file, "--y", "walk", "--kpss-null", "drift"]);
     assert!(!ok && err.contains("--kpss-null"), "{err}");
+    // T372: the Phillips-Perron row only with --pp; its lags need --pp.
+    let (ok, out, err) = argos(&["analyze", "stationarity", file, "--y", "walk"]);
+    assert!(ok && !out.contains("Phillips-Perron"), "off by default: {err} {out}");
+    let (ok, out, err) = argos(&["analyze", "stationarity", file, "--y", "walk", "--pp", "--pp-lags", "3"]);
+    assert!(ok && out.contains("Phillips-Perron") && out.contains("Z(rho) = "), "{err} {out}");
+    assert!(out.contains("with 3 lag(s)"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "stationarity", file, "--y", "walk", "--pp-lags", "3"]);
+    assert!(!ok && err.contains("--pp"), "{err}");
 }
 
 /// Seasonal decomposition (spec `statistics.md` section 40, T370).

@@ -2496,6 +2496,12 @@ pub struct Stationarity {
     /// KPSS lags by Hobijn et al.'s automatic rule (statsmodels' nlags="auto") instead of the length rule.
     #[arg(long, conflicts_with = "kpss_lags")]
     pub kpss_auto: bool,
+    /// Also the Phillips-Perron test, with the ADF terms (not in the default output).
+    #[arg(long)]
+    pub pp: bool,
+    /// Autocovariance lags of the Phillips-Perron long-run variance (default ceil(12 (n/100)^(1/4))); needs --pp.
+    #[arg(long, requires = "pp")]
+    pub pp_lags: Option<usize>,
 }
 
 #[derive(Args, Debug)]

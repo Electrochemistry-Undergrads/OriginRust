@@ -3524,7 +3524,20 @@ Prob); the notes give the 5 % decisions. The statistics, lag choices and table p
 (`tools/stationarity-ref.py`, `crates/calc/tests/it/stationarity_reference.rs`) to 1e-9; the ADF p-values (seven taus,
 three term choices, to 1e-10), finite-sample critical values (to 1e-12), and the automatic KPSS lags and statistics
 against statsmodels 0.15 on three series (`adf_p_values_critical_values_and_kpss_auto_lags_match_statsmodels`,
-`re-workspace/scratch/t480/stat_ref.py`, local only). The Phillips-Perron test is not built.
+`re-workspace/scratch/t480/stat_ref.py`, local only).
+
+**Phillips-Perron** (T372, an option: off by default, so the sheet keeps its two rows per column; the window's
+"Phillips-Perron test", `--pp`, `--pp-lags L` for the lags of the long-run variance): the regression of `dy_t` on `y_{t-1}`
+and the terms of the ADF test, with no lagged differences, on the `T = n - 1` points; `gamma` and `se` are the coefficient
+of `y_{t-1}` and its standard error, `s2 = sum u^2 / (T - k)` with `k = 1 + terms` (the constant and the trend count
+in `k`), `g0 = sum u^2 / T`, and the long-run variance `L = g0 + 2 sum_{j=1..l} (1 - j/(l+1)) (sum_t u_t u_{t-j}) / T` on
+`l = ceil(12 (T/100)^(1/4))` lags unless given, at most `T - 1`. Then
+`Z(t) = sqrt(g0/L) gamma/se - (L - g0)/(2 sqrt(L)) T se/sqrt(s2)` and `Z(rho) = T gamma - T^2 se^2 (L - g0) / (2 s2)`.
+The critical values and the probability are the ADF test's (MacKinnon) for `T` points. A perfect fit or a flat series
+has no statistic and is refused as the ADF test refuses it. With no lags (`l = 0`) `Z(t)` is the ADF statistic without
+lagged differences. Checked against numpy (`tools/stationarity-ref.py`, `PP_CASES`, walk, AR(1) and trend, the three
+terms, lags default, 0, 2 and 5, to 1e-9). Not measured in Origin; the formulas are those of Phillips and Perron (1988)
+as the package arch writes them, and the window's layout is Argos's own.
 
 ## 42 Exponential smoothing forecast (T374, T776, Origin 2024b Time Series Analysis app; not measured)
 

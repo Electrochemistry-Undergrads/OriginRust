@@ -4,7 +4,7 @@
 #[path = "../fixtures/stationarity_reference.rs"]
 mod fixtures;
 
-use argos_calc::stationarity::{AdfTerms, KpssNull, adf, kpss};
+use argos_calc::stationarity::{AdfTerms, KpssNull, adf, kpss, pp};
 
 #[test]
 fn adf_and_kpss_match_numpy() {
@@ -27,6 +27,31 @@ fn adf_and_kpss_match_numpy() {
             assert_eq!(k.lags, *used, "{what}");
             assert!((k.statistic - stat).abs() <= 1e-9 * stat.abs().max(1.0), "{what}: {} vs {stat}", k.statistic);
             assert!((k.p - p).abs() < 1e-12, "{what}: p {} vs {p}", k.p);
+        }
+    }
+}
+
+#[test]
+fn phillips_perron_matches_numpy() {
+    // The Z(t) and Z(rho) of tools/stationarity-ref.py: the regression without lagged differences, the Newey-West
+    // long-run variance with the lags given (None: the default of the test), and the corrections of the formulas.
+    for (name, rows) in fixtures::PP_CASES {
+        let y = fixtures::CASES.iter().find(|c| c.0 == *name).expect("the series of a PP case").1;
+        for (terms, lags, zt, zrho, used, nobs) in *rows {
+            let t = match *terms {
+                "c" => AdfTerms::Constant,
+                "ct" => AdfTerms::Trend,
+                _ => AdfTerms::None,
+            };
+            let r = pp(y, t, *lags).unwrap();
+            let what = format!("{name} PP {terms} {lags:?}");
+            assert_eq!((r.lags, r.nobs), (*used, *nobs), "{what}");
+            assert!((r.statistic - zt).abs() <= 1e-9 * zt.abs().max(1.0), "{what}: {} vs {zt}", r.statistic);
+            assert!(
+                (r.rho_statistic - zrho).abs() <= 1e-9 * zrho.abs().max(1.0),
+                "{what}: {} vs {zrho}",
+                r.rho_statistic
+            );
         }
     }
 }

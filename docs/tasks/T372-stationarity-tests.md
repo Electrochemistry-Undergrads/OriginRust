@@ -9,8 +9,8 @@ measured in Origin.
 
 ## Left
 
-- ADF p-values, finite-sample critical values and automatic KPSS lags: done (T497, checked against statsmodels);
-  Phillips-Perron remains (ARIMA: T376).
+- ADF p-values, finite-sample critical values and automatic KPSS lags: done (T497, checked against statsmodels).
+- Phillips-Perron test: done as an option (spec statistics 41; checked against numpy, not against Origin).
 
 ## Tests
 
@@ -19,4 +19,7 @@ measured in Origin.
 - `crates/calc/src/stationarity.rs`: a walk and its steps, refusals.
 - `crates/core/src/analysis/stationarity.rs`: rows, decisions, too many lags refused.
 - `crates/cli/tests/analyze.rs`: `stationarity_tests_run_from_the_command_line`.
-- `crates/app/src/app/ui_tests.rs`: `the_statistics_menu_runs_stationarity_tests`.
+- `crates/app/src/app/ui_tests.rs`: `the_statistics_menu_runs_stationarity_tests`; `ui_tests/time_series.rs`: the
+  Phillips-Perron tick adds its row.
+- Phillips-Perron: `crates/calc/src/stationarity.rs` (same as the ADF test without lags; walk and steps; refusals),
+  `crates/calc/tests/it/stationarity_reference.rs` (`phillips_perron_matches_numpy`), core rows and notes, CLI `--pp`.

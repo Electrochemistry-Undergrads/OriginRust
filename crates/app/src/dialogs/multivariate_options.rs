@@ -1309,6 +1309,22 @@ impl MultiOptions {
                         ui.add(egui::DragValue::new(l).range(0..=1000));
                     }
                 });
+                // T372: the Phillips-Perron test beside the two others, with the lags of its long-run variance.
+                ui.checkbox(&mut s.pp, "Phillips-Perron test");
+                if s.pp {
+                    ui.horizontal(|ui| {
+                        ui.label("Phillips-Perron lags");
+                        if ui.radio(s.pp_lags.is_none(), "From the length").clicked() {
+                            s.pp_lags = None;
+                        }
+                        if ui.radio(s.pp_lags.is_some(), "Fixed").clicked() && s.pp_lags.is_none() {
+                            s.pp_lags = Some(4);
+                        }
+                        if let Some(l) = &mut s.pp_lags {
+                            ui.add(egui::DragValue::new(l).range(0..=1000));
+                        }
+                    });
+                }
             }
             AnalysisKind::TrendAnalysis => {
                 ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");

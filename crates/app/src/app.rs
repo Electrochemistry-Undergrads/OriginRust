@@ -8777,8 +8777,8 @@ impl ArgosApp {
         }
     }
 
-    /// The Find X/Y window of a gadget (T779). It closes with its gadget, and when the gadget stops fitting a curve
-    /// (another kind, or a gadget started on the same graph); the name it shows follows the gadget's function.
+    /// The Find X/Y window of a gadget (T779). It closes with its gadget, and when the gadget becomes another kind.
+    /// With no fit in the range it stays open and OK says so; the name it shows follows the gadget's function.
     fn gadget_find_frame(&mut self, ctx: &egui::Context) {
         let Some(graph) = self.gadget_find.as_ref().map(|f| f.graph) else { return };
         let Some(model) = self.gadget_model(graph) else {

@@ -2058,7 +2058,7 @@ mod tests {
         assert_eq!(Template::from_name("floating-column"), Some(Template::FloatingColumn));
         assert_eq!(Template::from_name("pie-3d"), Some(Template::Pie3D));
         assert_eq!(Template::from_name("pie-bw"), Some(Template::PieBw));
-        assert_eq!(Template::ALL.len(), 110);
+        assert_eq!(Template::ALL.len(), 111);
         assert_eq!(Template::from_name("line-series"), Some(Template::LineSeries));
         assert_eq!(Template::LineSeries.label(), "Line Series");
         assert_eq!(Template::from_name("time-series-explorer"), Some(Template::TimeSeriesExplorer));

@@ -532,6 +532,29 @@ fn find_xy_window_follows_the_order_and_closes_with_its_fit() {
 }
 
 #[test]
+fn find_xy_window_stays_open_when_the_range_loses_its_fit() {
+    let mut h = start(vec![data_file("quick-find-xy-lost")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    let g = h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap();
+    (g.x0, g.x1) = (100.0, 200.0);
+    settle(&mut h);
+    let find = h.state_mut().gadget_find.as_mut().expect("the window stays open");
+    find.find_x.values = "5.5".into();
+    find.find_y.on = false;
+    let sheets = |h: &Harness<'static, ArgosApp>| project(h).workbooks().map(|b| b.sheets.len()).sum::<usize>();
+    let before = sheets(&h);
+    h.state_mut().find_xy_gadget_ok();
+    settle(&mut h);
+    let find = h.state().gadget_find.as_ref().expect("OK without a fit leaves the window open");
+    assert_eq!(find.problem.as_deref(), Some("There is no fit in the range."));
+    assert_eq!(sheets(&h), before, "nothing is written");
+}
+
+#[test]
 fn find_xy_ok_names_the_sheets_it_added() {
     let mut h = start(vec![data_file("quick-find-xy-names")]);
     let ctx = h.ctx.clone();

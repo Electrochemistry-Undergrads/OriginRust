@@ -38,7 +38,8 @@ beside them.
   gadget's own fit, whose covariance is scaled as the Fit window's. The sheets are those of a fit, written on OK as one undo
   step, and keep their curve, so moving the range later changes nothing. The window is Argos's choice, not measured in Origin.
   With no fit in the range the gadget says so and opens nothing. The window's name follows the gadget's function (a change of
-  order or function is seen at once), and it closes when the gadget is another kind or no longer fits a curve.
+  order or function is seen at once), and it closes when the gadget closes or becomes another kind. When the
+  range is moved to where there is no fit, the window stays open and OK says so, writing nothing.
 
 - **Sheets**: `<prefix>FindXfromY<n>` and `<prefix>FindYfromX<n>` at the end of the book, with the prefix of the parameter
   sheet (`FitLinear`, `FitPolynomial`, `FitNL`), and the column names and designations above. With more than one X column

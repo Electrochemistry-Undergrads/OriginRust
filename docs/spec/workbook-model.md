@@ -2591,7 +2591,8 @@ Formula Bar. Origin 2016 has neither.
   line r and field c at row + c and column + r. A relative row moved above row 1 gives `#REF!` (the formula names no
   cell, so its cell is empty, as 13u's `#REF!` rule says); a column moved off the sheet is `#REF!` as before. A
   reference to a column that the copied sheet has but the paste's sheet lacks moves by its rows and keeps its column
-  as written. A locked (calculated) column takes no formula. A formula that names a sheet (`Sheet2!A1`) pasted into
+  as written. A reference to another sheet (`Sheet2!E1`, also a range) moves by its rows whatever columns this sheet
+  has, in Fill Down and Fill Block too. A locked (calculated) column takes no formula. A formula that names a sheet (`Sheet2!A1`) pasted into
   another workbook is pasted as its value, since that name would mean the other workbook's sheet; `!=` and the unary
   `!` name no sheet, and `[Book]Sheet1!A1` names its book, so those keep their formulas; references without a sheet
   mean the target sheet. The paste is one step, 'Paste'; the formulas are worked out once after it, and the status

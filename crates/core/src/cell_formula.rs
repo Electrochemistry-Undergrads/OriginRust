@@ -210,14 +210,16 @@ fn strip_dollars(formula: &str) -> String {
 }
 
 /// `formula` with the row number of each reference moved by `offset` (Fill Down), except where `$` stands before
-/// the row. `has_column(name)` says whether the formula's sheet has a column of that short name (references to
-/// other sheets move too when that sheet has the column; the check uses the formula's own sheet).
+/// the row. `has_column(name)` says whether the formula's sheet has a column of that short name; a reference that
+/// names its sheet (`Sheet2!E1`, `Sheet2!E1:E3`) moves without that question, as its column is the other sheet's.
 pub fn shift_rows(formula: &str, offset: i64, has_column: &dyn Fn(&str) -> bool) -> String {
     let chars: Vec<char> = formula.chars().collect();
     let word = |c: char| c.is_alphanumeric() || c == '_';
     let mut out = String::new();
     let mut i = 0;
     let mut quoted = false;
+    // Where the last reference with a sheet name ended: the other end of its range follows after a `:`.
+    let mut sheet_end = None;
     while i < chars.len() {
         let c = chars[i];
         if c == '"' {
@@ -225,6 +227,8 @@ pub fn shift_rows(formula: &str, offset: i64, has_column: &dyn Fn(&str) -> bool)
         }
         let starts = !quoted && (i == 0 || !(word(chars[i - 1]) || chars[i - 1] == '$'));
         if starts {
+            let named = i > 1 && chars[i - 1] == '!' && word(chars[i - 2])
+                || i > 0 && chars[i - 1] == ':' && sheet_end == Some(i - 1);
             // [$]LETTERS[$]DIGITS, not followed by a word character or `(`.
             let mut k = i;
             let col_abs = chars.get(k) == Some(&'$');
@@ -245,7 +249,10 @@ pub fn shift_rows(formula: &str, offset: i64, has_column: &dyn Fn(&str) -> bool)
                 k += 1;
             }
             let ends = k == chars.len() || !(word(chars[k]) || chars[k] == '(');
-            if !letters.is_empty() && k > d0 && ends && has_column(&letters) {
+            if !letters.is_empty() && k > d0 && ends && (named || has_column(&letters)) {
+                if named {
+                    sheet_end = Some(k);
+                }
                 let row: i64 = chars[d0..k].iter().collect::<String>().parse().unwrap_or(1);
                 // T492: a relative row moved above row 1 names no cell (as a column moved off the sheet does).
                 let row = if row_abs { row } else { row + offset };
@@ -2066,6 +2073,30 @@ mod tests {
         assert_eq!(texts(&q, qbb)[1], "4");
         assert_eq!(q.cell_formula(qbb, 2), None);
         assert_eq!(texts(&q, qbb)[2], "7");
+    }
+
+    #[test]
+    fn a_reference_to_another_sheet_moves_by_rows_whatever_columns_the_own_sheet_has() {
+        // T492: the own sheet has only A and B; E is a column of Sheet2. An operator `!` names no sheet.
+        let own = |n: &str| n == "A" || n == "B";
+        assert_eq!(shift_rows("Sheet2!E1+A1", 1, &own), "Sheet2!E2+A2");
+        assert_eq!(shift_rows("sum(Sheet2!E1:E3)*Sheet2!E$1", 2, &own), "sum(Sheet2!E3:E5)*Sheet2!E$1");
+        assert_eq!(shift_rows("[Book2]Sheet1!E1", 1, &own), "[Book2]Sheet1!E2");
+        assert_eq!(shift_rows("!E1 + A1:E3", 1, &own), "!E1 + A2:E3", "unknown columns of the own sheet stay");
+
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 2])).unwrap();
+        p.workbook_mut(b).unwrap().sheets.push(Worksheet::new("Sheet2"));
+        for values in [vec![1.0, 2.0], vec![3.0, 4.0]] {
+            p.add_column(b, 1, crate::Designation::Y, crate::ColumnData::numeric(values)).unwrap();
+        }
+        let cell = p.workbook(b).unwrap().sheets[0].columns[0].id;
+        p.set_cell_formula(cell, 0, "Sheet2!B1").unwrap();
+        let copied = copy_of(&p, b, &[0], 0..1);
+        p.paste_copied(b, 0, 0, 1, &copied, false).unwrap();
+        assert_eq!(p.cell_formula(cell, 1), Some("Sheet2!B2"));
+        assert_eq!(texts(&p, cell), ["3", "4"]);
     }
 
     #[test]

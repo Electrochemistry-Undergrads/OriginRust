@@ -132,6 +132,24 @@ pub struct Kpss {
     pub critical: [f64; 4],
 }
 
+/// The Phillips-Perron result (T372): the Z statistics corrected for serial correlation by a Newey-West long-run
+/// variance, and the lags of that variance.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pp {
+    /// Z(t): the t statistic of the Dickey-Fuller regression without lagged differences, corrected.
+    pub statistic: f64,
+    /// Z(rho): the rho statistic of the same regression, corrected (T times the coefficient less the correction).
+    pub rho_statistic: f64,
+    /// The lags of the long-run variance (the Newey-West bandwidth).
+    pub lags: usize,
+    /// Points in the regression.
+    pub nobs: usize,
+    /// MacKinnon's (2010) critical values at 1 %, 5 % and 10 %, as for the ADF test.
+    pub critical: [f64; 3],
+    /// MacKinnon's (1994) approximate p-value of Z(t), as for the ADF test.
+    pub p: f64,
+}
+
 /// Why a test could not be run.
 #[derive(Debug, Clone, PartialEq)]
 pub enum StationarityError {
@@ -459,6 +477,57 @@ pub fn kpss(y: &[f64], null: KpssNull, lags: Option<usize>) -> Result<Kpss, Stat
     Ok(Kpss { statistic, lags: l, p, critical })
 }
 
+/// The Phillips-Perron test of `y` (T372): the Dickey-Fuller regression of the differences on the lagged level and the
+/// deterministic terms, with no lagged differences, its statistics corrected by a Newey-West long-run variance of its
+/// residuals with `lags` autocovariances (`None`: `ceil(12 (n / 100)^(1/4))` on the points of the regression). The
+/// critical values and the p-value are those of the ADF test (the formulas of `PhillipsPerron` in the Python package
+/// arch; not measured in Origin).
+pub fn pp(y: &[f64], terms: AdfTerms, lags: Option<usize>) -> Result<Pp, StationarityError> {
+    check(y, 6)?;
+    let n = y.len();
+    let t_len = n - 1;
+    let (columns, d) = adf_design(y, 0, t_len, terms);
+    let k = columns.len();
+    let all: Vec<usize> = (0..k).collect();
+    let (beta, se, _) = ols(&Regressors::new(&columns, &d, largest(y)), &all)?;
+    // The residuals, from the coefficients and the columns as they are (not the scaled ones of the fit).
+    let u: Vec<f64> =
+        (0..t_len).map(|t| d[t] - columns.iter().zip(&beta).map(|(c, b)| c[t] * b).sum::<f64>()).collect();
+    let tf = t_len as f64;
+    let ssr: f64 = u.iter().map(|v| v * v).sum();
+    let s2 = ssr / (t_len - k) as f64;
+    let g0 = ssr / tf;
+    // A perfect fit leaves no residuals to correct: the statistic does not exist, as for the ADF test.
+    if ssr <= 0.0 {
+        return Err(StationarityError::NoError);
+    }
+    let l = lags.unwrap_or_else(|| schwert_lags(t_len)).min(t_len - 1);
+    let mut long_run = g0;
+    for j in 1..=l {
+        let w = 1.0 - j as f64 / (l + 1) as f64;
+        long_run += 2.0 * w * (j..t_len).map(|t| u[t] * u[t - j]).sum::<f64>() / tf;
+    }
+    if long_run <= 0.0 {
+        return Err(StationarityError::Singular);
+    }
+    let (gamma, gamma_se) = (beta[0], se[0]);
+    let root = long_run.sqrt();
+    let statistic =
+        (g0 / long_run).sqrt() * gamma / gamma_se - 0.5 * (long_run - g0) / root * tf * gamma_se / s2.sqrt();
+    let rho_statistic = tf * gamma - 0.5 * tf * tf * gamma_se * gamma_se / s2 * (long_run - g0);
+    if !statistic.is_finite() || !rho_statistic.is_finite() {
+        return Err(StationarityError::NoError);
+    }
+    Ok(Pp {
+        statistic,
+        rho_statistic,
+        lags: l,
+        nobs: t_len,
+        critical: adf_critical_values(terms, t_len),
+        p: adf_p_value(statistic, terms),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -632,6 +701,52 @@ mod tests {
         let k = kpss(&steps, KpssNull::Level, None).unwrap();
         assert_eq!(k.p, 0.10, "{k:?}");
         assert_eq!(schwert_lags(100), 12);
+    }
+
+    #[test]
+    fn phillips_perron_without_lags_is_the_adf_t_statistic_for_every_term() {
+        // With no lags of the long-run variance the correction is 0, so Z(t) is the t statistic of the ADF regression
+        // without lagged differences (the same design and fit).
+        let w = walk(120);
+        let ar: Vec<f64> = w.windows(2).map(|p| 0.5 * p[0] + (p[1] - p[0])).collect();
+        for y in [&w[..], &ar[..]] {
+            for terms in [AdfTerms::Constant, AdfTerms::Trend, AdfTerms::None] {
+                let pp = pp(y, terms, Some(0)).unwrap();
+                let a = adf(y, terms, Some(0)).unwrap();
+                assert!((pp.statistic - a.statistic).abs() <= 1e-10 * a.statistic.abs().max(1.0), "{terms:?}");
+                assert_eq!((pp.lags, pp.nobs, pp.critical, pp.p), (0, a.nobs, a.critical, a.p), "{terms:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn phillips_perron_does_not_reject_a_walk_and_rejects_its_steps() {
+        let w = walk(200);
+        let steps: Vec<f64> = w.windows(2).map(|p| p[1] - p[0]).collect();
+        let a = pp(&w, AdfTerms::Constant, None).unwrap();
+        assert!(a.statistic > a.critical[1], "a walk: {a:?}");
+        assert!(a.p > 0.05, "a walk: {a:?}");
+        assert!(a.lags == schwert_lags(a.nobs), "{a:?}");
+        let s = pp(&steps, AdfTerms::Constant, None).unwrap();
+        assert!(s.statistic < s.critical[0] && s.p <= 0.01, "white noise: {s:?}");
+        // The correction is not a no-op once there are lags: the long-run variance of a walk's residuals differs.
+        assert!((a.statistic - adf(&w, AdfTerms::Constant, Some(0)).unwrap().statistic).abs() > 1e-6);
+    }
+
+    #[test]
+    fn phillips_perron_refuses_what_the_adf_test_refuses_and_clamps_the_lags() {
+        let w = walk(60);
+        assert_eq!(pp(&[1.0, 2.0, 3.0], AdfTerms::Constant, None), Err(StationarityError::TooShort(3)));
+        assert_eq!(pp(&[2.0; 10], AdfTerms::Constant, None), Err(StationarityError::Singular));
+        // A perfect fit: the same refusal as the ADF regression without lags gives.
+        let line = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0];
+        let refused = adf(&line, AdfTerms::Constant, Some(0)).map(|_| ());
+        assert_eq!(pp(&line, AdfTerms::Constant, None).map(|_| ()), refused);
+        assert_eq!(refused, Err(StationarityError::NoError));
+        assert_eq!(pp(&[1.0, f64::NAN, 3.0, 4.0, 5.0, 6.0], AdfTerms::None, None), Err(StationarityError::Missing(1)));
+        // Lags beyond the points of the regression are the last ones it has.
+        let far = pp(&w, AdfTerms::Constant, Some(1000)).unwrap();
+        assert_eq!((far.lags, far.nobs), (w.len() - 2, w.len() - 1));
     }
 
     #[test]

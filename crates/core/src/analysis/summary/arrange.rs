@@ -6,7 +6,7 @@
 //! at most [`MAX_ROWS`] rows; more rows continue on further graphs. The arrangements are described in
 //! `docs/spec/statistics.md`, section 22.
 
-use super::labels::{Name, fit, literal, shortened, text_em};
+use super::labels::{Name, fit, fit_with_unit, literal, shortened, text_em};
 use super::*;
 use crate::graph::{
     AxisSide, DataLabels, Font, Frame, LabelForm, LabelPosition, LayerLink, LinkUnit, PlotKind, ScaleLink, SymbolShape,
@@ -34,6 +34,8 @@ const TABLE_IN: f64 = 9.8;
 const TABLE_LABEL_IN: f64 = 2.6;
 /// The size of the page title in points.
 const TITLE_PT: f64 = 14.0;
+/// The size of the X tick labels of the panels, for their room.
+const TICK_PT: f64 = 8.0;
 
 /// The numbers of one subset that the arrangements' table shows, in Origin's order: N, Mean, Mean upper, Mean
 /// lower, SD, SD upper, SD lower, Minimum, Median, Maximum, A-Squared, P-Value. Upper before lower, as Origin.
@@ -162,12 +164,13 @@ pub(in crate::analysis) struct Band {
     pub plots: Vec<Plot>,
 }
 
-/// One panel row of a graph: its label as it fits above each of the three panels, the X title of its columns, the variable it belongs to (rows
-/// of one variable share an X scale) and its plots.
+/// One panel row of a graph: its label as it fits above each of the three panels, the variable's name and units (the X
+/// title of its columns), the variable it belongs to (rows of one variable share an X scale) and its plots.
 #[derive(Clone, Debug)]
 pub(in crate::analysis) struct PanelRow {
     pub labels: [String; 3],
-    pub x_title: String,
+    pub x_name: String,
+    pub x_units: String,
     pub var: usize,
     /// No plots for a subset without panels (a constant group): its place stays empty but for the label.
     pub band: Band,
@@ -479,7 +482,8 @@ fn paged(
         .enumerate()
         .map(|(k, e)| PanelRow {
             labels: std::array::from_fn(|col| labels[col][k].clone()),
-            x_title: axis_title(&subsets[e.subset]),
+            x_name: subsets[e.subset].var_label.clone(),
+            x_units: subsets[e.subset].units.clone(),
             var: subsets[e.subset].var,
             band: Band { plots: panels[e.subset].clone().unwrap_or_default() },
         })
@@ -501,19 +505,71 @@ fn paged(
         .collect()
 }
 
-/// The X title of a subset's panels: the variable's name and its units in brackets.
-fn axis_title(s: &Subset) -> String {
-    if s.units.is_empty() { s.var_label.clone() } else { format!("{} ({})", s.var_label, s.units) }
-}
-
 /// The place of a text on the page, `y_in` inches from its top, in the coordinates of the panels of a row whose band
 /// starts at `band_top` inches: fractions of the frame height from the frame's top edge.
 fn at_page(y_in: f64, band_top: f64) -> f64 {
     (y_in - (band_top + LABEL_IN)) / FRAME_IN
 }
 
-/// The most X tick labels under a box chart and under an interval plot ("1.2x10^-6" is about 0.45 in wide).
-const TICK_LABELS: [(usize, f64); 2] = [(1, 6.0), (2, 4.0)];
+/// The most X tick labels under a box chart and under an interval plot, and under the histogram no most: the room of
+/// the labels limits them (a label like "1.2x10^-6" is about 0.45 in wide).
+const TICK_LABELS: [(usize, f64); 3] = [(0, f64::INFINITY), (1, 6.0), (2, 4.0)];
+
+/// The width in inches of the widest X tick label that `linear_labels` writes for the numbers from `lo` to `hi` with
+/// the step `step`, at `pt` points: a mantissa with an exponent from 1e6 up (or for steps below 1e-4) with as many digits
+/// as tell the steps apart, else the integer digits and the decimals of the step.
+fn label_width_in(lo: f64, hi: f64, step: f64, pt: f64) -> f64 {
+    let m = lo.abs().max(hi.abs());
+    let sign = if lo < 0.0 { "-" } else { "" };
+    let exp_m = if m > 0.0 { m.log10().floor() as i32 } else { 0 };
+    let exp_s = step.log10().floor() as i32;
+    let text = if m >= 1e6 || step < 1e-4 {
+        let digits = (exp_m - exp_s + 1).clamp(1, 10) as usize;
+        let mantissa = if digits > 1 { format!("8.{}", "8".repeat(digits - 1)) } else { "8".to_string() };
+        let exponent = if exp_m < 0 { format!("-{}", -exp_m) } else { exp_m.to_string() };
+        format!("{sign}{mantissa}x10{exponent}")
+    } else {
+        let decimals = (-exp_s).max(0) as usize;
+        let int_digits = (exp_m + 1).max(1) as usize;
+        let decimal = if decimals > 0 { format!(".{}", "8".repeat(decimals)) } else { String::new() };
+        format!("{sign}{}{decimal}", "8".repeat(int_digits))
+    };
+    text_em(&text) * pt / 72.0
+}
+
+/// An X tick step for numbers from `lo` to `hi` in a panel `width_in` inches wide at `pt` points: the step of
+/// `tick_step` for `most` labels (none: the axis' own), and a larger one only where the labels of that step would run
+/// into each other, with less than 1.15 label widths each.
+pub(super) fn room_step(lo: f64, hi: f64, most: f64, width_in: f64, pt: f64, margin_pct: f64) -> Option<f64> {
+    if !(lo.is_finite() && hi.is_finite()) {
+        return None;
+    }
+    let (_, _, own) = crate::autorange::linear_range_edges(lo, hi, margin_pct, true, true);
+    let label = label_width_in(lo, hi, own, pt);
+    let room = (width_in / (1.15 * label)).max(1.0);
+    let mut step = tick_step(lo, hi, most, margin_pct).or_else(|| tick_step(lo, hi, room, margin_pct))?;
+    // A step of its own draws the multiples of the step around the data, not the margined range, so it can put more
+    // intervals under the panel than the margined range did: the step grows until its labels fit those intervals.
+    let limit = 1e3 * lo.abs().max(hi.abs()).max(hi - lo);
+    while step < limit && !fits(lo, hi, step, width_in, pt) {
+        step = next_round(step);
+    }
+    Some(step)
+}
+
+/// Whether the labels of the step `step`, at the multiples of it around `lo` to `hi` (as the plot draws them), fit a
+/// panel `width_in` inches wide: each interval at least 1.15 label widths, unless one interval is left. The count of
+/// labels is not limited here: `tick_step` has done that on the margined range.
+fn fits(lo: f64, hi: f64, step: f64, width_in: f64, pt: f64) -> bool {
+    let intervals = (hi / step - 1e-9).ceil() - (lo / step + 1e-9).floor();
+    intervals <= 1.0 || width_in / intervals >= 1.15 * label_width_in(lo, hi, step, pt)
+}
+
+/// The next step of the 1, 2, 5 series (and 10 times the last one).
+fn next_round(step: f64) -> f64 {
+    let power = 10f64.powf(step.log10().floor());
+    [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * power).find(|s| *s > step * (1.0 + 1e-9)).unwrap_or(2.0 * step)
+}
 
 /// An X tick step for the panels of one variable, whose numbers reach from `lo` to `hi`, when the axis' own step makes
 /// more than `most` labels: the least round one that does not.
@@ -647,7 +703,7 @@ impl Project {
                 // which would show the column's name); the title is shortened to the column's width.
                 layer.x_axis.show_tick_labels = last_of_var[band];
                 layer.x_axis.title = Some(if last_of_var[band] {
-                    literal(&fit(&page.rows[band].x_title, width, 9.0))
+                    literal(&fit_with_unit(&page.rows[band].x_name, &page.rows[band].x_units, width, 9.0))
                 } else {
                     String::new()
                 });
@@ -731,10 +787,11 @@ impl Project {
                 }
             }
         }
-        // The X ticks of the box charts and the interval plots, whose panels are narrow: one step for a variable.
+        // The X ticks of the panels of each column, whose labels must fit under them: one step for a variable.
         for b in (0..rows).filter(|b| drawn[*b] && root_row[*b] == *b) {
             let rows_of: Vec<usize> = (0..rows).filter(|k| root_row[*k] == b).collect();
             for (col, most) in TICK_LABELS {
+                let width = COLUMNS_IN[col].1;
                 let plots = rows_of.iter().flat_map(|k| &page.rows[*k].band.plots).filter(|p| p.role.column() == col);
                 let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
                 for v in plots.filter_map(|p| self.column(ids[p.x])?.numeric()).flatten() {
@@ -743,7 +800,7 @@ impl Project {
                 let Some(gr) = self.graph_mut(graph) else { continue };
                 for k in &rows_of {
                     let axis = &mut gr.layers[3 * k + col].x_axis;
-                    axis.major_step = tick_step(lo, hi, most, axis.rescale_margin_pct);
+                    axis.major_step = room_step(lo, hi, most, width, TICK_PT, axis.rescale_margin_pct);
                 }
             }
         }
@@ -754,6 +811,30 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The step of the count limit stays where its labels have room, also when it draws one interval more than the limit.
+    #[test]
+    fn a_tick_step_changes_only_where_its_labels_collide() {
+        // Drawn as 0 to 50 and as 150 to 200: five short labels under an interval plot.
+        assert_eq!(room_step(9.0, 41.0, 4.0, 2.0, 8.0, 8.0), Some(10.0));
+        assert_eq!(room_step(157.0, 191.0, 4.0, 2.0, 8.0, 8.0), Some(10.0));
+        // The axis' own step 0.5 has longer labels (1.2345675x10^6) than the step 1 of the count limit, which has room.
+        assert_eq!(room_step(1_234_567.05, 1_234_568.95, 4.0, 2.0, 8.0, 8.0), Some(1.0));
+        // Long labels: the step of the count limit, 5, draws three intervals of 0.67 in for labels 0.8 in wide.
+        assert_eq!(tick_step(123_456_368.56, 123_456_375.99, 4.0, 8.0), Some(5.0));
+        assert!(room_step(123_456_368.56, 123_456_375.99, 4.0, 2.0, 8.0, 8.0).unwrap() > 5.0);
+    }
+
+    /// Ordinary whole numbers from 0 to 300: every step is the one of the count limit alone.
+    #[test]
+    fn ordinary_numbers_keep_their_tick_step() {
+        for (most, width) in [(6.0, 3.0), (4.0, 2.0)] {
+            for (lo, span) in (0..200).flat_map(|lo| (5..100).map(move |span| (f64::from(lo), f64::from(span)))) {
+                let hi = lo + span;
+                assert_eq!(room_step(lo, hi, most, width, 8.0, 8.0), tick_step(lo, hi, most, 8.0), "{lo} to {hi}");
+            }
+        }
+    }
 
     /// Printed cells: readable at any size, no zeros that add nothing, exponent form for very small and very large
     /// numbers and for a P-value below 0.001.

@@ -18,4 +18,4 @@ automatic rule (window: KPSS lags Automatic (Hobijn); CLI `--kpss-auto`), as sta
 
 ## Left
 
-- The Phillips-Perron test.
+None: the Phillips-Perron test is done as an option (T372, statistics 41).

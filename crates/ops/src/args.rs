@@ -3103,7 +3103,7 @@ pub enum AnalyzeTool {
     /// before them, forecasts with limits and a graph.
     MovingAverage(tool::MovingAverage),
     /// Stationarity tests: the augmented Dickey-Fuller statistic (MacKinnon asymptotic critical values) and the KPSS
-    /// statistic with its table probability, for each --y column.
+    /// statistic with its table probability, for each --y column; with --pp, also the Phillips-Perron statistic.
     Stationarity(tool::Stationarity),
     /// Seasonal decomposition of each --y column, additive or multiplicative: a straight trend line, the median index
     /// of each season and the residual, with MAPE, MAD and MSD, forecasts and graphs (as Origin's app).

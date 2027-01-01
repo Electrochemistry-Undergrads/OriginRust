@@ -2512,6 +2512,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             kpss_null,
             kpss_lags,
             kpss_auto,
+            pp,
+            pp_lags,
         }) => {
             let adf_terms = match adf_terms.to_ascii_lowercase().as_str() {
                 "constant" => analysis::AdfTerms::Constant,
@@ -2532,6 +2534,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     kpss_null,
                     kpss_lags,
                     kpss_auto,
+                    pp,
+                    pp_lags,
                 })),
             )
         }

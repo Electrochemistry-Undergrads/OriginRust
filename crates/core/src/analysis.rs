@@ -1461,7 +1461,7 @@ pub enum Tool {
     /// seasonal and residual of every chosen column.
     Decompose(DecomposeSpec),
     /// Statistics > Time Series Analysis > Stationarity Tests (T372, `docs/spec/statistics.md` section 41): ADF and
-    /// KPSS of every chosen column.
+    /// KPSS of every chosen column, and Phillips-Perron too when its option is on.
     Stationarity(StationaritySpec),
     /// Statistics > Time Series Analysis > Exponential Smoothing Forecast (T374, `docs/spec/statistics.md` section 42):
     /// simple, Holt or Holt-Winters smoothing and forecasts of every chosen column.
@@ -1983,6 +1983,11 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
     for &(i, col) in &look.bases {
         if let Some(p) = l.plots.get_mut(i) {
             p.y_base = Some(ids[col]);
+        }
+    }
+    for &(i, col) in &look.groups {
+        if let Some(p) = l.plots.get_mut(i) {
+            p.indexed = Some(crate::graph::Indexed { group: ids[col], subset: None, error: Default::default() });
         }
     }
     for &(i, col, color) in &look.labels {

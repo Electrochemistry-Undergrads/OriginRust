@@ -21,6 +21,10 @@ pub struct StationaritySpec {
     pub kpss_lags: Option<usize>,
     /// With `kpss_lags` `None`: the lags of Hobijn et al. (T497, statsmodels' `nlags="auto"`) instead.
     pub kpss_auto: bool,
+    /// The Phillips-Perron test beside the ADF and KPSS tests, with the terms of the ADF test (T372); off by default.
+    pub pp: bool,
+    /// Autocovariances in the Phillips-Perron long-run variance; `None` takes `ceil(12 (n / 100)^(1/4))`.
+    pub pp_lags: Option<usize>,
 }
 
 fn column_of(name: &str, designation: Designation, values: Vec<f64>) -> SheetColumn {
@@ -90,6 +94,27 @@ pub(super) fn run(spec: &StationaritySpec, inputs: &[Input<'_>]) -> Result<Outpu
             num(a.p),
             num(k.statistic)
         ));
+        if spec.pp {
+            let q = calc::stationarity::pp(input.ys(), spec.adf_terms, spec.pp_lags).map_err(bad)?;
+            table.push_row(
+                format!("{}, Phillips-Perron ({terms})", input.label),
+                vec![q.statistic, q.lags as f64, q.nobs as f64, q.critical[0], q.critical[1], q.critical[2], q.p],
+                vec![String::new(); 7],
+            );
+            let pp_says = if q.statistic < q.critical[1] {
+                "rejects a unit root at 5% (stationary)"
+            } else {
+                "does not reject a unit root at 5%"
+            };
+            notes.push(format!(
+                "{}: Phillips-Perron Z(t) = {} with {} lag(s) (Prob = {}) {pp_says}; Z(rho) = {}.",
+                input.label,
+                num(q.statistic),
+                q.lags,
+                num(q.p),
+                num(q.rho_statistic)
+            ));
+        }
     }
     notes.push(
         "ADF critical values are MacKinnon's (2010) for the regression's points and its probability MacKinnon's (1994) approximation, as statsmodels' adfuller; the KPSS probability is interpolated in Kwiatkowski et al.'s table and held at 0.1 and 0.01.".into(),
@@ -152,5 +177,32 @@ mod tests {
         assert_eq!(lags, calc::stationarity::kpss_auto_lags(p.numeric(w).unwrap(), KpssNull::Level).unwrap());
         let spec = StationaritySpec { adf_lags: Some(200), ..Default::default() };
         assert!(p.analyze(&request(vec![w], spec)).is_err());
+    }
+
+    #[test]
+    fn phillips_perron_adds_a_row_and_a_note_for_each_series() {
+        let mut p = Project::new();
+        let book = p.add_workbook("ts");
+        let walk: Vec<f64> = (0..120).map(|i| f64::from(i * i % 17) * 0.1 + 0.05 * f64::from(i)).collect();
+        let w = p.add_column(book, 0, Designation::Y, ColumnData::numeric(walk.clone())).unwrap();
+        let s = p.add_column(book, 0, Designation::Y, ColumnData::numeric(walk.clone())).unwrap();
+        let off = p.analyze(&request(vec![w, s], StationaritySpec::default())).unwrap();
+        assert_eq!(off.table.as_ref().unwrap().rows.len(), 4, "pp off: the same rows as before");
+        let on = StationaritySpec { pp: true, ..Default::default() };
+        let out = p.analyze(&request(vec![w, s], on)).unwrap();
+        let t = out.table.as_ref().unwrap();
+        assert_eq!(t.rows.len(), 6);
+        assert!(t.rows[2].0.ends_with("Phillips-Perron (constant)"), "{:?}", t.rows[2].0);
+        let q = calc::stationarity::pp(&walk, AdfTerms::Constant, None).unwrap();
+        assert_eq!(t.rows[2].1[0], q.statistic);
+        assert_eq!((t.rows[2].1[1], t.rows[2].1[2]), (q.lags as f64, q.nobs as f64));
+        assert_eq!(t.rows[2].1[6], q.p);
+        assert_eq!(out.notes.iter().filter(|n| n.contains("Phillips-Perron Z(t)")).count(), 2);
+        assert!(out.notes[1].contains("Z(rho) = "), "{:?}", out.notes);
+        // Fixed lags reach the long-run variance.
+        let fixed = StationaritySpec { pp: true, pp_lags: Some(0), ..Default::default() };
+        let out = p.analyze(&request(vec![w], fixed)).unwrap();
+        let a = calc::stationarity::adf(&walk, AdfTerms::Constant, Some(0)).unwrap();
+        assert!((out.table.as_ref().unwrap().rows[2].1[0] - a.statistic).abs() <= 1e-10 * a.statistic.abs());
     }
 }

@@ -1,4 +1,4 @@
-"""Prints crates/calc/tests/fixtures/stationarity_reference.rs: ADF and KPSS statistics for
+"""Prints crates/calc/tests/fixtures/stationarity_reference.rs: ADF, KPSS and Phillips-Perron (PP_CASES) statistics for
 `argos_calc::stationarity` (T372), from numpy.
 
 ADF follows statsmodels' adfuller (lagmat with trim='both', AIC on a common sample of len(dx) - maxlag points,
@@ -88,6 +88,29 @@ def kpss(x, null, lags=None):
     return stat, lags, p
 
 
+def pp(x, terms, lags=None):
+    """Phillips-Perron Z(t) and Z(rho) (T372), written out from the formulas: the regression of dx on x_{t-1} and the
+    terms, the Newey-West long-run variance of its residuals with `lags` (None: ceil(12 (T/100)^(1/4)) on the T points,
+    capped at T - 1) and the two corrections. Returns Z(t), Z(rho), the lags used."""
+    T = len(x) - 1
+    X, y = design(x, 0, T, terms)
+    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
+    u = y - X @ beta
+    k = X.shape[1]
+    g0 = float(u @ u) / T
+    s2 = float(u @ u) / (T - k)
+    lag = min(math.ceil(12 * (T / 100) ** 0.25) if lags is None else lags, T - 1)
+    L = g0
+    for j in range(1, lag + 1):
+        L += 2 * (1 - j / (lag + 1)) * float(u[j:] @ u[:-j]) / T
+    # The standard error of the coefficient of x_{t-1}: from (X'X)^-1 and the regression's s2.
+    se = math.sqrt(np.linalg.inv(X.T @ X)[0, 0] * s2)
+    gamma = beta[0]
+    zt = math.sqrt(g0 / L) * gamma / se - 0.5 * (L - g0) / math.sqrt(L) * T * se / math.sqrt(s2)
+    zrho = T * gamma - 0.5 * T * T * se * se / s2 * (L - g0)
+    return zt, zrho, lag
+
+
 walk = np.cumsum(uniforms(150, 5) - 0.5)
 ar = np.zeros(120)
 u = uniforms(120, 8) - 0.5
@@ -113,4 +136,15 @@ for name, x in series:
             kp.append(f'("{null}", {"None" if lags is None else f"Some({lags})"}, {float(s)!r}, {l}, {p!r})')
     xs = "&[" + ", ".join(repr(float(v)) for v in x) + "]"
     print(f'    ("{name}", {xs}, &[{", ".join(adfs)}], &[{", ".join(kp)}]),')
+print("];")
+print("/// (name, [(terms, lags (None: Newey-West default), Z(t), Z(rho), lags used, points)])")
+print("#[allow(clippy::type_complexity)]")
+print("pub const PP_CASES: &[(&str, &[(&str, Option<usize>, f64, f64, usize, usize)])] = &[")
+for name, x in series:
+    rows = []
+    for terms in ("c", "ct", "n"):
+        for lags in (None, 0, 2, 5):
+            zt, zr, lag = pp(x, terms, lags)
+            rows.append(f'("{terms}", {"None" if lags is None else f"Some({lags})"}, {float(zt)!r}, {float(zr)!r}, {lag}, {len(x) - 1})')
+    print(f'    ("{name}", &[{", ".join(rows)}]),')
 print("];")

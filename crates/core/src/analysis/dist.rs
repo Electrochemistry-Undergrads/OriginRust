@@ -57,6 +57,8 @@ pub(super) struct Look {
     pub y_errors: Vec<(usize, usize)>,
     /// The column that the floating columns of a plot (index in `plots`) start from (position) (T776).
     pub bases: Vec<(usize, usize)>,
+    /// The column whose values group a box chart of a plot (index in `plots`, column position) (T776).
+    pub groups: Vec<(usize, usize)>,
     /// The graph is made of these instead, one panel each; only its title is used beside them (T776).
     pub panels: Vec<XyGraph>,
     /// The panels above one another instead of two in a row (the paired control charts).
@@ -100,7 +102,7 @@ impl XyGraph {
             p.x += by;
             p.y += by;
         }
-        for (_, c) in self.look.y_errors.iter_mut().chain(&mut self.look.bases) {
+        for (_, c) in self.look.y_errors.iter_mut().chain(&mut self.look.bases).chain(&mut self.look.groups) {
             *c += by;
         }
         for (_, c, _) in &mut self.look.labels {

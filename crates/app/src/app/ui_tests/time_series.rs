@@ -108,7 +108,9 @@ fn the_decomposition_takes_origins_components_and_forecasts() {
     let (_, forecast) = result_column(&h, "Forecast");
     assert!(forecast.len() == 4 && forecast[0] > forecast[1], "the season goes on: {forecast:?}");
     let panels: Vec<usize> = project(&h).graphs().map(|g| g.layers.len()).collect();
-    assert_eq!(panels[panels.len() - 3..], [1, 4, 2], "decomposition, components, season");
+    // The season graph has its seasonal index and percent variation and, since T776, the box charts by season of the
+    // detrended data and of the residuals: four panels.
+    assert_eq!(panels[panels.len() - 3..], [1, 4, 4], "decomposition, components, season");
     // One undo step takes everything away again.
     menu(&mut h, "Edit", "Undo Seasonal decomposition");
     assert_eq!(project(&h).graphs().count(), panels.len() - 3);
@@ -132,4 +134,27 @@ fn exponential_smoothing_takes_origins_initial_states_and_arima_constants() {
     assert_eq!(smoothed.len(), 16);
     let plots = &project(&h).graphs().last().unwrap().layers[0].plots;
     assert_eq!(plots[1].label.as_deref(), Some("Smoothed"));
+}
+
+/// Statistics > Time Series Analysis > Stationarity Tests (T372): the Phillips-Perron tick adds its row to the table.
+#[test]
+fn the_stationarity_window_ticks_phillips_perron_and_adds_its_row() {
+    let mut text = String::from("t,walk\n");
+    let (mut st, mut y) = (7u64, 0.0);
+    for i in 0..150 {
+        st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        y += (st >> 11) as f64 / (1u64 << 53) as f64 - 0.5;
+        text.push_str(&format!("{i},{y}\n"));
+    }
+    let mut h = start(vec![csv_file("stationarity-pp", "ts", &text)]);
+    show_window(&mut h, "Book1 - ts.csv");
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Stationarity Tests (ADF, KPSS)..."]);
+    click(&mut h, "Phillips-Perron test");
+    let Tool::Stationarity(s) = tool(&h) else { panic!("the stationarity tool") };
+    assert!(s.pp && s.pp_lags.is_none(), "{s:?}");
+    ok(&mut h);
+    // ADF, KPSS and Phillips-Perron rows for the one series.
+    let (_, crit) = result_column(&h, "Critical 5%");
+    assert_eq!(crit.len(), 3, "{crit:?}");
+    assert!(crit[2] < -2.8, "{crit:?}");
 }

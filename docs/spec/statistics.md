@@ -2512,13 +2512,21 @@ the report are computed from the data (tests in `graph_summary_arrangements` in 
   ranges, the numbers beyond drawn as outliers, a square at the mean); the interval plot with the mean interval (blue,
   height 2) and the median interval (red, height 1), each estimate marked and named, with an end cap on each end.
 - **X linked**: the panels of one variable in a column share its X scale (the layer link to the variable's first row,
-  units "Page" so each panel keeps its place). Where the axis' own tick step would leave no room for the labels under a
-  box chart or an interval plot (more than about 6 and 4 labels), the step is a larger round one. Rows of different variables keep their own scales, even when their names
-  are the same: the variable's position decides, not its name.
+  units "Page" so each panel keeps its place). Where the axis' own tick step would leave no room for its labels, the step
+  is a larger round one: each label of the step (about 0.84 in for "1.23456789x10^8" at 8 pt, estimated from the digits
+  and the exponent) has at least 1.15 times its estimated width of the panel. Before that, a box chart or an interval
+  plot takes the least round step that puts at most 6 or 4 intervals on the margined range, as before; that step stays
+  where its labels have room, even if the drawn range has an interval more. The room is counted on the range the plot draws, the multiples of the step around
+  the data (which can be wider than the margined range), so the step grows until its labels fit. The histogram has no
+  count limit, only the room. Separate Graphs does the same for its
+  two linear panels (11 pt labels). Ordinary numbers keep the step they had. Rows of different variables keep their own
+  scales, even when their names are the same: the variable's position decides, not its name.
 - **Table numbers**: four decimals (A-squared and P five), no zeros that add nothing. Below 0.1 four decimals are too few
   for a small unit: six significant digits (0.000315233), ten significant digits from 10 million up, and exponent form below 0.0001 and from 1E10 up. P keeps
   its five decimals ("0.00143") and has the exponent form below 0.001, as the page prints it.
-- **Text fits**: titles, band labels, X titles and the table's first column are shortened with "..." to their space. The
+- **Text fits**: titles, band labels, X titles and the table's first column are shortened with "..." to their space. An
+  X title keeps its units in brackets: the name is cut first, and the units are shortened only when not even a stub of
+  the name fits beside them ("Northern plant ... (mg/L)"). The
   width is a sum over the characters, by kind, of at least their width in Arial Bold (one em for characters from U+2E80).
   The variable's name is cut first, then the group columns' names (left out when they do not even fit as a letter and
   "..."), a group's value only when it is too long alone. Texts of different rows stay different: where the start of a
@@ -3446,7 +3454,13 @@ seasonal indices (from 1 for the multiplicative model) and of the percent variat
 (`tools/timeseries-ref.py`, `crates/calc/tests/it/timeseries_reference.rs`).
 
 Not measured: the standard error of the mean with "Seasonal only" (Argos: standard deviation over `sqrt(n)`, `n - 1`
-degrees of freedom), and what the app does with missing values. Not built: its two box charts by season.
+degrees of freedom), and what the app does with missing values.
+
+Box charts by season (T776): two more panels, the box chart of the detrended data and the box chart of the residuals,
+one box per season in season order (1 to the period, from the row's place in the series, so a series whose length is
+not a multiple of the period ends in a partial season). The seasons are a column "Season of row" on the result sheet,
+grouping the box plots (plot indexed by that column); the other graphs stay as they are. Argos's layout of the panels
+and its box rule (Tukey's 1.5 interquartile ranges) are Argos's own, not measured in Origin.
 
 **Moving average, means per season** (T370, `--method classical`): statsmodels' `seasonal_decompose` without trend
 extrapolation. With period `m` the trend
@@ -3513,7 +3527,21 @@ Prob); the notes give the 5 % decisions. The statistics, lag choices and table p
 (`tools/stationarity-ref.py`, `crates/calc/tests/it/stationarity_reference.rs`) to 1e-9; the ADF p-values (seven taus,
 three term choices, to 1e-10), finite-sample critical values (to 1e-12), and the automatic KPSS lags and statistics
 against statsmodels 0.15 on three series (`adf_p_values_critical_values_and_kpss_auto_lags_match_statsmodels`,
-`re-workspace/scratch/t480/stat_ref.py`, local only). The Phillips-Perron test is not built.
+`re-workspace/scratch/t480/stat_ref.py`, local only).
+
+**Phillips-Perron** (T372, an option: off by default, so the sheet keeps its two rows per column; the window's
+"Phillips-Perron test", `--pp`, `--pp-lags L` for the lags of the long-run variance): the regression of `dy_t` on `y_{t-1}`
+and the terms of the ADF test, with no lagged differences, on the `T = n - 1` points; `gamma` and `se` are the coefficient
+of `y_{t-1}` and its standard error, `s2 = sum u^2 / (T - k)` with `k = 1 + terms` (the constant and the trend count
+in `k`), `g0 = sum u^2 / T`, and the long-run variance `L = g0 + 2 sum_{j=1..l} (1 - j/(l+1)) (sum_t u_t u_{t-j}) / T` on
+`l = ceil(12 (T/100)^(1/4))` lags unless given, at most `T - 1`. Then
+`Z(t) = sqrt(g0/L) gamma/se - (L - g0)/(2 sqrt(L)) T se/sqrt(s2)` and `Z(rho) = T gamma - T^2 se^2 (L - g0) / (2 s2)`.
+The critical values and the probability are the ADF test's (MacKinnon) for `T` points. A perfect fit or a flat series
+has no statistic and is refused as the ADF test refuses it. With no lags (`l = 0`) `Z(t)` is the ADF statistic without
+lagged differences. Checked against numpy (`tools/stationarity-ref.py`, `PP_CASES`, walk, AR(1) and trend, the three
+terms, lags default, 0, 2 and 5, to 1e-9). The same 36 rows were also checked against arch 9.0.0's `PhillipsPerron`
+(test types tau and rho, trends c, ct and n, the same lags): they agree to about 1e-13. Not measured in Origin; the
+formulas are those of Phillips and Perron (1988) as the package arch writes them, and the window's layout is Argos's own.
 
 ## 42 Exponential smoothing forecast (T374, T776, Origin 2024b Time Series Analysis app; not measured)
 

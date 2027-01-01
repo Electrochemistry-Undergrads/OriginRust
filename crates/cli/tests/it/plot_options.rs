@@ -211,5 +211,11 @@ fn a_column_without_numbers_is_refused_and_writes_no_file() {
     let (ok, _, err) = argos(&["plot", d, "-t", "line", "-y", "Name", "-y", "Num", "-o", s]);
     assert!(ok && svg.exists(), "{err}");
     let (ok, _, err) = argos(&["plot", d, "-t", "pareto", "-y", "Name", "-o", s]);
-    assert!(ok, "{err}");
+    assert!(ok && std::fs::read_to_string(&svg).unwrap().contains(">b<"), "{err}");
+    // Several files: an overlay of two text-only files is refused too.
+    std::fs::remove_file(&svg).unwrap();
+    let other = dir.join("names2.csv");
+    std::fs::write(&other, "X,Name,Site,Num\n1,d,p,3\n").unwrap();
+    let (ok, _, err) = argos(&["plot", d, other.to_str().unwrap(), "-t", "line", "-y", "Name", "-o", s]);
+    assert!(!ok && err.contains("the columns 'Name', 'Name' have no numbers to plot") && !svg.exists(), "overlay: {err}");
 }

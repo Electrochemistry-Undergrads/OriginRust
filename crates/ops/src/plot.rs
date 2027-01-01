@@ -735,7 +735,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             if ys.is_empty() {
                 bail!("--group {name}: there are no Y columns left to plot besides the group column");
             }
-            if template != Template::Pareto {
+            if !matches!(template, Template::Pareto | Template::StackedHistograms) {
                 require_numbers(project, &ys)?;
             }
             let marginal = matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts);
@@ -1869,7 +1869,7 @@ fn panel_graph(project: &mut Project, template: Template, p: &PanelsSpec, a: &Pl
     if groups.iter().all(|g| g.is_empty()) {
         bail!("there are no numeric Y columns to plot");
     }
-    if template != Template::Pareto {
+    if !matches!(template, Template::Pareto | Template::StackedHistograms) {
         let all: Vec<ColumnId> = groups.iter().flatten().copied().collect();
         require_numbers(project, &all)?;
     }
@@ -2007,7 +2007,7 @@ fn overlay_files(project: &mut Project, template: Template, a: &PlotSpec) -> Res
     if left.is_empty() && right.is_empty() {
         bail!("there are no numeric Y columns to plot");
     }
-    if template != Template::Pareto {
+    if !matches!(template, Template::Pareto | Template::StackedHistograms) {
         let all: Vec<ColumnId> = left.iter().chain(&right).copied().collect();
         require_numbers(project, &all)?;
     }

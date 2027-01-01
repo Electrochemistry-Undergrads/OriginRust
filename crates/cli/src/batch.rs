@@ -59,7 +59,10 @@ pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
         identifier,
         delete_books: a.delete_books,
     });
+    let before = project.clone();
     let run = project.batch_process(&template, &data, request.as_ref());
+    // Calculated columns, cell formulas and linked analyses follow the new data, as after the window's command (T583).
+    project.follow_edit(&before);
     for (made, (name, _)) in run.books.iter().zip(&data) {
         let book = project.workbook(made.book).map(|b| b.name.clone());
         match book {

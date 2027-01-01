@@ -2334,6 +2334,8 @@ window is its own, **unmeasured**:
   the current folder is used first, else the saved workbook template of that name in `--templates-dir`
   (else `$ARGOS_TEMPLATES_DIR`, else the settings folder), as `argos plot -t` looks up graph templates.
   An unknown name is refused with the saved names listed (not measured: Argos's choice).
+  Calculated columns, cell formulas and linked analyses follow the new data before anything is written, as in the
+  window.
 - `--report` (T583) is Report for Each File: the Notes window named NOTES (name or long name) of the project at
   `--output` is re-pointed at each book made, as the window does, and written to DIR as `<file name>.html` or
   `.md` (`--report-format`, html by default); `--report-book` defaults to the first book the links name. It needs

@@ -17,5 +17,6 @@ has no linked reports).
 
 - `crates/core/src/report.rs`: `a_report_is_re_pointed_at_another_book` (first book, rebinding, values follow).
 - `crates/cli/tests/it/batch.rs`: `batch_writes_a_linked_report_for_each_file`, `batch_report_format_md_writes_markdown`,
-  `batch_report_refuses_an_unknown_window_and_writes_nothing`, `batch_report_needs_append_and_is_not_combined_with_delete_books`.
+  `batch_report_refuses_an_unknown_window_and_writes_nothing`, `batch_report_needs_append_and_is_not_combined_with_delete_books`,
+  `batch_report_reads_the_calculated_columns_and_cell_formulas_of_the_new_data`.
 - `crates/app/src/app/ui_tests/user_templates.rs`: `batch_processing_writes_a_linked_report_for_each_file`.

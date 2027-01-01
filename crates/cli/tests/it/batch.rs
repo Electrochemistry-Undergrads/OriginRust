@@ -393,3 +393,38 @@ fn batch_report_names_that_differ_only_in_letter_case_are_one_file() {
     let first = std::fs::read_to_string(folder.join("run1.html")).unwrap();
     assert!(first.contains("1.2"), "the first file's report is kept: {first}");
 }
+
+#[test]
+fn batch_report_reads_the_calculated_columns_and_cell_formulas_of_the_new_data() {
+    let dir = scratch("report-formulas");
+    let (_, run1, _) = setup(&dir);
+    // Sheet Data: A, B from the file, C = B*2 (Auto), D1 = mean(B1:B5) as a cell formula.
+    let mut t = Project::new();
+    let b = t.add_workbook("Assay");
+    let mut add = |v: Vec<f64>| t.add_column(b, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+    let (_, _, c, d) = (add(vec![1.0]), add(vec![100.0]), add(vec![]), add(vec![]));
+    t.workbook_mut(b).unwrap().sheets[0].name = "Data".into();
+    t.set_column_values_with(c, "col(B)*2", None, RecalcMode::Auto).unwrap();
+    t.set_cell_formula(d, 0, "mean(B1:B5)").unwrap();
+    let template = BookTemplate::analysis_from_workbook("Formulas", &t, b).unwrap();
+    let template = argos_io::user_templates::save_book(&dir, &template).unwrap().path;
+
+    let mut p = Project::made_now();
+    let id = p.add_notes();
+    let notes = p.notes_mut(id).unwrap();
+    notes.name = "Notes1".into();
+    notes.text = "total $(total([Assay]Data!col(C)))\n\ncell $([Assay]Data!col(D)[1])".into();
+    let out = dir.join("runs.argos");
+    argos_io::project_file::save(&p, &out).unwrap();
+    let folder = dir.join("reports");
+    let mut args = vec!["batch", s(&run1), "-t", s(&template), "-o", s(&out), "--append"];
+    args.extend(["--report", "Notes1", "--report-folder", s(&folder)]);
+    let (ok, stdout, stderr) = argos(&args);
+    assert!(ok, "{stdout}{stderr}");
+    // B of run1.csv is 0, 3, 0, 3, 0.
+    let report = std::fs::read_to_string(folder.join("run1.html")).unwrap();
+    assert!(report.contains("total 12<") && report.contains("cell 1.2<"), "{report}");
+    let saved = argos_io::project_file::load(&out).unwrap();
+    let columns = &saved.workbooks().next().unwrap().sheets[0].columns;
+    assert_eq!(columns[2].numeric().unwrap(), [0.0, 6.0, 0.0, 6.0, 0.0]);
+}

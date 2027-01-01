@@ -9114,8 +9114,13 @@ Probed with 20 values in column B, selected alone.
   `PlotDecor::qc_center`, template `qc-xbar-r`):
   - Same workbook, statistics, layers, ranges, lines and labels. The lines are the layers' straight lines;
     the labels are free text labels.
-  - Subgroup sizes are 2 to 10, at 3 sigma.
-  - Left out: the hatched band, the statistics table, the "Make QC Chart" panel, and a Num Sigma setting.
+  - Subgroup sizes are 2 to 10. The prompt also takes Num Sigma (3 by default, from 0.1 to 10, two decimals),
+    and both charts' limits follow it: X bar +- k sigma for the means. Argos's choice, not measured: for
+    k = 3 the range limits are D3 and D4 R bar as Origin's, for other k they are R bar (1 -+ k d3 / d2),
+    with the lower limit at 0 when it is below 0. Origin's range limits for other k are not measured.
+    A k that is not above 0 is refused with "the number of sigmas must be greater than 0".
+    The command line (`plot_columns`) uses 3.
+  - Left out: the hatched band, the statistics table, and the "Make QC Chart" panel.
   - `plot_columns` with the template (the CLI) uses subgroups of 3.
 
 ## 34. Zoom graph: Plot > Specialized > Zoom (T112, measured 2026-11-16, Origin 2016)

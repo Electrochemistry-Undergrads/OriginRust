@@ -6834,16 +6834,16 @@ impl ArgosApp {
     fn show_qc_chart(&mut self, ctx: &egui::Context) {
         use crate::dialogs::qc_chart::QcOutcome;
         let Some(d) = &mut self.qc_chart else { return };
-        let (column, size) = match d.show(ctx) {
+        let (column, size, sigma) = match d.show(ctx) {
             QcOutcome::Open => return,
             QcOutcome::Closed => {
                 self.qc_chart = None;
                 return;
             }
-            QcOutcome::Make { column, size } => (column, size),
+            QcOutcome::Make { column, size, sigma } => (column, size, sigma),
         };
         self.qc_chart = None;
-        match self.doc.edit("QC (X bar R) Chart", |p| p.plot_qc_xbar_r(column, size)) {
+        match self.doc.edit("QC (X bar R) Chart", |p| p.plot_qc_xbar_r_sigma(column, size, sigma)) {
             Ok((_, graph)) => {
                 self.focus(graph);
                 self.say(format!("Made an X bar R chart in subgroups of {size}"));

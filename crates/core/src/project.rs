@@ -460,6 +460,9 @@ pub enum ProjectError {
     ScatterMatrixGap,
     #[error("an X bar R chart takes subgroups of 2 to 10 values and a column with numbers (asked for {0})")]
     QcSubgroup(usize),
+    /// T111: the Num Sigma of an X bar R chart is not above 0 (or not a number).
+    #[error("the number of sigmas must be greater than 0")]
+    QcSigma,
     #[error("a zoom graph needs a Y column; select one or more")]
     ZoomNeedsColumn,
     #[error("{0}")]

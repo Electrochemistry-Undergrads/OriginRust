@@ -28,3 +28,31 @@ fn the_qc_chart_asks_for_the_subgroup_size_then_makes_the_workbook_and_graph() {
     let qc = project(&h).workbooks().find(|b| b.name == "QC1").unwrap();
     assert_eq!(qc.sheet().columns[0].data.len(), 2);
 }
+
+#[test]
+fn num_sigma_of_the_qc_chart_sets_its_limits() {
+    let mut h = start(vec![data_file("qc-chart")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = h.state().books.keys().next().copied().unwrap();
+    let ctx = h.ctx.clone();
+    let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
+    h.state_mut().apply(Action::PlotColumns { book, columns: vec![cols[1]], template: Template::QcXbarR }, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().qc_chart.as_ref().unwrap().sigma, 3.0);
+    h.state_mut().qc_chart.as_mut().unwrap().size = 2;
+    h.state_mut().qc_chart.as_mut().unwrap().sigma = 2.0;
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    let g = project(&h).graphs().last().unwrap().clone();
+    // The same chart as the core makes with Num Sigma 2.
+    let mut p = argos_core::Project::new();
+    let b = p.add_workbook("");
+    let values: Vec<f64> = project(&h).workbook(book).unwrap().sheet().columns[1].numeric().unwrap().to_vec();
+    let y = p
+        .add_column(b, 0, argos_core::column::Designation::Y, argos_core::column::ColumnData::numeric(values))
+        .unwrap();
+    let (_, want) = p.plot_qc_xbar_r_sigma(y, 2, 2.0).unwrap();
+    let want = p.graph(want).unwrap();
+    assert_eq!(g.layers[1].straight_lines[0].value, want.layers[1].straight_lines[0].value);
+    assert_eq!(g.layers[1].labels[0].text, want.layers[1].labels[0].text);
+}

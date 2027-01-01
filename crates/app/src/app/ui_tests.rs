@@ -104,6 +104,7 @@ mod parallel;
 mod peak_baselines;
 mod peak_results;
 mod pie_geometry;
+mod piper;
 mod plot_hold;
 mod power;
 mod recent;

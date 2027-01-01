@@ -3282,13 +3282,19 @@ impl ArgosApp {
                 self.apply_data_style(book, CellFormat { rich_text: Some(on), ..Default::default() });
             }
             Action::SetWrapText { book, on } => {
+                // A label row grows to its lines by itself (T753).
+                let on_label = self.books.get(&book).is_some_and(|s| matches!(s.sel, grid::Sel::Label { .. }));
                 // Rows keep their height, as in Origin, and a row of the usual height shows one line:
                 // say where the other lines come from.
                 if self.apply_data_style(book, CellFormat { wrap: Some(on), ..Default::default() }) && on {
-                    self.say(
-                        "Wrap Text is on; rows keep their height. Worksheet Properties > Miscellaneous > \
-                         Resize Cells to Fit Content shows every line",
-                    );
+                    if on_label {
+                        self.say("Wrap Text is on for this label; its row grows to show the lines");
+                    } else {
+                        self.say(
+                            "Wrap Text is on; rows keep their height. Worksheet Properties > Miscellaneous > \
+                             Resize Cells to Fit Content shows every line",
+                        );
+                    }
                 }
             }
             Action::SetFloat { book, on } => {
@@ -6286,7 +6292,15 @@ impl ArgosApp {
             }
             return;
         }
-        let ys = self.plot_y_columns(book, columns, template);
+        // The columns of names in the selection: a Piper diagram's sample names (T389). They are no Y columns.
+        let text_names: Vec<ColumnId> = if template == Template::Piper {
+            let project = self.doc.project();
+            columns.iter().copied().filter(|id| project.column(*id).is_some_and(|c| c.data.is_names())).collect()
+        } else {
+            Vec::new()
+        };
+        let mut ys = self.plot_y_columns(book, columns, template);
+        ys.retain(|id| !text_names.contains(id));
         // Text columns only: a nested frequency treemap or sunburst counts the rows (T392).
         if ys.is_empty() && matches!(template, Template::Treemap | Template::Sunburst) && !categories.is_empty() {
             match self.doc.edit("Plot columns", |p| p.plot_columns(template, &categories)) {
@@ -6302,6 +6316,19 @@ impl ArgosApp {
                 "Nothing to plot: select one or more numeric Y columns"
             };
             self.warn(what.to_string());
+            return;
+        }
+        // A Piper diagram takes the selected text column as its sample names for the legend (T389).
+        if template == Template::Piper {
+            if text_names.len() > 1 {
+                self.warn("Select one text column of sample names for the Piper diagram".to_string());
+                return;
+            }
+            let sample = text_names.first().copied();
+            match self.doc.edit("Plot columns", |p| p.plot_piper_named(&ys, sample)) {
+                Ok(_) => self.say("Plotted a Piper diagram".to_string()),
+                Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+            }
             return;
         }
         let made = self.doc.edit("Plot columns", |p| match group {
@@ -12404,6 +12431,12 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
                         // A split violin whose split column is deleted is drawn unsplit, with no number left behind.
                         if p.decor.violin.split_by.is_some_and(|c| columns.contains(&c)) {
                             p.decor.violin.split_by = None;
+                        }
+                        // A Piper diagram whose column of sample names is deleted has no sample legend (T389).
+                        if let Some(piper) = &mut p.decor.piper
+                            && piper.sample_id.is_some_and(|c| columns.contains(&c))
+                        {
+                            piper.sample_id = None;
                         }
                         // Data labels that read a deleted column go back to the Y value.
                         if let LabelForm::Column { column } = p.decor.labels.form

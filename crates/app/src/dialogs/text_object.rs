@@ -76,7 +76,7 @@ pub fn legend_layer(graph: &Graph, layer: usize) -> Option<usize> {
     }
     let listed = if shared(owner) { together } else { vec![owner] };
     let mut plots = listed.iter().flat_map(|&i| &graph.layers[i].plots).filter(|p| p.visible).peekable();
-    (plots.peek().is_some() && !plots.any(|p| p.kind.is_parallel())).then_some(owner)
+    (plots.peek().is_some() && !plots.any(|p| p.legend_lists_entries())).then_some(owner)
 }
 
 impl TextDialog {

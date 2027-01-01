@@ -796,7 +796,11 @@ unset Ellipsis draws # in the grid only, not in print, image or plot-sheet outpu
 an unset or "###" Ellipsis follows the running-on rules above (text runs on with Set Data Style >
 Float off as well; numbers never). "..." and None keep Argos's earlier behaviour, however the text
 is aligned: it runs on only with Float. Left-aligned running text also stops at the window's edge
-in Argos. Wrap Text in Argos puts text on several lines (T753).
+in Argos. Wrap Text in Argos puts text on several lines (T753). A label row with Wrap Text on (Long Name,
+Units, Comments and the user parameters; F(x)=, sampling interval, sparklines, categories and filter keep
+their look) shows all of its lines and grows to them, up to eight usual rows, with the whole text on hover;
+its right-click menu has Set Data Style > Wrap Text. Argos's own choice, not measured in Origin: the row
+height follows the lines.
 
 Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
 worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing
@@ -1482,7 +1486,8 @@ maximum width for filled cells and -1 for automatic row height.
 
 Argos measures the displayed text and its cell font. A whole-sheet resize
 also accounts for visible headings and labels when sizing columns. Only a cell
-with Wrap Text counts more than one line of its text. Width
+with Wrap Text counts more than one line of its text. A label with Wrap Text
+does not widen its column: the column keeps at least its present width. Width
 bounds use worksheet characters and height bounds use lines. The action
 sets the touched column widths and body row heights in one Undo step.
 With Resize Selection only selected, a cell block supplies the content
@@ -1534,10 +1539,12 @@ cell's height to see the effect
   one line.
 - **What does not show is marked.** The last line ends in "…" when more text follows, and so does a word
   wider than the cell, as a one-line cell with Ellipsis "..." does: "-5 to 5" never reads as "-5".
-- **Row height.** The switch never changes a row's height; the status bar then names Worksheet Properties >
+- **Row height.** In a data cell the switch never changes a row's height; the status bar then names Worksheet Properties >
   Miscellaneous > Resize Cells to Fit Content. That command gives a wrapped cell the height of its lines.
   A column with wrapped text keeps at least its present width: it grows only for its other cells, its
   headings and Min Width, and Max Width still limits it.
+  A label row is the exception: the switch makes it as high as its lines at once, up to eight usual rows, and
+  Resize Cells keeps at least the column's present width for a wrapping label instead of widening it.
 - **Numbers never wrap.** A number, date or time is drawn as without the switch; part of a number on a line
   of its own would read as another number.
 - **Float.** Wrap Text wins when both are on: OriginLab documents no order for the two. Float stays set.
@@ -1548,12 +1555,14 @@ cell's height to see the effect
   selection and with a fill).
 - **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has Rich
   Text and Float (T59) and greys Wrap Text.
-- **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads no cell formats.
-- Print and worksheet image export show the lines too (T754, next paragraph).
+- **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads it (T826), for
+  headings too: a project imported before the label rows could wrap now shows their wrapped headings in lines.
+- **Print and worksheet images** show the lines of data cells too (T754, next paragraph). They still draw a label
+  on one line, of Comments the first.
 
 **Print and worksheet images (T754, 2026-12-22, not measured).** Print, Print Preview, the PDF of a sheet, every
 format of Export > Worksheet as Image (whole sheet and selection) and a worksheet on a layout page draw the
-three switches by the rules above; line breaks, "…" and the room of floating text come from the same code
+three switches of data cells by the rules above (a label stays on one line, also with Wrap Text on); line breaks, "…" and the room of floating text come from the same code
 (`argos_core::cell_text`). Origin prints a plain cell that does not fit as `########` (graphing.md 19.8);
 Argos knowingly differs. Wrapped, floating and rich cells were not measured; all of this is Argos's choice:
 

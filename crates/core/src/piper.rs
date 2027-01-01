@@ -12,7 +12,7 @@
 //! - Every sample is drawn as a symbol in the two triangles and the diamond.
 
 use crate::Color;
-use crate::graph::PlotKind;
+use crate::graph::{LegendPosition, PlotKind};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::template::Template;
@@ -31,6 +31,9 @@ pub struct PiperSpec {
     pub cl: ColumnId,
     pub so4: ColumnId,
     pub hco3: ColumnId,
+    /// The text column that names the samples in the legend (T389). Absent in older projects: no legend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_id: Option<ColumnId>,
 }
 
 /// The three fractions of a triple, `None` when they do not have a positive sum.
@@ -73,8 +76,13 @@ pub const Y_RANGE: (f64, f64) = (-0.2, (2.0 + GAP) * H + 0.15);
 impl Project {
     /// Plots a Piper diagram of six Y columns (Ca, Mg, Na+K, Cl, SO4, HCO3+CO3).
     pub fn plot_piper(&mut self, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        self.plot_piper_named(ys, None)
+    }
+
+    /// Plots a Piper diagram; with `sample_id` a text column of sample names, the legend lists each sample (T389).
+    pub fn plot_piper_named(&mut self, ys: &[ColumnId], sample_id: Option<ColumnId>) -> Result<WindowId, ProjectError> {
         let &[ca, mg, na_k, cl, so4, hco3] = ys else { return Err(ProjectError::PiperColumns(ys.len())) };
-        for y in ys {
+        for y in ys.iter().chain(sample_id.iter()) {
             self.column(*y).ok_or(ProjectError::NoSuchColumn(*y))?;
         }
         let name = self.locate(ca).map(|(b, _, _)| b.title_for_graph()).unwrap_or_default();
@@ -86,7 +94,12 @@ impl Project {
         plot.auto_color = false;
         plot.symbol.color = Color::RED;
         plot.symbol.filled = true;
-        plot.decor.piper = Some(PiperSpec { mg, na_k, cl, so4, hco3 });
+        plot.decor.piper = Some(PiperSpec { mg, na_k, cl, so4, hco3, sample_id });
+        // The sample legend sits right of the frame (T389), as the parallel plots' group legend does.
+        if sample_id.is_some() {
+            g.layers[0].legend.visible = true;
+            g.layers[0].legend.position = LegendPosition::Automatic;
+        }
         g.long_name = name;
         Ok(id)
     }
@@ -126,5 +139,67 @@ mod tests {
         assert_eq!((plot.kind, plot.y), (PlotKind::Piper, ids[0]));
         assert_eq!(plot.decor.piper.unwrap().hco3, ids[5]);
         assert!(graph.layers[0].labels.is_empty(), "Origin titles the sides instead of the corners (T389)");
+    }
+
+    #[test]
+    fn the_default_columns_leave_out_names_typed_into_a_new_column() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let name = p.add_column(b, 0, Designation::Y, ColumnData::default()).unwrap();
+        p.column_mut(name).unwrap().set_cell_text(0, "Well 1");
+        p.column_mut(name).unwrap().units = "site".into();
+        let ids: Vec<ColumnId> = (0..6)
+            .map(|k| p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![k as f64 + 1.0])).unwrap())
+            .collect();
+        assert_eq!(p.default_plot_columns(b, 0, Template::Piper), ids);
+        assert_eq!(p.default_plot_columns(b, 0, Template::Line), [name], "other graphs as before");
+    }
+
+    #[test]
+    fn the_sample_names_column_is_saved_and_old_specs_load_without_it() {
+        let ids: Vec<ColumnId> = (0..7).map(ColumnId).collect();
+        let spec =
+            PiperSpec { mg: ids[1], na_k: ids[2], cl: ids[3], so4: ids[4], hco3: ids[5], sample_id: Some(ids[6]) };
+        let back: PiperSpec = serde_json::from_str(&serde_json::to_string(&spec).unwrap()).unwrap();
+        assert_eq!(back, spec);
+        // A spec written before T389 has no sample column and keeps drawing without a legend.
+        let old = r#"{"mg":1,"na_k":2,"cl":3,"so4":4,"hco3":5}"#;
+        let loaded: PiperSpec = serde_json::from_str(old).unwrap();
+        assert_eq!(loaded.sample_id, None);
+        assert!(!serde_json::to_string(&loaded).unwrap().contains("sample_id"));
+    }
+
+    #[test]
+    fn a_named_plot_lists_its_samples_and_remapping_moves_the_name_column() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let ids: Vec<ColumnId> = (0..6)
+            .map(|k| p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![k as f64 + 1.0])).unwrap())
+            .collect();
+        let name = p.add_column(b, 0, Designation::Label, ColumnData::text(vec!["Well".into()])).unwrap();
+        let g = p.plot_piper_named(&ids, Some(name)).unwrap();
+        assert!(p.graph(g).unwrap().layers[0].legend.visible);
+        assert!(p.graph(g).unwrap().referenced_columns().contains(&name));
+        assert!(p.plot_piper_named(&ids, Some(ColumnId(9999))).is_err());
+        let plain = p.plot_piper(&ids).unwrap();
+        assert!(!p.graph(plain).unwrap().layers[0].legend.visible);
+        let mut graph = p.graph(g).unwrap().clone();
+        graph.remap_columns(&|c| if c == name { ColumnId(name.0 + 100) } else { c });
+        assert_eq!(graph.layers[0].plots[0].decor.piper.unwrap().sample_id, Some(ColumnId(name.0 + 100)));
+    }
+
+    #[test]
+    fn only_a_named_piper_plot_replaces_the_legend_text() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let ids: Vec<ColumnId> = (0..6)
+            .map(|k| p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![k as f64 + 1.0])).unwrap())
+            .collect();
+        let name = p.add_column(b, 0, Designation::Label, ColumnData::text(vec!["Well".into()])).unwrap();
+        let named = p.plot_piper_named(&ids, Some(name)).unwrap();
+        let plain = p.plot_piper(&ids).unwrap();
+        let entries = |g| p.graph(g).unwrap().layers[0].plots[0].legend_lists_entries();
+        assert!(entries(named));
+        assert!(!entries(plain));
     }
 }

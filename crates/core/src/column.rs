@@ -178,6 +178,18 @@ impl ColumnData {
     pub fn is_numeric(&self) -> bool {
         !matches!(self, ColumnData::Text(_))
     }
+
+    /// True for a column of names (the sample names of a Piper diagram, T389): a text column, or a Text & Numeric
+    /// one, as every new column is, that holds text and no number.
+    pub fn is_names(&self) -> bool {
+        match self {
+            ColumnData::Numeric(_) => false,
+            ColumnData::Text(_) => true,
+            ColumnData::Mixed { numbers, texts } => {
+                texts.values().any(|t| !t.is_empty()) && !numbers.iter().any(|x| x.is_finite())
+            }
+        }
+    }
 }
 
 /// When a column formula runs again after the columns it reads have changed (the "Recalculate"
@@ -759,6 +771,19 @@ pub(crate) fn default_short_name_index(name: &str) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_column_of_names_holds_text_and_no_number() {
+        let mixed = |numbers: &[f64], texts: &[(usize, &str)]| {
+            ColumnData::mixed_with_blanks(numbers.to_vec(), texts.iter().map(|(r, t)| (*r, t.to_string())).collect())
+        };
+        assert!(ColumnData::text(vec!["Well 1".into()]).is_names());
+        assert!(mixed(&[f64::NAN, f64::NAN], &[(0, "Well 1")]).is_names());
+        assert!(!mixed(&[f64::NAN, 2.0], &[(0, "Well 1")]).is_names(), "one number");
+        assert!(!mixed(&[f64::NAN], &[(0, "")]).is_names(), "only a cleared cell");
+        assert!(!ColumnData::default().is_names(), "a new column");
+        assert!(!ColumnData::numeric(vec![f64::NAN]).is_names());
+    }
+
     #[test]
     fn text_to_numeric_keeps_words_like_inf_and_nan_as_text() {
         let mut c = Column::new(

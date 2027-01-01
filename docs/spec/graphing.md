@@ -9622,7 +9622,16 @@ samples in Origin's symbol and colour sequence.
   8 pt and the titles in 10 pt Arial; each sample's three points filled with Origin's increment (square, circle,
   up triangle, down triangle, diamond; black, red, green, blue, cyan, magenta); hidden axes.
 - **Argos internals:** plot kind `piper` with `PlotDecor::piper` (the five columns after Ca), template `piper`.
-- **Left:** Sample ID and TDS columns, a legend entry per sample, Origin's three layers.
+- **Sample legend (T389, not measured in Origin):** a text column of sample names (the selected text column in the
+  app; `-t piper --group NAME` on the command line) names each drawn sample in a legend right of the frame, with
+  the sample's symbol and colour (the colours and shapes repeat after 30 samples). A Text & Numeric column, as every
+  new column is, counts as a text column when it holds text and no number. Rows left out of the diagram are
+  not listed; an empty name is "Row N" (N counted from 1). The legend's size, place and cut-off ("... N more" when
+  the frame is too short, font not below 5 pt) are Argos's own choice, not measured. The legend keeps to the page:
+  with the linked X:Y ratio the frame gives up width (equal units kept), and a long name is cut with "...". Its
+  text is not editable and does not follow the plot colour. Without a name column the legend stays off, as before;
+  a switched-on legend draws the one-plot legend. Old projects load without the column and look as before.
+- **Left:** TDS column, Origin's three layers.
 
 ## 40. Data markers and display range: graph Data menu (T118, 2026-11-16; marker look measured by T390, 2026-11-23)
 

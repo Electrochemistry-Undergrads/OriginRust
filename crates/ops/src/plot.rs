@@ -281,6 +281,7 @@ pub struct PlotSpec {
     pub overlay_books: Vec<String>,
     /// Parallel plots: a parallel index's group column (default: the first text column of the sheet) or a parallel
     /// plot's numeric colour column (default: the last Y column); `none` colours every line in the plot colour.
+    /// A Piper diagram's text column of sample names (T389).
     pub group: Option<String>,
     /// A cause-and-effect diagram's effect text (T375; default "Effect").
     pub effect: Option<String>,
@@ -374,6 +375,9 @@ impl PlotSpec {
                     "a Line Series cannot be made in panels, as an overlay or by styling a graph; leave those options out"
                 );
             }
+        }
+        if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name) == Some(Template::Piper) {
+            bail!("a Piper diagram cannot have a right Y axis; leave out --y2 and name all six columns with -y");
         }
         if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name) == Some(Template::Ridgeline) {
             bail!("a ridgeline chart cannot have a right Y axis; leave out --y2 or choose another template");
@@ -728,6 +732,8 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             grouped_graph(project, book, sheet, template, &ys, a.group.as_deref(), &a.style)?
         } else if template == Template::IntervalPlot {
             interval_graph(project, &ys, &a.style)?
+        } else if template == Template::Piper {
+            piper_graph(project, book, sheet, &ys, a.group.as_deref())?
         } else if template == Template::ScatterMatrix {
             scatter_matrix_graph(project, &ys, &a.style)?
         } else if template == Template::Kde2d {
@@ -823,6 +829,29 @@ fn set_flow_values(project: &mut Project, graph: WindowId, a: &PlotSpec) {
     if let Some(pl) = project.graph_mut(graph).and_then(|g| g.layers.first_mut()).and_then(|l| l.plots.first_mut()) {
         pl.sankey.flow_values = a.flow_values;
     }
+}
+
+/// A Piper diagram (T389): `--group NAME` names the samples in the legend by a text column; it must not be one of
+/// the six composition columns.
+fn piper_graph(
+    project: &mut Project,
+    book: WindowId,
+    sheet: usize,
+    ys: &[ColumnId],
+    group: Option<&str>,
+) -> Result<WindowId> {
+    require_numbers(project, ys)?;
+    let Some(name) = group else {
+        return Ok(project.plot_columns(Template::Piper, ys)?);
+    };
+    let id = named_columns(project, book, sheet, &[name.to_string()])?[0];
+    if !project.column(id).is_some_and(|c| c.data.is_names()) {
+        bail!("--group {name}: the sample names of a Piper diagram are a text column");
+    }
+    if ys.contains(&id) {
+        bail!("--group {name}: the sample names cannot be one of the six composition columns");
+    }
+    Ok(project.plot_piper_named(ys, Some(id))?)
 }
 
 fn parallel_graph(

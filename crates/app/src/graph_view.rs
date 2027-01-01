@@ -2590,7 +2590,7 @@ fn menu_for(
                     layer,
                     applies(argos_core::layer_scale::LayerScaleKind::Color),
                     applies(argos_core::layer_scale::LayerScaleKind::Bubble),
-                    l.filter(|l| !l.plots.iter().any(|p| p.kind.is_parallel()))
+                    l.filter(|l| !l.plots.iter().any(|p| p.legend_lists_entries()))
                         .map(|l| l.legend.text_color_follows_plot),
                 )
             }

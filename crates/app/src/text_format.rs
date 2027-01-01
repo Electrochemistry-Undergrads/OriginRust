@@ -131,7 +131,7 @@ fn font(project: &Project, target: Target) -> Option<&Font> {
 fn legend_color_follows_plot(project: &Project, target: &Target) -> Option<bool> {
     let Target::GraphText { graph, layer, object: ObjectKind::Legend } = target else { return None };
     let layer = project.graph(*graph)?.layers.get(*layer)?;
-    (layer.legend.visible && !layer.plots.iter().any(|plot| plot.kind.is_parallel()))
+    (layer.legend.visible && !layer.plots.iter().any(|plot| plot.legend_lists_entries()))
         .then_some(layer.legend.text_color_follows_plot)
 }
 

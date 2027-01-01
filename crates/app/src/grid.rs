@@ -50,6 +50,8 @@ struct LayoutCache {
     generation: u64,
     sheet: usize,
     fonts: usize,
+    /// The widths of the columns whose label rows wrap (T753), as the layout was made for them.
+    wrap_widths: Vec<(ColumnId, f32)>,
     value: std::sync::Arc<crate::worksheet_layout::Layout>,
 }
 
@@ -659,6 +661,8 @@ fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
 /// Origin's default row height and column width (about 16 px and 67 px in the pictures).
 pub(crate) const ROW_HEIGHT: f32 = 16.0;
 pub(crate) const COLUMN_WIDTH: f32 = 67.0;
+/// The blank left of a label cell's text, in pixels.
+pub(crate) const LABEL_INSET: f32 = 3.0;
 
 /// The width in pixels of a column that is `chars` characters wide (8 characters are 67 px).
 fn column_pixels(chars: u16) -> f32 {
@@ -1032,6 +1036,35 @@ pub(crate) fn label_rows(sheet: &Worksheet) -> Vec<LabelRow> {
     rows
 }
 
+/// Whether a label row takes Set Data Style > Wrap Text (T753): the long name, units, comments and the user
+/// parameters. F(x)=, the sampling interval, sparklines, categories and the filter keep their own look.
+pub(crate) fn wraps_label(row: &LabelRow) -> bool {
+    matches!(row, LabelRow::LongName | LabelRow::Units | LabelRow::Comments | LabelRow::Param(_))
+}
+
+/// Whether any label row of the sheet has Wrap Text on (T753).
+fn label_wrap_in_use(sheet: &Worksheet) -> bool {
+    use argos_core::cellformat::FormatTarget;
+    sheet.cell_formats.iter().any(|r| r.style.wrap == Some(true) && matches!(r.target, FormatTarget::LabelRows { .. }))
+}
+
+/// The drawn widths of the visible columns with a label row that wraps (T753). A drag of a column border
+/// changes the heights of those rows before the revision does, so the layout cache compares these too.
+fn label_wrap_widths(
+    state: &BookUi,
+    sheet: &Worksheet,
+    index: &argos_core::cellformat::FormatIndex,
+    labels: &[LabelRow],
+) -> Vec<(ColumnId, f32)> {
+    sheet
+        .columns
+        .iter()
+        .filter(|c| !c.hidden)
+        .filter(|c| labels.iter().any(|l| wraps_label(l) && index.resolve_label(sheet, c.id, &label_kind(l)).wrap))
+        .map(|c| (c.id, column_px(state, c)))
+        .collect()
+}
+
 /// The model's name of a label row (for cell formats).
 pub fn label_kind(row: &LabelRow) -> argos_core::cellformat::LabelKind {
     use argos_core::cellformat::LabelKind;
@@ -1301,29 +1334,42 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     let rows_drawn = shown.as_ref().map_or(rows, Vec::len);
     let label_rows = label_rows(sheet);
     let font_count = ui.ctx().fonts(|f| f.definitions().font_data.len());
+    // Only a sheet with a label row that wraps needs the widths of its columns (T753).
+    let wrap_widths = if label_wrap_in_use(sheet) {
+        let index = state.fmt_cache.as_ref().map(|c| c.index.clone());
+        let index = index.unwrap_or_else(|| std::sync::Arc::new(sheet.format_index()));
+        label_wrap_widths(state, sheet, &index, &label_rows)
+    } else {
+        Vec::new()
+    };
     if !state.layout_cache.as_ref().is_some_and(|c| {
         c.revision == doc.revision()
             && c.generation == doc.generation()
             && c.sheet == sheet_index
             && c.fonts == font_count
+            && c.wrap_widths == wrap_widths
     }) {
         let index = state
             .fmt_cache
             .as_ref()
             .map(|c| c.index.clone())
             .unwrap_or_else(|| std::sync::Arc::new(sheet.format_index()));
+        let widths = |c: &Column| column_px(state, c);
+        let value = std::sync::Arc::new(crate::worksheet_layout::Layout::new(
+            ui.ctx(),
+            sheet,
+            &index,
+            &label_rows,
+            shown.as_deref(),
+            &widths,
+        ));
         state.layout_cache = Some(LayoutCache {
             revision: doc.revision(),
             generation: doc.generation(),
             sheet: sheet_index,
             fonts: font_count,
-            value: std::sync::Arc::new(crate::worksheet_layout::Layout::new(
-                ui.ctx(),
-                sheet,
-                &index,
-                &label_rows,
-                shown.as_deref(),
-            )),
+            wrap_widths,
+            value,
         });
     }
     let layout = state.layout_cache.as_ref().expect("worksheet layout").value.clone();
@@ -2404,6 +2450,9 @@ fn label_cell(
         LabelRow::Filter => sheet_label_text(sheet, column, row),
         _ => label_text(column, row),
     };
+    // Wrap Text on a label row (T753): all of its lines, in as many as the row is high.
+    let wrapping = manual.wrap && wraps_label(row);
+    let whole = if wrapping { label_text_full(column, row) } else { String::new() };
     let color = if column_selected {
         Color32::WHITE
     } else {
@@ -2419,7 +2468,7 @@ fn label_cell(
         )
     });
     // The formula row starts with the lock mark of a column that recalculates.
-    let mut left = 3.0;
+    let mut left = LABEL_INSET;
     // An analysis result that recalculates shows the same lock.
     let lock = if column.is_locked() {
         // T586: a mirror says so (Column Properties shows its source and Stop Mirroring).
@@ -2453,6 +2502,10 @@ fn label_cell(
             look.h_align = Some(manual.h_align.filter(|a| *a != HAlign::Auto).unwrap_or(HAlign::Center));
             wrapped_text(ui, inner, ("filter", column.id.0), &text, color, &look);
         }
+    } else if !whole.is_empty() {
+        // T753: the lines of the label as the row is high; LaTeX math is drawn as styled runs (T485).
+        let look = wrapped_label_style(manual, &whole);
+        wrapped_text(ui, inner, ("label text", column.id.0, row_title(row)), &whole, color, &look);
     } else {
         ui.scope_builder(UiBuilder::new().max_rect(inner).layout(aligned_layout(manual.h_align, false, false)), |ui| {
             // T485: LaTeX math in a label (Origin 2023b) shows as styled runs, like a Rich Text cell
@@ -2480,9 +2533,18 @@ fn label_cell(
         }
     }
     let read_only = read_only_label(row);
-    let response = if read_only && !text.is_empty() { response.on_hover_text(text) } else { response };
+    // A wrapped label shows its whole text on hover, as a read-only one shows its text.
+    let response = if !whole.is_empty() {
+        response.on_hover_text(whole)
+    } else if read_only && !text.is_empty() {
+        response.on_hover_text(text)
+    } else {
+        response
+    };
+    // Set Data Style > Wrap Text for the labels that take it (T753).
+    let wrap_entry = wraps_label(row).then_some(manual.wrap);
     response.context_menu(|ui| {
-        menus::show_context(ui, &menus::label_cell_menu(read_only), &book_ctx(book_id, state), actions)
+        menus::show_context(ui, &menus::label_cell_menu(read_only, wrap_entry), &book_ctx(book_id, state), actions)
     });
 }
 
@@ -2491,8 +2553,21 @@ pub(crate) fn has_math(text: &str) -> bool {
     matches!(argos_plot::latex::expand(text), std::borrow::Cow::Owned(_))
 }
 
+/// The style a wrapping label is drawn and measured with (T753): LaTeX math goes the way of Rich Text.
+pub(crate) fn wrapped_label_style<'a>(style: ResolvedStyle<'a>, text: &str) -> ResolvedStyle<'a> {
+    ResolvedStyle { rich_text: style.rich_text || has_math(text), ..style }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How often [`label_text_full`] ran on this thread: the layout must not make the text of every label.
+    pub(crate) static FULL_LABEL_TEXTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The text a label cell is edited with (the whole comment, not just its first line).
 pub fn label_text_full(column: &Column, row: &LabelRow) -> String {
+    #[cfg(test)]
+    FULL_LABEL_TEXTS.set(FULL_LABEL_TEXTS.get() + 1);
     match row {
         LabelRow::Comments => column.comments.clone(),
         _ => label_text(column, row),

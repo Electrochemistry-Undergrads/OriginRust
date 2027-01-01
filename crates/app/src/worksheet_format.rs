@@ -259,7 +259,8 @@ pub(crate) fn apply_cell_format(
             let rows = rows.map_or(0..usize::MAX, |(first, last)| {
                 first..last.and_then(|end| end.checked_add(1)).unwrap_or(usize::MAX)
             });
-            let before = crate::worksheet_layout::Layout::new(ctx, sheet, &sheet.format_index(), &[], None).rows;
+            let before =
+                crate::worksheet_layout::Layout::new(ctx, sheet, &sheet.format_index(), &[], None, &|_| 0.0).rows;
             Some((rows, before))
         }
         _ => None,
@@ -268,7 +269,7 @@ pub(crate) fn apply_cell_format(
         return false;
     }
     if let Some((rows, before)) = remember {
-        let after = crate::worksheet_layout::Layout::new(ctx, sheet, &sheet.format_index(), &[], None).rows;
+        let after = crate::worksheet_layout::Layout::new(ctx, sheet, &sheet.format_index(), &[], None, &|_| 0.0).rows;
         before.remember_minimums(&mut sheet.font_row_sizes, rows.clone());
         after.remember_minimums(&mut sheet.font_row_sizes, rows);
     }

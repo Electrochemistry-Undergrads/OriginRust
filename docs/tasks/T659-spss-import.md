@@ -13,7 +13,8 @@ label as long name, the first column X, string variables as text, the system-mis
 ## Left
 
 - Value labels and user-missing values (read past, not applied; Origin's handling not measured).
+- A book saved before very long strings were joined is refused a re-import of a file that joins them: import the file again.
 
 ## Tests
 
-- `crates/io/src/sav.rs` (4 tests), `crates/cli/tests/import_spss.rs`.
+- `crates/io/src/sav.rs` (all SPSS tests, also zlib and very long strings), `crates/cli/tests/import_spss.rs`.

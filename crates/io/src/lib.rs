@@ -695,7 +695,9 @@ pub fn import_file_with_excel(
     }
     // A MATLAB MAT-file (T653), tried on .mat files (and any file with the level 5 header).
     // An SPSS system file (T659), recognised by its header.
-    if kind == ImportKind::Auto && (sav::looks_like_sav(&bytes) || (ext == "sav" && bytes.starts_with(b"$FL3"))) {
+    if kind == ImportKind::Auto
+        && (sav::looks_like_sav(&bytes) || (matches!(ext.as_str(), "sav" | "zsav") && bytes.starts_with(b"$FL3")))
+    {
         let r = sav::read_sav(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
         return Ok(Imported {
             path: path.to_path_buf(),
@@ -1013,6 +1015,21 @@ mod tests {
         assert_eq!(r.format, "spss");
         let col = &r.workbook.sheets[0].columns[0];
         assert_eq!(col.numeric().unwrap(), [7.5]);
+    }
+
+    #[test]
+    fn a_cut_off_zsav_is_an_spss_error_not_text() {
+        // Cut inside the header, where only '$FL3' and the product text are left: the SPSS reader says why, as for .sav.
+        let dir = temp("zsav-cut");
+        let mut f = b"$FL3".to_vec();
+        f.extend(b"@(#) SPSS DATA FILE");
+        f.resize(60, b' ');
+        for name in ["cut.zsav", "cut.sav"] {
+            std::fs::write(dir.join(name), &f).unwrap();
+            let (chi, ascii) = (chi::ChiOptions::default(), ascii::AsciiOptions::default());
+            let e = import_file(&dir.join(name), ImportKind::Auto, &chi, &ascii).unwrap_err();
+            assert!(e.to_string().contains("SPSS"), "{name}: {e}");
+        }
     }
 
     #[test]

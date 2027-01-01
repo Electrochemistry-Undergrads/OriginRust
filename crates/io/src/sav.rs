@@ -25,12 +25,15 @@ use argos_core::worksheet::ImportSource;
 use argos_core::{WindowId, Workbook, Worksheet};
 use flate2::read::ZlibDecoder;
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
 
 const HEADER: usize = 176;
 /// The most cells read.
 const MAX_CELLS: usize = 50_000_000;
+/// The `layout` of a book whose very long strings were joined (T659): the reimport refuses a file laid out otherwise.
+const JOINED: &str = "joined";
 
 /// Whether `bytes` start like an SPSS system file (`$FL2`, or `$FL3` when zlib-compressed).
 pub fn looks_like_sav(bytes: &[u8]) -> bool {
@@ -211,7 +214,7 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
     c.at = HEADER;
     let mut variables: Vec<Variable> = Vec::new();
     // The true widths of the very long strings (extension record 7, subtype 14), by the first segment's name.
-    let mut very_long: Vec<(String, usize)> = Vec::new();
+    let mut very_long: HashMap<String, usize> = HashMap::new();
     loop {
         match c.i32().ok_or_else(bad)? {
             2 => {
@@ -254,7 +257,9 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
                 let n = c.count().ok_or_else(bad)?;
                 let data = c.take(size.checked_mul(n).ok_or_else(bad)?).ok_or_else(bad)?;
                 if subtype == 14 {
-                    very_long.extend(very_long_widths(data));
+                    for (name, width) in very_long_widths(data) {
+                        very_long.entry(name.to_ascii_uppercase()).or_insert(width);
+                    }
                 }
             }
             999 => {
@@ -273,7 +278,7 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
     let mut groups: Vec<(usize, usize, usize)> = Vec::new();
     let mut v = 0;
     while v < variables.len() {
-        let long = very_long.iter().find(|(name, _)| name.eq_ignore_ascii_case(&variables[v].name)).map(|l| l.1);
+        let long = very_long.get(&variables[v].name.to_ascii_uppercase()).copied();
         if let Some(width) = long.filter(|_| variables[v].width > 0) {
             match segments(&variables[v..], width) {
                 Some(count) => {
@@ -394,7 +399,11 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.clone();
     workbook.sheets = vec![sheet];
-    workbook.source = Some(ImportSource::new(source, "spss"));
+    let mut import_source = ImportSource::new(source, "spss");
+    if groups.iter().any(|g| g.1 > 1) {
+        import_source.layout = vec![JOINED.to_string()];
+    }
+    workbook.source = Some(import_source);
     Ok(SavImport { workbook, header, warnings })
 }
 
@@ -711,6 +720,37 @@ mod tests {
         let r = read_sav(&long_string_file(Some(extension(14, b"LONGS=00600\0\t"))), "long.sav").unwrap();
         assert_eq!(r.workbook.sheets[0].columns.len(), 4);
         assert!(r.warnings[0].contains("LONGS"), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn a_very_long_string_is_found_among_many_entries() {
+        // Many entries of other names come before the one of LONGS: each variable is looked up by its name.
+        let mut data: Vec<u8> = (0..2_000).flat_map(|i| format!("OTHER{i}=00300\t").into_bytes()).collect();
+        data.extend(b"LONGS=00300\0\t");
+        let r = read_sav(&long_string_file(Some(extension(14, &data))), "long.sav").unwrap();
+        let s = &r.workbook.sheets[0];
+        assert_eq!(s.columns.len(), 3);
+        assert_eq!(s.columns[1].data.text_cell(1), Some("short"));
+    }
+
+    #[test]
+    fn a_book_is_refused_a_file_whose_very_long_strings_are_laid_out_otherwise() {
+        let refused = |r: Result<_, _>| matches!(r, Err(argos_core::project::ProjectError::ReimportLayoutChanged(_)));
+        let joined = read_sav(&long_string_file(Some(extension(14, b"LONGS=00300\0\t"))), "long.sav").unwrap();
+        assert_eq!(joined.workbook.source.as_ref().unwrap().layout, ["joined"]);
+        let plain = read_sav(&long_string_file(None), "long.sav").unwrap().workbook;
+        assert!(plain.source.as_ref().unwrap().layout.is_empty());
+        let mut project = argos_core::Project::new();
+        // A book saved before the joining: its four columns, no layout. The joined file would fill them by position.
+        let old = project.adopt_workbook(plain.clone());
+        assert!(refused(project.replace_book_data(old, &joined.workbook).map(|_| ())));
+        assert_eq!(project.workbook(old).unwrap().sheets[0].columns.len(), 4);
+        // The same file again, and a file without the very long string, are read as before.
+        assert!(project.replace_book_data(old, &plain).is_ok());
+        let new = project.adopt_workbook(joined.workbook.clone());
+        assert!(project.replace_book_data(new, &joined.workbook).is_ok());
+        assert!(refused(project.replace_book_data(new, &plain).map(|_| ())));
+        assert_eq!(project.workbook(new).unwrap().sheets[0].columns.len(), 3);
     }
 
     #[test]

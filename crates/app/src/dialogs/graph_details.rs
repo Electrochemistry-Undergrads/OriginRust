@@ -82,6 +82,8 @@ pub enum DetailTab {
     NetworkEdges,
     /// A Sankey or alluvial diagram's Flow tab: the node totals after the names (T379, graphing spec 14.32).
     SankeyFlow,
+    /// An UpSet plot's Intersections tab: the order, the number shown and the colours (T507, graphing spec 14.35).
+    UpSet,
     Vector,
     Display,
     PageDisplay,
@@ -194,6 +196,9 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if plot.kind == PlotKind::Sankey {
                 tabs.push((DetailTab::SankeyFlow, "Flow", true));
             }
+            if plot.kind == PlotKind::UpSet {
+                tabs.push((DetailTab::UpSet, "Intersections", true));
+            }
             let curve = plot.kind.has_line() || plot.kind.has_symbols();
             if curve && !plot.kind.is_bar() && !plot.kind.is_area() {
                 tabs.push((DetailTab::DropLines, "Drop Lines", true));
@@ -232,6 +237,7 @@ fn first_tab(tabs: &[(DetailTab, &str, bool)]) -> DetailTab {
         DetailTab::ChordTicks,
         DetailTab::NetworkEdges,
         DetailTab::SankeyFlow,
+        DetailTab::UpSet,
         DetailTab::Vector,
         DetailTab::Line,
         DetailTab::Pattern,
@@ -1007,6 +1013,7 @@ fn plot_tab_body(
         DetailTab::ChordTicks => chord_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::NetworkEdges => network_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::SankeyFlow => sankey_flow_tab(ui, &mut graph.layers[l].plots[p].sankey),
+        DetailTab::UpSet => upset_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::Spacing => {
             let bars = &mut graph.layers[l].bars;
             grid(ui, "plot_spacing", |ui| {
@@ -2446,6 +2453,45 @@ fn treemap_tab(ui: &mut egui::Ui, s: &mut TreemapStyle, columns: &[(ColumnId, St
         });
     }
     ui.weak("Squarified layouts sort the rectangles by size and ignore the Order.");
+}
+
+/// An UpSet plot's Intersections tab (T507): the order, how many are shown (0: up to 40) and the colours (T511, T512).
+fn upset_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
+    grid(ui, "upset_tab", |ui| {
+        ui.label("Order");
+        egui::ComboBox::from_id_salt("upset_order").width(200.0).selected_text(upset_order_name(s.upset_sort)).show_ui(
+            ui,
+            |ui| {
+                for sort in [UpSetSort::Size, UpSetSort::Degree, UpSetSort::Sets] {
+                    ui.selectable_value(&mut s.upset_sort, sort, upset_order_name(sort));
+                }
+            },
+        );
+        ui.end_row();
+        ui.label("Intersections Shown");
+        ui.horizontal(|ui| {
+            let mut all = s.upset_limit == 0;
+            if ui.checkbox(&mut all, "All (up to 40)").changed() {
+                s.upset_limit = if all { 0 } else { 10 };
+            }
+            if s.upset_limit != 0 {
+                ui.add(DragValue::new(&mut s.upset_limit).range(1..=40).speed(1.0));
+            }
+        });
+        ui.end_row();
+    });
+    ui.checkbox(&mut s.upset_by_degree, "Colour by Number of Sets");
+    ui.checkbox(&mut s.upset_by_set, "Colour by Set");
+    ui.weak("The largest intersections are kept; the order arranges those shown.");
+}
+
+/// The name of an UpSet plot's order in the Intersections tab.
+fn upset_order_name(sort: UpSetSort) -> &'static str {
+    match sort {
+        UpSetSort::Size => "By Size",
+        UpSetSort::Degree => "By Number of Sets",
+        UpSetSort::Sets => "By Set Order",
+    }
 }
 
 /// A Sankey or alluvial diagram's Flow tab: each node's total after its name (T379), off by default.

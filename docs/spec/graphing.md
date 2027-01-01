@@ -4487,8 +4487,10 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
   leftwards, with the sizes at their ends. Bars and member dots dark grey (64), other dots light grey (210), the
   member dots of a column joined by a 2 pt line. No axes, no legend. The `.opj` writer saves a column plot of the
   first set column with a warning.
-- Not done: list-style input (a column of members per set), sorting and limiting choices, colouring by set or
-  degree, axes with ticks for the two bar charts, Origin's Plot Details.
+- Plot Details has an Intersections tab (T507, `DetailTab::UpSet`; the only tab of an UpSet plot beside the
+  usual ones): Order (by size, by number of sets, by set order), Intersections Shown (All, up to 40, or 1 to 40)
+  and the two colourings. One Undo step. Origin's own UpSet dialog was not measured; its layout is Argos's.
+- Not done: list-style input (a column of members per set), axes with ticks for the two bar charts.
 
 ### 14.36 The form of box charts (T783, 2026-12-24; from OriginLab's help, not measured)
 

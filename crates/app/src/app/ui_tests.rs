@@ -9639,6 +9639,48 @@ fn plot_categorical_chord_diagram_joins_the_sheets_first_two_text_columns() {
 }
 
 #[test]
+fn an_upset_plots_details_have_an_intersections_tab_for_order_limit_and_colours() {
+    // T507: the Intersections tab sets the order, the number shown (All: 0) and the two colourings, with Undo.
+    let mut h = start(vec![data_file("upset")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let (a, b) = h.state_mut().doc.apply("flags", |p| {
+        let a =
+            p.add_column(book, 0, argos_core::Designation::Y, ColumnData::numeric(vec![1.0, 0.0, 1.0, 1.0])).unwrap();
+        let b =
+            p.add_column(book, 0, argos_core::Designation::Y, ColumnData::numeric(vec![0.0, 1.0, 1.0, 0.0])).unwrap();
+        (a, b)
+    });
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::PlotColumns { book, columns: vec![], template: Template::UpSet }, &ctx);
+    settle(&mut h);
+    let id = project(&h).graphs().last().unwrap().id;
+    let options = |h: &Harness<'static, ArgosApp>| {
+        let s = &project(h).graph(id).unwrap().layers[0].plots[0].sankey;
+        (s.upset_sort, s.upset_limit, s.upset_by_degree, s.upset_by_set)
+    };
+    let before = options(&h);
+    assert_eq!(before, (argos_core::graph::UpSetSort::Size, 0, false, false));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
+    settle(&mut h);
+    h.query_all_by_label("Intersections").last().expect("the Intersections tab").click();
+    settle(&mut h);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("By Size")).click();
+    settle(&mut h);
+    click(&mut h, "By Number of Sets");
+    click(&mut h, "All (up to 40)");
+    click(&mut h, "Colour by Number of Sets");
+    click(&mut h, "Colour by Set");
+    click(&mut h, "OK");
+    assert_eq!(options(&h), (argos_core::graph::UpSetSort::Degree, 10, true, true));
+    let s = &project(&h).graph(id).unwrap().layers[0].plots[0].sankey;
+    assert_eq!(s.stages, [a, b], "the set columns are kept");
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert_eq!(options(&h), before);
+}
+
+#[test]
 fn a_sunburst_of_selected_text_columns_counts_the_rows() {
     let mut h = start(vec![data_file("nested-freq")]);
     show_window(&mut h, "Book1 - sample.csv");

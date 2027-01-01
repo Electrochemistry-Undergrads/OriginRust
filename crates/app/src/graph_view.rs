@@ -832,15 +832,32 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     }
     // Browser Graph (T410): the bar that steps the browsed plot through its datasets.
     if let Some(b) = &graph.browser {
+        // The datasets are read from the project each frame (T410), so the list follows columns added or removed.
+        let (items, current) = b.live_items(doc.project(), graph_id);
+        let n = items.len();
         ui.horizontal(|ui| {
-            let n = b.items.len();
-            if ui.add_enabled(b.current > 0, push(egui::Button::new("Previous"))).clicked() {
-                actions.push(Action::BrowseGraph { graph: graph_id, to: b.current - 1 });
+            if ui.add_enabled(current > 0, push(egui::Button::new("Previous"))).clicked() {
+                actions.push(Action::BrowseGraph { graph: graph_id, to: current - 1 });
             }
-            if ui.add_enabled(b.current + 1 < n, push(egui::Button::new("Next"))).clicked() {
-                actions.push(Action::BrowseGraph { graph: graph_id, to: b.current + 1 });
+            if ui.add_enabled(current + 1 < n, push(egui::Button::new("Next"))).clicked() {
+                actions.push(Action::BrowseGraph { graph: graph_id, to: current + 1 });
             }
-            ui.label(b.caption(doc.project()));
+            // The number keeps two columns of the same name apart; names are made while the list is open.
+            let mut pick = current;
+            let shown = items.get(current).map_or_else(String::new, |it| b.name_of(doc.project(), it));
+            egui::ComboBox::from_id_salt(("browse_pick", graph_id)).width(180.0).selected_text(shown).show_ui(
+                ui,
+                |ui| {
+                    for (i, it) in items.iter().enumerate() {
+                        let text = format!("{}: {}", i + 1, b.name_of(doc.project(), it));
+                        ui.selectable_value(&mut pick, i, text);
+                    }
+                },
+            );
+            if pick != current {
+                actions.push(Action::BrowseGraph { graph: graph_id, to: pick });
+            }
+            ui.label(b.caption_for(doc.project(), &items, current));
         });
     }
     // Time Series Explorer (T416): the bar that steps the zoom band through the intervals, or plays them.

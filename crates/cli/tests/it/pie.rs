@@ -120,3 +120,40 @@ fn pie_options_are_refused_with_panels_an_overlay_or_graph() {
     let (ok, e) = run(&["--graph", "Graph1"], &[&a]);
     assert!(!ok && e.contains("cannot be used with --panels, an overlay or --graph"), "{e}");
 }
+
+/// Plots A 3, B 5, C 2, D 7 with `extra` options: the SVG text, or the error of the command.
+fn labelled(name: &str, extra: &[&str]) -> Result<String, String> {
+    let dir = std::env::temp_dir().join(format!("argos-cli-pie-labels-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let csv = dir.join("pie.csv");
+    std::fs::write(&csv, "name,v\nA,3\nB,5\nC,2\nD,7\n").unwrap();
+    let svg = dir.join("o.svg");
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
+        .args(["plot", csv.to_str().unwrap(), "-o", svg.to_str().unwrap()])
+        .args(extra)
+        .output()
+        .expect("the program starts");
+    if out.status.success() {
+        Ok(std::fs::read_to_string(&svg).unwrap())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).into_owned())
+    }
+}
+
+#[test]
+fn pie_labels_choose_the_parts_of_each_label_and_a_wrong_list_is_refused() {
+    // T837: the category and the value without the percentage: slice D reads "D, 7" (7 of 17 is 41.18 %).
+    let svg = labelled("cv", &["-t", "pie-bw", "--pie-labels", "category,value"]).unwrap();
+    assert!(svg.contains("D, 7") && !svg.contains("41.18%"), "category and value");
+    // none: the slices have no labels at all.
+    let svg = labelled("none", &["-t", "pie-bw", "--pie-labels", "none"]).unwrap();
+    assert!(!svg.contains('%') && !svg.contains("D, 7"), "none");
+    for (args, want) in [
+        (vec!["-t", "pie-bw", "--pie-labels", "size"], "choose value, percent and category, comma-separated, or none"),
+        (vec!["-t", "scatter", "--pie-labels", "value"], "need -t pie, pie-3d or pie-bw"),
+    ] {
+        let e = labelled("refused", &args).unwrap_err();
+        assert!(e.contains(want), "{args:?}: {e}");
+    }
+}

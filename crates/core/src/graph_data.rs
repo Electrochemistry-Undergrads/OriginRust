@@ -216,13 +216,19 @@ impl Document {
     /// undo step labelled "Remove Data Point" (Origin's text). Columns calculated by a formula are left alone (see
     /// [`DataEditReport::locked`]); nothing is recorded when no cell would change.
     pub fn remove_bad_points(&mut self, cells: &[DataCell]) -> Result<DataEditReport, DataEditError> {
+        // Origin 2016 names the step "Remove Data Point".
+        self.clear_points("Remove Data Point", cells)
+    }
+
+    /// The points of `cells` become missing values, rows kept, as [`Self::remove_bad_points`] does, with the undo
+    /// step named `label` (T422: Delete Data in Region uses "Delete data in region"). Nothing is recorded when no
+    /// cell would change, so cells only of formula columns make no step.
+    pub fn clear_points(&mut self, label: &str, cells: &[DataCell]) -> Result<DataEditReport, DataEditError> {
         let mut probe = self.project().clone();
         let would = probe.set_cells_missing(cells)?;
         if would.changed == 0 {
             return Ok(would);
         }
-        // Origin 2016 names the step "Remove Data Point".
-        let label = "Remove Data Point";
         self.edit(label, |p| p.set_cells_missing(cells))
     }
 

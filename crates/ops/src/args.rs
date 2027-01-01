@@ -1303,6 +1303,10 @@ pub struct StyleArgs {
     /// Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25).
     #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
     pub pie_displacement: Option<f64>,
+    /// Pie plots: what each slice label shows, a comma list of value, percent and category (default percent),
+    /// or none (e.g. category,value).
+    #[arg(long, value_name = "LIST")]
+    pub pie_labels: Option<String>,
     /// Add a free text label to the first layer: "TEXT@X,Y", where X and Y are fractions of the
     /// layer frame (0,0 is its top left corner, 1,1 its bottom right; the label's text starts
     /// there). The text may use Origin's escapes, for example --label "\b(Zn-LMO)@0.85,0.1".

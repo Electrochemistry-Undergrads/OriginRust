@@ -8,8 +8,9 @@ as one undo step. Not in Origin 2016, so the layout is Argos's own.
 
 ## Left
 
-- Freeform (lasso) regions, several regions at once, stacked-plot offsets, deleting the points in the region (masking
-  them: done in T413).
+- Stacked-plot offsets: the region search reads the raw places, so Extract and Mask are wrong on a stacked layer and
+  Delete refuses it. Freeform regions are done (T479); several regions and deleting the points are done (T422, T355;
+  masking them: T413).
 
 ## Tests
 

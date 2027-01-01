@@ -3461,7 +3461,8 @@ impl ArgosApp {
                     if next { (current + 1 < n).then_some(current + 1) } else { current.checked_sub(1) }
                 };
                 if let Some(b) = g.and_then(|g| g.browser.as_ref()) {
-                    if let Some(to) = step(b.current, b.items.len()) {
+                    let (items, current) = b.live_items(self.doc.project(), graph);
+                    if let Some(to) = step(current, items.len()) {
                         self.apply(Action::BrowseGraph { graph, to }, ctx);
                     }
                 } else if let Some(e) = g.and_then(|g| g.explorer) {
@@ -3938,6 +3939,11 @@ impl ArgosApp {
             Action::MaskAllRegions { graph, layer, mask } => {
                 let shapes = argos_plot::region::region_shapes(self.doc.project(), graph, layer);
                 self.mask_region(graph, layer, shapes, mask)
+            }
+            Action::DeleteRegionData { graph, layer, shape } => self.delete_region_data(graph, layer, vec![shape]),
+            Action::DeleteAllRegionsData { graph, layer } => {
+                let shapes = argos_plot::region::region_shapes(self.doc.project(), graph, layer);
+                self.delete_region_data(graph, layer, shapes)
             }
             Action::ExtractContourLines { graph, layer } => self.extract_contour_lines(graph, layer),
             Action::MultiPeakFit { graph, y, layer } => {
@@ -8371,6 +8377,86 @@ impl ArgosApp {
         self.say(format!("{} {changed} data point(s) in the region", if mask { "Masked" } else { "Unmasked" }));
     }
 
+    /// Delete Data in Region (T422, T355): the Y cells of the points inside the drawn objects become missing values
+    /// and the rows stay, in one undo step named "Delete data in region". Only the raw points of a line, scatter or
+    /// line-and-symbol plot are deleted, and only those the plot shows: `points_in_shapes` skips the rows a filter,
+    /// the slicer or Set As Begin / End leaves out, and a masked point is kept while Hide Masked Points is on, as is
+    /// the mask in force (a column with Disable Masking has none). A statistic or another kind of plot is left alone,
+    /// and so is a stacked or 3D layer, whose points are drawn at places the search does not read. Cells of a
+    /// formula column are left alone too; all of this is said in the status bar.
+    fn delete_region_data(&mut self, graph: WindowId, layer: usize, shapes: Vec<usize>) {
+        const KIND_NOTE: &str = "only points of line, scatter and line-and-symbol plots can be deleted";
+        let project = self.doc.project();
+        let Some(l) = project.graph(graph).and_then(|g| g.layers.get(layer)) else { return };
+        if l.stack != argos_core::graph::Stack::None {
+            return self
+                .warn("Delete Data in Region does not work on a stacked layer: its points are drawn at offset places");
+        }
+        if !matches!(l.coords, argos_core::graph::Coords::Cartesian) {
+            return self.warn("Delete Data in Region works on Cartesian layers only");
+        }
+        let found = match argos_plot::region::points_in_shapes(project, graph, layer, &shapes) {
+            Ok(Some(found)) => found,
+            Ok(None) => return self.warn("Only a rectangle or an ellipse marks a region"),
+            Err(e) => return self.warn(e.to_string()),
+        };
+        let mut cells = Vec::new();
+        let mut refused = false;
+        for f in &found {
+            let plot = &l.plots[f.plot];
+            // A statistic (a histogram's cumulative curve, an interval plot's means) or a bar, box or other kind of
+            // plot does not draw the raw values at their rows: its points are refused, with a reason.
+            if plot.stat.is_some()
+                || !matches!(
+                    plot.kind,
+                    argos_core::graph::PlotKind::Line
+                        | argos_core::graph::PlotKind::Scatter
+                        | argos_core::graph::PlotKind::LineSymbol
+                )
+            {
+                refused = true;
+                continue;
+            }
+            let active = project.column(plot.y).and_then(|c| c.active_mask());
+            for &r in &f.rows {
+                let masked = active.is_some_and(|m| m.contains(&r));
+                if !(project.hide_masked && masked) {
+                    cells.push(argos_core::DataCell::new(plot.y, r));
+                }
+            }
+        }
+        if cells.is_empty() {
+            if refused {
+                return self.warn(KIND_NOTE);
+            }
+            return self.say("No data points inside the object".to_string());
+        }
+        let report = match self.doc.clear_points("Delete data in region", &cells) {
+            Ok(report) => report,
+            Err(e) => return self.warn(format!("Could not change the data: {e}")),
+        };
+        // One status line says everything that happened, so that a warning does not hide the count (T422).
+        let mut notes = Vec::new();
+        if report.locked > 0 {
+            notes.push(format!("{} column(s) calculated from a formula were left alone", report.locked));
+        }
+        if refused {
+            notes.push(KIND_NOTE.to_string());
+        }
+        if report.changed > 0 {
+            let mut text = format!("Deleted {} data point(s) in the region", report.changed);
+            for note in &notes {
+                text.push_str("; ");
+                text.push_str(note);
+            }
+            self.say(text);
+        } else if notes.is_empty() {
+            self.say("Nothing to change".to_string());
+        } else {
+            self.warn(format!("Nothing deleted: {}", notes.join("; ")));
+        }
+    }
+
     /// Extract Contour Lines (T784): the lines drawn at each level of a contour plot, as X and Y columns of a new
     /// workbook, one level per pair of columns, one undo step.
     fn extract_contour_lines(&mut self, graph: WindowId, layer: usize) {
@@ -8426,9 +8512,16 @@ impl ArgosApp {
                 let plot = &l.plots[f.plot];
                 let y = project.column(plot.y);
                 let x = plot.x.and_then(|x| project.column(x));
+                // A Y column with a sampling interval stands at the interval's X, not at the X column.
+                let (x_name, x_units) = match (y.and_then(|c| c.sampling.as_ref()), x) {
+                    (Some(s), _) if s.long_name.is_empty() => ("X".to_string(), s.units.clone()),
+                    (Some(s), _) => (s.long_name.clone(), s.units.clone()),
+                    (None, Some(c)) => (c.display_name().to_string(), c.units.clone()),
+                    (None, None) => ("Row".to_string(), String::new()),
+                };
                 (
-                    x.map_or("Row".to_string(), |c| c.display_name().to_string()),
-                    x.map_or(String::new(), |c| c.units.clone()),
+                    x_name,
+                    x_units,
                     y.map_or(String::new(), |c| c.display_name().to_string()),
                     y.map_or(String::new(), |c| c.units.clone()),
                 )

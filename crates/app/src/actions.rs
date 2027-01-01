@@ -1579,6 +1579,17 @@ pub enum Action {
         layer: usize,
         mask: bool,
     },
+    /// Deletes the data points inside a drawn rectangle or ellipse: their Y cells become missing values (T422, T355).
+    DeleteRegionData {
+        graph: WindowId,
+        layer: usize,
+        shape: usize,
+    },
+    /// Deletes the data points inside any drawn rectangle or ellipse of the layer (T422).
+    DeleteAllRegionsData {
+        graph: WindowId,
+        layer: usize,
+    },
     /// Moves the legend to a manual position: one undo step.
     MoveLegend {
         graph: WindowId,

@@ -840,6 +840,15 @@ pub enum Cmd {
         layer: usize,
         mask: bool,
     },
+    /// Deletes the data points inside a drawn rectangle or ellipse (T422, T355).
+    DeleteRegionData {
+        layer: usize,
+        shape: usize,
+    },
+    /// Deletes the data points inside any drawn rectangle or ellipse of the layer (T422).
+    DeleteAllRegionsData {
+        layer: usize,
+    },
     /// Add Text...: a new text label in the active layer.
     AddText,
     /// Properties of a text label (its text window).
@@ -3659,6 +3668,10 @@ pub fn graph_shape_menu(layer: usize, shape: usize, region: bool, regions: usize
             entries.push(item("Mask Data in All Regions", Cmd::MaskAllRegions { layer, mask: true }));
             entries.push(item("Unmask Data in All Regions", Cmd::MaskAllRegions { layer, mask: false }));
         }
+        entries.push(item("Delete Data in Region", Cmd::DeleteRegionData { layer, shape }));
+        if regions >= 2 {
+            entries.push(item("Delete Data in All Regions", Cmd::DeleteAllRegionsData { layer }));
+        }
         entries.push(sep());
     }
     entries.push(item("Properties...", Cmd::EditShape { layer, shape }));
@@ -5044,6 +5057,12 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::MaskAllRegions { layer, mask } => {
             Action::MaskAllRegions { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, mask: *mask }
+        }
+        Cmd::DeleteRegionData { layer, shape } => {
+            Action::DeleteRegionData { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, shape: *shape }
+        }
+        Cmd::DeleteAllRegionsData { layer } => {
+            Action::DeleteAllRegionsData { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer }
         }
         Cmd::AddText => Action::AddText { graph: c.graph.ok_or(NEED_GRAPH)?, layer: Some(c.layer), at: None },
         Cmd::EditText { layer, label } => {

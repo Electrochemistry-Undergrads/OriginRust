@@ -209,6 +209,8 @@ pub(crate) struct PieData {
     pub values: Vec<f64>,
     /// The legend text of each slice: the X column's cell, or the row number.
     pub names: Vec<String>,
+    /// The text of each slice's value: the Y column's cell, with its number format (T837).
+    pub value_texts: Vec<String>,
     pub colors: Vec<argos_core::Color>,
     /// The font of the percentages and of the legend.
     pub label_font: argos_core::graph::Font,
@@ -894,6 +896,10 @@ pub(crate) fn collect_with<'a>(
                         .iter()
                         .map(|&r| labels.map_or_else(|| (r + 1).to_string(), |c| c.cell_text(r)))
                         .collect(),
+                    value_texts: rows
+                        .iter()
+                        .map(|&r| project.column(plot.y).map_or_else(String::new, |c| c.cell_text(r)))
+                        .collect(),
                     colors: (0..rows.len()).map(|i| layer.palette.color(i, rows.len())).collect(),
                     label_font: layer.x_axis.tick_font.clone(),
                     legend_font: layer.legend.font.clone(),
@@ -1338,13 +1344,17 @@ pub(crate) fn category_texts(column: &Column) -> Vec<String> {
     found
 }
 
+/// The numbers of the categories of the first `rows` cells of a text column (NaN for an empty cell).
+pub(crate) fn category_places(column: &Column, rows: usize) -> Vec<f64> {
+    let categories = category_texts(column);
+    let at = |text: String| categories.iter().position(|c| *c == text).map_or(f64::NAN, |k| (k + 1) as f64);
+    (0..rows).map(|row| at(column.cell_text(row))).collect()
+}
+
 /// Puts the rows of a plot with text as X at the numbers of their categories.
 fn place_by_category(project: &Project, pd: &mut PlotData) {
     let Some(column) = text_x_column(project, pd) else { return };
-    let categories = category_texts(column);
-    let at = |text: String| categories.iter().position(|c| *c == text).map_or(f64::NAN, |k| (k + 1) as f64);
-    let xs = (0..pd.y.len()).map(|row| at(column.cell_text(row))).collect();
-    pd.x = Some(Cow::Owned(xs));
+    pd.x = Some(Cow::Owned(category_places(column, pd.y.len())));
     pd.by_category = true;
 }
 

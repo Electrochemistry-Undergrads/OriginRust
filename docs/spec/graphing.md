@@ -3642,9 +3642,10 @@ X gives a one-entry legend named after it instead.
 - Plot kinds `PlotKind::Pie3D` and `PlotKind::PieBw`, templates `pie-3d` ("3D Color Pie") and `pie-bw` ("2D B&W Pie"), both live in the menu; the item "2D Color Pie" is gone from the menu. `Template::Pie` (`-t pie`, `PlotKind::Pie`) stays as a CLI name and for existing projects: the flat colour pie of 14.17, golden `pie.svg` unchanged.
 - Drawing (`crates/plot/src/pie.rs`): same frame, labels (share to two decimals outside the slice) and legend placement as the flat pie. 3D (measured values): the ellipse 0.5455 as high as wide (`SLANT`), radius 0.254 of the frame width (0.349 of its height at most), centred; the side band 0.278 of the radius thick (`BAND`) in the slice's own colour, drawn on the front half of the rim, then the tops, all outlined 0.5 pt black; the first slice starts at `START_3D` (122.4 degrees clockwise from 12 o'clock); labels of the front half sit below the band. B&W: white slices with Origin's ten hatch patterns in its order (above; slices past the tenth start the list again), 0.5 pt black lines, centred with radius 0.349 of the frame height; legend samples carry the same pattern. Shares as Origin prints them (`share_text`). The labels sit 1.12 radii out (Origin about 1.26), so a label next to the legend can touch it.
 - Pattern fills: the scene has no clip item, so `pie::hatch` cuts parallel lines against the slice polygon (the arc in steps of about 2 degrees; works for concave shapes) and the lines are drawn as one path per slice. Lines sit at multiples of the spacing from the page origin, so patterns continue across shapes. Works in every renderer since it is plain paths. It is not a general pattern fill of the model (`FillStyle` has none yet).
+- Labels tab (T837): the ticks Value, Percentage (on for every pie at first) and Category choose what each slice label shows. The ticked parts are joined with ", " in the order category, value, percentage, and a category longer than 24 characters is cut to 23 and an ellipsis; the order, the separator and the cut are Argos's choice, not measured. With no tick the slices have no labels, and the legend stays. Command line `--pie-labels LIST` (`value`, `percent`, `category`, comma-separated, or `none`) and the MCP `pie_labels` string do the same; a pie with none of these keeps its share text and is saved as before.
 - `.opj`: written as plain columns, the save warns (same note as the flat pie); the `.opj.argos` companion keeps the kind.
 - Goldens: `pie-3d.svg`, `pie-bw.svg` (values 3, 5, 2, 7, 4).
-- Not done: label positions inside, the toolbar button "Pie" (still greyed), hatch pattern choice per slice, Plot Details shows the kinds by name, Explode With Next, Combine Wedges, Order of Wedges, Doughnut hole, Labels tab, mouse explode, `.opj` storage of these settings (T837 left them out).
+- Not done: label positions and leader lines (labels sit beside the slice and may reach over the legend or past the frame), the toolbar button "Pie" (still greyed), hatch pattern choice per slice, Plot Details shows the kinds by name, Explode With Next, Combine Wedges, Order of Wedges, Doughnut hole, mouse explode, `.opj` storage of these settings (T837 left them out).
 
 T837 (pie geometry, Plot Details tabs "Pie Geometry" and "Wedges"; CLI `--pie-start`, `--pie-ccw`, `--pie-view`,
 `--pie-thickness`, `--pie-explode`, `--pie-displacement`; MCP `pie_*`). The values are OriginLab's help text and
@@ -4668,6 +4669,9 @@ Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribu
   the second is then estimated. More values than the curve has are refused with both counts, and a number of trials
   below the mean (a Binomial p above 1) is named as the reason.
 - `.opj`: as 14.15 (plain columns, the save warns).
+- `argos plot` and MCP `plot` of columns with no numbers (T806): the usual templates that draw Y columns are refused with
+  "the column 'Name' has no numbers to plot" and writes no file; a plot with one column of numbers still draws. Pareto,
+  stacked histograms and the templates of their own are not checked here. Argos's choice, not measured.
 - **Not built:** Scale to Maximum, the curve's fill colour, Bin Worksheet, and data height and curves in the Grouped
   Histogram window. **Not measured:** all of the above that is called Argos's choice, and
   where Origin's Y axis ends when a curve is higher than the bars.
@@ -5927,8 +5931,15 @@ has no such tool, so this is Argos's own. The right-click menu of a drawn rectan
 Region (lines, arrows and pictures do not): every plot of the object's layer is searched over the rows it shows, and a
 point is inside when its place on the page, through the layer's axis scales (log, reciprocal, reversed limits), lies
 inside the rectangle or the ellipse inscribed in it (`argos_plot::region::points_in_shape`); rows with a missing X or Y
-are left out and the offsets of stacked plots are not applied. The points go to a new workbook "Extracted from
-region": per plot with points inside, an X column (the plot's X name, "Row" without one), a Y column (its Y name) and a
+are left out and the offsets of stacked plots are not applied. Only points the layer draws are found, by Extract, Mask,
+Unmask and Delete alike (Argos's own rule, not measured): a shape may reach past the frame, but a point outside the
+rectangle the data is clipped to is left out (the layer's frame; the page with Clip Data to Frame off; a point exactly on
+the edge counts), and so is a point inside an axis break or without a place on the axis's scale (0 or less on a log
+axis). A hidden layer and a layer with Show Elements: Data off have no points to find. Skip Points only thins the symbols:
+the rows between them are still points of the plot, so they are extracted, masked and deleted with the others. The X is the one drawn: that of the Y column's sampling
+interval if it has one, even beside an X column, and the category's number for text X with the tick labels Categories.
+The points go to a new workbook "Extracted from
+region": per plot with points inside, an X column (the plot's X name, the sampling interval's name or "X", "Row" without any), a Y column (its Y name) and a
 Disregard column "Source row" (1-based), each commented "in the region of <plot>". One undo step ("Extract data in
 region").
 
@@ -5936,9 +5947,22 @@ Mask Data in Region and Unmask Data in Region (T413, same menu) mask or unmask t
 plots' Y columns, rows found the same way, masked rows included), as one undo step ("Mask data in region" / "Unmask
 data in region"); the status line counts the cells changed, and nothing happens when none would change.
 
+Delete Data in Region (T422, T355, the same menu, Argos's own, not in Origin 2016, not measured) makes the Y cells of the
+points inside missing, the rows and X cells staying, as Data > Remove Bad Data Points does for one point: one undo step
+("Delete data in region"). Only points of a line, scatter or line-and-symbol plot are deleted, and only those the plot
+shows: a hidden plot is not searched, a row that a worksheet filter or the slicer hides and a row outside the Y column's
+Set As Begin / End are left out, and with Hide Masked Points on a masked point is kept. Cells of a column that a formula
+keeps up to date are left alone. A statistic (a histogram's cumulative curve, an interval plot's means), a plot of another
+kind (a column, area or bar plot) and a stacked or 3D layer are refused with the reason in the status bar, and nothing is
+deleted there: their drawn points are not the raw values at their rows. A masked point is kept only while its mask is in
+force, so Disable Masking lets it be deleted. One status line gives the points deleted and what was left alone (not measured:
+the wording is Argos's). A region with nothing to change makes no undo step. The search of Extract and Mask uses the same rows
+shown (`points_in_shapes`; the module's own rule), so a hidden row is no longer copied or masked by them. Extract and Mask
+do not have the stacked-layer refusal yet: on a stacked layer they still read the raw places.
+
 Several regions (T422): when the layer has two or more drawn rectangles or ellipses, the menu of each also has
-Extract Data in All Regions, Mask Data in All Regions and Unmask Data in All Regions, which work on the points inside
-any of them (a point inside two overlapping regions counts once; `argos_plot::region::points_in_shapes`).
+Extract Data in All Regions, Mask Data in All Regions, Unmask Data in All Regions and Delete Data in All Regions, which
+work on the points inside any of them (a point inside two overlapping regions counts once; `argos_plot::region::points_in_shapes`).
 
 Freeform regions (T479): the Tools bar's **Region** button (after Circle; Origin 2016's Tools bar has a Region tool too, not
 measured) draws a closed freeform outline by dragging: a point is kept every 2 page points along the pointer, the outline closes
@@ -10706,6 +10730,10 @@ here is measured.
 - **The bar above the graph:** Previous, Next (each disabled at its end of the list) and the caption, for example
   `B (2 of 3)`, or `[Sheet2] B (2 of 3)` by sheets. A step points the plot at that dataset's columns and rescales the
   layer's X and Y axes to it. Consecutive steps on a graph make one undo step ("Browse Graph").
+  Beside Next, a drop-down list names every dataset as `3: B` (the number, then the name as the caption gives it);
+  a pick is one step to that dataset. The list follows the datasets when they are added or removed; a sheet or book
+  keeps the column it had in the list, and a new one is searched for the column the browser was made on, whatever
+  column is shown (T410; this, the layout and the numbering are Argos's choice, not measured).
 - **Keys (T450):** Graph > Next Dataset (PageDown) and Previous Dataset (PageUp) step the active graph's browser, as
   Next and Previous do; at the end of the list nothing happens. On a graph without a browser they step a Time Series
   Explorer's interval, and otherwise say there is nothing to step.
@@ -10717,11 +10745,10 @@ here is measured.
   sheets; the caption names the book (`[Book2] B (2 of 3)`).
 - **All plots of the layer (T489, 2026-11-26):** with the same column in every sheet or book, Browse all plots of the
   layer makes every plot of the layer step together: each takes its own column (found as above) of the sheet or book
-  shown, with its X and error columns. A plot whose list has another count or another place for the sheet it shows now
-  is left out (it keeps its data). Not with the Y columns of a sheet. `GraphBrowser::others`
+  shown, with its X and error columns; a plot of another workbook takes the sheet at the same position there. A plot
+  without a column for one of the listed sheets or books, or that shows another one now, is left out (it keeps its data). Not with the Y columns of a sheet. `GraphBrowser::others`
   (`BrowsedPlot`), `Project::set_graph_browser_all`; saved with the project.
-- **Not built:** browsed plots in several layers, picking a dataset from a list, the browser in .opj files and in
-  the CLI/MCP.
+- **Not built:** browsed plots in several layers, the browser in .opj files and in the CLI/MCP.
 
 ## Time Series Explorer: Plot > Specialized > Time Series Explorer (T416, 2026-11-24; Origin 2024b's, Argos's own)
 

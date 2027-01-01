@@ -62,7 +62,6 @@ impl ArgosApp {
         });
     }
 
-    /// Runs a command of the gadget; `false` leaves it to the commands that all gadgets share.
     /// Go to Report Worksheet (T144, T788): brings the workbook forward, and makes its report sheet the shown one
     /// unless it is shown already (the selection is cleared then).
     pub(super) fn go_to_report_sheet(&mut self, book: WindowId, sheet: Option<usize>) {
@@ -80,6 +79,7 @@ impl ArgosApp {
         }
     }
 
+    /// Runs a command of the gadget; `false` leaves it to the commands that all gadgets share.
     pub(super) fn rise_command(&mut self, graph: WindowId, op: GadgetOp) -> bool {
         let Some(g) = self.rise_gadget(graph) else { return false };
         match op {

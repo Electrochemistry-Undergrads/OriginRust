@@ -2652,7 +2652,7 @@ mod tests {
         assert!((first("P75") - 3.0).abs() < 1e-12, "{}", first("P75"));
         let lower = 3.0 - (14.0_f64 / 9.0).sqrt();
         assert!((first("Lower 50%") - lower).abs() < 1e-9, "{}", first("Lower 50%"));
-        assert!(!names.contains(&"Mean") && !names.contains(&"SD"), "{names:?}");
+        assert!(!names.contains(&"Mean") && !names.contains(&"Standard Deviation"), "{names:?}");
     }
 
     #[test]

@@ -5812,7 +5812,16 @@ copying are distinct routes outside this slice.
     act on the selected object only.
   - Copy of a selection takes only the objects of it that still exist; an index that an undo has
     moved away is ignored, not an error.
-- **Not done:** attachment to data or page, and Ctrl+drag copies.
+- **Ctrl+drag copies (T125, 2027-01-01, Argos's choice, not measured in Origin; its drawing guide documents the
+  Ctrl-drag duplication, its details are not):** dragging a selected drawn object, text label, several selected
+  objects or a group with Ctrl held leaves the originals where they are and moves copies by the same distance,
+  where the button is let go (snap to grid applies as for a move). Ctrl is read at the release, not when the drag
+  starts; while it is held during a drag the cursor is the copy cursor. Escape during the drag copies nothing and
+  moves nothing. The copies are ordinary drawn objects and labels in no group, at the end of their layer's list, the
+  selection is the copies, and the whole drag is one undo step, "Copy objects". The clipboard is not used, so a
+  Ctrl+drag keeps what Copy holds. Legends, axis titles, slopes, lines and plots are not copied. A Ctrl+click without
+  movement changes nothing, as before.
+- **Not done:** attachment to data or page.
 
 
 ### 17.9 Pictures on a graph page (T216, 2026-11-20, not measured)

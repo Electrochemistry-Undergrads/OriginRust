@@ -263,6 +263,56 @@ pub fn apply(p: &mut argos_core::Project, graph: argos_core::WindowId, changes: 
     }
 }
 
+/// Ctrl+drag (T125): copies the drawn objects and text labels that `changes` move, each copy moved exactly as the
+/// original is (`apply`), in no group, at the end of its layer's list. Returns the new objects as (layer, kind). The
+/// clipboard is not used. Other changes and indices that no longer exist are ignored.
+pub fn duplicate(
+    p: &mut argos_core::Project,
+    graph: argos_core::WindowId,
+    changes: &[Change],
+) -> Vec<(usize, ObjectKind)> {
+    // The copies are all made before any is added, so that no index of the originals moves.
+    let mut copies: Vec<(usize, Result<argos_core::shape::Shape, argos_core::graph::TextLabel>)> = Vec::new();
+    let Some(g) = p.graph(graph) else { return Vec::new() };
+    for c in changes {
+        let Change::Move { layer, target, dx, dy } = *c else { continue };
+        let Some(l) = g.layers.get(layer) else { continue };
+        match target {
+            Target::Shape(i) => {
+                if let Some(mut s) = l.shapes.get(i).cloned() {
+                    s.translate(dx, dy);
+                    s.group = None;
+                    copies.push((layer, Ok(s)));
+                }
+            }
+            Target::Label(i) => {
+                if let Some(mut t) = l.labels.get(i).cloned() {
+                    t.x += dx;
+                    t.y += dy;
+                    t.group = None;
+                    copies.push((layer, Err(t)));
+                }
+            }
+        }
+    }
+    let Some(g) = p.graph_mut(graph) else { return Vec::new() };
+    let mut made = Vec::new();
+    for (layer, copy) in copies {
+        let Some(l) = g.layers.get_mut(layer) else { continue };
+        match copy {
+            Ok(s) => {
+                l.shapes.push(s);
+                made.push((layer, ObjectKind::Shape(l.shapes.len() - 1)));
+            }
+            Err(t) => {
+                l.labels.push(t);
+                made.push((layer, ObjectKind::Label(l.labels.len() - 1)));
+            }
+        }
+    }
+    made
+}
+
 /// The Object Edit group of a drawn object or text label (T162).
 pub fn group_of(graph: &argos_core::graph::Graph, layer: usize, kind: ObjectKind) -> Option<u32> {
     let l = graph.layers.get(layer)?;

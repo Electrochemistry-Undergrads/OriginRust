@@ -4612,6 +4612,17 @@ impl ArgosApp {
             Action::MoveObjects { graph, changes } => {
                 self.doc.apply("Move objects", |p| crate::obj_align::apply(p, graph, &changes));
             }
+            Action::DuplicateObjects { graph, changes } => {
+                let shapes = self.shape_dialog_shapes();
+                let made = self.doc.apply("Copy objects", |p| crate::obj_align::duplicate(p, graph, &changes));
+                self.close_shape_dialog_if_changed(shapes);
+                // The copies are the selection, so that a second Ctrl+drag copies them again.
+                if let Some(state) = self.graphs.get_mut(&graph)
+                    && !made.is_empty()
+                {
+                    crate::graph_view::GraphUi::select_all(&mut state.selected, &mut state.also, made);
+                }
+            }
             Action::MoveShape { graph, layer, shape, dx, dy } => {
                 self.doc.apply("Move drawn object", |p| {
                     if let Some(s) =

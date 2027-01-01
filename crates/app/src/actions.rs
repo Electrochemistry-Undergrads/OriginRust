@@ -1472,6 +1472,11 @@ pub enum Action {
         graph: WindowId,
         changes: Vec<crate::obj_align::Change>,
     },
+    /// Ctrl+drag (T125): copies the objects that `changes` move, and the copies move; the originals stay. One undo step.
+    DuplicateObjects {
+        graph: WindowId,
+        changes: Vec<crate::obj_align::Change>,
+    },
     /// Moves a drawn object by `(dx, dy)` fractions of the layer frame: one undo step.
     MoveShape {
         graph: WindowId,

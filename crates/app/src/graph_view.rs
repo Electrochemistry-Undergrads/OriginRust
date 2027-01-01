@@ -287,6 +287,8 @@ pub struct GraphUi {
     resize_drag: Option<ResizeDrag>,
     /// Escape consumes the rest of a selected-shape pointer gesture.
     cancelled_shape_gesture: bool,
+    /// Escape was pressed during a drag of objects: a Ctrl+drag then copies nothing (T125).
+    copy_escaped: bool,
     /// A label being dragged.
     label_drag: Option<LabelDrag>,
     /// A computed trendline equation/R-squared label being dragged.
@@ -481,6 +483,24 @@ struct TrendlineLabelDrag {
     before: argos_core::graph::Trendline,
     press: (f64, f64),
     shift: (f64, f64),
+}
+
+/// What the release of a drag of drawn objects or text does (T125): a move, a Ctrl+drag copy (Ctrl as it is at the
+/// release, Argos's choice), or nothing when Escape was pressed during a Ctrl+drag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReleaseAs {
+    Move,
+    Copy,
+    Cancelled,
+}
+
+fn release_as(ui: &egui::Ui, escaped: bool) -> ReleaseAs {
+    let ctrl = ui.input(|i| i.modifiers.command);
+    match (ctrl, escaped) {
+        (true, true) => ReleaseAs::Cancelled,
+        (true, false) => ReleaseAs::Copy,
+        (false, _) => ReleaseAs::Move,
+    }
 }
 
 impl GraphUi {
@@ -700,7 +720,7 @@ impl GraphUi {
     }
 
     /// Selects `members` (the reference last), or nothing when it is empty.
-    fn select_all(
+    pub(crate) fn select_all(
         selected: &mut Option<(usize, ObjectKind)>,
         also: &mut Vec<(usize, ObjectKind)>,
         mut members: Vec<(usize, ObjectKind)>,
@@ -1364,6 +1384,19 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         }
     }
 
+    // Escape during a drag of objects (T125) ends the Ctrl+drag without a copy; no drag, no flag.
+    let dragging_objects = state.multi_drag.is_some() || state.label_drag.is_some() || state.shape_drag.is_some();
+    if !dragging_objects {
+        state.copy_escaped = false;
+    } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        state.copy_escaped = true;
+    }
+    // A Ctrl+drag of drawn objects or text shows the copy cursor while it lasts (T125).
+    if (state.multi_drag.is_some() || state.label_drag.is_some() || state.shape_drag.is_some())
+        && ui.input(|i| i.modifiers.command)
+    {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
+    }
     // Escape can arrive on the same frame as the first drag movement. Consume that gesture
     // through release so it cannot start a resize or a move after cancellation.
     if ui.input(|i| i.key_pressed(egui::Key::Escape) && i.pointer.primary_down())
@@ -1485,6 +1518,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         if response.drag_stopped() {
             state.multi_drag = None;
             let d = snapped(&state.multi_selection(), d);
+            let release = release_as(ui, state.copy_escaped);
             let changes: Vec<_> = state
                 .multi_selection()
                 .into_iter()
@@ -1498,8 +1532,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                     })
                 })
                 .collect();
-            if (d.0 != 0.0 || d.1 != 0.0) && !changes.is_empty() {
-                actions.push(Action::MoveObjects { graph: graph_id, changes });
+            if (d.0 != 0.0 || d.1 != 0.0) && !changes.is_empty() && release != ReleaseAs::Cancelled {
+                if release == ReleaseAs::Copy {
+                    actions.push(Action::DuplicateObjects { graph: graph_id, changes });
+                } else {
+                    actions.push(Action::MoveObjects { graph: graph_id, changes });
+                }
             }
         }
     }
@@ -1532,16 +1570,31 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         if response.drag_stopped() {
             state.label_drag = None;
             d.delta = snapped(&[(d.layer, ObjectKind::Label(d.label))], d.delta);
+            let release = release_as(ui, state.copy_escaped);
             if let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
                 && (d.delta.0 != 0.0 || d.delta.1 != 0.0)
+                && release != ReleaseAs::Cancelled
             {
-                actions.push(Action::MoveLabel {
-                    graph: graph_id,
-                    layer: d.layer,
-                    label: d.label,
-                    x: d.from.0 + d.delta.0 / f.w,
-                    y: d.from.1 + d.delta.1 / f.h,
-                });
+                if release == ReleaseAs::Copy {
+                    // Ctrl+drag (T125): the label stays and a copy goes where the button is let go.
+                    actions.push(Action::DuplicateObjects {
+                        graph: graph_id,
+                        changes: vec![crate::obj_align::Change::Move {
+                            layer: d.layer,
+                            target: crate::obj_align::Target::Label(d.label),
+                            dx: d.delta.0 / f.w,
+                            dy: d.delta.1 / f.h,
+                        }],
+                    });
+                } else {
+                    actions.push(Action::MoveLabel {
+                        graph: graph_id,
+                        layer: d.layer,
+                        label: d.label,
+                        x: d.from.0 + d.delta.0 / f.w,
+                        y: d.from.1 + d.delta.1 / f.h,
+                    });
+                }
             }
         }
     }
@@ -1644,16 +1697,31 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         if response.drag_stopped() {
             state.shape_drag = None;
             d.delta = snapped(&[(d.layer, ObjectKind::Shape(d.shape))], d.delta);
+            let release = release_as(ui, state.copy_escaped);
             if let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
                 && (d.delta.0 != 0.0 || d.delta.1 != 0.0)
+                && release != ReleaseAs::Cancelled
             {
-                actions.push(Action::MoveShape {
-                    graph: graph_id,
-                    layer: d.layer,
-                    shape: d.shape,
-                    dx: d.delta.0 / f.w,
-                    dy: d.delta.1 / f.h,
-                });
+                if release == ReleaseAs::Copy {
+                    // Ctrl+drag (T125): the drawn object stays and a copy goes where the button is let go.
+                    actions.push(Action::DuplicateObjects {
+                        graph: graph_id,
+                        changes: vec![crate::obj_align::Change::Move {
+                            layer: d.layer,
+                            target: crate::obj_align::Target::Shape(d.shape),
+                            dx: d.delta.0 / f.w,
+                            dy: d.delta.1 / f.h,
+                        }],
+                    });
+                } else {
+                    actions.push(Action::MoveShape {
+                        graph: graph_id,
+                        layer: d.layer,
+                        shape: d.shape,
+                        dx: d.delta.0 / f.w,
+                        dy: d.delta.1 / f.h,
+                    });
+                }
             }
         }
     }

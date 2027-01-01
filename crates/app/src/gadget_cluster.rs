@@ -9,6 +9,7 @@
 use crate::actions::{Action, DataEdit};
 use crate::buttons::{PushButton as _, push};
 use crate::gadget::{GadgetOp, Integrator};
+use argos_core::graph::{Coords, PlotKind, Stack};
 use argos_core::{ColumnData, ColumnId, DataCell, Designation, Project, WindowId};
 use eframe::egui;
 
@@ -80,13 +81,18 @@ pub fn table(found: &[PlotHits]) -> Vec<(String, Stats)> {
 
 impl Integrator {
     /// The points of every visible plot of the gadget's layer that the rectangle takes (its edges included):
-    /// those inside, or with `outer` the others. Rows outside the Y column's data range, masked or filtered out are not seen, except with
-    /// `masked`, which looks at the masked rows only (what Unmask Data Points works on).
+    /// those inside, or with `outer` the others. Rows outside the Y column's data range, masked or filtered out (the
+    /// graph's slicer too) are not seen, except with `masked`, which looks at the masked rows only (what Unmask Data
+    /// Points works on). X is the value the point is drawn at. The rectangle is compared with the values before the
+    /// offsets of a stacked layer, but whether a point is seen is decided where it is drawn, offset included.
     pub fn cluster_hits(&self, project: &Project, graph: WindowId, outer: bool, masked: bool) -> Vec<PlotHits> {
-        let Some(layer) = project.graph(graph).and_then(|g| g.layers.get(self.layer)) else { return Vec::new() };
+        let Some(g) = project.graph(graph) else { return Vec::new() };
+        let Some(layer) = g.layers.get(self.layer) else { return Vec::new() };
         // The layer's geometry as it is drawn: linked, reversed and log axes and axis breaks count as the window draws them.
         let geometry = argos_plot::layout_geometry(project, graph).unwrap_or_default();
         let Some(geom) = geometry.get(self.layer) else { return Vec::new() };
+        let places = argos_plot::stack_places(project, graph, self.layer).unwrap_or_default();
+        let lifts = argos_core::stack::cumulative_add(project, layer);
         let (xl, xh) = (self.x0.min(self.x1), self.x0.max(self.x1));
         let (yl, yh) = (self.y0.min(self.y1), self.y0.max(self.y1));
         let mut out = Vec::new();
@@ -95,9 +101,14 @@ impl Integrator {
             if !p.visible {
                 continue;
             }
-            let Some((x, y)) = crate::gadget::plot_xy(project, graph, self.layer, i) else { continue };
             let Some(col) = project.column(p.y) else { continue };
-            let filters = project.plot_row_filters(p);
+            let Some(y) = col.numeric() else { continue };
+            let Some(x) = argos_plot::region::plot_drawn_x(project, layer, p) else { continue };
+            let mut filters = project.plot_row_filters(p);
+            filters.extend(g.slicer_filter_in(project, self.layer, i, p.y));
+            let place = places.get(i).copied().unwrap_or_default();
+            let shift = argos_plot::waterfall_shift(project, graph, self.layer, &place, geom);
+            let lift = |r: usize| lifts.get(i).and_then(|l| l.as_ref()).and_then(|l| l.get(r)).copied().unwrap_or(0.0);
             let (start, end) = argos_core::stack::row_range(p, x.len().min(y.len()));
             // Set As Begin / Set As End of the Y column (T87): the rows outside it are not drawn, so not counted.
             let (start, end) = col.data_range.map_or((start, end), |r| r.clip(start, end));
@@ -113,7 +124,7 @@ impl Integrator {
                 .filter(|&r| x[r].is_finite() && y[r].is_finite())
                 // A point the layer does not draw (beyond a fixed limit, a value a log axis rejects, outside the frame)
                 // is not seen either.
-                .filter(|&r| drawn(geom, x[r], y[r]))
+                .filter(|&r| drawn(geom, shift, place.x(x[r]), place.y(y[r] + lift(r))))
                 .filter(|&r| {
                     let inside = x[r] >= xl && x[r] <= xh && y[r] >= yl && y[r] <= yh;
                     inside != outer
@@ -127,17 +138,36 @@ impl Integrator {
     }
 }
 
-/// Whether the point (x, y) is drawn in the layer's frame: its page place is finite and inside the frame, edges included.
-fn drawn(geom: &argos_plot::LayerGeometry, x: f64, y: f64) -> bool {
+/// Whether the layer draws the point (x, y), moved by `shift` on the page (a waterfall): its place is finite and inside
+/// the area the curves are clipped to (the frame, for a waterfall the whole layer), edges included.
+fn drawn(geom: &argos_plot::LayerGeometry, shift: (f64, f64), x: f64, y: f64) -> bool {
     const EDGE: f64 = 1e-6;
     let (px, py) = geom.data_to_page(x, y);
-    let f = geom.frame;
+    let (px, py) = (px + shift.0, py + shift.1);
+    let f = geom.clip;
     px.is_finite()
         && py.is_finite()
         && px >= f.x - EDGE
         && px <= f.x + f.w + EDGE
         && py >= f.y - EDGE
         && py <= f.y + f.h + EDGE
+}
+
+/// Why Clear Data and Delete Worksheet Rows cannot work on these points, if so: their places on the screen are not
+/// those of the values in the worksheet, so the user would lose other points than the ones the rectangle surrounds.
+/// The same rules as Delete Data in Region.
+pub fn removal_refusal(layer: &argos_core::graph::Layer, found: &[PlotHits]) -> Option<&'static str> {
+    if layer.stack != Stack::None {
+        return Some("Does not work on a stacked layer: its points are drawn at offset places");
+    }
+    if !matches!(layer.coords, Coords::Cartesian) {
+        return Some("Works on Cartesian layers only");
+    }
+    let other = |p: &argos_core::graph::Plot| {
+        p.stat.is_some() || !matches!(p.kind, PlotKind::Line | PlotKind::Scatter | PlotKind::LineSymbol)
+    };
+    let hit = |h: &PlotHits| !h.hits.is_empty() && layer.plots.get(h.plot).is_none_or(other);
+    found.iter().any(hit).then_some("Only points of line, scatter and line-and-symbol plots can be removed")
 }
 
 /// What Copy Data puts on the clipboard: a line per point, its 1-based worksheet row and its Y value in full
@@ -253,8 +283,15 @@ pub fn window(ctx: &egui::Context, graph: WindowId, g: &mut Integrator, project:
     let mut delete = false;
     let mut outer = g.absolute;
     let found_now = g.cluster_hits(project, graph, outer, false);
-    // Clear Data and Delete Worksheet Rows work on the points the table counts, and only when there are some.
+    // Clear Data and Delete Worksheet Rows work on the points the table counts, only when there are
+    // some and only where the worksheet values are what is drawn.
     let any = found_now.iter().any(|p| !p.hits.is_empty());
+    let layer = project.graph(graph).and_then(|p| p.layers.get(g.layer));
+    let refusal = layer.and_then(|l| removal_refusal(l, &found_now));
+    let removal = |ui: &mut egui::Ui, name: &str| {
+        let response = ui.add_enabled(any && refusal.is_none(), push(egui::Button::new(name)));
+        response.on_disabled_hover_text(refusal.unwrap_or("There are no points to remove")).clicked()
+    };
     egui::Window::new(title(g))
         .id(egui::Id::new(("cluster_window", graph.0)))
         .open(&mut open)
@@ -266,8 +303,8 @@ pub fn window(ctx: &egui::Context, graph: WindowId, g: &mut Integrator, project:
                 ui.menu_button("Edit", |ui| {
                     ui.add_enabled(false, push(egui::Button::new("Undo")));
                     copy |= ui.push_button("Copy Data").clicked();
-                    clear |= ui.add_enabled(any, push(egui::Button::new("Clear Data"))).clicked();
-                    delete |= ui.add_enabled(any, push(egui::Button::new("Delete Worksheet Rows"))).clicked();
+                    clear |= removal(ui, "Clear Data");
+                    delete |= removal(ui, "Delete Worksheet Rows");
                     if ui.push_button("Mask Data Points").clicked() {
                         mask = Some(true);
                     }

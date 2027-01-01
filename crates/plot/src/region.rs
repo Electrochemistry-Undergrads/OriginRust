@@ -7,8 +7,9 @@
 //! rows with a missing X or Y are left out. Offsets of stacked plots are not applied.
 
 use crate::{PlotError, layout_geometry};
+use argos_core::graph::{Layer, Plot, TickLabelSource};
 use argos_core::shape::ShapeKind;
-use argos_core::{Project, WindowId};
+use argos_core::{Column, Project, WindowId};
 
 /// The points of one plot inside the region.
 #[derive(Debug, Clone, PartialEq)]
@@ -58,6 +59,25 @@ pub fn is_region(kind: ShapeKind) -> bool {
 pub fn region_shapes(project: &Project, graph: WindowId, layer: usize) -> Vec<usize> {
     let Some(l) = project.graph(graph).and_then(|g| g.layers.get(layer)) else { return Vec::new() };
     l.shapes.iter().enumerate().filter(|(_, s)| is_region(s.kind)).map(|(k, _)| k).collect()
+}
+
+/// The X values the first `rows` rows of plot `p` are drawn at, by the rules of `data::collect_with`: text X with the
+/// tick labels Categories at the numbers of the categories, then the sampling interval of the Y column `y` (even
+/// beside an X column), then the X column, then the row numbers.
+fn drawn_x(project: &Project, layer: &Layer, p: &Plot, y: &Column, rows: usize) -> Vec<f64> {
+    let x = p.x.and_then(|id| project.column(id));
+    if layer.x_axis.tick_label_source == TickLabelSource::Categories
+        && let Some(text) = x.filter(|c| !c.data.is_numeric())
+    {
+        return crate::data::category_places(text, rows);
+    }
+    if let Some(s) = &y.sampling {
+        return s.values(rows);
+    }
+    match x.and_then(|c| c.numeric()) {
+        Some(x) => x.to_vec(),
+        None => (1..=rows).map(|i| i as f64).collect(),
+    }
 }
 
 /// The data points inside any of the drawn objects `shapes` of layer `layer` (T422), each point once, in row order.
@@ -116,6 +136,14 @@ pub fn points_in_shapes(
         }
     }
     Ok(Some(out))
+}
+
+/// The X value at which each row of plot `plot` is drawn, before the offsets of a stacked layer: the numbers of the
+/// categories, the sampling interval of the Y column, the X column or the row numbers. `None` when the Y column holds
+/// no numbers. For tools that pick points by their place on the screen (the Cluster gadget, T146).
+pub fn plot_drawn_x(project: &Project, layer: &Layer, plot: &Plot) -> Option<Vec<f64>> {
+    let y = project.column(plot.y)?;
+    Some(drawn_x(project, layer, plot, y, y.numeric()?.len()))
 }
 
 #[cfg(test)]

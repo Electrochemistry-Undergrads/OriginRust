@@ -10134,8 +10134,9 @@ floating window.
   there is a report): each click appends one row as measured above, as one undo step "Vertical Cursor" (Argos's text). The
   workbook "Cursor" is made the first time, with the sheet named as the graph. A plot's column is found again by its name
   and by the comment `[Book1]Sheet1!B, Layer 1, X [Book1]Sheet1!A` (Argos's choice: the Y and X columns by their short
-  names, so that two plots with the same name, or one Y against two X columns, stay apart; a text cell of a Text &
-  Numeric column is kept), and a column with the date format of the plot's X is written with it; a plot with no value at the cursor leaves its cell
+  names, so that two plots with the same name, or one Y against two X columns, stay apart; a plot of a row range adds
+  `, rows 51-100`, so that two branches of one curve stay apart too; a text cell of a Text & Numeric column is kept, and
+  a column turned into Text is left alone, the reading goes to a new column), and a column with the date format of the plot's X is written with it; a plot with no value at the cursor leaves its cell
   empty, and a reading with no value at all warns and changes nothing. Every row is written, also a plot whose Status is
   off (Argos's choice: Status only removes the label). The report is an ordinary sheet and is not recalculated; the
   cursor exists only on screen, so there is no command line or MCP part. Go to Report Worksheet brings the workbook
@@ -10293,10 +10294,15 @@ clipboard and the report sheet read; raw outputs local only).**
   stay. Delete Worksheet Rows deletes the whole worksheet rows that hold them, in every sheet they come from, with the
   rows below moving up as Delete Rows does; a column calculated by a formula keeps its formula and is calculated again,
   and the status bar says how many such columns were left alone. Each is one undo step. Points that the table does not
-  see are never changed: masked points, points of a hidden plot, points filtered out, points outside the Set As Begin /
-  End range and points the layer does not draw (beyond a fixed axis limit, a value a log axis rejects, outside the frame
+  see are never changed: masked points, points of a hidden plot, points filtered out (by the worksheet or by the graph's
+  slicer), points outside the Set As Begin / End range and points the layer does not draw (beyond a fixed axis limit, a value a log axis rejects, outside the frame
   of a linked panel, where the layer's resolved geometry decides; a reversed axis draws every point). The last rule also
-  decides what the table counts, which is Argos's choice too.
+  decides what the table counts, which is Argos's choice too. X is the value a point is drawn at: the sampling interval
+  of the Y column, or the number of its category with the tick labels Categories, before the X column. In a stacked
+  layer a point is seen where it is drawn, offset and waterfall shift included, while the rectangle is compared with the
+  values before the offset; so both entries are grey there, as they are on layers that are not Cartesian and when the
+  rectangle takes points of a statistic or of a plot that is not a line, scatter or line-and-symbol plot (the rules of
+  Delete Data in Region). A hint on the grey entry says why.
 - **Not done:** the Preferences box, Create Categories, the circular ROI, the Expand items, the toolbar icons,
   Real-time Calculation off.
 

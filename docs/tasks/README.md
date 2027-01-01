@@ -146,7 +146,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T225](T225-polar-contour.md) | Plot > Contour/Heat Map > Polar Contour theta(X) r(Y), r(X) theta(Y) (B14 slice) | S | done 2026-11-20 (matrices 7k), measured by T399 |
 | [T221](T221-matrix-surface-fit.md) | Nonlinear Surface Fit on a matrix through XYZ columns | S | done 2026-11-20 (matrices 7j), not measured |
 | [T218](T218-image-rgb.md) | Colour pictures as RGB sheets; Image > Color to Gray, RGB Split (B14 slice) | S | done 2026-11-20 (matrices 7h/7i), not measured |
-| [T213](T213-new-function-plot.md) | File > New > Function Plot (B14 slice) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: parametric curves). done 2026-11-20 (graphing 41), not measured |
+| [T213](T213-new-function-plot.md) | File > New > Function Plot (B14 slice) | S | done 2026-11-20 (graphing 41), not measured; parametric curves 2027-01-01 |
 | [T210](T210-image-menu-2.md) | Image menu Levels, Subtract, Crop, Resize (B14 slice) | S | done 2026-11-20 (matrices 7i), not measured |
 | [T207](T207-image-menu.md) | Image menu on a matrix: adjustments, math, binary, rotate/flip, spatial filters (B14 slice) | M | done 2026-11-20 (matrices 7i), not measured |
 | [T204](T204-import-image.md) | File > Import > Image into a matrix book of gray levels (B14 slice) | S | done 2026-11-20 (matrices 7h), measured by T301 |
@@ -164,7 +164,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T158](T158-3d-xyy.md) | 3D XYY: XYY 3D Bars, 3D Walls, 3D Waterfall (B15 slice 4) | M | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured |
 | [T161](T161-3d-ribbons.md) | 3D XYY: 3D Ribbons (B15 slice 5) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured |
 | [T164](T164-3d-axes.md) | 3D Axis window: Format > Axes > Z Axis..., X/Y Axis... on a 3D layer (B15 slice 6) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; left: tick labels, scale types; axis titles 2027-01-01 |
-| [T166](T166-3d-surface.md) | 3D Surface from XYZ columns: Color Map, Color Fill, Wire Frame, Wire Surface (B15 slice 7) | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: colour scale of surfaces). done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; left: matrices, matrices |
+| [T166](T166-3d-surface.md) | 3D Surface from XYZ columns: Color Map, Color Fill, Wire Frame, Wire Surface (B15 slice 7) | M | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; colour scale of surfaces 2027-01-01; left: matrices |
 | [T168](T168-3d-projection.md) | 3D Surface: Colormap Surface with Projection (B15 slice 8) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured |
 | [T170](T170-3d-constant-base.md) | 3D Surface: X Constant with Base, Y Constant with Base (B15 slice 9) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured |
 | [T172](T172-3d-view.md) | 3D view Turn and Tilt in the 3D Axis window (B15 follow-up) | S | done 2026-11-19 (graphing "3D Scatter and 3D Trajectory"), not measured; turned with the mouse 2027-01-01 |
@@ -224,7 +224,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T396](T396-named-cells.md) | Named cells: Define Name... on a data cell, formulas read the name | S | done 2026-11-23 (expression-language), not measured |
 | [T400](T400-named-ranges.md) | Named ranges: Define Name... on selected cells of a column, mean(Name) | S | done 2026-11-23 (expression-language), not measured |
 | [T402](T402-chord-diagram.md) | Plot > Categorical > Chord Diagram and argos plot -t chord | S | done 2026-11-23 (graphing 14.34), not measured |
-| [T403](T403-upset-plot.md) | Plot > Categorical > UpSet Plot and argos plot -t upset | S | done 2026-11-23 (graphing 14.35), not measured |
+| [T403](T403-upset-plot.md) | Plot > Categorical > UpSet Plot and argos plot -t upset | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: axes of the bar charts). done 2026-11-23 (graphing 14.35), not measured |
 | [T404](T404-pivot-intervals.md) | Time Series Pivot: every N periods and fiscal years | S | done 2026-11-23 (statistics 32), not measured |
 | [T407](T407-find-notes.md) | Find in Project (and Project Files) searches notes windows | S | done 2026-11-23 (gui-look), not measured |
 | [T417](T417-excel-formulas.md) | Excel import keeps same-row column formulas | S | done 2026-11-24 (import-excel 4), not measured |
@@ -236,7 +236,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T422](T422-all-regions.md) | Extract / Mask / Unmask Data in All Regions of a layer | S | done 2026-11-24 (graphing 17.12), not measured; delete data in a region 2027-01-01 |
 | [T423](T423-formula-pick.md) | Set Column Values: pick column, cell or range references in the sheet | S | done 2026-11-24 (gui-look), not measured; also into Before Formula Scripts 2026-12-31 |
 | [T432](T432-named-blocks.md) | Named blocks of several columns in statistics (mean(Name)) | S | done 2026-11-24 (expression-language), not measured |
-| [T434](T434-name-manager.md) | Worksheet > Name Manager...: the names, what they stand for, Delete | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: rename names and change references). done 2026-11-24 (expression-language), not measured |
+| [T434](T434-name-manager.md) | Worksheet > Name Manager...: the names, what they stand for, Delete | S | done 2026-11-24 (expression-language), not measured; rename names and change references 2027-01-01 |
 | [T441](T441-find-files-background.md) | Find in Project Files searches in the background with progress and Stop | S | done 2026-11-25 (gui-look), not measured |
 | [T449](T449-find-files-jump.md) | Find in Project Files: Open goes to the first hit | S | done 2026-11-25 (gui-look), not measured |
 | [T233](T233-batch-summary.md) | File > Batch Processing: Summary Sheet, Dataset Identifier, Delete Intermediate Books (a Batch Summary book stacking one sheet of every book) | S | done 2026-11-20 (workbook-model 13p), not measured; left: Origin's layout and identifier choices |
@@ -489,7 +489,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T382](T382-split-plot.md) | Two-level split-plot designs and two-stratum effects (Origin 2027 Quality app) | S | done 2026-11-22 (statistics 46) |
 | [T386](T386-mixture-designs.md) | Mixture designs: simplex lattice and centroid for one or more totals, lower bounds (window, CLI) | M | done 2026-11-22 (Argos's own) |
 | [T393](T393-monte-carlo.md) | Monte Carlo simulation: input distributions through a formula, summary, capability, sensitivity (window, CLI) | M | done 2026-11-23 (Argos's own) |
-| [T380](T380-two-level-factorial.md) | Two-level full and fractional factorial designs and their effects (base for 2027 split-plot) | M | done 2026-11-22 (statistics 45) |
+| [T380](T380-two-level-factorial.md) | Two-level full and fractional factorial designs and their effects (base for 2027 split-plot) | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: half-normal plot). done 2026-11-22 (statistics 45) |
 | [T377](T377-random-forest.md) | Random forest: seeded CART forests for classes and values, OOB error, importance (Origin 2026b) | M | done 2026-11-22 (statistics 44); predictions for rows without a response 2027-01-01 |
 | [T376](T376-arima.md) | ARIMA(p,d,q) by conditional least squares with forecast bands (Origin 2024b Time Series app) | S | done 2026-11-22 (statistics 43) |
 | [T374](T374-exponential-smoothing.md) | Exponential smoothing forecast: simple, Holt, Holt-Winters (Origin 2024b Time Series app) | S | done 2026-11-22 (statistics 42) |
@@ -569,7 +569,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T26](T26-variance-proportion-tests.md) | Tests for variance and proportions (Hypothesis Testing) | M | done, merged 2026-11-15 (statistics.md 21): four tests, Fisher, power analysis, two-sample proportion measured; left: raw and indexed input forms, variance-dialog plots |
 | [T27](T27-print.md) | Print, Print Preview, Page Setup (vector EMF/PDF path) | M | Done: graph and workbook printing, preview, Page Setup, matched to Origin's measured windows and PDFs (graphing 19); left: Options... window (never opened), column/row range and selection, graph Print Graph options, CLI workbook printing |
 | [T28](T28-autosave-recovery.md) | Autosave to a recovery folder and crash recovery at start-up | M | done, merged 2026-11-14 (`docs/spec/autosave.md`); left: Origin's defaults unmeasured, backup-before-save switch, Tools > Options home |
-| [T29](T29-multivariate-roc-survival.md) | PCA, k-means, ROC curve, Kaplan-Meier | L | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: labels on the PCA score plot). done, merged 2026-11-15 (statistics.md 17-20): PCA (with Origin's four graphs), Kaplan-Meier (curve limits), k-means Origin-measured with Origin's report layouts; ROC measured against Origin 2016 (standard error, interval, p-value, cut-offs, statistics.md 19.5); left: ROC against Origin, PCA observation labels, Notes/Input Data report tables, Cox |
+| [T29](T29-multivariate-roc-survival.md) | PCA, k-means, ROC curve, Kaplan-Meier | L | done, merged 2026-11-15 (statistics.md 17-20): PCA (with Origin's four graphs), Kaplan-Meier (curve limits), k-means Origin-measured with Origin's report layouts; ROC measured against Origin 2016 (standard error, interval, p-value, cut-offs, statistics.md 19.5); labels on the PCA score plot 2027-01-01; left: ROC against Origin, Notes/Input Data report tables, Cox |
 | [T30](T30-excel-import-export.md) | Excel import (xls, xlsx, xlsm) and xlsx export | L | done, merged 2026-11-14 (ADR 0012, `docs/spec/import-excel.md`); Origin's import measured and copied 2026-11-15 (import-excel.md 2); owner's workbooks checked; left: Origin's import window and export, `.xlsb`/`.ods` tests |
 | [T31](T31-windows-executable-icon.md) | Embed the existing app icon in Windows executable resources | S | done; all seven built-PE icon frames match the source and Windows extracts both sizes |
 | [T32](T32-multipage-pdf-export.md) | Several graphs in one multi-page PDF (Export Graphs, CLI, MCP) | M | done 2026-11-15 (graphing 9.7); left: Origin's label, file name and page sizing unmeasured |
@@ -703,7 +703,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T655](T655-mzxml-import.md) | Import mzXML, mzML and mzData mass spectra (Origin's layout) | S | done 2026-12-07 (import-mzxml.md) |
 | [T654](T654-spe-import.md) | Import Princeton Instruments / WinView SPE files (Origin's layout) | S | done 2026-12-07 (import-spe.md) |
 | [T653](T653-matlab-import.md) | Import MATLAB MAT-files (level 5, plain or compressed; Origin's layout) | S | done 2026-12-04 (import-matlab.md); level 4 files 2027-01-01 |
-| [T652](T652-igor-import.md) | Import Igor Pro binary waves and packed experiments (Origin's layout) | S | done 2026-12-04 (import-igor.md) |
+| [T652](T652-igor-import.md) | Import Igor Pro binary waves and packed experiments (Origin's layout) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: text waves). done 2026-12-04 (import-igor.md) |
 | [T651](T651-isf-import.md) | Import Tektronix ISF waveforms (Origin's layout, the preamble's values) | S | done 2026-12-04 (import-isf.md) |
 | [T650](T650-edf-import.md) | Import EDF and BDF recordings (Origin's layout and scaling) | S | done 2026-12-04 (import-edf.md); EDF+ and BDF+ annotations and gaps 2026-12-31 |
 | [T649](T649-netcdf-import.md) | Import classic NetCDF files (Origin's layout of the 1-D variables) | S | done 2026-12-04 (import-netcdf.md) |
@@ -748,7 +748,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T510](T510-network-directed.md) | Network plot with directed edges (arrows from source to target) | S | done 2026-11-27 (graphing 14.33); Network tab 2026-12-31 |
 | [T511](T511-upset-degree-colours.md) | UpSet plot coloured by degree | S | done 2026-11-27 (graphing 14.35) |
 | [T512](T512-upset-set-colours.md) | UpSet plot coloured by set | S | done 2026-11-27 (graphing 14.35) |
-| [T583](T583-batch-reports.md) | Batch Processing writes a linked Notes report for each file (rest of T439) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: linked report per file from argos batch). done 2026-11-30 (notes-window.md "Linked reports") |
+| [T583](T583-batch-reports.md) | Batch Processing writes a linked Notes report for each file (rest of T439) | S | done 2026-11-30 (notes-window.md "Linked reports"); linked report per file from argos batch 2027-01-01 |
 | [T584](T584-western-blot.md) | Western blot quantification: bands over a loading control, fold change against a control group | S | done 2026-11-30 (statistics 54) |
 | [T621](T621-western-log2.md) | Western blot statistics on log2 fold changes (geometric means) | S | done 2026-12-01 (statistics 54) |
 | [T620](T620-western-tukey.md) | Western blot: Tukey-Kramer comparisons of every pair of groups | S | done 2026-12-01 (statistics 54) |

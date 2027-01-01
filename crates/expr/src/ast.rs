@@ -47,7 +47,8 @@ pub enum ColumnLabel {
 }
 
 impl ColumnLabel {
-    pub(crate) fn from_code(code: &str) -> Option<Self> {
+    /// The label row of a one-letter code (`G`, `L`, `U`, `C`, `O`), as in `col(A)[L]`.
+    pub fn from_code(code: &str) -> Option<Self> {
         match code.to_ascii_uppercase().as_str() {
             "G" => Some(Self::ShortName),
             "L" => Some(Self::LongName),

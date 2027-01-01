@@ -98,6 +98,12 @@ pub(crate) enum Resolved {
     BadArity { name: &'static str, expected: String },
 }
 
+/// Whether `name` is the name of a function of formulas, with any number of arguments (T434: a name of a
+/// workbook cannot be one).
+pub fn is_function_name(name: &str) -> bool {
+    (0..=4).any(|argc| !matches!(resolve(name, argc), Resolved::Unknown))
+}
+
 /// Looks up a function by (case-insensitive) name and checks the argument count.
 pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
     for (n, one, two) in ONE_OR_TWO {

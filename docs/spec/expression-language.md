@@ -945,12 +945,18 @@ deleted), and Delete removes one, one undo step ("Delete Name Rate"); formulas t
 unknown name.
 Edit in the manager (T434) changes a name's spelling and what it stands for, as one undo step ("Change Name Top").
 The new name must be allowed and not taken by another name of the workbook (letter case ignored; a change of case
-alone is allowed); every formula of the workbook that reads the old name is rewritten to the new one (a word equal
-to it outside quotes and `[Book]` prefixes, not a function, sheet or column name in `col(...)`; other workbooks are
-not touched). The reference is typed as the manager shows it (`Sheet1!B2`, `Sheet1!B2:B4`, `Sheet1!A1:C3`); a
-reference to a missing sheet or cell, or into a column whose formula reads the name, is refused with the reason and
-nothing changes. A name keeps its place in the list. Columns that read a name whose cells moved are calculated again
-at once (not measured: Argos's choice for the rename and the reference change).
+alone is allowed). A new spelling is also refused, with the reason, when formulas already give it a meaning: `e`,
+a function, `col` or `wcol`, a column's short name or a cell of one (`B2`), or a word that a formula or script of the
+workbook already uses (a script's local `k` would take the name's reads). Every formula of the workbook that reads the
+old name is rewritten to the new one: a word equal to it outside quotes and `[Book]` prefixes, also in a row subscript
+`col(B)[Rate+1]` and in a `%( )` inside a quote; not a function, sheet or column name in `col(...)`, nor a lone label
+code (`[L]`) or a parameter row name in a subscript (the parameter rows of all columns of the workbook are kept, not
+measured: Argos's choice). Other workbooks are not touched. The reference is typed as the manager shows it
+(`Sheet1!B2`, `Sheet1!B2:B4`, `Sheet1!A1:C3`); a reference to a missing sheet or cell is refused, and so is one whose
+cells a formula that keeps running reads back, directly, through the columns it reads, or from a cell of the target
+rows (refused with the reason; a column of plain values reads nothing and is not refused). A name keeps its place in
+the list. Columns that read a name whose cells moved are calculated again at once; a rename alone, at the same cells,
+calculates nothing again (not measured: Argos's choice for the rename and the reference change).
 Not done: project-wide names, the `.opj` and Excel round trip.
 
 Measured in Origin on 2026-12-23 and **not** supported by Argos (source book `Src`, sheet 1 column A

@@ -22,3 +22,5 @@ Edit (T434, rest) renames a name, rewriting the formulas of its workbook that re
 ## Left
 
 - Project-wide names.
+- A lone subscript word that is a parameter row name of any column of the workbook is kept by a rename, not
+  per the column it subscripts (a name and a parameter row of one spelling are ambiguous; not measured).

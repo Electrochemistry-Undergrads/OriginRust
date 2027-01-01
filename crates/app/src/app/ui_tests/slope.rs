@@ -245,3 +245,27 @@ fn a_press_on_the_slope_segment_does_not_move_its_label_and_escape_cancels_a_lab
     settle(&mut h);
     assert_eq!(*graph(&h), before, "Escape cancels the label drag");
 }
+
+#[test]
+fn a_selected_layer_does_not_move_when_its_slope_label_is_dragged() {
+    // T52: a press on a slope label inside a selected layer drags the label, not the layer.
+    let mut h = start(vec![data_file("slope-label-layer")]);
+    graph_mut_layer(&mut h);
+    // A click on an empty part of the frame (bottom right, away from the data) selects the layer.
+    let at = frame_point(&h, 0.9, 0.9);
+    click_at(&mut h, at);
+    assert_eq!(graph_ui(&h).layer_drag.selected(), Some(0), "the layer is selected");
+    let before = graph(&h).clone();
+    let from = slope_label_point(&h, 0);
+    let page_zero = graph_ui(&h).page_point(0.0, 0.0).unwrap();
+    let to = from + (graph_ui(&h).page_point(24.0, -20.0).unwrap() - page_zero);
+    begin_label_drag(&mut h, from, to);
+    h.event(label_button(to, false));
+    settle(&mut h);
+    let offset = slopes(&h)[0].label_offset_pt;
+    assert!((offset.0 - 24.0).abs() < 0.1 && (offset.1 + 20.0).abs() < 0.1, "{offset:?}");
+    let mut expected = before.clone();
+    expected.layers[0].slopes[0].label_offset_pt = offset;
+    assert_eq!(*graph(&h), expected, "the layer frame is unchanged and only the label offset changed");
+    assert_eq!(h.state().doc.undo_label(), Some("Move objects"));
+}

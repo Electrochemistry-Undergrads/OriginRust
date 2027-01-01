@@ -70,7 +70,7 @@ then, this brief remains open and the two inventory entries remain disabled.
 
 ## Do not
 
-Do not implement multi-selection, grouping, alignment, other object kinds, Ctrl-drag,
+Do not implement grouping (T162), alignment (T159), other object kinds, Ctrl-drag,
 resize handles or a unified stacking model. Do not change the Core shape/project schema,
 renderer, IO, T72 format clipboard/profile, worksheet clipboard or another active claim.
 Do not enable Cut alone when the resulting snapshot has no usable Paste route.

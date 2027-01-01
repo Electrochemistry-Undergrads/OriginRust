@@ -5724,7 +5724,7 @@ copying are distinct routes outside this slice.
   object, one undo step ("Delete drawn object"). Copy changes nothing in the project.
 - **Lifetime:** the snapshot is taken when copied. Later edits to the source or deleting it do not
   change it, and it stays across projects until the program closes. It is Argos's own clipboard, not
-  the system one, and it holds one object.
+  the system one, and it holds what was copied last: one object, or several selected together (below).
 - **Paste:** while an object is copied, the right-click menu of the page or of a layer's empty area
   starts with Paste.
   - Paste puts the top-left corner of the bounding box at the clicked point: in the clicked layer, or
@@ -7784,7 +7784,8 @@ These pages were read through a search service, not opened.
   is never moved. A click elsewhere, Esc, a tool, a gadget, the right-click menu or the selection of an
   object ends the selection.
 - A drag inside the selected layer moves it, unless it begins on an object that has a drag of its own
-  (text, drawn object, legend, axis title, straight line, colour or bubble scale) or in another layer
+  (text, drawn object, legend, axis title, straight line, colour or bubble scale, slope annotation: its
+  label, and a press on its segment too, which moves neither the layer nor the label) or in another layer
   lying over it. A drag of one of the eight handles comes before everything under it. A click on a handle
   still selects the axis there. A dashed outline shows the new place, also of the linked layers. Letting
   go stores it as one undo step, **Move layer** or **Resize layer**. Esc or a change of the project
@@ -8067,7 +8068,7 @@ print or export. While it is on, the grid is the Object Grid of 22.12: 36 equal 
 page dimension.
 
 - **Move.** Text labels, tables, drawn objects and pictures, the legend, axis titles, colour and bubble
-  scales and trendline labels go to the grid point nearest to where they were dragged. The top-left
+  scales, trendline labels and slope labels go to the grid point nearest to where they were dragged. The top-left
   corner of the drawn bounds lands on it, also for turned text. A drawn object counts from its own
   points, without its line width or arrow heads. Of an axis with a title on both sides, the title that
   was grabbed lands on it.

@@ -378,6 +378,36 @@ mod tests {
         assert_eq!(p.graph(graph).unwrap(), &expected);
     }
 
+    #[test]
+    fn slope_label_move_rejects_a_stale_snapshot_and_nonfinite_offsets() {
+        use argos_core::{ColumnData, Designation, Project};
+        let mut p = Project::new();
+        let book = p.add_workbook("Data");
+        let x = p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0])).unwrap();
+        let graph = p.add_graph(argos_core::template::Template::Scatter);
+        p.add_plot_xy(graph, 0, Some(x), y, None).unwrap();
+        let before = argos_core::graph::SlopeAnnotation::new(y, 0, 1);
+        p.graph_mut(graph).unwrap().layers[0].slopes.push(before.clone());
+        let change = |before: argos_core::graph::SlopeAnnotation, offset| Change::MoveSlopeLabel {
+            layer: 0,
+            slope: 0,
+            before,
+            offset,
+        };
+        let original = p.graph(graph).unwrap().clone();
+        apply(&mut p, graph, &[change(before.clone(), (f64::NAN, 2.0))]);
+        apply(&mut p, graph, &[change(before.clone(), (f64::INFINITY, 0.0))]);
+        let mut stale = before.clone();
+        stale.row_b = 0;
+        apply(&mut p, graph, &[change(stale, (1.0, 2.0))]);
+        assert_eq!(p.graph(graph).unwrap(), &original, "a stale snapshot or a non-finite offset changes nothing");
+        apply(&mut p, graph, &[change(before, (1.0, 2.0))]);
+        let mut expected = original;
+        expected.layers[0].slopes[0].label_offset_pt = (1.0, 2.0);
+        assert_eq!(p.graph(graph).unwrap(), &expected, "only the label offset changes");
+    }
+
     const FRAME: (f64, f64, f64, f64) = (100.0, 50.0, 400.0, 200.0);
 
     fn shape(i: usize, bounds: (f64, f64, f64, f64)) -> Member {

@@ -2324,8 +2324,6 @@ impl ArgosApp {
         self.shape_dialog = None;
     }
 
-    /// Applies a change made from a graph window (right-click menus, Delete, Ctrl+R) as one undo
-    /// step.
     /// True when `kind` of `layer` is one of several selected objects (T125): a right-click Cut or
     /// Copy on a member then takes them all.
     fn among_several_selected(&self, graph: WindowId, layer: usize, kind: argos_plot::scene::ObjectKind) -> bool {
@@ -2335,6 +2333,8 @@ impl ArgosApp {
         })
     }
 
+    /// Applies a change made from a graph window (right-click menus, Delete, Ctrl+R) as one undo
+    /// step.
     fn edit_graph(&mut self, graph: WindowId, op: GraphOp) {
         if let GraphOp::HidePlot { layer, plot } = op {
             self.doc.apply("Hide data plot", |p| objects::set_plot_visible(p, graph, layer, plot, false));

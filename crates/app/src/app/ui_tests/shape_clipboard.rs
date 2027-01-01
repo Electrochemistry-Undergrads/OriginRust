@@ -323,8 +323,11 @@ fn several_selected_objects_are_copied_cut_and_pasted_together_in_one_step_each(
     assert_eq!((shapes(&h), labels(&h)), before, "one undo step brings them back");
 
     // A right-click Copy on one member takes all of them; the page's Paste puts them down, twice.
+    // The clipboard is emptied first, so that the paste below can only hold what this Copy took.
+    crate::shape_clip::clear();
     select(&mut h, &all);
     context(&mut h, (0.3, 0.4), "Copy");
+    assert!(crate::shape_clip::has(), "the right-click Copy put the selection on the clipboard");
     assert_eq!(shapes(&h).len(), 2, "Copy changes nothing");
     // The page's Paste at a point, as its menu item does.
     let ctx = h.ctx.clone();

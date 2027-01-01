@@ -302,14 +302,14 @@ impl Project {
         // A JCAMP-DX book records a letter (X or Y) for each column the import made and marks the pages it skipped:
         // its NTUPLES pages decide the columns, and their X values can change with the data. A book saved before that
         // was recorded is read as before.
-        // An SPSS book whose very long strings were joined (T659; `layout` says so) has one column per string. A file
-        // laid out otherwise (a book saved before the joining, or a file that changed) would fill its columns by
-        // position with the wrong data, so it is refused. A file with no very long strings has no layout, as before.
-        if importer == "spss" {
-            let new_layout = fresh.source.as_ref().map_or(&[][..], |s| &s.layout);
-            if old_layout.as_slice() != new_layout {
+        // An SPSS book has one column for each variable, however long its strings are (T659). One without a `layout` was
+        // saved when each very long string was several columns, its segments: a file whose strings are joined would
+        // fill those by position with the wrong data, so it is refused.
+        if importer == "spss" && old_layout.is_empty() {
+            let joined = fresh.source.as_ref().is_some_and(|s| s.layout.iter().any(|l| l == "joined"));
+            if joined {
                 let name = b.sheets.first().map_or_else(String::new, |s| s.name.clone());
-                return Err(ProjectError::ReimportLayoutChanged(name));
+                return Err(ProjectError::ReimportLongStrings(name));
             }
         }
         if (edf || jcamp) && !legacy {

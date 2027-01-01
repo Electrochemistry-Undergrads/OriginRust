@@ -32,8 +32,10 @@ use std::path::Path;
 const HEADER: usize = 176;
 /// The most cells read.
 const MAX_CELLS: usize = 50_000_000;
-/// The `layout` of a book whose very long strings were joined (T659): the reimport refuses a file laid out otherwise.
+/// The `layout` of a book (T659) from a file whose very long strings were joined, one column each.
 const JOINED: &str = "joined";
+/// The `layout` of a book from a file with no very long string. A book without a layout was saved before the joining.
+const VARIABLES: &str = "variables";
 
 /// Whether `bytes` start like an SPSS system file (`$FL2`, or `$FL3` when zlib-compressed).
 pub fn looks_like_sav(bytes: &[u8]) -> bool {
@@ -117,7 +119,8 @@ fn text(bytes: &[u8]) -> String {
 /// The cases of a zlib-compressed file (`$FL3`, T659). Three 8-byte integers after the dictionary give the zlib header's
 /// offset, the trailer's offset and its length. The trailer (bias, zero, block size, block count, then per block the
 /// plain offset, the file offset, the plain size and the packed size, all 8 or 4 bytes as given) lists the blocks; they
-/// inflate in order to the bytecode stream. A block must inflate to exactly its plain size.
+/// inflate in order to the bytecode stream. A block must inflate to exactly its plain size, and the packed blocks
+/// together cannot be longer than the file: entries that name the same bytes again and again would take for ever.
 fn zlib_cases(
     bytes: &[u8],
     dictionary_end: usize,
@@ -140,6 +143,7 @@ fn zlib_cases(
     let _block_size = t.i32().ok_or_else(bad)?;
     let blocks = t.count().ok_or_else(bad)?;
     let mut out = Vec::new();
+    let mut packed_total = 0usize;
     for n in 0..blocks {
         let _plain_at = t.i64().ok_or_else(bad)?;
         let file_at = t.i64().ok_or_else(bad)?;
@@ -147,6 +151,10 @@ fn zlib_cases(
         let packed = t.count().ok_or_else(bad)?;
         if out.len().saturating_add(plain) > MAX_CELLS * 8 {
             return Err(fail(format!("more than {MAX_CELLS} values")));
+        }
+        packed_total = packed_total.saturating_add(packed);
+        if packed_total > bytes.len() {
+            return Err(bad());
         }
         let packed_bytes =
             usize::try_from(file_at).ok().and_then(|at| bytes.get(at..at.checked_add(packed)?)).ok_or_else(bad)?;
@@ -400,9 +408,8 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
     workbook.long_name = file_name.clone();
     workbook.sheets = vec![sheet];
     let mut import_source = ImportSource::new(source, "spss");
-    if groups.iter().any(|g| g.1 > 1) {
-        import_source.layout = vec![JOINED.to_string()];
-    }
+    let layout = if groups.iter().any(|g| g.1 > 1) { JOINED } else { VARIABLES };
+    import_source.layout = vec![layout.to_string()];
     workbook.source = Some(import_source);
     Ok(SavImport { workbook, header, warnings })
 }
@@ -658,6 +665,25 @@ mod tests {
         assert!(read_sav(&good[..good.len() - 3], "z.sav").is_err());
     }
 
+    #[test]
+    fn zlib_blocks_that_name_the_same_bytes_are_refused() {
+        let (dict, mut body) = bytecode_parts(2);
+        // Cases that do not compress, so that the first block is more than half of the file.
+        let mut x = 1u32;
+        body.extend((0..4_000).map(|_| {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (x >> 24) as u8
+        }));
+        let mut f = zsav(&dict, &body, body.len() - 1);
+        assert!(read_sav(&f, "z.sav").is_ok());
+        // The second entry (48 bytes into the trailer, which ends the file) takes the place and sizes of the first.
+        let entries = f.len() - 48;
+        let packed = i32::from_le_bytes(f[entries + 20..entries + 24].try_into().unwrap()) as usize;
+        assert!(packed > f.len() / 2);
+        f.copy_within(entries + 8..entries + 24, entries + 32);
+        assert!(read_sav(&f, "z.sav").unwrap_err().to_string().contains("cut short or damaged"));
+    }
+
     /// Extension record 7 with `data` (size 1 per byte, one item).
     fn extension(subtype: i32, data: &[u8]) -> Vec<u8> {
         let mut r = 7i32.to_le_bytes().to_vec();
@@ -733,24 +759,56 @@ mod tests {
         assert_eq!(s.columns[1].data.text_cell(1), Some("short"));
     }
 
+    /// A file with ID, NOTE (a string of 200 bytes) and TAIL, and one case.
+    fn short_string_file() -> Vec<u8> {
+        let mut f = header(27, 1, 0);
+        f.extend(var("ID", 0, None));
+        f.extend(var("NOTE", 200, Some("Note")));
+        f.extend(var("TAIL", 0, None));
+        f.extend(end());
+        f.extend(7f64.to_le_bytes());
+        f.extend(format!("{:<200}", "brief").into_bytes());
+        f.extend(8f64.to_le_bytes());
+        f
+    }
+
     #[test]
-    fn a_book_is_refused_a_file_whose_very_long_strings_are_laid_out_otherwise() {
-        let refused = |r: Result<_, _>| matches!(r, Err(argos_core::project::ProjectError::ReimportLayoutChanged(_)));
-        let joined = read_sav(&long_string_file(Some(extension(14, b"LONGS=00300\0\t"))), "long.sav").unwrap();
-        assert_eq!(joined.workbook.source.as_ref().unwrap().layout, ["joined"]);
+    fn a_book_reimports_a_file_whose_string_became_longer_or_shorter_than_255_bytes() {
+        let long = read_sav(&long_string_file(Some(extension(14, b"LONGS=00300\0\t"))), "s.sav").unwrap().workbook;
+        let short = read_sav(&short_string_file(), "s.sav").unwrap().workbook;
+        let check = |made_from: &Workbook, fresh: &Workbook, note: &str, tail: f64| {
+            let mut project = argos_core::Project::new();
+            let book = project.adopt_workbook(made_from.clone());
+            project.replace_book_data(book, fresh).unwrap();
+            let sheet = &project.workbook(book).unwrap().sheets[0];
+            assert_eq!(sheet.columns.len(), 3);
+            assert!(sheet.columns[1].data.text_cell(0).unwrap().starts_with(note));
+            assert_eq!(numbers(&sheet.columns[2])[0], tail);
+        };
+        check(&short, &long, "ABCDEF", 42.5);
+        check(&long, &short, "brief", 8.0);
+    }
+
+    #[test]
+    fn a_book_saved_before_the_joining_is_refused_a_file_with_very_long_strings() {
+        let joined = read_sav(&long_string_file(Some(extension(14, b"LONGS=00300\0\t"))), "long.sav").unwrap().workbook;
+        assert_eq!(joined.source.as_ref().unwrap().layout, ["joined"]);
         let plain = read_sav(&long_string_file(None), "long.sav").unwrap().workbook;
-        assert!(plain.source.as_ref().unwrap().layout.is_empty());
+        assert_eq!(plain.source.as_ref().unwrap().layout, ["variables"]);
         let mut project = argos_core::Project::new();
-        // A book saved before the joining: its four columns, no layout. The joined file would fill them by position.
+        // The book of an earlier version: a column for each segment, no layout. The joined file would fill them by
+        // position.
         let old = project.adopt_workbook(plain.clone());
-        assert!(refused(project.replace_book_data(old, &joined.workbook).map(|_| ())));
+        project.workbook_mut(old).unwrap().source.as_mut().unwrap().layout.clear();
+        let e = project.replace_book_data(old, &joined).map(|_| ()).unwrap_err();
+        assert!(matches!(e, argos_core::project::ProjectError::ReimportLongStrings(_)), "{e}");
+        assert!(e.to_string().contains("sheet 'long'") && e.to_string().contains("255 bytes"), "{e}");
         assert_eq!(project.workbook(old).unwrap().sheets[0].columns.len(), 4);
-        // The same file again, and a file without the very long string, are read as before.
-        assert!(project.replace_book_data(old, &plain).is_ok());
-        let new = project.adopt_workbook(joined.workbook.clone());
-        assert!(project.replace_book_data(new, &joined.workbook).is_ok());
-        assert!(refused(project.replace_book_data(new, &plain).map(|_| ())));
-        assert_eq!(project.workbook(new).unwrap().sheets[0].columns.len(), 3);
+        // A file without very long strings is read as before, and the book gets its layout.
+        project.replace_book_data(old, &plain).unwrap();
+        assert_eq!(project.workbook(old).unwrap().source.as_ref().unwrap().layout, ["variables"]);
+        let new = project.adopt_workbook(joined.clone());
+        project.replace_book_data(new, &joined).unwrap();
     }
 
     #[test]

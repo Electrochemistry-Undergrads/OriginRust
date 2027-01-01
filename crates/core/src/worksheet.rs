@@ -496,8 +496,9 @@ pub struct ImportSource {
     /// keeps the same for its one sheet: `X` or `Y` for each column, `|` where an NTUPLES block starts and `-` for a
     /// page of it that was skipped. Empty for the other importers, and for an
     /// EDF book saved before this was recorded, which holds signals only. An SPSS book (T659) has `joined` when a very
-    /// long string was read as one column from its segments; a book without it, or one saved before T659, is refused a
-    /// file that has it or lacks it, since its columns are in other places.
+    /// long string was read as one column from its segments and `variables` when the file had none; both have one
+    /// column for each variable. One without either was saved when each segment was a column of its own, and is
+    /// refused a file that is `joined`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layout: Vec<String>,
 }

@@ -412,6 +412,12 @@ pub enum ProjectError {
         "the pages or blocks of the file are not those sheet '{0}' was made from (its columns are in other places), so the file cannot be read into them; import the file again"
     )]
     ReimportLayoutChanged(String),
+    /// An SPSS book saved when each string over 255 bytes was read as several columns, and a file with such strings,
+    /// which are one column each now (T659).
+    #[error(
+        "sheet '{0}' was imported when Argos read each string over 255 bytes as several columns, so the file cannot be read into its columns; import the file again"
+    )]
+    ReimportLongStrings(String),
     #[error("there is no window named '{0}'")]
     NoSuchWindowName(String),
     #[error("window '{0}' is not a workbook")]

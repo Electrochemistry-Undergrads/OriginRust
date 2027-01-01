@@ -21,7 +21,8 @@ come three 8-byte integers in the file's byte order: the zlib header's offset, t
 length. The trailer holds the bias, a zero, the block size, the block count and, per block, the plain offset, the file
 offset, the plain size and the packed size. Each block inflates to exactly its plain size (else the file is refused as
 damaged); the blocks joined are the bytecode stream above. Offsets and sizes outside the file, and more than 50 million
-values, are refused. Argos reads the zlib header's offset only to skip it: its contents are not checked (not measured
+values, are refused, and so are blocks that together are longer than the file (entries naming the same bytes
+again). Argos reads the zlib header's offset only to skip it: its contents are not checked (not measured
 against Origin). A cut `.zsav` is refused: its trailer is at the end of the file, so the blocks cannot be found
 (`the compressed cases are cut short or damaged`). Argos's choice, not measured against Origin.
 
@@ -42,6 +43,7 @@ against Origin). A cut `.zsav` is refused: its trailer is at the end of the file
   one text column of the segments, named by its first segment (`LONGS`), with the first segment's label, and lists
   only the first names in the import notes. If the segments are missing, the variable is read alone with a warning.
   Origin's handling is not measured; the 252 rule and the 255-byte segments come from readstat's output. The book's
-  `layout` records `joined` when a string was joined, and a re-import is refused (`import the file again`) when the
-  file's layout differs, so a book saved before the joining is not filled by position from a joined file. A file
-  without very long strings has no layout and re-imports as before.
+  `layout` records `joined` when a string was joined and `variables` when none was. Both have one column for each
+  variable, so a file whose string has grown past 255 bytes, or shrunk, re-imports into the same columns. A book
+  without a `layout` was saved when each segment was a column: re-importing a file with very long strings into it is
+  refused (`import the file again`), other files re-import as before and give it a `layout`.

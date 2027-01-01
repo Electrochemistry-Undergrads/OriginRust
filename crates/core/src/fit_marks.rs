@@ -226,4 +226,25 @@ mod tests {
         let e = fit("DoseRespShift", &[-5.0, 5.0, 3.0, 94.0, 0.9], -9.0, 0.0, &[1]).unwrap_err();
         assert!(e.contains("not at the half response"), "{e}");
     }
+
+    /// A Boltzmann fit's x0 is the natural logarithm of its EC50, so the vertical mark is labelled with e^x0 (T398).
+    #[test]
+    fn a_boltzmann_mark_is_labelled_with_e_to_the_x0() {
+        let f = argos_fit::library::get("Boltzmann").unwrap();
+        let truth = [3.0, 94.0, 2.0, 0.5];
+        let mut p = Project::new();
+        let book = p.add_workbook("bz");
+        let xs: Vec<f64> = (0..81).map(|i| 5.0 * f64::from(i) / 80.0).collect();
+        let ys: Vec<f64> =
+            xs.iter().enumerate().map(|(i, x)| f.eval(&truth[..], *x) + 0.02 * (i as f64 * 1.7).sin()).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(ys)).unwrap();
+        let out = p.fit(&FitRequest::new(y, FitModel::BuiltIn("Boltzmann".into()))).unwrap();
+        let g = p.plot_fit(&out, y).unwrap();
+        let m = p.mark_ec50(g, &out).unwrap();
+        let line = &p.graph(g).unwrap().layers[0].straight_lines[0];
+        assert!(line.vertical && line.value == m.x, "{line:?}");
+        assert_eq!((line.label_name.as_str(), line.label_number), ("EC50", LabelNumber::PowerOfE));
+        assert!((line.label_number.of(line.value) - 2f64.exp()).abs() < 0.01, "{line:?}");
+    }
 }

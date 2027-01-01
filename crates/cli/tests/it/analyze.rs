@@ -5451,3 +5451,57 @@ fn an_exact_season_prints_no_rounding_noise() {
         assert!(!out.contains("e-1"), "{method:?} {out}");
     }
 }
+
+/// T29: the points of the score plot are labelled from a text column or from the row numbers, and the two
+/// options do not go together.
+#[test]
+fn principal_component_labels_come_from_a_column_or_the_row_numbers() {
+    let dir = scratch("pca-labels");
+    let path = dir.join("table.csv");
+    let rows = "1,2.3,3,s1\n2,3.9,1,s2\n3,6.4,4,s3\n4,7.8,1,s4\n5,10.4,5,s5\n6,11.9,9,s6\n7,14.2,2,s7\n8,15.8,6,s8\n";
+    std::fs::write(&path, format!("a,b,c,name\n{rows}")).unwrap();
+    let file = path.to_str().unwrap();
+    let names: Vec<String> = (1..=8).map(|i| format!("s{i}")).collect();
+    let observations = |save: &std::path::Path| -> Vec<String> {
+        let project = argos_io::project_file::load(save).unwrap();
+        let sheet = project.workbooks().next().unwrap().sheets.last().unwrap();
+        let column = sheet.columns.iter().find(|c| c.long_name == "Observation").expect("an Observation column");
+        match &column.data {
+            argos_core::column::ColumnData::Text(v) => v.to_vec(),
+            other => panic!("text expected: {other:?}"),
+        }
+    };
+    let by_name = dir.join("by-name.argos");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "pca",
+        file,
+        "--y",
+        "a,b,c",
+        "--score-plot",
+        "--label-column",
+        "name",
+        "--save",
+        by_name.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert_eq!(observations(&by_name), names);
+    let by_row = dir.join("by-row.argos");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "pca",
+        file,
+        "--y",
+        "a,b,c",
+        "--score-plot",
+        "--label-rows",
+        "--save",
+        by_row.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert_eq!(observations(&by_row), (1..=8).map(|i| i.to_string()).collect::<Vec<_>>());
+    let (ok, _, err) = argos(&["analyze", "pca", file, "--y", "a,b,c", "--label-rows", "--label-column", "name"]);
+    assert!(!ok && err.contains("--label-rows"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "pca", file, "--y", "a,b,c", "--score-plot", "--label-column", "nope"]);
+    assert!(!ok, "an unknown column is refused: {err}");
+}

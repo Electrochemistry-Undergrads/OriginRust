@@ -6589,6 +6589,26 @@ fn the_principal_component_window_switches_the_plots() {
     assert_eq!(names, ["Scores Plot", "Biplot"]);
 }
 
+/// T29: the window labels the points of the biplot with the row numbers; one undo removes the graphs with them.
+#[test]
+fn the_principal_component_window_labels_the_biplot_points_by_row_number() {
+    let mut h = start(vec![data_file("pca-labels")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Multivariate Analysis", "Principal Component Analysis..."]);
+    // The window's Row numbers radio sits below the scrolled part of the window; the choice is set directly.
+    h.state_mut().analysis.as_mut().unwrap().set_pca_row_labels();
+    click(&mut h, "OK");
+    let graphs: Vec<_> = project(&h).graphs().skip(graphs_before).cloned().collect();
+    let biplot = graphs.last().expect("the biplot");
+    assert_eq!(biplot.long_name, "Biplot");
+    assert!(biplot.layers[0].plots[0].decor.labels.enable, "the points of the biplot are labelled");
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs_before, "one undo removes the analysis");
+}
+
 /// Statistics > ROC Curve...: the test variable and the state column (last) give the area, the curve and a graph;
 /// one undo removes both.
 #[test]

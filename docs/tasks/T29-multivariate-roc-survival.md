@@ -8,8 +8,9 @@ and a graph (scree, cluster scatter, survival curves with censor marks; ROC curv
 biplot measured in seven runs), Origin's report tables as the layout of the result sheets of PCA, k-means and
 Kaplan-Meier (title of each table in the comment row, Origin's labels and order; sections 17.2, 18.2, 20.2), the
 confidence limits of the survival curve (Origin's `sfci`: linear, not cut off; section 20.1). Left: the numbers of
-Origin's ROC (menu-only X-Function), PCA observation labels, Origin's own k-means graph, the Notes and Input Data
-tables. Brief written 2026-11-14 from T18's "Multivariate" row, T14's leftovers and parity
+Origin's ROC (menu-only X-Function), Origin's own k-means graph, the Notes and Input Data
+tables. Done later: PCA observation labels of the score plot and biplot (row numbers or a text column; statistics 17.2,
+not measured in Origin). Brief written 2026-11-14 from T18's "Multivariate" row, T14's leftovers and parity
 rows "Multivariate analysis" and "Survival, power, ROC", both P2).
 **Size:** L (four tools; each can merge on its own, in the order below). **Branch:** `stats-multi`.
 **Model:** Sonnet.

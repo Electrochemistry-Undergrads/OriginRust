@@ -49,6 +49,8 @@ pub(super) struct Look {
     pub colors: Vec<(usize, crate::color::Color)>,
     /// Data labels of a plot (index in `plots`) from a column of the result sheet (position), in a colour.
     pub labels: Vec<(usize, usize, crate::color::Color)>,
+    /// The size of the data labels of `labels` in points (T29: the observation labels are smaller); 18 when unset.
+    pub label_pt: Option<f64>,
     /// Symbol shape, size and colour (`None` keeps the plot's colour) of a plot, by index in `plots`.
     pub symbols: Vec<(usize, crate::graph::SymbolShape, f64, Option<crate::color::Color>)>,
     /// Plots drawn with a dotted line, by index in `plots`.

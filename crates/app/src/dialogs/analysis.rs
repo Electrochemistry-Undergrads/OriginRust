@@ -4165,7 +4165,7 @@ impl AnalysisDialog {
             | AnalysisKind::KaplanMeier
             | AnalysisKind::WeibullFit
             | AnalysisKind::Gage
-            | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
+            | AnalysisKind::Kmeans => self.multi.options(ui, self.kind, &self.sheet_columns),
             AnalysisKind::Discriminant => self.multi.discriminant_options(ui, &self.sheet_columns),
             AnalysisKind::ControlChart => self.control.ui(ui, &self.sheet_columns),
             AnalysisKind::DiscreteFreq => {
@@ -4260,6 +4260,12 @@ impl AnalysisDialog {
     #[cfg(test)]
     pub fn problem(&self) -> Option<&str> {
         self.problem.as_deref()
+    }
+
+    /// Sets the PCA's observation labels to the row numbers as the window's radio would (for tests).
+    #[cfg(test)]
+    pub fn set_pca_row_labels(&mut self) {
+        self.multi.set_pca_row_labels();
     }
 
     /// Sets the Seasonal Decomposition period as the window's field would (for tests).

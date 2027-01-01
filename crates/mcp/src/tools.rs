@@ -2628,6 +2628,25 @@ mod tests {
     }
 
     #[test]
+    fn rowstats_is_the_same_tool_under_its_command_line_name() {
+        // T839: `rowstats` is accepted as a name and is listed once, as row_statistics.
+        let mut s = sheet_with(3, &["A", "B", "C"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        for (id, row1) in ids.iter().zip([1.0, 2.0, 6.0]) {
+            *s.project.column_mut(*id).unwrap().numeric_mut().unwrap() = [row1, 0.0, 0.0].into();
+        }
+        let options = json!({"add": ["sum", "max"], "percentiles": [50]});
+        analyze(&mut s.ctx(), &json!({"tool": "rowstats", "columns": ["A", "B", "C"], "options": options})).unwrap();
+        let sheet = &s.project.workbooks().next().unwrap().sheets[0];
+        let first = |name: &str| sheet.columns.iter().find(|c| c.long_name == name).unwrap().numeric().unwrap()[0];
+        assert_eq!((first("Mean"), first("Sum"), first("Maximum"), first("P50")), (3.0, 9.0, 6.0, 2.0));
+        let mut listed: Vec<String> = crate::analysis_tools::registry().iter().map(|t| t.name.to_string()).collect();
+        listed.extend(crate::analysis_tools::bridged().iter().map(|b| b.name.clone()));
+        assert_eq!(listed.iter().filter(|n| n.as_str() == "row_statistics").count(), 1);
+        assert!(!listed.iter().any(|n| n.as_str() == "rowstats"), "rowstats is not listed twice");
+    }
+
+    #[test]
     fn statistics_combined_and_extremes_answer_the_combined_set() {
         // T839: A holds 1, 2, 4 and B 3, 5, 6: one row of six numbers (mean 3.5), and an Extreme Values sheet.
         let mut s = sheet_with(3, &["A", "B"]);

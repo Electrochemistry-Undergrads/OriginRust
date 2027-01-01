@@ -460,7 +460,7 @@ pub fn registry() -> Vec<ToolDesc> {
 }
 
 /// The command-line names of tools whose hand-mapped version has another name.
-const ALIASES: [(&str, &str); 2] = [("peaks", "find_peaks"), ("stats", "statistics")];
+const ALIASES: [(&str, &str); 3] = [("peaks", "find_peaks"), ("stats", "statistics"), ("rowstats", "row_statistics")];
 
 /// The options of a bridged tool the server does not take from the tool's `options`: the input,
 /// the selection (`columns`, `book`, `sheet`, `rows`, `x_range` of the call), the files the command

@@ -507,8 +507,9 @@ Variance Divisor of Moment. Command line: `--weights COLUMNS`, `--weight-method 
 `analyze rowstats --add limits --level 0.95 --percentiles 10,90 --quantile-method ...` add, after the other columns, `P10`, `P90`
 ... and `Lower 95% CL of Mean`, `Upper 95% CL of Mean`: the mean -/+ t(1 - (1 - level)/2, n - 1) * SD / sqrt(n) of the row's numbers,
 checked against scipy.stats.t (row 2, 4, 9, 5: 0.315565877 and 9.684434123). A row with one number or none gives missing limits.
-Percentiles use the chosen rule over the row's finite numbers. Not done: an MCP `rowstats` tool (there is none in Argos yet; the
-options exist on the command line and in the window only), the Group option of Statistics on Rows (T839 leaves it out), and the
+Percentiles use the chosen rule over the row's finite numbers. MCP `analyze` has the same options as the tool `row_statistics`
+(`add` with the quantity names, `no_mean_sd`, `level`, `percentiles`, `quantile_method`), with the numbers of the command line; the
+command-line name `rowstats` is accepted too. Not done: the Group option of Statistics on Rows (T839 leaves it out), and the
 Plots tab, flat-sheet output and the other output options of Origin's dialog.
 
 **Not measured (T839):** the grouped and combined output layout and its headings, the group order, the Extreme Values table layout

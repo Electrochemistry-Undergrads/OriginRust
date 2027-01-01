@@ -164,7 +164,7 @@ fn build_graph_scene(project: &Project, graph: &Graph, m: &dyn TextMeasurer) -> 
 }
 
 /// Smallest distance in points kept between any label or title and the page edge.
-const PAGE_MARGIN: f64 = 3.0;
+pub(crate) const PAGE_MARGIN: f64 = 3.0;
 
 /// The geometry of every layer of a graph, in layer order.
 ///
@@ -641,6 +641,8 @@ fn group_geometry(
         nominal.h = h;
     }
     let mut edges = LabelEdges::NONE;
+    // A Piper diagram whose sample legend sits right of its frame (T389).
+    let mut piper_legend = false;
     // The rectangle that holds the frames of every member: the root's frame, or the whole stack
     // when the members are panels of their own.
     let mut bounds = nominal;
@@ -675,12 +677,21 @@ fn group_geometry(
         label_edges(&mut edges, &g.layers[i], f, x, y, m, stack::waterfall(g, i).is_some(), &pds[i].plots);
         // A Piper diagram's sample legend sits right of its frame (T389).
         if let Some(pd) = pds[i].plots.iter().find(|pd| pd.piper.is_some()) {
-            crate::piper_plot::label_edges(&mut edges, &g.layers[i], pd, f, m);
+            piper_legend |= crate::piper_plot::label_edges(&mut edges, &g.layers[i], pd, f, m);
         }
     }
     // A linked X:Y ratio is not given up to keep the labels on the page.
     let fixed = linked_height.is_some() || g.page.style.keep_frames;
-    let fitted = if fixed { bounds } else { fit_on_page(bounds, &edges, &g.page) };
+    let mut fitted = if fixed { bounds } else { fit_on_page(bounds, &edges, &g.page) };
+    // T389: with a linked X:Y ratio the frame keeps its height per unit, so a Piper sample legend that runs
+    // off the page makes the frame narrower and lower by the same factor: the units stay equal.
+    if linked_height.is_some() && piper_legend && bounds == nominal {
+        let over = edges.right - (g.page.width_pt - PAGE_MARGIN);
+        if over > 0.0 {
+            let s = (fitted.w - over.min(0.5 * fitted.w)) / fitted.w;
+            fitted = Rect { x: fitted.x, y: fitted.y, w: fitted.w * s, h: fitted.h * s };
+        }
+    }
     let f = if bounds == nominal { fitted } else { scale_into(nominal, bounds, fitted) };
     members
         .iter()
@@ -1466,7 +1477,7 @@ fn draw_legend_and_labels(
         // A Piper diagram's legend lists its samples by name (T389), when it has a name column.
         if let Some(pd) = pds.iter().find(|pd| pd.piper.as_ref().is_some_and(|p| !p.samples.is_empty())) {
             let start = out.len();
-            crate::piper_plot::draw_legend(out, layer, pd, f, m);
+            crate::piper_plot::draw_legend(out, layer, pd, f, m, g.page.width_pt);
             rec(objects, out, start, ObjectKind::Legend, &[]);
             return;
         }
@@ -2660,11 +2671,13 @@ fn draw_legend(
 ) {
     use legend::LineSampleStyle;
 
-    // A parallel plot's legend lists its groups, not its axes (`parallel::draw_legend`); a Piper diagram's
-    // lists its samples (`piper_plot::draw_legend`).
+    // A parallel plot's legend lists its groups, not its axes (`parallel::draw_legend`); a Piper diagram with
+    // a name column lists its samples (`piper_plot::draw_legend`). Without names the ordinary legend stays (T389).
     if !lg.visible
         || entries.is_empty()
-        || entries.iter().any(|pd| pd.plot.kind.is_parallel() || pd.plot.kind == PlotKind::Piper)
+        || entries
+            .iter()
+            .any(|pd| pd.plot.kind.is_parallel() || pd.piper.as_ref().is_some_and(|p| !p.samples.is_empty()))
     {
         return;
     }

@@ -173,4 +173,19 @@ mod tests {
         graph.remap_columns(&|c| if c == name { ColumnId(name.0 + 100) } else { c });
         assert_eq!(graph.layers[0].plots[0].decor.piper.unwrap().sample_id, Some(ColumnId(name.0 + 100)));
     }
+
+    #[test]
+    fn only_a_named_piper_plot_replaces_the_legend_text() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let ids: Vec<ColumnId> = (0..6)
+            .map(|k| p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![k as f64 + 1.0])).unwrap())
+            .collect();
+        let name = p.add_column(b, 0, Designation::Label, ColumnData::text(vec!["Well".into()])).unwrap();
+        let named = p.plot_piper_named(&ids, Some(name)).unwrap();
+        let plain = p.plot_piper(&ids).unwrap();
+        let entries = |g| p.graph(g).unwrap().layers[0].plots[0].legend_lists_entries();
+        assert!(entries(named));
+        assert!(!entries(plain));
+    }
 }

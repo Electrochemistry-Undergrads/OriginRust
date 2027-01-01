@@ -9608,8 +9608,10 @@ samples in Origin's symbol and colour sequence.
   app; `-t piper --group NAME` on the command line) names each drawn sample in a legend right of the frame, with
   the sample's symbol and colour (the colours and shapes repeat after 30 samples). Rows left out of the diagram are
   not listed; an empty name is "Row N" (N counted from 1). The legend's size, place and cut-off ("... N more" when
-  the frame is too short, font not below 5 pt) are Argos's own choice, not measured. Without a name column there
-  is no legend, as before. Old projects load without the column and look as before.
+  the frame is too short, font not below 5 pt) are Argos's own choice, not measured. The legend keeps to the page:
+  with the linked X:Y ratio the frame gives up width (equal units kept), and a long name is cut with "...". Its
+  text is not editable and does not follow the plot colour. Without a name column the legend stays off, as before;
+  a switched-on legend draws the one-plot legend. Old projects load without the column and look as before.
 - **Left:** TDS column, Origin's three layers.
 
 ## 40. Data markers and display range: graph Data menu (T118, 2026-11-16; marker look measured by T390, 2026-11-23)

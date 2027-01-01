@@ -2903,6 +2903,14 @@ pub struct Plot {
     pub decor: PlotDecor,
 }
 
+impl Plot {
+    /// True when the legend of the plot lists its groups or samples rather than editable text: a parallel plot, or
+    /// a Piper diagram with a sample name column (T389). Such a legend has no text to edit and no colour to follow.
+    pub fn legend_lists_entries(&self) -> bool {
+        self.kind.is_parallel() || self.decor.piper.as_ref().is_some_and(|q| q.sample_id.is_some())
+    }
+}
+
 /// What a plot draws besides its line, symbols, bars and error bars.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct PlotDecor {

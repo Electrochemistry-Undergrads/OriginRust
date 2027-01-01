@@ -631,7 +631,7 @@ fn build_defs() -> Vec<Def> {
                     (
                         "group",
                         s(
-                            "Parallel plots: the group column of parallel-index (default: the first text column), or the numeric colour column of parallel (default: the last y column; none = one colour); for treemap and sunburst the category columns, comma-separated, first = top level or innermost ring (default: the text columns of the sheet); for grouped-columns and grouped-box one or two group columns (required), the first on the X axis.",
+                            "Parallel plots: the group column of parallel-index (default: the first text column), or the numeric colour column of parallel (default: the last y column; none = one colour); for treemap and sunburst the category columns, comma-separated, first = top level or innermost ring (default: the text columns of the sheet); for grouped-columns and grouped-box one or two group columns (required), the first on the X axis; for piper the text column of sample names listed in the legend (default: no legend).",
                         ),
                     ),
                     ("panels", panels),

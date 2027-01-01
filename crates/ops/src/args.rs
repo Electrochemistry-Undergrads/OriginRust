@@ -1451,8 +1451,10 @@ pub struct PlotArgs {
     /// draws every line in the plot colour. For a treemap or sunburst the category columns, comma-separated, the first the top level or innermost ring
     /// (default: the text columns among --y, else every text column of the sheet). For grouped-columns and grouped-box
     /// one or two group columns, comma-separated (required): the first the groups along the X axis, the second the
-    /// subgroups side by side. With any other template (line, scatter, ...) one curve per value of the group column
-    /// (Origin's plotgroup): the rows are split into a new sheet `Grouped`, the legend names the values.
+    /// subgroups side by side. For piper the text column of sample names, listed in the legend by sample (the six
+    /// composition columns are not names; default: no legend). With any other template (line, scatter, ...) one
+    /// curve per value of the group column (Origin's plotgroup): the rows are split into a new sheet `Grouped`, the
+    /// legend names the values.
     #[arg(long, value_name = "COLUMN", conflicts_with_all = ["graph", "panels"])]
     pub group: Option<String>,
     /// Chord diagram (T506): read a flow matrix, --group the column of source names (default: the first text column)

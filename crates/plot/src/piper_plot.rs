@@ -80,25 +80,48 @@ fn fit(lg_size: f64, samples: usize, avail: f64) -> Fit {
     Fit { fs, shown: rows.saturating_sub(1).min(samples), more: true }
 }
 
-/// The sample legend's box `(x, y, w, h, fit)` at the anchor of its position, with `names` and `f`.
+/// The sample legend's box at the anchor of its position, with the names it lists (cut to fit `room`, the width
+/// right of the frame, when it is given).
+struct Boxed {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    fit: Fit,
+    names: Vec<String>,
+}
+
 fn legend_box(
     lg: &argos_core::graph::Legend,
     names: &[String],
     f: Rect,
     m: &dyn TextMeasurer,
-) -> (f64, f64, f64, f64, Fit) {
-    let fit = fit(lg.font.size_pt, names.len(), f.h);
-    let fs = fit.fs;
-    let pad = 0.4 * fs;
-    let shown = &names[..fit.shown];
-    let mut widest = shown.iter().map(|n| text::width(m, n, &lg.font, fs)).fold(0.0, f64::max);
-    if fit.more {
-        widest = widest.max(text::width(m, &more_text(names.len() - fit.shown), &lg.font, fs));
+    room: Option<f64>,
+) -> Boxed {
+    let mut fit = fit(lg.font.size_pt, names.len(), f.h);
+    let mut shown: Vec<String> = names[..fit.shown].to_vec();
+    let more = if fit.more { more_text(names.len() - fit.shown) } else { String::new() };
+    // The box's width at font size `fs`: the sample cell, the gap, then the widest text.
+    let width = |fs: f64, shown: &[String]| {
+        let widest =
+            shown.iter().chain(std::iter::once(&more)).map(|n| text::width(m, n, &lg.font, fs)).fold(0.0, f64::max);
+        2.0 * 0.4 * fs + SAMPLE_EM * fs + 0.5 * fs + widest
+    };
+    if let Some(room) = room {
+        // Right of a frame on a page, the legend keeps to the page: a smaller font first, then shorter names.
+        while fit.fs > MIN_FONT_PT && width(fit.fs, &shown) > room {
+            fit.fs = (fit.fs - 0.5).max(MIN_FONT_PT);
+        }
+        let fs = fit.fs;
+        let text_room = room - (2.0 * 0.4 * fs + SAMPLE_EM * fs + 0.5 * fs);
+        for n in shown.iter_mut() {
+            *n = clip(m, n, &lg.font, fs, text_room);
+        }
     }
+    let w = width(fit.fs, &shown);
     let rows = fit.shown + usize::from(fit.more);
-    let w = 2.0 * pad + SAMPLE_EM * fs + 0.5 * fs + widest;
-    let h = 2.0 * pad + ROW_PITCH * fs * rows as f64;
-    let edge = 0.8 * fs;
+    let h = 2.0 * 0.4 * fit.fs + ROW_PITCH * fit.fs * rows as f64;
+    let edge = 0.8 * fit.fs;
     let (x, y) = match lg.position {
         LegendPosition::Automatic => (f.x + f.w + crate::hexbin::BAR_GAP_PT, f.y),
         LegendPosition::TopLeft => (f.x + edge, f.y + edge),
@@ -108,7 +131,19 @@ fn legend_box(
         LegendPosition::ManualTopLeft { x, y } => (f.x + x * f.w, f.y + y * f.h),
         LegendPosition::Manual { x, y } => (f.x + x * f.w - w / 2.0, f.y + y * f.h - h / 2.0),
     };
-    (x, y, w, h, fit)
+    Boxed { x, y, w, h, fit, names: shown }
+}
+
+/// `text` cut at its end with "..." so that it is at most `max` pt wide (the whole text when it fits).
+fn clip(m: &dyn TextMeasurer, text: &str, font: &Font, fs: f64, max: f64) -> String {
+    if text::width(m, text, font, fs) <= max {
+        return text.to_string();
+    }
+    let mut cut: String = text.to_string();
+    while !cut.is_empty() && text::width(m, &format!("{cut}..."), font, fs) > max {
+        cut.pop();
+    }
+    format!("{cut}...")
 }
 
 /// Width of a sample's line sample cell in em, as the parallel legend's.
@@ -118,19 +153,28 @@ fn more_text(n: usize) -> String {
     format!("... {n} more")
 }
 
-/// The legend's extent in the label edges of the frame `f`: its width when it is right of the frame.
-pub(crate) fn label_edges(edges: &mut LabelEdges, layer: &Layer, pd: &PlotData, f: Rect, m: &dyn TextMeasurer) {
-    let Some(p) = &pd.piper else { return };
+/// The legend's extent in the label edges of the frame `f`: its width when it is right of the frame. Returns
+/// whether the legend is there.
+pub(crate) fn label_edges(edges: &mut LabelEdges, layer: &Layer, pd: &PlotData, f: Rect, m: &dyn TextMeasurer) -> bool {
+    let Some(p) = &pd.piper else { return false };
     if p.samples.is_empty() || !layer.legend.visible || layer.legend.position != LegendPosition::Automatic {
-        return;
+        return false;
     }
-    let (_, _, w, _, _) = legend_box(&layer.legend, &p.samples, f, m);
-    edges.right = edges.right.max(f.x + f.w + crate::hexbin::BAR_GAP_PT + w);
+    let b = legend_box(&layer.legend, &p.samples, f, m, None);
+    edges.right = edges.right.max(f.x + f.w + crate::hexbin::BAR_GAP_PT + b.w);
+    true
 }
 
 /// The legend of the samples (T389): a symbol in the sample's colour and shape, then its name. Automatic places
-/// it right of the frame, top aligned with it. Nothing is drawn without names.
-pub(crate) fn draw_legend(out: &mut Vec<Item>, layer: &Layer, pd: &PlotData, f: Rect, m: &dyn TextMeasurer) {
+/// it right of the frame, top aligned with it, within the page of width `page_w`. Nothing is drawn without names.
+pub(crate) fn draw_legend(
+    out: &mut Vec<Item>,
+    layer: &Layer,
+    pd: &PlotData,
+    f: Rect,
+    m: &dyn TextMeasurer,
+    page_w: f64,
+) {
     let lg = &layer.legend;
     let Some(p) = &pd.piper else { return };
     if !lg.visible || p.samples.is_empty() {
@@ -140,11 +184,13 @@ pub(crate) fn draw_legend(out: &mut Vec<Item>, layer: &Layer, pd: &PlotData, f: 
         crate::legend_anchor::place(out, m, f, (x, y), |out, position| {
             let mut layer = layer.clone();
             layer.legend.position = position;
-            draw_legend(out, &layer, pd, f, m);
+            draw_legend(out, &layer, pd, f, m, page_w);
         });
         return;
     }
-    let (x0, y0, w, h, fit) = legend_box(lg, &p.samples, f, m);
+    let room = (lg.position == LegendPosition::Automatic)
+        .then_some(page_w - crate::layout::PAGE_MARGIN - (f.x + f.w + crate::hexbin::BAR_GAP_PT));
+    let Boxed { x: x0, y: y0, w, h, fit, names } = legend_box(lg, &p.samples, f, m, room);
     if lg.background.is_some() || lg.frame {
         let stroke = lg.frame.then(|| Stroke::solid(lg.font.color, 0.75));
         out.push(Item::Rect { rect: Rect { x: x0, y: y0, w, h }, fill: lg.background, stroke });
@@ -156,7 +202,7 @@ pub(crate) fn draw_legend(out: &mut Vec<Item>, layer: &Layer, pd: &PlotData, f: 
     // The symbol keeps the plot's symbol size, but no bigger than the text it stands by.
     let r = (pd.plot.symbol.size_pt / 2.0).min(0.4 * fs);
     let font = Font { size_pt: fs, ..lg.font.clone() };
-    for (k, name) in p.samples.iter().take(fit.shown).enumerate() {
+    for (k, name) in names.iter().enumerate() {
         let cy = y0 + pad + row_h * (k as f64 + 0.5);
         out.push(Item::Path {
             d: symbol(k, x0 + pad + sample / 2.0, cy, r),
@@ -359,6 +405,10 @@ mod tests {
     /// Six numeric columns and a name column for four samples: "Well 1", an empty name (row 2), "Spring" with
     /// no cations (left out of the diagram) and "River".
     fn named_samples(name_col: bool) -> (Project, argos_core::WindowId) {
+        named_with(["Well 1", "", "Spring", "River"], name_col)
+    }
+
+    fn named_with(names: [&str; 4], name_col: bool) -> (Project, argos_core::WindowId) {
         let mut p = Project::new();
         let b = p.add_workbook("");
         let rows =
@@ -369,7 +419,7 @@ mod tests {
                 p.add_column(b, 0, Designation::Y, ColumnData::numeric(v)).unwrap()
             })
             .collect();
-        let names = ["Well 1", "", "Spring", "River"].map(String::from).to_vec();
+        let names = names.map(String::from).to_vec();
         let sample_id = name_col.then(|| p.add_column(b, 0, Designation::Label, ColumnData::text(names)).unwrap());
         let g = p.plot_piper_named(&ids, sample_id).unwrap();
         (p, g)
@@ -408,6 +458,50 @@ mod tests {
         assert!(
             s.layers[0].overlay.iter().any(|it| matches!(it, scene::Item::Text(t) if t.text == "River" && t.x > right))
         );
+        // Every legend text ends inside the page.
+        assert_inside_page(&p, g, &s);
+    }
+
+    /// Each overlay text of the legend lies right of the frame and ends inside the page.
+    fn assert_inside_page(p: &Project, g: argos_core::WindowId, s: &scene::Scene) {
+        let page = p.graph(g).unwrap().page.width_pt;
+        let geom = &layout_geometry(p, g).unwrap()[0];
+        let right = geom.frame.x + geom.frame.w;
+        for it in &s.layers[0].overlay {
+            if let scene::Item::Text(t) = it {
+                let end = t.x + t.text.chars().count() as f64 * 0.55 * t.size;
+                assert!(
+                    t.x >= right && end <= page,
+                    "{} from {} to {end}, page {page}, frame {:?} size {}",
+                    t.text,
+                    t.x,
+                    geom.frame,
+                    t.size
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_sample_name_keeps_the_legend_on_the_page() {
+        // The Piper template links X:Y: the frame keeps its height per unit, so it gives up width (T389).
+        for name in ["Borehole at the northern boundary 2026", "Well 1"] {
+            let (p, g) = named_with([name, "", "Spring", "River"], true);
+            assert!(p.graph(g).unwrap().layers[0].xy_ratio.is_some(), "the Piper template links X:Y");
+            let s = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+            assert!(overlay_texts(&s).contains(&name.to_string()), "{name}");
+            assert_inside_page(&p, g, &s);
+        }
+    }
+
+    #[test]
+    fn without_a_name_column_the_ordinary_legend_still_draws() {
+        // An old diagram, or one whose name column was deleted, with its legend switched on keeps the one-plot legend.
+        let (mut p, g) = named_samples(false);
+        let hidden = layout::build_scene(&p, g, &FixedMetrics).unwrap().layers[0].overlay.len();
+        p.graph_mut(g).unwrap().layers[0].legend.visible = true;
+        let shown = layout::build_scene(&p, g, &FixedMetrics).unwrap().layers[0].overlay.len();
+        assert!(shown > hidden, "{shown} items with the legend, {hidden} without");
     }
 
     #[test]

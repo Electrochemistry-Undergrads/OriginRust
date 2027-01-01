@@ -1965,7 +1965,7 @@ fn automatic_legend(project: &Project, graph: &Graph, l: usize, ids: &[String]) 
     let layers = if legend.scope == LegendScope::Graph { graph.same_frame(l) } else { vec![l] };
     let listed: Vec<&Plot> = layers.iter().flat_map(|&i| &graph.layers[i].plots).filter(|p| p.visible).collect();
     let text = legend.drawn_text(project, l, ids, &listed);
-    (!listed.iter().any(|p| p.kind.is_parallel())).then_some(text)
+    (!listed.iter().any(|p| p.legend_lists_entries())).then_some(text)
 }
 
 fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, automatic: Option<String>) {

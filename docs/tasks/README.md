@@ -241,7 +241,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T449](T449-find-files-jump.md) | Find in Project Files: Open goes to the first hit | S | done 2026-11-25 (gui-look), not measured |
 | [T233](T233-batch-summary.md) | File > Batch Processing: Summary Sheet, Dataset Identifier, Delete Intermediate Books (a Batch Summary book stacking one sheet of every book) | S | done 2026-11-20 (workbook-model 13p), not measured; left: Origin's layout and identifier choices |
 | [T235](T235-batch-cli.md) | argos batch: Batch Processing without a window (template, summary, --summary-csv), core Project::batch_process shared with the window | S | done 2026-11-20 (workbook-model 13p); MCP: T238 |
-| [T238](T238-batch-mcp.md) | MCP batch_process: the shared batch run (books, summary, delete) on the session project, one undo step attached | S | done 2026-11-20 (mcp.md 5.1); left: read options |
+| [T238](T238-batch-mcp.md) | MCP batch_process: the shared batch run (books, summary, delete) on the session project, one undo step attached | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: template by name and read options). done 2026-11-20 (mcp.md 5.1); left: read options |
 | [T241](T241-error-bar-generation.md) | Graph > Add Error Bars: Percent of Data, Standard Deviation of Data x Scaling Factor, Square Root of Data into a new Y Error column | S | done 2026-11-20 (graphing 14.13a), not measured |
 | [T243](T243-axis-at-position.md) | Axis Position "At Position =": an axis line at a value of the other axis (an axis at zero) | S | done 2026-11-20 (graphing 21.3); left: .opj posType, end arrows |
 | [T245](T245-axis-arrows.md) | Axis Line and Ticks: Arrow at Begin / Arrow at End (filled arrowheads past the axis line ends) | S | done 2026-11-20 (graphing 21.3), sizes not measured |
@@ -269,7 +269,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T267](T267-poisson-rate.md) | One- and two-sample Poisson rate tests (Origin 2026b): calc, analysis, CLI, dialogs | M | done 2026-11-20, not measured; left: Raw/Indexed input, plots, power |
 | [T268](T268-step-measure.md) | Centred steps measured in Origin: codes 13 and 14 match T252; .opj reads/writes 14 | S | done 2026-11-20 |
 | [T269](T269-normalize-measure.md) | Normalize ref/cell measured in Origin: scaling as built, type default min (now the default) | S | done 2026-11-20 |
-| [T270](T270-run-chart.md) | Plot > Statistics > Run Chart (Origin 2025b/2026) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: subgroups from a column). done 2026-11-21, not measured |
+| [T270](T270-run-chart.md) | Plot > Statistics > Run Chart (Origin 2025b/2026) | S | done 2026-11-21, not measured; subgroups from a column 2027-01-01 |
 | [T271](T271-grouped-histogram.md) | Plot > Statistics > Grouped Histogram (Origin 2026) | S | done 2026-11-21, not measured |
 | [T272](T272-custom-colors-race.md) | Custom colours file: retry while Windows says access denied (flaky test) | S | done 2026-11-21 |
 | [T273](T273-export-select-measure.md) | Export of the selected cells measured in Origin (expASC select): matches T247 byte for byte | S | done 2026-11-21 |
@@ -297,7 +297,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T294](T294-bin2d-measure.md) | Measure Binary 2D Array import against Origin (impBin2D options and defaults, rows from size, partial row, target) | S | done 2026-11-21 (matrices 7f) |
 | [T295](T295-newbook-measure.md) | New workbook measured in Origin 2016: 32 rows shown, default column width 7 | S | done 2026-11-21 |
 | [T298](T298-parity-formula-refs.md) | Stale parity row corrected: formula reference notation (cross-sheet, cell(), label reads exist) | S | done 2026-11-21 (docs only) |
-| [T299](T299-import-comment-lines.md) | Text import: comment lines from .. to joined, 15-line label detection, as Origin 2016 impasc | S | done 2026-11-21, measured |
+| [T299](T299-import-comment-lines.md) | Text import: comment lines from .. to joined, 15-line label detection, as Origin 2016 impasc | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: Comments To in the wizard). done 2026-11-21, measured |
 | [T297](T297-grayscale-measure.md) | Measure Gray Scale Map against Origin (8 x 6 bands, 32 grays, out-of-range boxes) | S | done 2026-11-21 (matrices 6, 7g) |
 | [T300](T300-rnormalize-measure.md) | Normalize Columns writes what Origin's rnormalize writes (columns at the end, Normalized1.., method comments) | S | done 2026-11-21 |
 | [T302](T302-interp-output.md) | Interpolate writes a Y column at the end of the sheet with the grid as sampling interval, as Origin's interp1xy | S | done 2026-11-21 |
@@ -442,7 +442,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T836](T836-concatenate-fit.md) | Multi-Data Fit Mode "Concatenate Fit" in Fit Linear, Polynomial Fit and NLFit | M | done 2026-12-27, not measured (joined fit follows OriginLab's help; report layout not measured) |
 | [T837](T837-pie-geometry.md) | Pie charts: starting azimuth, direction, view angle, thickness and exploded slices | M | done 2026-12-27, not measured |
 | [T838](T838-distfit-discrete.md) | Distribution Fit: Binomial and Poisson, Descriptive Statistics and Quantiles tables | M | done 2026-12-27, not measured |
-| [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: Statistics on Rows for AI assistants). done 2026-12-27, not measured |
+| [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | done 2026-12-27, not measured; Statistics on Rows for AI assistants 2027-01-01 |
 | [T840](T840-means-plot.md) | Means Plot of the ANOVAs; Grouping Letters for three-way and repeated measures ANOVA; numbers too large to square are refused | M | done 2026-12-27, not measured |
 | [T841](T841-peak-fit-control.md) | Multiple peak fit: shared widths and shapes, fixed parameters, start value and bounds of single parameters | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T842](T842-date-patterns.md) | Date and time patterns: typed patterns and a type per column in the ASCII import, Custom Display of date columns | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
@@ -529,7 +529,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T341](T341-fourier-self-deconvolution.md) | Fourier Self-Deconvolution (Kauppinen): narrower bands to separate overlapping peaks (window, CLI) | M | done 2026-11-21 (Argos's own) |
 | [T344](T344-fsd-peak-search.md) | Peak Analyzer Find Peaks on the Fourier self-deconvolved curve (hidden peaks), window and CLI | S | done 2026-11-21 (Argos's own) |
 | [T347](T347-best-subset-selection.md) | Best Subset Selection: every predictor subset by R^2, adjusted R^2, Cp, AIC, BIC (window, CLI) | M | done 2026-11-21 (Argos's own) |
-| [T352](T352-piecewise-peak-fitting.md) | Piecewise peak fitting: the Peak Analyzer per X region (own baseline, peaks, fit), window and CLI | S | done 2026-11-21 (Argos's own) |
+| [T352](T352-piecewise-peak-fitting.md) | Piecewise peak fitting: the Peak Analyzer per X region (own baseline, peaks, fit), window and CLI | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: summary of the theme). done 2026-11-21 (Argos's own) |
 | [T68](T68-drop-line-and-column-label.md) | 4 (B4 slice 1), P1 | S | Done 2026-11-15 (graphing 18.12): Vertical Drop Line and Column + Label as Origin's DROPLINE and ColumnLabel; left: the rest of B4 |
 | [T69](T69-zoom-all-scale-tools.md) | 4 (B1), P1 | S | Done 2026-11-15: View > Zoom All (zoom to all objects, not a presentation), Tools-bar Scale In / Scale Out (measured in graphing 23); left: Ctrl+drag "Enlarged" graph, double-click restore, combo percentage, drawing objects outside the page |
 | [T72](T72-copy-paste-format.md) | 4 (B2 slice 1), P1 | M | Partly done: graph and axis formats, legend Styles/Dimensions/All (T179) and every Paste Format To list (graphing 26.20), Legend Translation Mode (graphing 26.18), Apply Formats with the measured axis groups and Selection/Graph/Folder/Project scopes (graphing 26.21), private clipboard restart persistence and live profile refresh (graphing 26.19). The spec records measured behavior, Argos field mappings and the remaining choices. |
@@ -708,7 +708,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T650](T650-edf-import.md) | Import EDF and BDF recordings (Origin's layout and scaling) | S | done 2026-12-04 (import-edf.md); EDF+ and BDF+ annotations and gaps 2026-12-31 |
 | [T649](T649-netcdf-import.md) | Import classic NetCDF files (Origin's layout of the 1-D variables) | S | done 2026-12-04 (import-netcdf.md) |
 | [T648](T648-spc-import.md) | Import Thermo Galactic SPC spectra (Origin's layout and type names) | S | done 2026-12-04 (import-spc.md) |
-| [T647](T647-wav-import.md) | Import WAV sound files (Origin's layout: a column per channel, sampling interval 1/rate) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: A-law and mu-law). done 2026-12-04 (import-wav.md) |
+| [T647](T647-wav-import.md) | Import WAV sound files (Origin's layout: a column per channel, sampling interval 1/rate) | S | done 2026-12-04 (import-wav.md); A-law and mu-law 2027-01-01 |
 | [T646](T646-jcamp-import.md) | Import JCAMP-DX spectra (XYDATA in plain and compressed form, peak tables, compound files) | S | done 2026-12-04 (import-jcamp.md); NTUPLES blocks 2026-12-31 |
 | [T645](T645-graph-maker-kinds.md) | Graph Maker plot types: Area, Bar, Stacked Column, Histogram, Box Chart, Violin | S | done 2026-12-03 (graphing "Graph Maker") |
 | [T644](T644-graph-maker-drag.md) | Graph Maker: drag columns onto the slots | S | done 2026-12-03 (graphing "Graph Maker") |

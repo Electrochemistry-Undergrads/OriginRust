@@ -1103,6 +1103,8 @@ pub struct AnalysisDialog {
     /// The added tables of the one-way and two-way ANOVA, and the input form of the one-way (T773).
     anova: super::anova_options::AnovaState,
     rank: super::rank_options::RankState,
+    /// The input form of the proportion tests (T26).
+    prop: super::prop_options::PropState,
     xyz: super::xyz_options::XyzState,
     rm: super::rm_options::RmState,
     discfreq: DiscreteFreqSpec,
@@ -1741,6 +1743,7 @@ impl AnalysisDialog {
         };
         let anova = super::anova_options::AnovaState::new(sheet, &columns);
         let rank = super::rank_options::RankState::new(kind, sheet, &columns);
+        let prop = super::prop_options::PropState::new(sheet, &columns);
         let row_ttest = super::row_ttest::RowTTestState::new(
             &columns.iter().filter_map(|id| sheet_columns.iter().position(|(c, _)| c == id)).collect::<Vec<_>>(),
         );
@@ -1853,6 +1856,7 @@ impl AnalysisDialog {
             anova3,
             anova,
             rank,
+            prop,
             xyz,
             rm,
             discfreq: Default::default(),
@@ -2868,6 +2872,7 @@ impl AnalysisDialog {
             AnalysisKind::PropTestOne | AnalysisKind::PropTestTwo => {
                 let st = &self.stats;
                 Tool::PropTest(PropTestSpec {
+                    input: self.prop.input(),
                     kind: if self.kind == AnalysisKind::PropTestOne {
                         PropTestKind::OneSample {
                             successes: st.successes[0],
@@ -3079,6 +3084,10 @@ impl AnalysisDialog {
             self.anova.picked(&self.sheet_columns)?
         } else if self.indexed_rank() {
             self.rank.picked(self.kind, &self.sheet_columns)?
+        } else if matches!(self.kind, AnalysisKind::PropTestOne | AnalysisKind::PropTestTwo)
+            && self.prop.form != super::prop_options::PropForm::Summarized
+        {
+            self.prop.picked(self.kind, &self.sheet_columns)?
         } else if self.kind == AnalysisKind::Anova3 {
             self.anova3.picked(&self.sheet_columns)?
         } else if self.takes_xyz() {
@@ -3699,10 +3708,11 @@ impl AnalysisDialog {
             }
             AnalysisKind::PropTestOne | AnalysisKind::PropTestTwo => {
                 let one = self.kind == AnalysisKind::PropTestOne;
+                self.prop.input_form(ui, self.kind, &self.sheet_columns);
+                let typed = self.prop.form == super::prop_options::PropForm::Summarized;
                 let st = &mut self.stats;
                 let samples = if one { 1 } else { 2 };
-                ui.label("Input Data: Summarized");
-                for i in 0..samples {
+                for i in 0..if typed { samples } else { 0 } {
                     let tag = if one { String::new() } else { format!(" of Sample{}", i + 1) };
                     ui.horizontal(|ui| {
                         ui.label(format!("Number of Success{tag}"));
@@ -4464,8 +4474,10 @@ impl AnalysisDialog {
             AnalysisKind::TTest => "Test the means of one or two samples",
             AnalysisKind::VarTestOne => "Test the variance of a sample against a value (chi-square test)",
             AnalysisKind::VarTestTwo => "Test the ratio of the variances of two samples (F test)",
-            AnalysisKind::PropTestOne => "Test a proportion of successes against a value, from counts you type in",
-            AnalysisKind::PropTestTwo => "Compare the proportions of two samples, from counts you type in",
+            AnalysisKind::PropTestOne => {
+                "Test a proportion of successes against a value, from counts or a column of outcomes"
+            }
+            AnalysisKind::PropTestTwo => "Compare the proportions of two samples, from counts or columns of outcomes",
             AnalysisKind::PoissonOne => "Test the rate of a Poisson count against a value, from counts you type in",
             AnalysisKind::PoissonTwo => "Compare the rates of two Poisson counts, from counts you type in",
             AnalysisKind::Anova => "One-way analysis of variance of the means of several groups",
@@ -5335,6 +5347,9 @@ impl AnalysisDialog {
         }
         if self.kind == AnalysisKind::PeakChain {
             self.chain_more.load(doc.project(), self.columns.first(), self.row_range());
+        }
+        if matches!(self.kind, AnalysisKind::PropTestOne | AnalysisKind::PropTestTwo) {
+            self.prop.load_levels(doc.project(), &self.sheet_columns, self.row_range(), doc.revision());
         }
         // The levels of each factor for its Dunnett control list: ids are (factor A[, factor B], data, subject).
         if matches!(self.kind, AnalysisKind::RmAnova1 | AnalysisKind::RmAnova2)

@@ -1176,12 +1176,21 @@ pub struct Vartest {
 pub struct Proptest {
     #[command(flatten)]
     pub target: TargetArgs,
-    /// Number of successes of each sample.
-    #[arg(long, value_delimiter = ',', required = true)]
+    /// Number of successes of each sample (not with --success-value).
+    #[arg(long, value_delimiter = ',', required_unless_present = "success_value", conflicts_with = "success_value")]
     pub successes: Vec<u64>,
-    /// Sample size of each sample.
-    #[arg(long, value_delimiter = ',', required = true)]
+    /// Sample size of each sample (not with --success-value).
+    #[arg(long, value_delimiter = ',', required_unless_present = "success_value", conflicts_with = "success_value")]
     pub size: Vec<u64>,
+    /// Raw data (Origin's Raw input): the value that counts as a success, in the column(s) named with -y: one
+    /// column is one sample, two columns are two samples. Counts as typed with --successes and --size are then
+    /// not used (T26).
+    #[arg(long, value_name = "VALUE")]
+    pub success_value: Option<String>,
+    /// With --success-value: -y names the group column and then the outcome column, the two groups are the two
+    /// samples (Origin's Indexed input).
+    #[arg(long, requires = "success_value")]
+    pub indexed: bool,
     /// One-sample test: the test proportion.
     #[arg(long, default_value_t = 0.5)]
     pub proportion: f64,

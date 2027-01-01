@@ -2193,7 +2193,16 @@ Controls (read with `origin-dialog.ps1`; our dialogs copy the layout, not Origin
   Level(s) in %; "Test Method": Normal Approximation (on), Use pooled p for test (off), Fisher's Exact Test (off);
   "Power Analysis" as above: Actual Power (off), Significance Level (0.05, greyed until a power box is ticked),
   Hypothetical Power (off), Hypothetical Sample Size(s) (`50 100 200`, greyed until Hypothetical Power is ticked).
-  Argos offers the Summarized form only (the Raw and Indexed forms are unmeasured and not implemented).
+  Origin's Raw and Indexed forms are not measured. Argos offers them (T26): a Raw box names the outcome column
+  (two columns for two samples, one per sample) and a Success Value, which is listed from the column's values; a
+  cell equal to it, ignoring case, is a success; the value is matched as typed, blanks included, as the list shows
+  the levels (`yes ` and `yes` are two values). Indexed (two samples) is a group column and an outcome column; its
+  two groups, in the order they first appear, are the samples. Argos's choices, not measured in Origin: empty and
+  masked cells and rows left out of a sample, the note `"yes" in 7 of 10 rows, 2 left out` in front of the report,
+  the refusals (a value in no row, three groups, an empty column) and the numbers, which equal those of the typed
+  counts. The success value is typed, so a value can be chosen that Origin would not show as a success. A date
+  column's cells are matched by their number, as the list shows them (`2461042`), not by the date text (Argos's
+  choice; not measured).
 - A red line under the controls reads "Number of Success must not be less than 0" while the form is invalid and OK
   is greyed. Typing `0` into a Number of Success box leaves the box empty, so 0 successes can not be entered in the
   dialog at all (the runs for 0 of 10 and 0 of 8 produced no report); the hint is also there with every box empty.
@@ -2353,7 +2362,9 @@ against 20 of 50. Each run gave one report sheet.
 
 ### 21.5 Argos
 
-`analyze` for the proportion tests reads no column (the first chosen column only names the workbook). The result
+`analyze proptest` with typed counts (`--successes`, `--size`) reads no column (the first chosen column only names the
+workbook). With `--success-value VALUE` the outcomes are counted in the `--y` columns: one column is one sample, two are
+two samples; with `--indexed` they are `--y GROUP,OUTCOME`, and the two groups are the samples (T26). The result
 sheet is named `VarTest1` or `PropTest1`. The proportion sheet is laid out as columns: the normal section (Sample,
 Success, N, Sample P, Difference, Estimate for difference, Z, P, LCL, UCL, level table), Fisher's section when
 ticked (the same summary, Exact P, LCL, UCL, level table), and the power table (Alpha, Sample Size, Power); the

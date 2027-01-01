@@ -1198,6 +1198,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             target,
             successes,
             size,
+            success_value,
+            indexed,
             proportion,
             difference,
             tail,
@@ -1210,22 +1212,50 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             power_sizes,
             power_alpha,
         }) => {
-            if successes.len() != size.len() || !(1..=2).contains(&successes.len()) {
-                bail!(
-                    "give one --successes and one --size for the one-sample test, two of each for the two-sample test"
-                );
-            }
-            let kind = if successes.len() == 1 {
-                analysis::PropTestKind::OneSample { successes: successes[0], size: size[0], proportion }
-            } else {
-                analysis::PropTestKind::TwoSample {
-                    first: (successes[0], size[0]),
-                    second: (successes[1], size[1]),
-                    difference,
+            let (kind, input) = match success_value {
+                // Raw or Indexed input: the counts come from the columns of -y.
+                Some(success) => {
+                    if target.y.is_empty() {
+                        bail!("--success-value needs the column or columns of the outcomes in --y");
+                    }
+                    let kind = if indexed || target.y.len() == 2 {
+                        if target.y.len() != 2 {
+                            bail!("--indexed needs --y GROUP,OUTCOME (two columns)");
+                        }
+                        analysis::PropTestKind::TwoSample { first: (0, 0), second: (0, 0), difference }
+                    } else if target.y.len() == 1 {
+                        analysis::PropTestKind::OneSample { successes: 0, size: 0, proportion }
+                    } else {
+                        bail!("give one --y column for one sample, two for two samples");
+                    };
+                    let input = if indexed {
+                        analysis::PropInput::Indexed { success }
+                    } else {
+                        analysis::PropInput::Raw { success }
+                    };
+                    (kind, input)
+                }
+                None => {
+                    if successes.len() != size.len() || !(1..=2).contains(&successes.len()) {
+                        bail!(
+                            "give one --successes and one --size for the one-sample test, two of each for the two-sample test"
+                        );
+                    }
+                    let kind = if successes.len() == 1 {
+                        analysis::PropTestKind::OneSample { successes: successes[0], size: size[0], proportion }
+                    } else {
+                        analysis::PropTestKind::TwoSample {
+                            first: (successes[0], size[0]),
+                            second: (successes[1], size[1]),
+                            difference,
+                        }
+                    };
+                    (kind, analysis::PropInput::Summarized)
                 }
             };
             let spec = analysis::PropTestSpec {
                 kind,
+                input,
                 tail: tail_of(tail),
                 alpha,
                 intervals: !levels.is_empty(),

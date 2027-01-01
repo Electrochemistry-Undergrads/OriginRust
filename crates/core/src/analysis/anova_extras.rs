@@ -308,6 +308,26 @@ pub(super) fn level_input<'a>(data: &Column, level: String, y: Vec<f64>) -> Inpu
 }
 
 impl Project {
+    /// The distinct values of the outcome column `column` in the rows `rows` (T26): the list of success values of the
+    /// proportion window, as they first appear, at most 100. Masked and ignored rows and empty cells are left out.
+    pub fn outcome_values(&self, column: ColumnId, rows: RowRange) -> Vec<String> {
+        let Some((_, sheet, c)) = self.locate(column) else { return Vec::new() };
+        let len = c.data.len();
+        let Ok((first, last)) = super::statistics::row_bounds(rows, &c.short_name, len) else { return Vec::new() };
+        let mut values: Vec<String> = Vec::new();
+        for row in first..=last {
+            if let Some(v) = super::statistics::shown_level(sheet, c, row)
+                && !values.contains(&v)
+            {
+                values.push(v);
+                if values.len() == 100 {
+                    break;
+                }
+            }
+        }
+        values
+    }
+
     /// The levels an indexed one-way ANOVA of `factor` and `data` finds, in their order (for a list of control groups).
     pub fn one_way_levels(
         &self,

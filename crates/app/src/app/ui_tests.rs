@@ -5534,6 +5534,32 @@ fn the_hypothesis_testing_menu_runs_the_variance_and_proportion_tests() {
     }
 }
 
+/// T26: the proportion window's Raw input counts the success value of the outcome column (the first column of
+/// the sheet here), and its typed counts are not shown any more.
+#[test]
+fn the_proportion_window_counts_a_raw_outcome_column() {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-raw-prop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("sample.csv");
+    std::fs::write(&path, "result,n\nunits,\nyes,1\nno,1\nyes,1\nyes,1\nno,1\nyes,1\nyes,1\nyes,1\nno,1\nyes,1\n")
+        .unwrap();
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Statistics", "Hypothesis Testing", "One-Sample Proportion Test..."]);
+    assert!(has_label(&h, "Summarized"), "the input form is offered");
+    click(&mut h, "Raw");
+    assert!(!has_label(&h, "Number of Success"), "the typed counts are left out with Raw");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes the window");
+    let b = project(&h).workbooks().next().unwrap();
+    assert_eq!(b.sheets.len(), 2);
+    let ws = &b.sheets[1];
+    let col = |name: &str| ws.columns.iter().find(|c| c.long_name == name).unwrap().numeric().unwrap().to_vec();
+    assert_eq!(col("Success"), [7.0]);
+    assert_eq!(col("N"), [10.0]);
+}
+
 /// Statistics > Histogram... adds the counts sheet and a graph with a column plot.
 #[test]
 fn the_statistics_menu_makes_a_histogram_graph() {

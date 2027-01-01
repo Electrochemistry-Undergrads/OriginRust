@@ -105,6 +105,7 @@ pub mod plot_setup;
 pub mod power;
 pub mod printing;
 pub mod project_browser;
+pub mod prop_options;
 pub mod qc_chart;
 pub mod range_pick;
 pub mod rank_options;

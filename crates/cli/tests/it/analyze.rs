@@ -1899,6 +1899,47 @@ fn anova2_refuses_dunnett_and_an_x_range() {
     assert!(!ok && err.contains("no X column to limit"), "{err}");
 }
 
+/// T26: a column of outcomes gives the proportion test the counts of its success value, as typed counts do.
+#[test]
+fn raw_outcomes_run_the_proportion_test_from_the_command_line() {
+    let dir = scratch("proptest-raw");
+    let path = dir.join("outcomes.csv");
+    // Seven "yes" (one as "Yes"), three "no", one empty cell.
+    let mut text = String::from("result,group,n\nunits,,\n");
+    for v in ["yes", "Yes", "no", "yes", "yes", "no", "yes", "yes", "no", "yes", ""] {
+        text.push_str(&format!("{v},A,1\n"));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, typed, err) = argos(&["analyze", "proptest", file, "--successes", "7", "--size", "10"]);
+    assert!(ok, "{err}");
+    let (ok, raw, err) = argos(&["analyze", "proptest", file, "-y", "result", "--success-value", "yes"]);
+    assert!(ok, "{err}");
+    // The same report as the typed counts, with the note of the counted rows in front.
+    assert!(raw.contains("\"yes\" in 7 of 10 rows, 1 left out"), "{raw}");
+    let rest: Vec<&str> = raw.lines().filter(|l| !l.starts_with("A: \"")).collect();
+    assert_eq!(rest, typed.lines().collect::<Vec<_>>(), "raw:\n{raw}\ntyped:\n{typed}");
+    assert!(raw.contains("One-sample proportion test"), "{raw}");
+    let (ok, _, err) = argos(&["analyze", "proptest", file, "-y", "result", "--success-value", "yess"]);
+    assert!(!ok && err.contains("\"yes\""), "{err}");
+    let (ok, _, err) = argos(&["analyze", "proptest", file, "--success-value", "yes"]);
+    assert!(!ok && err.contains("--y"), "{err}");
+    let (ok, _, err) =
+        argos(&["analyze", "proptest", file, "-y", "result", "--success-value", "yes", "--successes", "7"]);
+    assert!(!ok && (err.contains("cannot be used") || err.contains("conflict")), "{err}");
+}
+
+/// T26: the help of the proportion test says that raw outcomes are counted in the --y column, and that typed counts
+/// leave the data file to name the workbook only.
+#[test]
+fn proptest_help_says_where_the_outcomes_are_counted() {
+    let (ok, out, err) = argos(&["analyze", "proptest", "--help"]);
+    assert!(ok, "{err}");
+    let text: String = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(text.contains("--success-value the outcomes are counted in the --y column"), "{out}");
+    assert!(text.contains("with typed counts the data file only names the workbook"), "{out}");
+}
+
 /// Power of the proportion and variance tests (spec `statistics.md` section 12.1, T415; scipy's numbers from
 /// `tools/power-rate-ref.py`).
 #[test]

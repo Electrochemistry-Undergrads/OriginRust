@@ -516,6 +516,139 @@ fn power_table(
     Ok(())
 }
 
+/// The counts of a proportion test from the chosen columns (T26). With the Summarized input the spec is returned
+/// as it is. With Raw input one column is one sample and two different columns are two; with Indexed input a
+/// group column and an outcome column make the two samples. A row with an empty, masked or ignored cell is left
+/// out (as in the ANOVAs); a cell equal to the success value (ignoring case) is a success. The notes say how
+/// many rows each sample counted and how many were left out (Argos's choice of wording).
+pub(super) fn counted_proportions(
+    spec: &PropTestSpec,
+    sheet: &Worksheet,
+    columns: &[ColumnId],
+    rows: RowRange,
+) -> Result<(PropTestSpec, Vec<String>), AnalysisError> {
+    let (success, indexed) = match &spec.input {
+        PropInput::Summarized => return Ok((spec.clone(), Vec::new())),
+        PropInput::Raw { success } => (success, false),
+        PropInput::Indexed { success } => (success, true),
+    };
+    // Kept as given: the levels keep their blanks ("yes " is its own level), so the success value must match them
+    // exactly (ignoring case). Only an empty value is refused.
+    if success.trim().is_empty() {
+        return Err(AnalysisError::BadOption("give the value that counts as a success".into()));
+    }
+    let two = matches!(spec.kind, PropTestKind::TwoSample { .. });
+    let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
+    // Each sample: its name and the level text of each row (None when the row is left out).
+    let mut samples: Vec<(String, Vec<Option<String>>)> = Vec::new();
+    if indexed {
+        let &[factor, data] = columns else {
+            return Err(AnalysisError::BadOption(format!(
+                "the proportion test with indexed data needs two columns (group, data), {} were chosen",
+                columns.len()
+            )));
+        };
+        if !two || factor == data {
+            return Err(AnalysisError::BadOption(
+                "the proportion test with indexed data needs two different columns for two samples".into(),
+            ));
+        }
+        let (cf, cd) = (column(factor)?, column(data)?);
+        let len = cf.data.len().max(cd.data.len());
+        let (first, last) = row_bounds(rows, &cd.short_name, len)?;
+        // Groups in the order they first appear, names as first met (`FactorLevels`). A row with no group
+        // belongs to no sample; a row with a group and no outcome is left out of that group's sample.
+        let mut levels = crate::indexed::FactorLevels::default();
+        let mut cells: Vec<(Option<usize>, Option<String>)> = Vec::new();
+        for row in first..=last {
+            let group = shown_level(sheet, cf, row).map(|g| levels.index(&g));
+            cells.push((group, shown_level(sheet, cd, row)));
+        }
+        if levels.names.len() != 2 {
+            return Err(AnalysisError::BadOption(format!(
+                "the proportion test needs two groups in the group column, {} were found",
+                levels.names.len()
+            )));
+        }
+        for (k, name) in levels.names.iter().enumerate() {
+            let own = cells.iter().filter(|(g, _)| *g == Some(k)).map(|(_, o)| o.clone()).collect();
+            samples.push((name.clone(), own));
+        }
+    } else {
+        let want = if two { 2 } else { 1 };
+        if columns.len() != want || (two && columns[0] == columns[1]) {
+            return Err(AnalysisError::BadOption(format!(
+                "the proportion test with raw data needs {} different column{} ({} chosen)",
+                if two { "two" } else { "one" },
+                if two { "s" } else { "" },
+                columns.len()
+            )));
+        }
+        let mut len = 0;
+        let mut cols = Vec::new();
+        for &id in columns {
+            let c = column(id)?;
+            len = len.max(c.data.len());
+            cols.push(c);
+        }
+        let (first, last) = row_bounds(rows, &cols[0].short_name, len)?;
+        for c in cols {
+            let cells: Vec<Option<String>> = (first..=last).map(|row| shown_level(sheet, c, row)).collect();
+            samples.push((c.short_name.clone(), cells));
+        }
+    }
+    let found: Vec<String> = samples.iter().flat_map(|(_, cells)| cells.iter().flatten().cloned()).collect();
+    let mut counts = Vec::new();
+    let mut notes = Vec::new();
+    for (name, cells) in &samples {
+        let counted: Vec<&String> = cells.iter().flatten().collect();
+        if counted.is_empty() {
+            return Err(AnalysisError::Empty(name.clone()));
+        }
+        let hits = counted.iter().filter(|v| v.to_lowercase() == success.to_lowercase()).count() as u64;
+        let size = counted.len() as u64;
+        let left_out = cells.len() as u64 - size;
+        notes.push(format!("{name}: \"{success}\" in {hits} of {size} rows, {left_out} left out"));
+        counts.push((hits, size));
+    }
+    if !found.iter().any(|v| v.to_lowercase() == success.to_lowercase()) {
+        let mut values: Vec<String> = Vec::new();
+        for v in &found {
+            if !values.iter().any(|w| w == v) && values.len() < 10 {
+                values.push(v.clone());
+            }
+        }
+        return Err(AnalysisError::BadOption(format!(
+            "the success value \"{success}\" is in no row; the values found are {}",
+            values.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(", ")
+        )));
+    }
+    let kind = match (spec.kind, counts.as_slice()) {
+        (PropTestKind::OneSample { proportion, .. }, [(hits, size)]) => {
+            PropTestKind::OneSample { successes: *hits, size: *size, proportion }
+        }
+        (PropTestKind::TwoSample { difference, .. }, [first, second]) => {
+            PropTestKind::TwoSample { first: *first, second: *second, difference }
+        }
+        _ => return Err(AnalysisError::BadOption("the proportion test needs one or two samples".into())),
+    };
+    Ok((PropTestSpec { kind, input: PropInput::Summarized, ..spec.clone() }, notes))
+}
+
+/// The first and last row of a row range over `len` rows (an X range is refused, as in the indexed ANOVAs).
+pub(super) fn row_bounds(rows: RowRange, name: &str, len: usize) -> Result<(usize, usize), AnalysisError> {
+    if len == 0 {
+        return Err(AnalysisError::Empty(name.to_string()));
+    }
+    match rows {
+        RowRange::All => Ok((0, len - 1)),
+        RowRange::Rows(..) => resolve_rows(rows, name, &[], len),
+        RowRange::XBetween(..) => Err(AnalysisError::BadOption(
+            "the proportion test with raw data has no X column to limit; choose rows with a row range".into(),
+        )),
+    }
+}
+
 pub(super) fn prop_test(spec: &PropTestSpec) -> Result<Output, AnalysisError> {
     check_alpha(spec.alpha)?;
     if !(spec.normal || spec.exact) {
@@ -2428,6 +2561,121 @@ mod tests {
         assert!(p.analyze(&request(&ids[..1], Tool::PropTest(none))).is_err());
         let over = PropTestSpec { kind: PropTestKind::OneSample { successes: 11, size: 10, proportion: 0.5 }, ..spec };
         assert!(p.analyze(&request(&ids[..1], Tool::PropTest(over))).is_err());
+    }
+
+    /// T26: a text column of outcomes counts like the typed counts. Seven "yes" (one as "Yes"), three "no", one
+    /// empty cell and one masked "yes": 7 of 10, two rows left out.
+    #[test]
+    fn a_raw_outcome_column_gives_the_typed_counts() {
+        let (mut p, book, _) = project();
+        let texts: Vec<String> =
+            ["yes", "Yes", "no", "yes", "yes", "no", "yes", "yes", "no", "yes", "", "yes"].map(String::from).to_vec();
+        let col = p.add_column(book, 0, Designation::Y, ColumnData::text(texts)).unwrap();
+        p.column_mut(col).unwrap().mask.insert(11);
+        let raw = PropTestSpec {
+            kind: PropTestKind::OneSample { successes: 0, size: 0, proportion: 0.5 },
+            input: PropInput::Raw { success: "yes".into() },
+            exact: true,
+            ..Default::default()
+        };
+        let r = run(&mut p, &[col], Tool::PropTest(raw));
+        let typed = PropTestSpec {
+            kind: PropTestKind::OneSample { successes: 7, size: 10, proportion: 0.5 },
+            exact: true,
+            ..Default::default()
+        };
+        let t = run(&mut p, &[col], Tool::PropTest(typed));
+        assert_eq!(cell(&p, &r, "Success"), [7.0]);
+        assert_eq!(cell(&p, &r, "N"), [10.0]);
+        assert!((cell(&p, &r, "Z")[0] - 1.2649110640673518).abs() < 1e-12);
+        assert!((cell(&p, &r, "Exact P")[0] - 0.34375).abs() < 1e-12);
+        for name in ["Z", "P", "Exact P", "Sample P"] {
+            assert_eq!(cell(&p, &r, name), cell(&p, &t, name), "{name} is that of the typed counts");
+        }
+        assert!(r.notes.iter().any(|n| n.contains("\"yes\" in 7 of 10 rows, 2 left out")), "{:?}", r.notes);
+    }
+
+    /// T26: two columns of 0 and 1 are two samples (3 of 5 and 1 of 4, pooled z = 0.35 / sqrt(4/9 * 5/9 * (1/5 + 1/4))
+    /// = 1.05, by hand); the same rows as a group column and a data column give the same numbers.
+    #[test]
+    fn raw_and_indexed_two_sample_outcomes_give_the_same_z() {
+        let (mut p, book, _) = project();
+        let first = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 1.0, 1.0, 0.0, 0.0])).unwrap();
+        let second = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 0.0, 0.0, 0.0])).unwrap();
+        let two = |input: PropInput| PropTestSpec {
+            kind: PropTestKind::TwoSample { first: (0, 0), second: (0, 0), difference: 0.0 },
+            input,
+            ..Default::default()
+        };
+        let raw = run(&mut p, &[first, second], Tool::PropTest(two(PropInput::Raw { success: "1".into() })));
+        assert!((cell(&p, &raw, "Z")[0] - 1.05).abs() < 1e-12, "{:?}", cell(&p, &raw, "Z"));
+        assert_eq!(cell(&p, &raw, "N"), [5.0, 4.0]);
+        let group = p
+            .add_column(
+                book,
+                0,
+                Designation::Y,
+                ColumnData::text(["A", "A", "A", "A", "A", "B", "B", "B", "B"].map(String::from).to_vec()),
+            )
+            .unwrap();
+        let data = p
+            .add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]))
+            .unwrap();
+        let indexed = run(&mut p, &[group, data], Tool::PropTest(two(PropInput::Indexed { success: "1".into() })));
+        assert!((cell(&p, &indexed, "Z")[0] - 1.05).abs() < 1e-12);
+        assert_eq!(cell(&p, &indexed, "Success"), [3.0, 1.0]);
+        assert_eq!(cell(&p, &indexed, "N"), [5.0, 4.0]);
+    }
+
+    /// T26: a level keeps its blanks, so "yes " and "yes" are two values: each is counted as typed.
+    #[test]
+    fn a_success_value_keeps_its_blanks_as_the_levels_do() {
+        let (mut p, book, _) = project();
+        let texts = ["yes ", "no", "yes "].map(String::from).to_vec();
+        let col = p.add_column(book, 0, Designation::Y, ColumnData::text(texts)).unwrap();
+        let one = |success: &str| PropTestSpec {
+            kind: PropTestKind::OneSample { successes: 0, size: 0, proportion: 0.5 },
+            input: PropInput::Raw { success: success.into() },
+            ..Default::default()
+        };
+        let r = run(&mut p, &[col], Tool::PropTest(one("yes ")));
+        assert_eq!(cell(&p, &r, "Success"), [2.0]);
+        assert_eq!(cell(&p, &r, "N"), [3.0]);
+        let err = p.analyze(&request(&[col], Tool::PropTest(one("yes")))).unwrap_err().to_string();
+        assert!(err.contains("\"yes \""), "the value of the row is listed with its blank: {err}");
+    }
+
+    /// T26: the refusals of the raw input: three groups, a success value in no row, an empty column and a
+    /// wrong number of columns. None adds a sheet.
+    #[test]
+    fn raw_proportion_input_refuses_what_it_cannot_count() {
+        let (mut p, book, _) = project();
+        let sheets = p.workbook(book).unwrap().sheets.len();
+        let text = p
+            .add_column(book, 0, Designation::Y, ColumnData::text(["yes", "no", "yes"].map(String::from).to_vec()))
+            .unwrap();
+        let empty = p.add_column(book, 0, Designation::Y, ColumnData::text(vec![String::new(); 3])).unwrap();
+        let groups = p
+            .add_column(book, 0, Designation::Y, ColumnData::text(["A", "B", "C"].map(String::from).to_vec()))
+            .unwrap();
+        let one = |success: &str| PropTestSpec {
+            kind: PropTestKind::OneSample { successes: 0, size: 0, proportion: 0.5 },
+            input: PropInput::Raw { success: success.into() },
+            ..Default::default()
+        };
+        let two = PropTestSpec {
+            kind: PropTestKind::TwoSample { first: (0, 0), second: (0, 0), difference: 0.0 },
+            input: PropInput::Indexed { success: "yes".into() },
+            ..Default::default()
+        };
+        assert!(p.analyze(&request(&[text], Tool::PropTest(one("yess")))).is_err());
+        assert!(p.analyze(&request(&[empty], Tool::PropTest(one("yes")))).is_err());
+        assert!(p.analyze(&request(&[text, text], Tool::PropTest(one("yes")))).is_err());
+        assert!(p.analyze(&request(&[groups, text], Tool::PropTest(two.clone()))).is_err());
+        assert!(p.analyze(&request(&[text], Tool::PropTest(two))).is_err());
+        let err = p.analyze(&request(&[text], Tool::PropTest(one("yess")))).unwrap_err().to_string();
+        assert!(err.contains("\"yes\"") && err.contains("\"no\""), "the values found are listed: {err}");
+        assert_eq!(p.workbook(book).unwrap().sheets.len(), sheets, "no result sheet");
     }
 
     #[test]

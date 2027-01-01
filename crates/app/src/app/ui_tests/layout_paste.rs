@@ -423,6 +423,8 @@ fn a_copied_object_is_pasted_as_it_is() {
         width: 20,
         fill: None,
         arrow: false,
+        dash: argos_core::graph::Dash::Solid,
+        arrow_start: false,
     };
     h.state_mut().doc.apply("Objects", |p| {
         let l = p.layout_mut(id).unwrap();

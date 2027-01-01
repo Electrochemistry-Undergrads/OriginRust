@@ -8086,7 +8086,11 @@ impl ArgosApp {
                 | AnalysisKind::MonteCarlo
                 | AnalysisKind::SplitPlotDesign
         );
-        let columns: Vec<ColumnId> = if host_only {
+        // The proportion tests also take the selected columns of the raw form (T26): up to two of them.
+        let proportion = matches!(kind, AnalysisKind::PropTestOne | AnalysisKind::PropTestTwo);
+        let columns: Vec<ColumnId> = if host_only && proportion && !columns.is_empty() {
+            columns.into_iter().take(2).collect()
+        } else if host_only {
             let sheet = project.workbook(book).map(|b| b.active_sheet).unwrap_or(0);
             let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
             let first = columns.first().copied().or_else(|| all.and_then(|c| c.first()).map(|c| c.id));

@@ -1,8 +1,10 @@
 //! A double-click on a drawn layout object (T237 slices 11 and 12): its kind (rectangle, ellipse,
-//! lines), line colour and width, the fill of a rectangle or ellipse and the arrowhead of a line. OK
-//! changes it as one undo step.
+//! lines), line colour, width and dash style, the fill of a rectangle or ellipse and the arrowheads of a
+//! line (at the end and at the start). OK changes it as one undo step.
 
 use crate::buttons::PushButton as _;
+use crate::dialogs::graph_props::dash_ui;
+use argos_core::graph::Dash;
 use argos_core::layout_page::{LayoutContent, LayoutShape};
 use argos_core::{Color, Document, WindowId};
 use eframe::egui;
@@ -22,17 +24,21 @@ pub struct LayoutShapeDialog {
     pub width: u16,
     pub fill: Option<Color>,
     pub arrow: bool,
+    pub dash: Dash,
+    pub arrow_start: bool,
 }
 
 /// Sets item `index` of `layout` to the drawn object `shape` as one undo step.
 pub fn set_shape(doc: &mut Document, layout: WindowId, index: usize, content: LayoutContent) -> Result<(), String> {
     let content = match content {
-        LayoutContent::Shape { shape, color, width, fill, arrow } => LayoutContent::Shape {
+        LayoutContent::Shape { shape, color, width, fill, arrow, dash, arrow_start } => LayoutContent::Shape {
             shape,
             color,
             width: width.clamp(1, 200),
             fill: fill.filter(|_| shape.closed()),
             arrow: arrow && !shape.closed(),
+            dash,
+            arrow_start: arrow_start && !shape.closed(),
         },
         other => other,
     };
@@ -51,8 +57,8 @@ impl LayoutShapeDialog {
     /// The window for item `index` of `layout`; `None` when it is not a drawn object.
     pub fn new(doc: &Document, layout: WindowId, index: usize) -> Option<Self> {
         match doc.project().layout(layout)?.items.get(index)?.content {
-            LayoutContent::Shape { shape, color, width, fill, arrow } => {
-                Some(LayoutShapeDialog { layout, index, shape, color, width, fill, arrow })
+            LayoutContent::Shape { shape, color, width, fill, arrow, dash, arrow_start } => {
+                Some(LayoutShapeDialog { layout, index, shape, color, width, fill, arrow, dash, arrow_start })
             }
             _ => None,
         }
@@ -90,6 +96,9 @@ impl LayoutShapeDialog {
                         self.width = (w * 10.0).round() as u16;
                     }
                     ui.end_row();
+                    ui.label("Style");
+                    dash_ui(ui, "layout_shape_dash", &mut self.dash);
+                    ui.end_row();
                     if self.shape.closed() {
                         ui.label("Fill");
                         ui.horizontal(|ui| {
@@ -103,7 +112,10 @@ impl LayoutShapeDialog {
                         });
                     } else {
                         ui.label("Arrow");
-                        ui.checkbox(&mut self.arrow, "at the end");
+                        ui.vertical(|ui| {
+                            ui.checkbox(&mut self.arrow, "at the end");
+                            ui.checkbox(&mut self.arrow_start, "at the start");
+                        });
                     }
                     ui.end_row();
                 });
@@ -123,6 +135,8 @@ impl LayoutShapeDialog {
                 width: self.width,
                 fill: self.fill,
                 arrow: self.arrow,
+                dash: self.dash,
+                arrow_start: self.arrow_start,
             };
             return match set_shape(doc, self.layout, self.index, content) {
                 Ok(()) => Outcome::Done,

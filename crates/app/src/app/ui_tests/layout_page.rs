@@ -272,6 +272,8 @@ fn a_drawn_rectangle_is_added_and_a_double_click_sets_its_colour() {
     d.shape = LayoutShape::Ellipse;
     d.fill = Some(argos_core::Color::WHITE);
     d.arrow = true;
+    d.arrow_start = true;
+    d.dash = argos_core::graph::Dash::Dot;
     settle(&mut h);
     click(&mut h, "OK");
     assert_eq!(h.state().doc.undo_label(), Some("Layout object properties"));
@@ -282,8 +284,10 @@ fn a_drawn_rectangle_is_added_and_a_double_click_sets_its_colour() {
         width: 10,
         fill: Some(argos_core::Color::WHITE),
         arrow: false,
+        dash: argos_core::graph::Dash::Dot,
+        arrow_start: false,
     };
-    assert_eq!(after, want, "an ellipse keeps its fill and has no arrowhead");
+    assert_eq!(after, want, "an ellipse keeps its fill and dash and has no arrowheads");
     // Layout > Add Arrow: a horizontal line with a head.
     menu_path(&mut h, &["Layout", "Add Arrow"]);
     let arrow = project(&h).layout(id).unwrap().items[1].content.clone();

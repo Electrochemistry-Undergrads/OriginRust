@@ -555,11 +555,26 @@ pub enum PropTestKind {
     TwoSample { first: (u64, u64), second: (u64, u64), difference: f64 },
 }
 
-/// What [`Tool::PropTest`] does (Origin's One-Sample and Two-Sample Proportion Test). It reads no data: the
-/// chosen column only says which workbook the result sheet goes to.
+/// Where the counts of [`PropTestSpec`] come from (Origin's "Input Data" form).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum PropInput {
+    /// The counts are typed in (the `kind`'s numbers).
+    #[default]
+    Summarized,
+    /// The chosen column(s) hold the outcomes; a cell equal to `success` (ignoring case) is a success. One column
+    /// for one sample, two different columns for two samples (T26).
+    Raw { success: String },
+    /// Two samples as a group column then an outcome column; the two groups are the samples (T26).
+    Indexed { success: String },
+}
+
+/// What [`Tool::PropTest`] does (Origin's One-Sample and Two-Sample Proportion Test). With the Summarized input
+/// it reads no data: the chosen column only says which workbook the result sheet goes to. With Raw or Indexed
+/// input the counts are made from the chosen columns (T26).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PropTestSpec {
     pub kind: PropTestKind,
+    pub input: PropInput,
     pub tail: Tail,
     pub alpha: f64,
     /// Report confidence intervals of `levels` percent.
@@ -598,6 +613,7 @@ impl Default for PropTestSpec {
     fn default() -> Self {
         PropTestSpec {
             kind: PropTestKind::OneSample { successes: 0, size: 0, proportion: 0.5 },
+            input: PropInput::Summarized,
             tail: Tail::Two,
             alpha: 0.05,
             intervals: false,
@@ -4063,10 +4079,13 @@ impl Project {
                 notes = out.notes;
             }
             Tool::PropTest(spec) => {
-                let out = statistics::prop_test(spec)?;
+                let (counted, counts_notes) =
+                    statistics::counted_proportions(spec, sheet, &request.columns, request.rows)?;
+                let out = statistics::prop_test(&counted)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
-                notes = out.notes;
+                notes = counts_notes;
+                notes.extend(out.notes);
             }
             Tool::PoissonTest(spec) => {
                 let out = statistics::poisson_test(spec)?;

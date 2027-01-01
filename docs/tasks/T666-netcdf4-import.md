@@ -12,8 +12,8 @@ T649 follows. Dense link storage (fractal heap and version 2 B-tree name index) 
 
 ## Left
 
-- Variables in groups, dense attribute storage, user-defined types. (Measured in T686: Origin 2016 imports no NetCDF-4 file.)
+- Dense attribute storage, user-defined types. (Measured in T686: Origin 2016 imports no NetCDF-4 file.) Variables in groups: done (T666 groups, `docs/spec/import-netcdf.md` section 4; the layout is Argos's choice, with a file written by the netCDF package as the check).
 
 ## Tests
 
-- `crates/io/src/netcdf4/tests.rs` (3 tests), the classic tests in `crates/io/src/netcdf.rs`.
+- `crates/io/src/netcdf4/tests.rs`, `crates/core/src/reimport.rs` (pairs on Re-Import), the classic tests in `crates/io/src/netcdf.rs`.

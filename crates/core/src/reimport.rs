@@ -28,7 +28,7 @@ use crate::cell_links::{Value, read, write};
 use crate::column::{Column, ColumnData, Designation};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
-use crate::worksheet::{ImportSource, ImportedSheet, Workbook, Worksheet};
+use crate::worksheet::{ImportSource, ImportedSheet, Workbook, Worksheet, netcdf_root_is_first};
 
 /// What a re-import changed, for the status line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -168,6 +168,10 @@ fn pair_sheets(imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) ->
 /// [`pair_sheets`] for a book of this importer. The sheets of an HDF5 file are named after its datasets, so a sheet of
 /// another name is other data: a lost dataset stays without one, and is reported (T665).
 fn pair_for(importer: &str, imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) -> Vec<Option<usize>> {
+    // A NetCDF-4 book of more than one sheet read (T666); a book of one sheet is read as before.
+    if importer == "netcdf" && imported.iter().filter(|e| !e.skipped).count() > 1 {
+        return pair_netcdf(imported, fresh, picked);
+    }
     let mut pairs = pair_sheets(imported, fresh, picked);
     if importer == "hdf5" {
         for (pair, entry) in pairs.iter_mut().zip(imported) {
@@ -175,6 +179,29 @@ fn pair_for(importer: &str, imported: &[ImportedSheet], fresh: &[Worksheet], pic
         }
     }
     pairs
+}
+
+/// The pairs of a NetCDF-4 book read again (T666). Its root sheet is named after one of its variables, which the file
+/// may have changed, so it goes with the fresh root sheet whatever its name. A group's sheet is named after its path,
+/// so it goes only with a group sheet of the same name; a group sheet is never given a leftover one.
+fn pair_netcdf(imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) -> Vec<Option<usize>> {
+    let mut fresh_root = netcdf_root_is_first(fresh).then_some(0);
+    let mut taken: Vec<bool> = (0..fresh.len()).map(|n| Some(n) == fresh_root).collect();
+    imported
+        .iter()
+        .map(|e| {
+            if e.skipped && !picked {
+                return None;
+            }
+            if e.root {
+                // To one entry only.
+                return fresh_root.take();
+            }
+            let n = (0..fresh.len()).find(|&n| !taken[n] && fresh[n].name.eq_ignore_ascii_case(&e.name))?;
+            taken[n] = true;
+            Some(n)
+        })
+        .collect()
 }
 
 impl ImportSource {
@@ -279,12 +306,15 @@ impl Project {
 
         let b = self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?;
         if legacy {
+            let root_first = importer == "netcdf" && netcdf_root_is_first(&b.sheets);
             imported = b
                 .sheets
                 .iter()
-                .map(|s| {
+                .enumerate()
+                .map(|(k, s)| {
                     let name = s.name.clone();
-                    ImportedSheet { name, columns: s.columns.len(), skipped: false, registered: None }
+                    let root = root_first && k == 0;
+                    ImportedSheet { name, columns: s.columns.len(), skipped: false, registered: None, root }
                 })
                 .collect();
         }
@@ -777,6 +807,24 @@ mod tests {
         b
     }
 
+    /// A NetCDF-4 file's sheets: each is (name, columns as (long name, first value)). The root's variables are named
+    /// plainly, a group's with its path ("/a/x").
+    fn netcdf(sheets: &[(&str, &[(&str, f64)])]) -> Workbook {
+        let mut b = file(&[]);
+        b.sheets = sheets
+            .iter()
+            .map(|(name, cols)| {
+                let mut s = file(&cols.iter().map(|&(_, v)| ("", vec![v])).collect::<Vec<_>>()).sheets.remove(0);
+                s.name = (*name).into();
+                for (c, &(long, _)) in s.columns.iter_mut().zip(cols.iter()) {
+                    c.long_name = long.into();
+                }
+                s
+            })
+            .collect();
+        b
+    }
+
     fn values(p: &Project, book: WindowId) -> Vec<(String, Vec<Option<f64>>)> {
         let b = p.workbook(book).unwrap();
         let first = |c: &Column| c.numeric().and_then(|v| v.first().copied());
@@ -1104,7 +1152,8 @@ mod tests {
     fn a_sheet_the_file_gains_does_not_shift_the_others() {
         // T665: an enum dataset that the file now gives sorts in before the old sheets. Read again as a whole, each
         // entry must go to the sheet of its own name, not to the one at its old place.
-        let entry = |name: &str| ImportedSheet { name: name.into(), columns: 1, skipped: false, registered: None };
+        let entry =
+            |name: &str| ImportedSheet { name: name.into(), columns: 1, skipped: false, registered: None, root: false };
         let imported = [entry("a"), entry("b")];
         let sheets = |names: &[&str]| -> Vec<Worksheet> { names.iter().map(|n| Worksheet::new(*n)).collect() };
         assert_eq!(pair_sheets(&imported, &sheets(&["new", "a", "b"]), false), [Some(1), Some(2)]);
@@ -1116,10 +1165,73 @@ mod tests {
     fn a_fresh_sheet_goes_to_one_entry_when_names_repeat() {
         // Two groups cut to the same 31 characters, then a third whose name changed: each equal name takes its own
         // sheet, and the changed one the sheet left over (a sheet is never given to two entries).
-        let entry = |name: &str| ImportedSheet { name: name.into(), columns: 1, skipped: false, registered: None };
+        let entry =
+            |name: &str| ImportedSheet { name: name.into(), columns: 1, skipped: false, registered: None, root: false };
         let imported = [entry("G1"), entry("G1"), entry("b")];
         let sheets = |names: &[&str]| -> Vec<Worksheet> { names.iter().map(|n| Worksheet::new(*n)).collect() };
         assert_eq!(pair_sheets(&imported, &sheets(&["G1", "G1", "c"]), false), [Some(0), Some(1), Some(2)]);
+    }
+
+    #[test]
+    fn a_lost_netcdf_group_sheet_is_emptied_not_filled_from_another() {
+        // T666: the file lost the group "a" and keeps "b"; a sheet of one name is never filled from another.
+        let mut p = Project::new();
+        // The fresh file has a sheet "c" that no entry is named after: a leftover one is never given to "a".
+        let book =
+            import(&mut p, netcdf(&[("T", &[("T", 1.0)]), ("a", &[("/a/x", 2.0)]), ("b", &[("/b/x", 3.0)])]), "netcdf");
+        let fresh = netcdf(&[("T", &[("T", 11.0)]), ("b", &[("/b/x", 13.0)]), ("c", &[("/c/x", 12.0)])]);
+        let r = p.replace_book_data(book, &fresh).unwrap();
+        assert_eq!(r.missing_sheets, vec!["a".to_string()]);
+        assert_eq!(values(&p, book), [sheet("T", &[11.0]), sheet("a", &[None::<f64>]), sheet("b", &[13.0])]);
+    }
+
+    #[test]
+    fn a_netcdf_root_sheet_is_filled_whatever_its_name_now_is() {
+        // T666: the root sheet is named after its last variable; a variable the file gained after T makes the name
+        // "U". The root sheet still holds T's data, and the group sheet "a" keeps its name.
+        let mut p = Project::new();
+        let book = import(&mut p, netcdf(&[("T", &[("time", 1.0), ("T", 2.0)]), ("a", &[("/a/x", 3.0)])]), "netcdf");
+        let fresh = netcdf(&[("U", &[("time", 11.0), ("T", 12.0), ("U", 14.0)]), ("a", &[("/a/x", 13.0)])]);
+        let r = p.replace_book_data(book, &fresh).unwrap();
+        assert!(r.missing_sheets.is_empty(), "{:?}", r.missing_sheets);
+        let got = values(&p, book);
+        assert_eq!(got[0].0, "T");
+        assert_eq!(&got[0].1[..2], [Some(11.0), Some(12.0)], "the root's columns are filled");
+        assert_eq!(got[1], sheet("a", &[13.0]));
+    }
+
+    #[test]
+    fn a_netcdf_group_sheet_of_only_a_root_coordinate_is_not_the_root_sheet() {
+        // T666: the group "a" kept only the coordinate copied from the root. It takes the group's sheet again, the
+        // root's sheet the root's, in a book that noted its sheets and in one saved before that.
+        for noted in [true, false] {
+            let mut p = Project::new();
+            let first = netcdf(&[("T", &[("lat", 1.0), ("T", 2.0)]), ("a", &[("time", 3.0)])]);
+            let book = import(&mut p, first, "netcdf");
+            let source = p.workbook_mut(book).unwrap().source.as_mut().unwrap();
+            assert_eq!(source.imported.iter().map(|e| e.root).collect::<Vec<_>>(), [true, false]);
+            if !noted {
+                source.imported.clear();
+            }
+            let fresh = netcdf(&[("T", &[("lat", 11.0), ("T", 12.0)]), ("a", &[("time", 13.0)])]);
+            p.replace_book_data(book, &fresh).unwrap();
+            assert_eq!(values(&p, book), [sheet("T", &[11.0, 12.0]), sheet("a", &[13.0])], "noted {noted}");
+        }
+        // Two root entries never take the same sheet.
+        let entry =
+            |name: &str| ImportedSheet { name: name.into(), columns: 1, skipped: false, registered: None, root: true };
+        let fresh = netcdf(&[("T", &[("T", 1.0)]), ("a", &[("/a/x", 2.0)])]);
+        assert_eq!(pair_netcdf(&[entry("T"), entry("a")], &fresh.sheets, false), [Some(0), None]);
+    }
+
+    #[test]
+    fn a_netcdf_book_of_one_sheet_is_read_again_as_before() {
+        // An older book has one sheet; its name may have changed with the file, and it is still filled.
+        let mut p = Project::new();
+        let book = import(&mut p, excel(&[("T", &[1.0])]), "netcdf");
+        let r = p.replace_book_data(book, &excel(&[("time", &[5.0])])).unwrap();
+        assert!(r.missing_sheets.is_empty(), "{:?}", r.missing_sheets);
+        assert_eq!(values(&p, book), [sheet("T", &[5.0])], "the sheet keeps its name and takes the data");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # T237: Layout pages (B14, slice 1)
 
-**Status:** slices 1 to 12 done 2026-11-20 (Claude Windows "claude:2"); slice 13 (placement, worksheet look, menus, Layout Page window) measured and done 2026-12-23.
+**Status:** slices 1 to 12 done 2026-11-20 (Claude Windows "claude:2"); slice 13 (placement, worksheet look, menus, Layout Page window) measured and done 2026-12-23. Dashes and start arrowheads on drawn objects: done (layout-page.md "Drawn objects").
 **Size:** L (several slices). **Source:** greyed inventory package B14 ("New: Layout",
 "Standard: New Layout").
 **Spec:** `docs/spec/layout-page.md`.
@@ -108,5 +108,5 @@
 - The greyed controls of the Layout Page window (printer page printing, gradient, master items, view
   modes) and themes.
 - Picture holders, New Table, Paste; the objects' right-click menus (not measured).
-- Dashes and start arrowheads on drawn objects; a font/colour toolbar and in-place typing for text.
+- A font/colour toolbar and in-place typing for text. (Dashes and start arrowheads on drawn objects: done, layout-page.md "Drawn objects".)
 - Writing the page to `.opj`.

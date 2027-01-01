@@ -553,3 +553,47 @@ fn the_axis_title_comes_from_a_box_the_slicer_shows() {
     let title = crate::axis_title(&p, g, 0, true).unwrap();
     assert!(title.contains("Beta") && !title.contains("Alpha"), "{title}");
 }
+
+#[test]
+fn pareto_cumulative_labels_have_seven_significant_digits_as_origin() {
+    // T316, measured in Origin 2016 (graphing 14.29): 14 cells b x5, a x4, c x2, d, e, f label the cumulative percent
+    // 35.71429, 64.28571, 78.57143, 85.71429, 92.85714 and 100.
+    let want = ["35.71429", "64.28571", "78.57143", "85.71429", "92.85714", "100"];
+    let mut p = Project::new();
+    let b = p.add_workbook("data");
+    let cells = ["b", "b", "b", "b", "b", "a", "a", "a", "a", "c", "c", "d", "e", "f"].map(String::from).to_vec();
+    let y = p.add_column(b, 0, Designation::X, ColumnData::text(cells)).unwrap();
+    let raw = p.plot_pareto(y).unwrap();
+    let t = texts(&doc(&svg_of(&p, raw)));
+    for w in want {
+        assert!(t.iter().any(|s| s == w), "{w} in {t:?}");
+    }
+    assert!(!t.iter().any(|s| s.starts_with("35.7142857")), "the full value is not written: {t:?}");
+
+    // The binned chart (Pareto Chart - Binned Data) labels the same way.
+    let mut q = Project::new();
+    let b = q.add_workbook("defects");
+    let names = ["b", "a", "c", "d", "e", "f"].map(String::from).to_vec();
+    let d = q.add_column(b, 0, Designation::X, ColumnData::text(names)).unwrap();
+    let c = q.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![5.0, 4.0, 2.0, 1.0, 1.0, 1.0])).unwrap();
+    let g = q.plot_pareto_binned(d, c).unwrap();
+    let t = texts(&doc(&svg_of(&q, g)));
+    for w in want {
+        assert!(t.iter().any(|s| s == w), "binned {w} in {t:?}");
+    }
+
+    // Decimal Digits wins over the significant digits; a scatter with labels on keeps the 15 digits.
+    let gr = p.graph_mut(raw).unwrap();
+    gr.layers[1].plots[0].decor.labels.decimals = Some(1);
+    let t = texts(&doc(&svg_of(&p, raw)));
+    for w in ["35.7", "64.3", "100.0"] {
+        assert!(t.iter().any(|s| s == w), "{w} with one decimal in {t:?}");
+    }
+    let mut s = Project::new();
+    let b = s.add_workbook("data");
+    let v = s.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![5.0 / 7.0])).unwrap();
+    let g = s.plot_columns(Template::Scatter, &[v]).unwrap();
+    s.graph_mut(g).unwrap().layers[0].plots[0].decor.labels.enable = true;
+    let t = texts(&doc(&svg_of(&s, g)));
+    assert!(t.iter().any(|x| x == "0.714285714285714"), "15 digits in {t:?}");
+}

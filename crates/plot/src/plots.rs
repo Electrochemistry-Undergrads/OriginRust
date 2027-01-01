@@ -426,8 +426,10 @@ fn draw_data_labels(
         if !labels.labels_row(i) {
             continue;
         }
-        let number = |v: f64| match labels.decimals {
-            Some(d) if v.is_finite() => format!("{v:.*}", usize::from(d)),
+        let number = |v: f64| match (labels.decimals, labels.significant) {
+            (Some(d), _) if v.is_finite() => format!("{v:.*}", usize::from(d)),
+            // T316: Origin's Pareto cumulative labels, 7 significant digits.
+            (None, Some(n)) if v.is_finite() => argos_core::format::format_general(v, usize::from(n)),
             // as the worksheet shows it
             _ => match pd.label_format {
                 argos_core::format::NumberFormat::General => label_number(v),

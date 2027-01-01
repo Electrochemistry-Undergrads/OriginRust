@@ -3364,6 +3364,10 @@ pub struct DataLabels {
     /// `None` writes the number as the worksheet does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decimals: Option<u8>,
+    /// Significant digits of a number when no `decimals` are set (T316: Origin's Pareto cumulative labels, 7);
+    /// `None` writes the full value. `decimals` wins when both are set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub significant: Option<u8>,
     /// Which rows are labelled, as a list of row numbers and ranges counted from 1 ("1,3,5-8");
     /// empty labels every row.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -3387,6 +3391,7 @@ impl Default for DataLabels {
             dx_pt: 0.0,
             dy_pt: 0.0,
             decimals: None,
+            significant: None,
             only_rows: String::new(),
         }
     }
@@ -4664,6 +4669,17 @@ mod style_tests {
             let want = if kept { before / 2.0 } else { before };
             assert!((g.layers[1].frame.width - want).abs() < 1e-9, "{units:?} {keep}");
         }
+    }
+
+    #[test]
+    fn a_default_data_label_saves_no_significant_digits_and_an_old_one_has_none() {
+        let json = serde_json::to_string(&DataLabels::default()).unwrap();
+        assert!(!json.contains("significant"), "{json}");
+        let old: DataLabels = serde_json::from_str(&json).unwrap();
+        assert_eq!(old.significant, None);
+        let seven = DataLabels { significant: Some(7), ..Default::default() };
+        let back: DataLabels = serde_json::from_str(&serde_json::to_string(&seven).unwrap()).unwrap();
+        assert_eq!(back.significant, Some(7));
     }
 
     #[test]

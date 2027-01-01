@@ -4264,7 +4264,9 @@ menu, PNG exports `re-workspace/scratch/t83-origin/interval.png`, `pareto.png`):
 outline, left axis "Count" from 0 to 1.1 × the total and no X title, and the cumulative percent as a thin blue line
 with blue squares at the bar centres (no (0, 0) start), each labelled above, on a right axis "Cumulative Frequency"
 from 0 to 110 with a tick every 20 labelled 0% to 100%. **Still different:** the interval plot's two-entry legend
-(Argos lists one entry per column) and the labels' 7 significant digits (Argos writes the full value).
+(Argos lists one entry per column). The cumulative labels take 7 significant digits in Argos too (T316: the
+Pareto charts set `DataLabels::significant` to 7, for raw and binned; the label's Decimal Digits wins when set; other
+labelled plots keep the full value).
 
 **Pareto Chart - Binned Data (measured 2026-11-21 in Origin 2016, T319):** `plot_paretobin` takes a Data Input Range
 (the categories) and a Count Input Range, with Recalculate (Auto), Combine Smaller Values (off; By Percent or By Count,

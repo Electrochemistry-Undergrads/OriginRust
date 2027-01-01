@@ -2934,6 +2934,8 @@ fn style_pareto(g: &mut crate::graph::Graph, right: usize) {
         p.symbol.filled = true;
         p.decor.labels.enable = true;
         p.decor.labels.position = crate::graph::LabelPosition::Above;
+        // Origin labels the cumulative percent to 7 significant digits (T316, graphing 14.29).
+        p.decor.labels.significant = Some(7);
     }
 }
 

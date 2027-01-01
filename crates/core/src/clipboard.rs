@@ -78,6 +78,9 @@ pub struct CopiedFormulas {
     /// The first copied row of the sheet (0-based) and the sheet positions of the copied columns, in copy order.
     pub first_row: usize,
     pub columns: Vec<usize>,
+    /// The short names of every column of the copied sheet: a reference to one the paste's sheet lacks still moves
+    /// by its rows.
+    pub names: Vec<String>,
     /// Each copied cell with a formula: (row in the block, column in the block, the formula without `=`) as it
     /// was at the copy.
     pub cells: Vec<(usize, usize, String)>,
@@ -101,6 +104,7 @@ impl Worksheet {
         text: &str,
     ) -> Option<CopiedFormulas> {
         let mut cells = Vec::new();
+        let names = self.columns.iter().map(|c| c.short_name.clone()).collect();
         for (c, &pos) in columns.iter().enumerate() {
             let Some(id) = self.columns.get(pos).map(|col| col.id) else { continue };
             for f in self.cell_formulas.iter().filter(|f| f.column == id && rows.contains(&f.row)) {
@@ -112,6 +116,7 @@ impl Worksheet {
             text: text.to_string(),
             first_row: rows.start,
             columns: columns.to_vec(),
+            names,
             cells,
         })
     }
@@ -652,7 +657,9 @@ impl Project {
         let wb = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
         let ws = wb.sheets.get(sheet).ok_or(ProjectError::NoSuchLayer(sheet))?;
         let own: Vec<String> = ws.columns.iter().map(|c| c.short_name.clone()).collect();
-        let has = |n: &str| own.iter().any(|c| c == n);
+        // A column the paste's sheet lacks still counts for the rows of a reference to it (as written, it names no
+        // cell of that sheet, but a column added later reads the row the copy moved to).
+        let has = |n: &str| own.iter().any(|c| c == n) || copied.names.iter().any(|c| c == n);
         let order = |s: Option<&str>| match s {
             None => Some(own.clone()),
             Some(n) => wb
@@ -666,7 +673,7 @@ impl Project {
             // The text's line r and field c land at (row + r, col + c), or swapped when transposed.
             let (tr, tc) = if transposed { (row + c, col + r) } else { (row + r, col + c) };
             let Some(target) = ws.columns.get(tc) else { continue };
-            if target.is_locked() || (other_book && formula.contains('!')) {
+            if target.is_locked() || (other_book && names_a_sheet(formula)) {
                 continue;
             }
             let (source_row, source_col) = (copied.first_row + r, copied.columns[*c]);
@@ -682,6 +689,30 @@ impl Project {
         self.refresh_cell_formulas();
         Ok(report)
     }
+}
+
+/// Whether a formula names a sheet of its own workbook (`Sheet2!A1`). `!=` and the unary `!` are operators, and
+/// `[Book]Sheet!A1` names its book (T632), so none of them does.
+fn names_a_sheet(formula: &str) -> bool {
+    let chars: Vec<char> = formula.chars().collect();
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut quoted = false;
+    for i in 0..chars.len() {
+        if chars[i] == '"' {
+            quoted = !quoted;
+        }
+        if quoted || chars[i] != '!' || chars.get(i + 1) == Some(&'=') {
+            continue;
+        }
+        let mut start = i;
+        while start > 0 && word(chars[start - 1]) {
+            start -= 1;
+        }
+        if start < i && (start == 0 || chars[start - 1] != ']') {
+            return true;
+        }
+    }
+    false
 }
 
 /// Writes pasted texts into one column. Returns how many became missing values because they are

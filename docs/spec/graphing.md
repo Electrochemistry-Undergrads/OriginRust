@@ -4329,14 +4329,15 @@ MCP form are not built.
   (ties in the order of first occurrence; empty cells are not counted; numbers compare as text without a trailing ".0");
   the categories are the tick labels at 1..K, with no X title. The right layer (the usual linked right-Y layer)
   holds a `LineSymbol` plot of the running percent of the counted cells at the bar centres, styled and scaled as
-  Origin 2016's (above). Argos adds no drop lines, count table, "Other" merge, binned-data input or groups.
+  Origin 2016's (above). For the raw-data Pareto Argos adds no drop lines, count table, "Other" merge or groups (the
+  binned chart has its own window and "Other" merge, above).
 - Tests: `crates/core/src/template.rs`, `crates/plot/src/grouped_tests.rs` (hand-computed mean, SD, SE, t quantiles and
   Pareto percentages; goldens `interval-plot.svg`, `pareto.svg`), `crates/app/src/app/ui_tests/grouped_indexed.rs`,
   `crates/cli/tests/it/interval_pareto.rs`, `crates/io/src/opj/write/graph_feature_tests.rs`.
 
 **Leftovers:** Origin's dialogs, measured defaults (error bar, symbol, colours, gaps), box-chart based interval themes and
-grouped intervals, Scatter Interval, Pareto binned data, groups, drop lines at 80, count table, combine small categories,
-and a measurement of all of it in Origin 2016.
+grouped intervals, Scatter Interval, groups, drop lines at 80, count table, and, for the raw-data Pareto, combine small
+categories, and a measurement of all of it in Origin 2016.
 
 ### 14.30 Run chart (T270)
 
@@ -4514,8 +4515,9 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
   members, one name per cell in any order and length; every distinct name (trimmed, capitals count, blanks left out,
   a name twice in one list counts once) is one row in the sets whose columns hold it (`argos_calc::upset::members_of_lists`),
   so the counts are those of the same sets as a flag table. Each column's own masked rows are left out; the graph's row
-  mask is not used. Auto (new plots) reads lists when every set column holds at least two different texts that are
-  neither numbers nor a flag word (yes, no, true, false, x, y, n, +, -; letter case ignored), else flags, as before
+  mask is not used. Auto (new plots) reads lists when no cell of any set column is a number or a flag word (yes, no,
+  true, false, x, y, n, +, -; letter case ignored) and at least one column holds two different names (a column with
+  one name or none is still a list), else flags, as before
   (`argos_core::project::are_set_lists`). Numbers in lists (patient IDs) are read as flags unless the input is set to
   lists. Old files read flags. Argos's rule, not measured in Origin.
 - Intersections are exclusive: a row counts once, for the exact sets it is in. They are sorted by size (largest

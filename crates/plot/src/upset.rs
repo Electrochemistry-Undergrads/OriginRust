@@ -572,6 +572,23 @@ mod tests {
     }
 
     #[test]
+    fn a_set_with_one_member_is_still_a_list() {
+        // T403: A lists two genes and B one: B's single name must not make the columns flags, which would put
+        // row 1 in A and B. Counts: A only 2, B only 1, nothing in both.
+        let mut p = Project::new();
+        let b = p.add_workbook("one");
+        let cells = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["TP53", "BRCA1"]))).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["EGFR", ""]))).unwrap();
+        let g = p.plot_columns(Template::UpSet, &[a, c]).unwrap();
+        assert!(p.graph(g).unwrap().layers[0].plots[0].sankey.upset_lists, "one name in a column is still a list");
+        let u = counts_of(&p, g);
+        assert_eq!(u.set_sizes, vec![2, 1]);
+        let got: Vec<(Vec<usize>, usize)> = u.intersections.iter().map(|i| (i.sets.clone(), i.count)).collect();
+        assert_eq!(got, vec![(vec![0], 2), (vec![1], 1)]);
+    }
+
+    #[test]
     fn flags_and_numbers_keep_today_s_reading() {
         // T403: yes, no, x and FALSE cells are flags, numbers are not names: upset_lists stays off.
         let mut p = Project::new();

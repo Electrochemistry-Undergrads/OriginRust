@@ -3037,26 +3037,29 @@ fn style_pareto(g: &mut crate::graph::Graph, right: usize) {
     }
 }
 
-/// Whether the set columns list their members (T403): each holds at least two different texts that are neither
-/// numbers nor a flag word (yes, no, true, false, x, y, n, +, -; letter case ignored). Such columns are not 0/1
-/// flags: every distinct name is an item of the plot (`SankeyStyle::upset_lists`).
+/// Whether the set columns list their members (T403): no cell of any column is a number or a flag word (yes, no,
+/// true, false, x, y, n, +, -; letter case ignored), and at least one column holds two different names. A column
+/// with one name (or none) is a list too, so one gene in a set does not make the others flags. Such columns are not
+/// 0/1 flags: every distinct name is an item of the plot (`SankeyStyle::upset_lists`).
 pub fn are_set_lists(columns: &[&Column]) -> bool {
-    !columns.is_empty()
-        && columns.iter().all(|c| {
-            let mut names: HashSet<String> = HashSet::new();
-            for r in 0..c.len() {
-                if let Some(t) = crate::indexed::level_text(c, r) {
-                    let flag = matches!(
-                        t.to_ascii_lowercase().as_str(),
-                        "yes" | "no" | "true" | "false" | "x" | "y" | "n" | "+" | "-"
-                    );
-                    if t.parse::<f64>().is_err() && !flag {
-                        names.insert(t);
-                    }
+    let mut two_names = false;
+    for c in columns {
+        let mut names: HashSet<String> = HashSet::new();
+        for r in 0..c.len() {
+            if let Some(t) = crate::indexed::level_text(c, r) {
+                let flag = matches!(
+                    t.to_ascii_lowercase().as_str(),
+                    "yes" | "no" | "true" | "false" | "x" | "y" | "n" | "+" | "-"
+                );
+                if t.parse::<f64>().is_ok() || flag {
+                    return false;
                 }
+                names.insert(t);
             }
-            names.len() >= 2
-        })
+        }
+        two_names |= names.len() >= 2;
+    }
+    !columns.is_empty() && two_names
 }
 
 /// The columns of `sheet` that hold membership flags (T403): numeric, with at least one value, every value 0 or 1

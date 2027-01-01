@@ -2148,6 +2148,45 @@ mod tests {
     }
 
     #[test]
+    fn an_operator_bang_is_no_sheet_and_a_book_named_reference_keeps_its_formula_in_another_workbook() {
+        // T492: `!=` and the unary `!` name no sheet, so they are pasted as formulas into another workbook; a
+        // reference named with its book (`[Book]Sheet1!A1`, T632) names the same cell everywhere and is kept too.
+        let mut p = Project::new();
+        let (b, _, bb) = a_123_and_b(&mut p);
+        p.set_cell_formula(bb, 0, "A1!=0").unwrap();
+        p.set_cell_formula(bb, 1, "!(A2>1)").unwrap();
+        let copied = copy_of(&p, b, &[1], 0..2);
+        let other = p.add_workbook("");
+        p.add_column(other, 0, crate::Designation::X, crate::ColumnData::numeric(vec![f64::NAN; 2])).unwrap();
+        let there =
+            p.add_column(other, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 2])).unwrap();
+        p.paste_copied(other, 0, 1, 0, &copied, false).unwrap();
+        assert_eq!(p.cell_formula(there, 0), Some("A1!=0"));
+        assert_eq!(p.cell_formula(there, 1), Some("!(A2>1)"));
+        let (c, _, cc) = a_123_and_b(&mut p);
+        p.set_cell_formula(cc, 0, "[Book3]Sheet1!A1").unwrap();
+        let copied = copy_of(&p, c, &[1], 0..1);
+        p.paste_copied(other, 0, 1, 2, &copied, false).unwrap();
+        assert_eq!(p.cell_formula(there, 2), Some("[Book3]Sheet1!A3"), "the book-named reference moves by rows");
+    }
+
+    #[test]
+    fn a_reference_to_a_column_the_paste_sheet_lacks_still_moves_by_rows() {
+        // T492: C1 names a column of the copied sheet that the sheet pasted into does not have: its row still
+        // moves (B1 to B3 gives C3), so a column C added later reads the row of the paste.
+        let mut p = Project::new();
+        let (b, _, bb) = a_123_and_b(&mut p);
+        p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![5.0, 6.0, 7.0])).unwrap();
+        p.set_cell_formula(bb, 0, "C1*2").unwrap();
+        let copied = copy_of(&p, b, &[1], 0..1);
+        p.workbook_mut(b).unwrap().sheets.push(Worksheet::new("Sheet2"));
+        p.add_column(b, 1, crate::Designation::X, crate::ColumnData::numeric(vec![1.0; 3])).unwrap();
+        let sheet2 = p.add_column(b, 1, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 3])).unwrap();
+        p.paste_copied(b, 1, 1, 2, &copied, false).unwrap();
+        assert_eq!(p.cell_formula(sheet2, 2), Some("C3*2"));
+    }
+
+    #[test]
     fn a_locked_column_is_left_alone_and_a_text_from_elsewhere_is_not_a_copy() {
         // T492: a calculated column (Auto) takes no formula; text that is not the copy pastes as values only.
         let mut p = Project::new();
@@ -2171,9 +2210,9 @@ mod tests {
     }
 
     #[test]
-    fn a_copied_formula_moves_by_the_distance_of_a_paste_into_a_larger_selection() {
-        // T492: a repeated paste fills a selection of larger size: the copy is pasted on its own top left only once
-        // per call; every paste moves the formula from the same source.
+    fn a_copied_formula_pasted_twice_moves_from_the_same_source_each_time() {
+        // T492: the same copy pasted twice, each paste at its own cell; every paste moves the formula from the
+        // same source (a paste into a larger selection is not a thing Argos does: it pastes at the top left).
         let mut p = Project::new();
         let (b, _, bb) = a_123_and_b(&mut p);
         p.set_cell_formula(bb, 0, "A1*2").unwrap();

@@ -2590,8 +2590,10 @@ Formula Bar. Origin 2016 has neither.
   source column position (the copied columns need not be neighbours), `$` kept. A transposed paste lands the block's
   line r and field c at row + c and column + r. A relative row moved above row 1 gives `#REF!` (the formula names no
   cell, so its cell is empty, as 13u's `#REF!` rule says); a column moved off the sheet is `#REF!` as before. A
-  locked (calculated) column takes no formula. A formula that names a sheet (`Sheet2!A1`) pasted into another
-  workbook is pasted as its value, since that name would mean the other workbook's sheet; references without a sheet
+  reference to a column that the copied sheet has but the paste's sheet lacks moves by its rows and keeps its column
+  as written. A locked (calculated) column takes no formula. A formula that names a sheet (`Sheet2!A1`) pasted into
+  another workbook is pasted as its value, since that name would mean the other workbook's sheet; `!=` and the unary
+  `!` name no sheet, and `[Book]Sheet1!A1` names its book, so those keep their formulas; references without a sheet
   mean the target sheet. The paste is one step, 'Paste'; the formulas are worked out once after it, and the status
   line counts them. A Cut paste, a copy of label rows and text from another program paste values only.
 - **References follow rows (T491, as a spreadsheet does):** inserting or deleting rows of some columns (whole rows or

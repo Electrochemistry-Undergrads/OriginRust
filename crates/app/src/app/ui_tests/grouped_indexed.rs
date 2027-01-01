@@ -51,7 +51,7 @@ fn both_menu_items_are_live_and_plot_the_selected_group_and_data_columns() {
     assert!(entry_enabled(&h, "Grouped Box Charts"));
     assert!(entry_enabled(&h, "Interval Plot"));
     assert!(entry_enabled(&h, "Pareto"));
-    assert!(entry_enabled(&h, "Pareto Chart - Binned Data"));
+    assert!(entry_enabled(&h, "Pareto Chart - Binned Data..."));
     close_menus(&mut h);
 
     plot(&mut h, &["Electrolyte", "Current"], Template::GroupedColumns);

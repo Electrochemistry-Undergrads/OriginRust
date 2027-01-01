@@ -1963,7 +1963,7 @@ fn plot_menu() -> Vec<Entry> {
                 ],
                 vec![
                     item("P&areto", Cmd::Plot(Template::Pareto)),
-                    item("Pareto C&hart - Binned Data", Cmd::ParetoBinned),
+                    item("Pareto C&hart - Binned Data...", Cmd::ParetoBinned),
                 ],
                 // One submenu (Argos's choice): with all three here the labels would need more letters than there are.
                 vec![sub(

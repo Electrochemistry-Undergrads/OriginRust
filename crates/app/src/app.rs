@@ -1366,6 +1366,8 @@ impl ArgosApp {
         self.insert_variable = None;
         // Its columns are those of the project that was open.
         crate::cell_link_clip::set(None);
+        // Its window ids are those of the project that was open too (T492): a paste must not match another's cells.
+        self.copied_formulas = None;
         crate::layout_clip::forget();
         self.table_editor = None;
         self.find = None;
@@ -9383,7 +9385,8 @@ impl ArgosApp {
         let lossless = crate::matrix_view::copy_text(sheet, &block, true);
         self.worksheet_clipboard.write(ctx, &external, &lossless);
         self.copied = lossless;
-        // A copy of matrix cells is no worksheet cells to link to (Paste Link, T211).
+        // A copy of matrix cells is no worksheet cells to formulas or to link to (T492, Paste Link, T211).
+        self.copied_formulas = None;
         crate::cell_link_clip::set(None);
         self.say(format!("Copied {rows} row(s) of {cols} column(s)"));
     }

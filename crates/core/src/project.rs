@@ -466,6 +466,8 @@ pub enum ProjectError {
     ScatterMatrixText(String),
     #[error("the gap between scatter matrix cells must be from 0 to 10 percent of the page")]
     ScatterMatrixGap,
+    #[error("the confidence level of the scatter matrix ellipse must be above 0 and below 100 percent")]
+    ScatterMatrixEllipse,
     #[error("an X bar R chart takes subgroups of 2 to 10 values and a column with numbers (asked for {0})")]
     QcSubgroup(usize),
     /// T270: the column that names the subgroups of a run chart names no row that has a value.

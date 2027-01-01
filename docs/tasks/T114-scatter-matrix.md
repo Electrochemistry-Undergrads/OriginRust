@@ -3,7 +3,8 @@
 **Status:** done 2026-11-16 (Claude macOS "mac-scatter-matrix", graphing.md 35); measured against Origin 2016 and
 matched by T313 (2026-11-21): landscape page, 8 %/5 % margins with 87/n % cells, tick labels on every outer side
 (All), names as axis titles, blue size-9 squares, a range/4 two-digit tick step. Left: Origin's axis-limit rule,
-its triangular layouts, box charts on the diagonal, the other Show Tick and Label modes, ellipse, fit, statistics.
+its triangular layouts, box charts on the diagonal, the other Show Tick and Label modes, statistics.
+Confidence Ellipse (T114 ellipse slice, graphing 35): built as the prediction ellipse; which one Origin draws is not measured.
 **Size:** M. **Source:** greyed inventory package B4 (Plot > Statistics > Scatter Matrix).
 **Spec:** `docs/spec/graphing.md` section 35.
 

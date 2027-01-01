@@ -325,3 +325,70 @@ fn the_tick_step_follows_the_range_that_the_fit_labels_extend_also_when_fitted_a
     p.fit_scatter_matrix_labels(fitted, &cells);
     assert_eq!(check(&p, "fitted back"), first);
 }
+
+/// Two columns with the values of the reference example of `argos_calc::ellipse` (x = 1..8, y = 2 1 4 3 6 5 8 7).
+fn example_pair() -> (Project, Vec<ColumnId>) {
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let x: Vec<f64> = (1..=8).map(f64::from).collect();
+    let y = vec![2.0, 1.0, 4.0, 3.0, 6.0, 5.0, 8.0, 7.0];
+    let cx = p.add_column(b, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+    let cy = p.add_column(b, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+    (p, vec![cx, cy])
+}
+
+#[test]
+fn the_ellipse_is_off_by_default_and_on_every_off_diagonal_cell_when_asked() {
+    let (mut p, cols) = project(3);
+    let plain = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    assert!(p.graph(plain).unwrap().layers.iter().flat_map(|l| &l.plots).all(|pl| pl.decor.ellipse.is_none()));
+    let options = ScatterMatrixOptions { ellipse: Some(95.0), ..Default::default() };
+    let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let graph = p.graph(g).unwrap();
+    for r in 0..3 {
+        for c in 0..3 {
+            let layer = &graph.layers[r * 3 + c];
+            match layer.plots.first() {
+                Some(plot) if r != c => {
+                    let line = plot.decor.ellipse.expect("an ellipse in every off-diagonal cell");
+                    assert!((line.level - 0.95).abs() < 1e-12, "the level is a fraction");
+                    assert_eq!(line.color, crate::Color::rgb(0, 0, 0));
+                }
+                None if r == c => {}
+                _ => panic!("cell ({r},{c}): {:?}", layer.plots.first().map(|pl| pl.decor.ellipse)),
+            }
+        }
+    }
+}
+
+#[test]
+fn the_ranges_take_in_the_ellipses_with_and_without_the_fit_labels() {
+    for (linear_fit, pearson_r) in [(false, false), (true, true)] {
+        let (mut p, cols) = example_pair();
+        let options = ScatterMatrixOptions { ellipse: Some(95.0), linear_fit, pearson_r, ..Default::default() };
+        let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+        let graph = p.graph(g).unwrap();
+        // The outline reaches 4.5 +- 9.00035 on both variables (half widths c s_x and c s_y).
+        for layer in graph.layers.iter().filter(|l| !l.plots.is_empty()) {
+            let (xlo, xhi) = (layer.x_axis.min.unwrap(), layer.x_axis.max.unwrap());
+            let (ylo, yhi) = (layer.y_axis.min.unwrap(), layer.y_axis.max.unwrap());
+            assert!(xlo <= -4.5004 && xhi >= 13.5004, "fit {linear_fit}: X {xlo} to {xhi}");
+            assert!(ylo <= -4.5004 && yhi >= 13.5004, "fit {linear_fit}: Y {ylo} to {yhi}");
+        }
+    }
+    let (mut p, cols) = example_pair();
+    let g = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    let layer = &p.graph(g).unwrap().layers[1];
+    assert!(layer.x_axis.max.unwrap() < 10.0, "without the ellipse the range ends near the data");
+}
+
+#[test]
+fn the_ellipse_level_must_be_above_0_and_below_100_percent() {
+    let (mut p, cols) = example_pair();
+    for bad in [0.0, 100.0, -5.0, 120.0, f64::NAN] {
+        let o = ScatterMatrixOptions { ellipse: Some(bad), ..Default::default() };
+        assert!(matches!(p.plot_scatter_matrix(&cols, &o), Err(ProjectError::ScatterMatrixEllipse)), "{bad}");
+    }
+    let ok = ScatterMatrixOptions { ellipse: Some(90.0), ..Default::default() };
+    assert!(p.plot_scatter_matrix(&cols, &ok).is_ok());
+}

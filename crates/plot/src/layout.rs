@@ -1165,6 +1165,9 @@ fn layer_scene(
     if waterfall.is_none() {
         crate::box_plot::draw_connect_lines(&mut scene.plots, drawn, geom);
     }
+    if waterfall.is_none() {
+        crate::ellipse::draw(&mut scene.plots, drawn, geom);
+    }
     let trend_labels = if waterfall.is_none() {
         crate::trend::draw(
             &mut scene.plots,

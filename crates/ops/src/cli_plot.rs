@@ -105,6 +105,7 @@ pub fn style_spec(s: &StyleArgs) -> Style {
         matrix_fit: s.matrix_fit.then_some(true),
         matrix_r: s.matrix_r.then_some(true),
         matrix_adj_r2: s.matrix_adj_r2.then_some(true),
+        matrix_ellipse: s.matrix_ellipse,
         sunburst_start: s.sunburst_start,
         sunburst_hole: s.sunburst_hole,
         sunburst_gap: s.sunburst_gap,

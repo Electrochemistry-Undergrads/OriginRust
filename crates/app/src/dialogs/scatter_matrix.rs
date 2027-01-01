@@ -83,14 +83,27 @@ impl ScatterMatrixDialog {
                         ui.add_enabled(o.linear_fit, egui::Checkbox::new(&mut o.adj_r2, "Adj. R-Square"));
                     });
                     ui.end_row();
-                    // Origin's further options, not in Argos yet.
-                    for label in ["Confidence Ellipse", "Exclude Missing Values Listwise"] {
-                        ui.add_enabled_ui(false, |ui| ui.label(label))
-                            .response
-                            .on_disabled_hover_text(crate::menus::NOT_YET);
-                        ui.add_enabled(false, egui::Checkbox::new(&mut false, ""));
-                        ui.end_row();
-                    }
+                    // The prediction ellipse of every cell (T114): ticked, the level is set below (95 % by default).
+                    let mut ellipse_on = o.ellipse.is_some();
+                    let mut level = o.ellipse.unwrap_or(95.0);
+                    ui.checkbox(&mut ellipse_on, "Confidence Ellipse");
+                    ui.end_row();
+                    ui.horizontal(|ui| {
+                        ui.add_space(18.0);
+                        ui.label("Confidence Level (%)");
+                        ui.add_enabled(
+                            ellipse_on,
+                            egui::DragValue::new(&mut level).range(0.1..=99.9).speed(0.5).max_decimals(1),
+                        );
+                    });
+                    ui.end_row();
+                    o.ellipse = ellipse_on.then_some(level);
+                    // Origin's further option, not in Argos yet.
+                    ui.add_enabled_ui(false, |ui| ui.label("Exclude Missing Values Listwise"))
+                        .response
+                        .on_disabled_hover_text(crate::menus::NOT_YET);
+                    ui.add_enabled(false, egui::Checkbox::new(&mut false, ""));
+                    ui.end_row();
                 });
                 ui.separator();
                 ui.horizontal(|ui| {

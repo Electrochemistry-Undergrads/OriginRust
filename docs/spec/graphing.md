@@ -9607,7 +9607,19 @@ dataset. What its OK draws was not read back (the collapsible menu moved the ite
 - **Where the points go:** Origin keeps such a curve as a function dataset. Argos writes the points to a
   new workbook, `FuncN` (long name "y = <expression>"), with an X column `x` and a Y column whose long name
   is the expression. The curve is therefore an ordinary plot that saves, exports and edits like any other.
-- **Argos internals:** `argos_core::function_graph::sample`, `Project::add_function_graph`.
+- **Parametric x(t), y(t) (T213, not measured):** the same window, with the radio choice "Parametric x(t), y(t)":
+  the boxes x(t) = (default `cos(t)`) and y(t) = (default `sin(t)`), t From and t To (default 0 and 2 pi), and the
+  same Points and Plot Type. The formulas use the variable `t`; the X range boxes are not used. OK samples both at
+  evenly spaced values of t (a range of t must have some width, at least two points) and adds the curve as a line
+  plot of the active layer, one undo step. The worksheet has t first, disregarded by plots, then x and y; its long
+  names are "t", the x formula and the y formula, and its name `FuncN` as for y(x). A point where one formula has no
+  value is missing from the curve as NaN, and the rows keep the order of t, so a curve that goes back on itself stays
+  closed or open as calculated. A wrong formula is reported as "x(t): ..." or "y(t): ...", the window stays open.
+  A reversed t range (From above To) is accepted, as a reversed X range is for y(x). A circle looks round only when
+  both axes have the same scale; Argos does not change the axes for it. Argos's choice, not measured in Origin.
+  Not offered: the command line and MCP (function graphs have none), 3D function plots.
+- **Argos internals:** `argos_core::function_graph::{sample, sample_parametric}`, `Project::add_function_graph`,
+  `Project::add_parametric_function`.
 - **Left:** a curve that follows the X axis as it changes (Origin's Auto), Before Formula Script, the function as
   a dataset of its own.
 

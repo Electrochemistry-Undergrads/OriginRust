@@ -6876,9 +6876,9 @@ impl ArgosApp {
     }
 
     fn show_function_graph(&mut self, ctx: &egui::Context) {
-        use crate::dialogs::function_graph::FunctionOutcome;
+        use crate::dialogs::function_graph::{Curve, FunctionOutcome};
         let Some(d) = &mut self.function_graph else { return };
-        let FunctionOutcome::Add { graph, layer, expr, from, to, points, kind } = (match d.show(ctx) {
+        let FunctionOutcome::Add { graph, layer, curve, points, kind } = (match d.show(ctx) {
             FunctionOutcome::Open => return,
             FunctionOutcome::Closed => {
                 self.function_graph = None;
@@ -6891,9 +6891,20 @@ impl ArgosApp {
         };
         let new = std::mem::take(&mut self.function_graph_new);
         let label = if new { "New function plot" } else { "Add function graph" };
+        let said = match &curve {
+            Curve::Function { expr, .. } => format!("Added y = {expr}"),
+            Curve::Parametric { x, y, .. } => format!("Added x = {x}, y = {y}"),
+        };
         let made = self.doc.edit(label, |p| -> Result<WindowId, argos_core::project::ProjectError> {
             let graph = if new { p.add_graph(argos_core::template::Template::default()) } else { graph };
-            p.add_function_graph(graph, layer, &expr, (from, to), points)?;
+            match &curve {
+                Curve::Function { expr, from, to } => {
+                    p.add_function_graph(graph, layer, expr, (*from, *to), points)?;
+                }
+                Curve::Parametric { x, y, from, to } => {
+                    p.add_parametric_function(graph, layer, x, y, (*from, *to), points)?;
+                }
+            }
             if let Some(plot) =
                 p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)).and_then(|l| l.plots.last_mut())
             {
@@ -6907,7 +6918,7 @@ impl ArgosApp {
                 if new {
                     self.focus(graph);
                 }
-                self.say(format!("Added y = {expr}"));
+                self.say(said);
             }
             Err(e) => {
                 self.function_graph_new = new;

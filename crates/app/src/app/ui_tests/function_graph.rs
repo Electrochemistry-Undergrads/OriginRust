@@ -708,3 +708,27 @@ fn project_browser_picture_of_a_tall_page_fits_a_box() {
     assert!(size.x <= 320.0 + 0.5 && size.y <= 200.0 + 0.5, "{size:?}");
     assert!(size.y > 150.0, "the picture uses the box: {size:?}");
 }
+
+#[test]
+fn file_new_parametric_function_plot_draws_a_circle_in_one_undo_step() {
+    // T213: the window's Parametric x(t), y(t) form: x = cos(t), y = sin(t) over t 0 to 2 pi.
+    let mut h = start(Vec::new());
+    menu_path(&mut h, &["File", "New", "Function Plot"]);
+    click(&mut h, "Parametric x(t), y(t)");
+    assert!(h.query_by_label("x(t) =").is_some() && h.query_by_label("t To").is_some());
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert!(h.state().function_graph.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("New function plot"));
+    let g = project(&h).graphs().next().expect("a new graph").clone();
+    assert_eq!(g.layers[0].plots.len(), 1);
+    let plot = &g.layers[0].plots[0];
+    assert_eq!(plot.kind, PlotKind::Line);
+    let x = project(&h).numeric(plot.x.unwrap()).unwrap().to_vec();
+    let y = project(&h).numeric(plot.y).unwrap().to_vec();
+    assert_eq!(x.len(), 100);
+    assert!(x.iter().zip(&y).all(|(a, b)| (a * a + b * b - 1.0).abs() < 1e-12));
+    menu(&mut h, "Edit", "Undo New function plot");
+    assert_eq!(project(&h).graphs().count(), 0, "one undo removes the graph");
+    assert_eq!(project(&h).workbooks().count(), 0, "and its worksheet");
+}

@@ -4729,11 +4729,12 @@ impl ArgosApp {
             }
             Action::Gadget { graph, op } => self.gadget(graph, op),
             Action::ExportGraph(graph) => {
+                // The folder and the open graphs come before the theme: a saved folder choice needs them (T250).
                 self.export = Some(
                     ExportDialog::new(graph, self.folder())
-                        .with_themes(self.startup.themes_dir.clone())
                         .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder)
-                        .with_open_graphs(self.doc.project(), &self.workspace),
+                        .with_open_graphs(self.doc.project(), &self.workspace)
+                        .with_themes(self.startup.themes_dir.clone()),
                 );
             }
             Action::SendGraphsToPowerPoint(graph) => {
@@ -4793,9 +4794,9 @@ impl ArgosApp {
                 };
                 self.export = Some(
                     ExportDialog::new(start, self.folder())
-                        .with_themes(self.startup.themes_dir.clone())
                         .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder)
                         .with_open_graphs(self.doc.project(), &self.workspace)
+                        .with_themes(self.startup.themes_dir.clone())
                         .for_all_graphs(format, multipage),
                 );
             }

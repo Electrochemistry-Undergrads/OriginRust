@@ -559,7 +559,9 @@ impl ExportDialog {
         self.remember_export(outcome)
     }
 
-    fn settings_key(&self) -> String {
+    /// What the preview shows, as a key: when it changes the preview is drawn again. The graph drawn is the
+    /// first of the chosen ones, so a tick on an earlier graph changes the key (T05).
+    fn settings_key(&self, doc: &Document) -> String {
         format!(
             "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
             self.margin,
@@ -568,7 +570,7 @@ impl ExportDialog {
             self.width_unit,
             self.dpi,
             self.format,
-            self.graph,
+            self.first_graph(doc),
             self.which,
             self.preview_tab
         )
@@ -597,7 +599,7 @@ impl ExportDialog {
             Ok(r) => {
                 let img = egui::ColorImage::from_rgba_unmultiplied([r.width as usize, r.height as usize], &r.rgba);
                 let tex = ctx.load_texture("export_preview", img, egui::TextureOptions::LINEAR);
-                self.preview = Some((tex, self.settings_key()));
+                self.preview = Some((tex, self.settings_key(doc)));
             }
             Err(_) => self.preview = None,
         }
@@ -617,9 +619,10 @@ impl ExportDialog {
             });
             egui::ScrollArea::vertical().max_height(110.0).id_salt("export_specified").show(ui, |ui| {
                 for (id, on) in self.specified.iter_mut() {
-                    // The list of Merge Graph Windows shows the short name too.
-                    let name = doc.project().graph(*id).map_or("?", |g| g.name.as_str());
-                    ui.checkbox(on, name);
+                    // A graph deleted while the window is open is not listed; an undo that brings it back lists it
+                    // again with its tick. The list of Merge Graph Windows shows the short name too.
+                    let Some(graph) = doc.project().graph(*id) else { continue };
+                    ui.checkbox(on, graph.name.as_str());
                 }
             });
             if self.graph_ids(doc).is_empty() {
@@ -1022,7 +1025,7 @@ impl ExportDialog {
             self.theme_command(command);
         }
         if self.show_preview {
-            let stale = self.preview.as_ref().is_none_or(|(_, k)| *k != self.settings_key());
+            let stale = self.preview.as_ref().is_none_or(|(_, k)| *k != self.settings_key(doc));
             if want_preview || (self.auto_preview && stale) {
                 self.make_preview(ctx, doc);
             }
@@ -1080,9 +1083,27 @@ mod tests {
         assert_eq!(area_on_page(page, wide), Some([-0.1, 0.0, 1.1, 1.0]));
         // The tab is part of what makes a preview stale.
         let mut d = ExportDialog::new(WindowId(1), None);
-        let image = d.settings_key();
+        let doc = Document::new(argos_core::Project::new());
+        let image = d.settings_key(&doc);
         d.preview_tab = PreviewTab::Graph;
-        assert_ne!(d.settings_key(), image);
+        assert_ne!(d.settings_key(&doc), image);
+    }
+
+    #[test]
+    fn a_tick_on_an_earlier_graph_makes_the_preview_stale() {
+        // T05: the preview draws the first chosen graph, so the key follows the ticks, not only the active graph.
+        let mut project = argos_core::Project::new();
+        let line = || argos_core::template::Template::Line;
+        let (g1, g2, g3) = (project.add_graph(line()), project.add_graph(line()), project.add_graph(line()));
+        let doc = Document::new(project);
+        let mut d = ExportDialog::new(g3, None);
+        d.which = Which::Specified;
+        d.specified = vec![(g1, false), (g2, false), (g3, true)];
+        let before = d.settings_key(&doc);
+        assert_eq!(d.first_graph(&doc), g3);
+        d.specified[0].1 = true;
+        assert_eq!(d.first_graph(&doc), g1);
+        assert_ne!(d.settings_key(&doc), before);
     }
 
     #[test]

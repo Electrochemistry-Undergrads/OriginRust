@@ -335,7 +335,8 @@ impl Settings {
 }
 
 impl ExportDialog {
-    /// Uses the injected theme folder; a missing folder keeps the dialog free of settings IO.
+    /// Uses the injected theme folder; a missing folder keeps the dialog free of settings IO. Call it after
+    /// `with_explorer_folder`: a saved folder choice is kept only when the window has its folder (T250).
     pub fn with_themes(mut self, dir: Option<PathBuf>) -> Self {
         self.themes.system = fields!(self).value();
         self.themes.dir = dir;
@@ -557,6 +558,28 @@ mod tests {
         assert_eq!(reopened.format, ExportFormat::Pdf);
         assert_eq!(reopened.themes.selected, LAST);
         assert_eq!(reopened.themes.names, ["Vector"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_saved_folder_choice_survives_opening_in_its_folder() {
+        // T250: the window opens with its Explorer folder, then reads the last-used theme (as app.rs does), so a
+        // saved folder choice stays; read before the folder, it fell back to All Graphs in Project.
+        use argos_core::project::Folder;
+        let dir = folder("folder-choice");
+        let mut project = argos_core::Project::new();
+        let graph = project.add_graph(argos_core::template::Template::Line);
+        project.root.folders.push(Folder { name: "Runs".into(), windows: vec![graph], ..Folder::default() });
+        let doc = Document::new(project);
+        let open = || {
+            ExportDialog::new(graph, Some(dir.join("output")))
+                .with_explorer_folder(doc.project(), &[0])
+                .with_themes(Some(dir.join("themes")))
+        };
+        let mut first = open();
+        first.which = Which::ActiveFolder;
+        let _ = first.remember_export(ExportOutcome::Applied("written".into()));
+        assert_eq!(open().which, Which::ActiveFolder);
         let _ = std::fs::remove_dir_all(dir);
     }
 

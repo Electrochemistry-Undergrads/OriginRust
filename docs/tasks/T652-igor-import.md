@@ -17,4 +17,5 @@ Version 5 text waves (T652, 2027-01-01) are read as Label columns of text, one r
 
 ## Tests
 
-- `crates/io/src/igor.rs` (5 tests), `crates/cli/tests/import_igor.rs`.
+- `crates/io/src/igor.rs` (10 tests, five of them for text waves), `crates/cli/tests/it/import_igor.rs` (a number wave
+  and a text wave).

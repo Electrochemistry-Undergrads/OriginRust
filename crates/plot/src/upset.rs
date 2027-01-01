@@ -124,6 +124,15 @@ fn label_stride(lengths: &[f64], room: f64) -> usize {
     (1..=n).find(|k| lengths.iter().step_by(*k).sum::<f64>() <= 0.8 * room).unwrap_or(n)
 }
 
+/// The `label_stride` of labels centred on ticks `gap` apart, made larger until no two kept neighbours come closer
+/// than 2 pt: the last tick can stand well inside the axis, so that the labels fit together but still touch.
+fn tick_stride(lengths: &[f64], gap: f64, room: f64) -> usize {
+    let n = lengths.len().max(1);
+    let clear =
+        |k: usize| (k..lengths.len()).step_by(k).all(|i| gap * k as f64 >= (lengths[i - k] + lengths[i]) / 2.0 + 2.0);
+    (label_stride(lengths, room)..=n).find(|k| clear(*k)).unwrap_or(n)
+}
+
 /// The width of the name column when the count axes are on (T403): the zero of the set axis, centred under the
 /// set names, must stay clear of the intersection ticks, which end at the matrix's left edge, and of the turned
 /// title left of their numbers, which reaches down to the set axis when the intersection bars are low.
@@ -171,7 +180,8 @@ fn count_axes(out: &mut Vec<Item>, ud: &UpSetData, m: &dyn TextMeasurer, g: &Lay
     let widest = widths.iter().copied().fold(0.0, f64::max);
     line(out, (x_matrix, bars_bottom), (x_matrix, bars_bottom - bars_h), ink);
     let heights = vec![size; ticks.len()];
-    let step = label_stride(&heights, bars_h);
+    let gap = |ticks: &[usize], length: f64, scale: f64| length * ticks.get(1).map_or(0.0, |t| *t as f64) / scale;
+    let step = tick_stride(&heights, gap(&ticks, bars_h, scale), bars_h);
     for t in ticks.iter().step_by(step) {
         let y = bars_bottom - bars_h * *t as f64 / scale;
         line(out, (x_matrix - 4.0, y), (x_matrix, y), ink);
@@ -194,8 +204,8 @@ fn count_axes(out: &mut Vec<Item>, ud: &UpSetData, m: &dyn TextMeasurer, g: &Lay
         return;
     }
     line(out, (x0, y_ax), (x0 - full, y_ax), ink);
-    let step = label_stride(&widths, full);
     let scale = g.max_set.max(1) as f64;
+    let step = tick_stride(&widths, gap(&ticks, full, scale), full);
     for t in ticks.iter().step_by(step) {
         let x = x0 - full * *t as f64 / scale;
         line(out, (x, y_ax), (x, y_ax - 4.0), ink);
@@ -485,5 +495,18 @@ mod tests {
         assert_eq!(label_stride(&[5.0, 5.0, 5.0], 15.0), 2, "every second one fits");
         assert_eq!(label_stride(&[5.0, 5.0, 5.0], 1.0), 3, "only the first is kept");
         assert_eq!(label_stride(&[], 1.0), 1, "nothing to keep");
+    }
+
+    /// Numbers 0, 500, 1000, 1500 of the largest set 1999 on an axis 100 long: the ticks are 25 apart, so the numbers
+    /// fit by the sum of their widths (78 of 80) and the last two, 26 wide, still touch.
+    #[test]
+    fn neighbouring_numbers_of_an_axis_keep_their_distance() {
+        use super::{label_stride, tick_stride};
+        let (widths, gap) = ([6.0, 20.0, 26.0, 26.0], 100.0 * 500.0 / 1999.0);
+        assert_eq!(label_stride(&widths, 100.0), 1, "their sum fits");
+        assert_eq!(tick_stride(&widths, gap, 100.0), 2, "1000 and 1500 would touch");
+        assert_eq!(tick_stride(&widths, 30.0, 100.0), 1, "room between them");
+        assert_eq!(tick_stride(&[6.0, 90.0], 20.0, 200.0), 2, "only the first");
+        assert_eq!(tick_stride(&[6.0], 0.0, 100.0), 1, "the single tick 0");
     }
 }

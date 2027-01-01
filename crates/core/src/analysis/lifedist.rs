@@ -722,7 +722,7 @@ pub(super) fn run_regression(
         check_total(t.len())?;
     }
     // A covariate chosen for the graph must vary; the first one keeps its graph as before (T509).
-    if spec.graph && !spec.graph_against.trim().is_empty() && k > 0 {
+    if spec.graph && !spec.graph_against.trim().is_empty() && k > 0 && !x.is_empty() {
         let j = graph_column;
         let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[j]), h.max(r[j])));
         if hi.partial_cmp(&lo) != Some(std::cmp::Ordering::Greater) {
@@ -2204,6 +2204,28 @@ mod tests {
         assert!(out.notes.iter().any(|n| n.contains("against 1 - the Kaplan-Meier estimate")), "{:?}", out.notes);
         let bad = CoxSpec { at: Some(vec![1.0, 2.0]), ..Default::default() };
         assert!(p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Cox(bad) }).is_err());
+    }
+
+    #[test]
+    fn life_regression_graph_against_with_no_rows_says_there_are_too_few() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrn");
+        let n = 12;
+        let a: Vec<f64> = (0..n).map(|i| (i % 3) as f64).collect();
+        let b: Vec<f64> = (0..n).map(|i| 10.0 + i as f64).collect();
+        // Every time is missing, so no row is used: the graph's covariate has no values to vary over.
+        let t = vec![f64::NAN; n];
+        let c: Vec<f64> = (0..n).map(|i| if i % 4 == 3 { 1.0 } else { 0.0 }).collect();
+        let cols: Vec<ColumnId> = [a, b, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = LifeRegressionSpec { graph: true, graph_against: "B".into(), ..Default::default() };
+        let err = match p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::LifeRegression(spec) }) {
+            Err(e) => e.to_string(),
+            Ok(_) => panic!("no rows must be refused"),
+        };
+        assert!(!err.contains("nothing to graph"), "{err}");
     }
 
     #[test]

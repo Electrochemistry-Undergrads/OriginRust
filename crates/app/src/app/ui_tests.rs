@@ -6953,6 +6953,44 @@ fn the_survival_menu_runs_a_life_data_regression() {
     assert!(life[0] < life[1] && life[1] < life[2], "{life:?}");
 }
 
+/// Statistics > Survival Analysis > Life Data Regression... (T509): "Graph of the percentile lives against" and the box
+/// beside it name the covariate the graph is drawn against; the graph's X title is that covariate.
+#[test]
+fn the_life_regression_window_graphs_against_the_covariate_named_in_its_box() {
+    let mut text = String::from("id,dose,temp,hours,cens\n");
+    for i in 0..20 {
+        let dose = f64::from(i % 2);
+        let temp = 10.0 + f64::from(i % 5) * 10.0;
+        let hours = (2.0 - 0.8 * dose + 0.02 * temp + 0.3 * (f64::from(i) * 1.3).sin()).exp();
+        text.push_str(&format!("{i},{dose},{temp},{hours},{}\n", i32::from(i % 7 == 3)));
+    }
+    let data = csv_file("lifereg-graph", "lrg", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - lrg.csv");
+    menu_path(&mut h, &["Statistics", "Survival Analysis", "Life Data Regression..."]);
+    let graphs_before = project(&h).graphs().count();
+    click(&mut h, "Graph of the percentile lives against");
+    // The box is the text box drawn in the same row as the checkbox (its hint is the first covariate).
+    let row = h.get_by_label("Graph of the percentile lives against").rect().center().y;
+    let n = h
+        .query_all_by_role(egui::accesskit::Role::TextInput)
+        .filter(|node| {
+            !node
+                .accesskit_node()
+                .label()
+                .is_some_and(|label| label.contains(" toolbar: ") || label == "Search windows")
+        })
+        .position(|node| (node.rect().center().y - row).abs() < 12.0)
+        .expect("the box beside the checkbox");
+    type_into_box(&mut h, n, "temp");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    assert!(project(&h).graphs().count() > graphs_before);
+    let graph = project(&h).graphs().last().expect("the percentile graph");
+    let title = graph.layers[0].x_axis.title.clone().unwrap_or_default();
+    assert!(title.contains("temp"), "{title:?}");
+}
+
 /// Statistics > Survival Analysis > Nonparametric Analysis (Arbitrary Censoring)... (T409): start and end columns
 /// give the Turnbull intervals and a survival graph; one undo step.
 #[test]

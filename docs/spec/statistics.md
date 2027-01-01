@@ -3832,7 +3832,7 @@ section 49 and life-data regression section 48.
 Origin 2026b's regression with life data is not part of Origin 2016, so this is Argos's own: accelerated failure time
 models. Statistics > Survival Analysis > Life Data Regression... (`Tool::LifeRegression`, `argos analyze lifereg --y
 COV[,COV..],TIME,CENSOR [--distribution weibull|lognormal|exponential] [--censor 1] [--percentiles 10,50,90] [--at
-V[,V..]] [--confidence 95]`): the chosen columns are numeric
+V[,V..]] [--confidence 95] [--graph [--graph-against NAME]]`): the chosen columns are numeric
 covariates, then the time (above 0) and the censor column (a case is right-censored when its cell equals the censoring
 value, as for the Kaplan-Meier estimator); rows with a missing value are left out. The model is `ln T = b0 + b1 x1 +
 ... + sigma W` with `W` the standard smallest extreme value (Weibull, shape `1 / sigma`), the standard normal
@@ -4073,7 +4073,7 @@ separated; all agree except where listed below):
 
 Statistics > Survival Analysis > Cox Proportional Hazards... (`Tool::Cox`, `argos analyze cox --y
 COV[,COV..],TIME,CENSOR[,STRATA] [--censor 1] [--confidence 95] [--ties breslow|efron] [--strata] [--at V[,V..]]
-[--residuals] [--ph-test] [--no-graph]`,
+[--residuals] [--ph-test] [--ph-graph] [--no-graph]`,
 `argos_calc::cox`): the chosen columns are
 numeric covariates, then the time and the censor column (a case is right-censored when its cell equals the censoring
 value, as for the Kaplan-Meier estimator); rows with a missing value are left out. The hazard is `h0(t) exp(x'b)`; `b`

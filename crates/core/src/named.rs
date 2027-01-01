@@ -87,12 +87,15 @@ struct Span {
 enum Kind {
     Quoted,
     Word,
+    Number,
     Space,
     Other(char),
 }
 
 /// The tokens of a formula as (kind, text): quoted text, `[Book]` prefixes and row subscripts' text as they come,
-/// words of letters, digits and underscores, spaces, and other characters one by one. A `[` after a column
+/// names and numbers, spaces, `!=`, and other characters one by one. The lexer of the formulas cuts the names, so
+/// `ΔT` is one word here too; its own tokens do not serve, as scripts and cell formulas such as `mean(B1:B5)` are no
+/// formulas that it can read as a whole. A `[` after a column
 /// reference such as `col(A)` starts a row subscript, not a book (T434). Inside quotes each `%( ... )` is code and
 /// is tokenised as a formula, and so is the condition text of `countif` and the like.
 fn tokens(f: &str) -> Vec<(Kind, &str)> {
@@ -112,12 +115,13 @@ fn tokens_quoted_by(f: &str, quote: char) -> Vec<(Kind, &str)> {
         }
         let (kind, end) = if c == '[' && !after_column(&out) {
             (Kind::Quoted, f[i + 1..].find(']').map_or(f.len(), |p| i + 1 + p + 1))
-        } else if c.is_ascii_alphanumeric() || c == '_' {
-            let run = f[i..].find(|d: char| !(d.is_ascii_alphanumeric() || d == '_')).unwrap_or(f.len() - i);
-            (Kind::Word, i + run)
+        } else if let Some((word, end)) = argos_expr::word_at(f, i) {
+            (if word == argos_expr::Word::Name { Kind::Word } else { Kind::Number }, end)
         } else if c.is_whitespace() {
             let run = f[i..].find(|d: char| !d.is_whitespace()).unwrap_or(f.len() - i);
             (Kind::Space, i + run)
+        } else if f[i..].starts_with("!=") {
+            (Kind::Other('='), i + 2)
         } else {
             (Kind::Other(c), i + len)
         };
@@ -155,21 +159,30 @@ fn condition<'a>(f: &'a str, start: usize, out: &mut Vec<(Kind, &'a str)>) -> Op
 
 /// Whether what follows the tokens is the condition argument of `countif` and the like.
 fn is_condition_argument(toks: &[(Kind, &str)]) -> bool {
+    open_call(toks).is_some_and(|(open, commas)| {
+        let function = last_written(&toks[..open]).filter(|t| t.0 == Kind::Word);
+        function.is_some_and(|t| argos_expr::condition_argument(t.1) == Some(commas))
+    })
+}
+
+/// The last token that is not a space.
+fn last_written<'a>(toks: &[(Kind, &'a str)]) -> Option<(Kind, &'a str)> {
+    toks.iter().rev().find(|t| t.0 != Kind::Space).copied()
+}
+
+/// The `(` that is still open after the tokens, and the number of commas since.
+fn open_call(toks: &[(Kind, &str)]) -> Option<(usize, usize)> {
     let (mut depth, mut commas) = (0usize, 0usize);
-    let mut before = toks.iter().rev().filter(|t| t.0 != Kind::Space);
-    while let Some((kind, _)) = before.next() {
+    for (k, (kind, _)) in toks.iter().enumerate().rev() {
         match kind {
             Kind::Other(')' | ']') => depth += 1,
             Kind::Other('(' | '[') if depth > 0 => depth -= 1,
-            Kind::Other('(') => {
-                let function = before.next().filter(|t| t.0 == Kind::Word);
-                return function.is_some_and(|t| argos_expr::condition_argument(t.1) == Some(commas));
-            }
+            Kind::Other('(') => return Some((k, commas)),
             Kind::Other(',') if depth == 0 => commas += 1,
             _ => {}
         }
     }
-    false
+    None
 }
 
 /// Pushes the quoted text that starts at `start` (a `quote`) and returns the end of the quote. Each `%( ... )` inside
@@ -183,7 +196,11 @@ fn quoted<'a>(f: &'a str, start: usize, quote: char, out: &mut Vec<(Kind, &'a st
             i += 2;
         } else if rest.starts_with("%(") {
             let open = i + 1;
-            let close = matching_close(f, open).unwrap_or(f.len());
+            let close = argos_expr::substitution_close(f, i).unwrap_or(f.len());
+            if argos_expr::substitution_keyword(&f[open + 1..close]).is_some() {
+                i = close;
+                continue;
+            }
             if seg < i {
                 out.push((Kind::Quoted, &f[seg..i]));
             }
@@ -208,27 +225,9 @@ fn quoted<'a>(f: &'a str, start: usize, quote: char, out: &mut Vec<(Kind, &'a st
     f.len()
 }
 
-/// The index of the `)` that closes the `(` at `open`, if there is one.
-fn matching_close(f: &str, open: usize) -> Option<usize> {
-    let mut depth = 0usize;
-    for (k, b) in f.bytes().enumerate().skip(open) {
-        match b {
-            b'(' => depth += 1,
-            b')' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(k);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
 /// Whether token `k` of `toks` reads the name `old` (letter case ignored). Not a read: a word followed by `(` (a
-/// function), by `!` (a sheet name) or preceded by `!`, the column name in `col(...)` or `wcol(...)`, and a lone word
-/// of a row subscript that is a label-row code (`[L]`) or one of the parameter row names `keep` (T434).
+/// function), by `!` (a sheet name) or preceded by `Sheet!`, the column name in `col(...)` or `wcol(...)`, a header
+/// or parameter row in a subscript, and a word that a call takes as it is written (T434).
 fn is_read(toks: &[(Kind, &str)], k: usize, old: &str, keep: &[String]) -> bool {
     let (kind, text) = toks[k];
     if kind != Kind::Word || !text.eq_ignore_ascii_case(old) {
@@ -241,13 +240,53 @@ fn is_read(toks: &[(Kind, &str)], k: usize, old: &str, keep: &[String]) -> bool 
         [(Kind::Other('('), _), (Kind::Word, owner)]
             if owner.eq_ignore_ascii_case("col") || owner.eq_ignore_ascii_case("wcol")
     );
-    let after_a_sheet = matches!(before.first(), Some((Kind::Other('!'), _)));
+    // Without a sheet in front, `!` is "not".
+    let after_a_sheet =
+        matches!(before.as_slice(), [(Kind::Other('!'), _), (Kind::Word | Kind::Number | Kind::Quoted, _)]);
     let calls_or_sheet = matches!(next, Some((Kind::Other('(' | '!'), _)));
-    let lone_subscript =
-        matches!(before.first(), Some((Kind::Other('['), _))) && matches!(next, Some((Kind::Other(']'), _)));
-    let label_or_parameter = lone_subscript
-        && (argos_expr::ColumnLabel::from_code(text).is_some() || keep.iter().any(|p| p.eq_ignore_ascii_case(text)));
-    !(names_a_column || after_a_sheet || calls_or_sheet || label_or_parameter)
+    !(names_a_column
+        || after_a_sheet
+        || calls_or_sheet
+        || names_a_header(toks, k, keep)
+        || is_taken_as_written(toks, k))
+}
+
+/// Whether word `k` is a header row in a subscript, or part of one: a label-row code (`[L]`), one of the parameter
+/// row names `keep`, or a name of several words (`[Bath Temp]`), which the parser always reads as a parameter row.
+fn names_a_header(toks: &[(Kind, &str)], k: usize, keep: &[String]) -> bool {
+    let is_part = |t: &&(Kind, &str)| matches!(t.0, Kind::Word | Kind::Number | Kind::Space);
+    let start = k - toks[..k].iter().rev().take_while(is_part).count();
+    let end = k + toks[k..].iter().take_while(is_part).count();
+    let whole =
+        start > 0 && toks[start - 1].0 == Kind::Other('[') && toks.get(end).is_some_and(|t| t.0 == Kind::Other(']'));
+    if !whole {
+        return false;
+    }
+    let words: Vec<_> = toks[start..end].iter().filter(|t| t.0 != Kind::Space).collect();
+    let text = toks[k].1;
+    match words.len() {
+        1 => argos_expr::ColumnLabel::from_code(text).is_some() || keep.iter().any(|p| p.eq_ignore_ascii_case(text)),
+        _ => words[0].0 == Kind::Word,
+    }
+}
+
+/// Whether word `k` is an argument that is no expression: the sheet, column or format of the worksheet cell
+/// `%([Book]Sheet, column, row, format)`, and the part that `datepart(yyyy, ...)` gives.
+fn is_taken_as_written(toks: &[(Kind, &str)], k: usize) -> bool {
+    let Some((open, commas)) = open_call(&toks[..k]) else { return false };
+    let after = |k: usize| toks[k + 1..].iter().find(|t| t.0 != Kind::Space);
+    let before_comma = after(k).is_some_and(|t| t.0 == Kind::Other(','));
+    match last_written(&toks[..open]) {
+        Some((Kind::Other('%'), _)) => {
+            let book = after(open).is_some_and(|t| t.0 == Kind::Quoted && t.1.starts_with('['));
+            book && ((commas == 0 && before_comma) || commas == 1 || commas == 3)
+        }
+        Some((Kind::Word, function)) => {
+            let first = last_written(&toks[..k]).is_some_and(|t| t.0 == Kind::Other('('));
+            function.eq_ignore_ascii_case("datepart") && first && before_comma
+        }
+        _ => false,
+    }
 }
 
 /// `f` with each read of the name `old` changed to `new` (T434). A read is a whole word equal to `old` (letter case
@@ -999,6 +1038,56 @@ mod tests {
         assert_eq!(rename_in_formula("\"Rate\" + Rate", "Rate", "Speed", &[]), "\"Rate\" + Speed");
         assert_eq!(rename_in_formula("col(B)[Rate]", "Rate", "Speed", &["Rate".into()]), "col(B)[Rate]");
         assert_eq!(rename_in_formula("col(B)[L]", "L", "Speed", &[]), "col(B)[L]");
+    }
+
+    #[test]
+    fn a_word_is_what_the_formula_reads_as_one() {
+        let renamed = |f: &str| rename_in_formula(f, "T", "Temp", &[]);
+        for (from, to) in [
+            ("col(ΔT) - T", "col(ΔT) - Temp"),
+            ("ΔT + Tµ*T² + T", "ΔT + Tµ*T² + Temp"),
+            ("T != 2 && !T", "Temp != 2 && !Temp"),
+            ("2*T", "2*Temp"),
+        ] {
+            assert_eq!(renamed(from), to);
+        }
+        assert_eq!(rename_in_formula("col(µRate)*Rate + Rate²", "Rate", "Speed", &[]), "col(µRate)*Speed + Rate²");
+        assert_eq!(rename_in_formula("2e3 + e3", "e3", "x", &[]), "2e3 + x");
+        assert_eq!(rename_in_formula("stdev.s(col(A))", "s", "x", &[]), "stdev.s(col(A))");
+        assert!(!uses_word("col(ΔT)", "T"), "T is still free as a new name");
+    }
+
+    #[test]
+    fn a_word_of_a_longer_parameter_name_is_no_read() {
+        for f in ["col(B)[Bath Temp]", "col(B)[ Temp 2 ]$"] {
+            assert_eq!(rename_in_formula(f, "Temp", "Speed", &[]), f);
+            assert!(!reads_name(f, "Temp", &[]));
+        }
+        assert_eq!(rename_in_formula("col(B)[Bath Temp]+Temp", "Temp", "Speed", &[]), "col(B)[Bath Temp]+Speed");
+    }
+
+    #[test]
+    fn a_word_that_a_call_takes_as_written_is_no_read() {
+        for (from, to) in [
+            ("%([Rate]Rate, Rate, Rate, Rate)", "%([Rate]Rate, Rate, Speed, Rate)"),
+            ("%([Book1]Sheet1!col(A)[Rate])", "%([Book1]Sheet1!col(A)[Speed])"),
+            ("datepart(Rate, Rate)", "datepart(Rate, Speed)"),
+            ("\"%(col(\"a) Rate\")[Rate])\"", "\"%(col(\"a) Rate\")[Speed])\""),
+        ] {
+            assert_eq!(rename_in_formula(from, "Rate", "Speed", &[]), to);
+        }
+        let tab = "\"%(Tab)\" + Tab";
+        assert_eq!(rename_in_formula(tab, "Tab", "Speed", &[]), "\"%(Tab)\" + Speed", "in quotes it is a tab");
+    }
+
+    #[test]
+    fn a_cell_that_reads_a_parameter_row_of_several_words_makes_no_circle() {
+        let mut p = Project::new();
+        let (book, c) = book_of(&mut p, &[&[1.0, 2.0], &[3.0, 4.0]]);
+        p.column_mut(c[1]).unwrap().params.insert("Bath Temp".into(), "300".into());
+        p.define_name("Temp", c[0], 0).unwrap();
+        p.set_cell_formula(c[0], 1, "col(B)[Bath Temp]").unwrap();
+        p.redefine_name(book, "Temp", "Sheet1!A2").unwrap();
     }
 
     #[test]

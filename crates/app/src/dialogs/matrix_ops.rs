@@ -5,7 +5,7 @@
 use crate::buttons::PushButton as _;
 use argos_core::analysis::Wavelet;
 use argos_core::matrix::{FlipDirection, Rotation};
-use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
+use argos_core::matrix_filter::{FilterKernel, FilterPadding, SpecialFilter};
 use argos_core::matrix_image::{ImageOp, MathOp};
 use argos_core::matrix_project::MatrixOp;
 use argos_core::matrix_tools::{InterpolateMethod, InterpolateOptions, ReplaceCondition, ReplaceOptions};
@@ -144,6 +144,17 @@ pub enum Form {
     /// Analysis > Mathematics > Special Filter (T755), into a new matrix book or, with `in_place`, over
     /// the sheet itself.
     SpecialFilter { filter: SpecialFilter, padding: FilterPadding, in_place: bool },
+    /// Analysis > Mathematics > Custom Filter (T755). The kernel is typed in (`typed`, as `text`) or is the active
+    /// sheet of `choices[pick]`, copied when OK is pressed. `divide` divides by the sum of the elements.
+    CustomFilter {
+        typed: bool,
+        text: String,
+        choices: Vec<(WindowId, String)>,
+        pick: usize,
+        divide: bool,
+        padding: FilterPadding,
+        in_place: bool,
+    },
     /// Analysis > Signal Processing > Wavelet > 2D Decompose (`inverse` false) or 2D Reconstruction (T803, 19.9).
     Wavelet2d { wavelet: Wavelet, inverse: bool },
     /// Edit > Replace (T835). The values are as typed: `--` is a missing value.
@@ -236,10 +247,41 @@ pub fn subtract_image(doc: &mut Document, book: WindowId, sheet: usize, other: W
     })
 }
 
+/// The kernel of a Custom Filter window: the numbers typed in, or the active sheet of the matrix `choices[pick]`.
+fn custom_kernel(
+    doc: &Document,
+    typed: bool,
+    text: &str,
+    choices: &[(WindowId, String)],
+    pick: usize,
+) -> Result<FilterKernel, String> {
+    if typed {
+        return FilterKernel::parse(text).map_err(|e| e.to_string());
+    }
+    let (other, _) = choices.get(pick).ok_or("there is no other matrix book to take the filter from")?;
+    let o = doc.project().matrix_book(*other).ok_or("the other matrix book is gone")?;
+    let s = o.sheets.get(o.active_sheet).ok_or("the other matrix book has no sheet")?;
+    FilterKernel::from_sheet(s).map_err(|e| e.to_string())
+}
+
 impl Form {
     /// Special Filter with the settings it opens with.
     pub fn special_filter() -> Self {
         Form::SpecialFilter { filter: SpecialFilter::default(), padding: FilterPadding::default(), in_place: false }
+    }
+
+    /// Custom Filter with the 3 x 3 kernel 1 2 1 / 2 4 2 / 1 2 1 typed in, divided by its sum, and `choices` to take
+    /// a kernel from instead.
+    pub fn custom_filter(choices: Vec<(WindowId, String)>) -> Self {
+        Form::CustomFilter {
+            typed: true,
+            text: "1 2 1\n2 4 2\n1 2 1".to_string(),
+            choices,
+            pick: 0,
+            divide: true,
+            padding: FilterPadding::default(),
+            in_place: false,
+        }
     }
 
     /// Replace with Origin's defaults: equal to 0.01 (the absolute error), nothing else set.
@@ -273,6 +315,7 @@ impl Form {
             Form::Shrink { .. } => "Shrink Matrix",
             Form::Profile { .. } => "Profile",
             Form::SpecialFilter { .. } => "Special Filter",
+            Form::CustomFilter { .. } => "Custom Filter",
             Form::Wavelet2d { inverse: false, .. } => "2D Wavelet Decomposition",
             Form::Wavelet2d { inverse: true, .. } => "2D Wavelet Reconstruction",
             Form::Replace { .. } => "Replace",
@@ -309,6 +352,7 @@ impl Form {
                 MatrixOp::SpecialFilter { filter: *filter, padding: *padding }
             }
             Form::Image(_) => unreachable!("an Image form runs through apply_image"),
+            Form::CustomFilter { .. } => unreachable!("a custom filter runs through run"),
             Form::Wavelet2d { .. } => unreachable!("a 2D wavelet form runs through matrix_dwt2 or matrix_idwt2"),
             Form::Profile { .. } => unreachable!("a profile runs through matrix_profile"),
             Form::Replace { .. } | Form::Interpolate { .. } | Form::ExportAscii { .. } => {
@@ -346,6 +390,23 @@ impl Form {
                     .map(|_| ())
                     .map_err(|e| e.to_string()),
             ),
+            Form::CustomFilter { typed, text, choices, pick, divide, padding, in_place } => {
+                let kernel = custom_kernel(doc, *typed, text, choices, *pick)?;
+                if *in_place {
+                    done(apply(
+                        doc,
+                        book,
+                        sheet,
+                        &MatrixOp::CustomFilter { kernel, padding: *padding, divide: *divide },
+                    ))
+                } else {
+                    done(
+                        doc.edit("Custom Filter", |p| p.matrix_custom_filter(book, sheet, &kernel, *padding, *divide))
+                            .map(|_| ())
+                            .map_err(|e| e.to_string()),
+                    )
+                }
+            }
             Form::Replace { condition, find, replace, tolerance, absolute, keep_sign, else_missing } => {
                 let o = ReplaceOptions {
                     condition: *condition,
@@ -613,6 +674,58 @@ impl MatrixOpDialog {
                         ui.end_row();
                         ui.label("Padding option");
                         egui::ComboBox::from_id_salt("special_filter_padding").selected_text(padding.label()).show_ui(
+                            ui,
+                            |ui| {
+                                for p in FilterPadding::ALL {
+                                    ui.selectable_value(padding, p, p.label());
+                                }
+                            },
+                        );
+                        ui.end_row();
+                        ui.label("Output matrix");
+                        ui.horizontal(|ui| {
+                            ui.radio_value(in_place, false, "New matrix book");
+                            ui.radio_value(in_place, true, "Input matrix");
+                        });
+                        ui.end_row();
+                    }
+                    Form::CustomFilter { typed, text, choices, pick, divide, padding, in_place } => {
+                        ui.label("Input");
+                        ui.label(input.clone().unwrap_or_default());
+                        ui.end_row();
+                        ui.label("Kernel");
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.radio_value(typed, true, "Typed");
+                                if ui
+                                    .add_enabled(!choices.is_empty(), egui::RadioButton::new(!*typed, "Matrix"))
+                                    .clicked()
+                                {
+                                    *typed = false;
+                                }
+                            });
+                            ui.add_enabled(
+                                *typed,
+                                egui::TextEdit::multiline(text).desired_rows(3).desired_width(260.0),
+                            );
+                            let shown = choices.get(*pick).map_or("(no other matrix)", |c| c.1.as_str()).to_string();
+                            ui.add_enabled_ui(!*typed && !choices.is_empty(), |ui| {
+                                egui::ComboBox::from_id_salt("custom_filter_pick").selected_text(shown).show_ui(
+                                    ui,
+                                    |ui| {
+                                        for (k, (_, name)) in choices.iter().enumerate() {
+                                            ui.selectable_value(pick, k, name);
+                                        }
+                                    },
+                                );
+                            });
+                        });
+                        ui.end_row();
+                        ui.label("Divide");
+                        ui.checkbox(divide, "Divide by the sum of the filter");
+                        ui.end_row();
+                        ui.label("Padding option");
+                        egui::ComboBox::from_id_salt("custom_filter_padding").selected_text(padding.label()).show_ui(
                             ui,
                             |ui| {
                                 for p in FilterPadding::ALL {

@@ -259,7 +259,7 @@ Labels by folder (paraphrased lists of the English labels, P-tags in brackets):
   Interpolate/Extrapolate, Interpolate/Extrapolate Y from X, Trace Interpolation, Linear/Spline/
   B-Spline Interpolation, 2D and 3D interpolation, Intersect, Normalize (columns/curves),
   Average/Merge Multiple Curves, Polygon Area, XYZ Trace Interpolation, XYZ Surface Area, Median Filter,
-  Special Filter, Inverse. [P1]
+  Special Filter, Custom Filter (matrix window only, T755), Inverse. [P1]
   Argos: Intersect, Average/Merge Multiple Curves, Polygon Area, Trace and XYZ Trace Interpolation are
   live (rules in `analysis-curve-math.md` and `analysis-tools.md` 16, not all measured); the others of this folder not named in their own task stay grey.
   Argos groups XYZ Trace Interpolation, Interpolate Z from XY and XYZ Surface Area in a submenu, Mathematics > XYZ,

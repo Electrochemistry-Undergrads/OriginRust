@@ -8,7 +8,7 @@ use argos_core::graph::{ContourBoundary, FieldPalette, FieldPlot, XyzContour};
 use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_convert::{ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder};
 use argos_core::matrix_expand::{ExpandOptions, ExpandOrder, parse_factor};
-use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
+use argos_core::matrix_filter::{FilterKernel, FilterPadding, SpecialFilter};
 use argos_core::matrix_grid::{Duplicates, GridMethod, GridOptions};
 use argos_core::matrix_project::MatrixOp;
 use argos_core::matrix_tools::{InterpolateMethod, InterpolateOptions, ReplaceCondition, ReplaceOptions};
@@ -27,6 +27,7 @@ pub fn matrix(a: MatrixArgs) -> Result<()> {
         MatrixAction::Set(a) => set(a),
         MatrixAction::Transform(a) => transform(a),
         MatrixAction::Filter(a) => filter(a),
+        MatrixAction::CustomFilter(a) => custom_filter(a),
         MatrixAction::Wavelet2d(a) => wavelet2d(a),
         MatrixAction::Integrate(a) => integrate(a),
         MatrixAction::Replace(a) => replace(*a),
@@ -358,6 +359,38 @@ fn filter(a: MatrixFilterArgs) -> Result<()> {
         book
     } else {
         project.matrix_special_filter(book, sheet, filter, padding)?
+    };
+    describe_sheet(&project, written);
+    save_project(&project, a.output.as_deref().unwrap_or(&a.project))
+}
+
+/// Analysis > Mathematics > Custom Filter (T755): a filter of numbers typed in, or the active sheet of another matrix.
+fn custom_filter(a: MatrixCustomFilterArgs) -> Result<()> {
+    let mut project = load_project(&a.project)?;
+    let (book, sheet) = matrix_target(&project, &a.target)?;
+    let kernel = match (&a.kernel, &a.kernel_matrix) {
+        (Some(text), None) => FilterKernel::parse(text)?,
+        (None, Some(name)) => {
+            let other = pick_matrix(&project, Some(name))?;
+            let other_sheet = pick_msheet(&project, other, None)?;
+            FilterKernel::from_sheet(project.matrix_sheet(other, other_sheet)?)?
+        }
+        _ => bail!("give the filter as --kernel or as --kernel-matrix, not both"),
+    };
+    let padding = match a.padding {
+        FilterPaddingArg::Zero => FilterPadding::Zero,
+        FilterPaddingArg::Map => FilterPadding::Map,
+        FilterPaddingArg::Repeat => FilterPadding::Repeat,
+    };
+    let divide = !a.no_divide;
+    let written = if a.in_place {
+        project.apply_matrix_op(book, sheet, &MatrixOp::CustomFilter { kernel, padding, divide })?;
+        if let (Some(b), Ok(s)) = (project.matrix_book(book), project.matrix_sheet(book, sheet)) {
+            println!("Custom Filter written over sheet {} of {}", s.name, b.name);
+        }
+        book
+    } else {
+        project.matrix_custom_filter(book, sheet, &kernel, padding, divide)?
     };
     describe_sheet(&project, written);
     save_project(&project, a.output.as_deref().unwrap_or(&a.project))

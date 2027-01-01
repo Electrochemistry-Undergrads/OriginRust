@@ -787,3 +787,83 @@ fn a_matrix_range_that_is_not_finite_is_refused_and_nothing_is_written() {
     }
     assert!(std::fs::read(&path).unwrap() == before, "the project is as it was");
 }
+
+/// T755: Analysis > Mathematics > Custom Filter, with the kernel typed in or taken from the sheet of another matrix.
+#[test]
+fn custom_filter_takes_a_typed_kernel_or_the_sheet_of_another_matrix() {
+    let dir = scratch("custom-filter");
+    let path = new_matrix(&dir);
+    // The input holds 10 (r + 1) + (c + 1): 22 at (1, 1) and 11 at (0, 0).
+    assert_eq!(sheet0(&path).value(1, 1), 22.0);
+    // The kernel matrix, MBook2 of the same project: the values 1 to 9 row by row (the formula counts from 1).
+    ok(&[
+        "matrix",
+        "new",
+        "-o",
+        s(&path),
+        "--cols",
+        "3",
+        "--rows",
+        "3",
+        "--formula",
+        "(i-1)*3+j",
+        "--long-name",
+        "kernel",
+    ]);
+    let kernel = load(&path).matrix_books().nth(1).expect("the kernel matrix").sheets[0].clone();
+    assert_eq!((kernel.value(0, 0), kernel.value(2, 2)), (1.0, 9.0));
+    // Typed, not divided: the inner cell is 1 2 3 / 4 5 6 / 7 8 9 over 11..13, 21..23, 31..33, that is
+    // 11 + 24 + 39 + 84 + 110 + 138 + 217 + 256 + 297 = 1176. At (0, 0) with zero padding:
+    // 5 * 11 + 6 * 12 + 8 * 21 + 9 * 22 = 493.
+    let typed_path = dir.join("typed.argos");
+    ok(&["matrix", "custom-filter", s(&path), "--kernel", "1 2 3; 4 5 6; 7 8 9", "--no-divide", "-o", s(&typed_path)]);
+    let typed = load(&typed_path);
+    let books: Vec<_> = typed.matrix_books().collect();
+    assert_eq!(books.len(), 3, "a new matrix window");
+    let result = &books[2].sheets[0];
+    assert_eq!(result.name, "Custom Filter");
+    assert_eq!((result.value(1, 1), result.value(0, 0)), (1176.0, 493.0));
+    // The same filter taken from the sheet of MBook2 gives the same cells.
+    let from_matrix_path = dir.join("from-matrix.argos");
+    let out = ok(&[
+        "matrix",
+        "custom-filter",
+        s(&path),
+        "--kernel-matrix",
+        "MBook2",
+        "--no-divide",
+        "-o",
+        s(&from_matrix_path),
+    ]);
+    assert!(out.contains("sheet Custom Filter"), "{out}");
+    let from_matrix = load(&from_matrix_path);
+    assert_eq!(from_matrix.matrix_books().nth(2).expect("the filter").sheets[0].values(), result.values());
+    // Divided by the sum 45 (the default).
+    let divided_path = dir.join("divided.argos");
+    ok(&["matrix", "custom-filter", s(&path), "--kernel", "1 2 3; 4 5 6; 7 8 9", "-o", s(&divided_path)]);
+    let divided = load(&divided_path).matrix_books().nth(2).expect("the filter").sheets[0].clone();
+    assert!((divided.value(1, 1) - 1176.0 / 45.0).abs() < 1e-12);
+    // In place: the input's values change and no window is added; the ones over 9 give 198 / 9 = 22 inside.
+    let inplace_path = dir.join("inplace.argos");
+    let out = ok(&[
+        "matrix",
+        "custom-filter",
+        s(&path),
+        "--kernel",
+        "1 1 1; 1 1 1; 1 1 1",
+        "--in-place",
+        "-o",
+        s(&inplace_path),
+    ]);
+    assert!(out.contains("Custom Filter written over sheet MSheet1 of MBook1"), "{out}");
+    let inplace = load(&inplace_path);
+    assert_eq!(inplace.matrix_books().count(), 2, "no new window");
+    assert_eq!(sheet0(&inplace_path).value(1, 1), 22.0);
+    // Not both kernels, not none, and an even side is refused with what to change.
+    let (both, _, _) = argos(&["matrix", "custom-filter", s(&path), "--kernel", "1", "--kernel-matrix", "MBook2"]);
+    assert!(!both, "the two kernels are refused");
+    let (none, _, _) = argos(&["matrix", "custom-filter", s(&path)]);
+    assert!(!none, "one kernel is needed");
+    let (even, _, err) = argos(&["matrix", "custom-filter", s(&path), "--kernel", "1 2; 3 4"]);
+    assert!(!even && err.contains("needs an odd number"), "{err}");
+}

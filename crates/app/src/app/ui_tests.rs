@@ -82,6 +82,7 @@ mod live;
 mod lollipop;
 mod marginal_groups;
 mod matrix_columns;
+mod matrix_custom_filter;
 mod matrix_expand;
 mod matrix_special_filter;
 mod matrix_tools;

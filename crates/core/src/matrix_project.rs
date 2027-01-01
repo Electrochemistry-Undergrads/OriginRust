@@ -7,7 +7,7 @@ use crate::graph::FieldSource;
 use crate::ids::{ColumnId, WindowId};
 use crate::matrix::{FlipDirection, MatrixError, MatrixSheet, MatrixStats, Rotation};
 use crate::matrix_convert::{self, M2wMethod, W2mOptions};
-use crate::matrix_filter::{FilterPadding, SpecialFilter, special_filter};
+use crate::matrix_filter::{FilterKernel, FilterPadding, SpecialFilter, custom_filter, special_filter};
 use crate::matrix_grid::{self, GridMethod, GridOptions};
 use crate::matrix_tools::{self, InterpolateOptions, ReplaceOptions};
 use crate::project::{Project, ProjectError, Window};
@@ -44,6 +44,12 @@ pub enum MatrixOp {
         filter: SpecialFilter,
         padding: FilterPadding,
     },
+    /// Analysis > Mathematics > Custom Filter, over the sheet itself (T755).
+    CustomFilter {
+        kernel: FilterKernel,
+        padding: FilterPadding,
+        divide: bool,
+    },
     /// Edit > Replace over the sheet itself (T835).
     Replace(ReplaceOptions),
 }
@@ -60,6 +66,7 @@ impl MatrixOp {
             MatrixOp::Expand { .. } => "Expand Matrix",
             MatrixOp::Shrink { .. } => "Shrink Matrix",
             MatrixOp::SpecialFilter { .. } => "Special Filter",
+            MatrixOp::CustomFilter { .. } => "Custom Filter",
             MatrixOp::Replace(_) => "Replace Values",
         }
     }
@@ -84,6 +91,7 @@ impl MatrixOp {
             MatrixOp::Expand { cols, rows } => sheet.expand(*cols, *rows)?,
             MatrixOp::Shrink { cols, rows } => sheet.shrink(*cols, *rows)?,
             MatrixOp::SpecialFilter { filter, padding } => special_filter(sheet, *filter, *padding),
+            MatrixOp::CustomFilter { kernel, padding, divide } => custom_filter(sheet, kernel, *divide, *padding)?,
             MatrixOp::Replace(o) => matrix_tools::replace(sheet, o).0,
         };
         out.name = sheet.name.clone();

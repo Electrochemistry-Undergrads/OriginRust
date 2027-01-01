@@ -1,9 +1,10 @@
 # T755: Special Filter of a matrix; Convert to Matrix > Extract was a misreading (B14 slice)
 
-**Status:** Special Filter done 2026-12-22, from Origin's documentation, **not measured**. "Extract"
+**Status:** Special Filter done 2026-12-22, from Origin's documentation, **not measured**; Custom Filter done 2027-01-01,
+also **not measured** (matrices 7q). "Extract"
 was a misreading: the owner looked at Origin's menu on 2026-12-23 and the entry is called "Expand". It is built in [T818](T818-matrix-expand.md).
 **Size:** S. **Source:** greyed inventory package B14 (Worksheet and Analysis menus).
-**Spec:** `docs/spec/matrices.md` 7m.
+**Spec:** `docs/spec/matrices.md` 7m and 7q.
 
 ## Done: Analysis > Mathematics > Special Filter...
 
@@ -18,6 +19,21 @@ was a misreading: the owner looked at Origin's menu on 2026-12-23 and the entry 
 **Argos's choices** (the pages do not say, or could not be read whole): the average is divided by 9 and the edge
 filters are not divided; zero padding is the default; a missing cell under the filter gives a missing cell; the
 result keeps the ranges and labels; the names of the new book and sheet.
+
+## Done: Analysis > Mathematics > Custom Filter... (Origin's `filter2`)
+
+- The kernel is typed in (odd rows and columns, at most 99 each) or is the active sheet of another matrix book; the
+  same three paddings and the same output choice as Special Filter; the divisor is the sum of the elements, on by
+  default.
+- `argos_core::matrix_filter` (`FilterKernel`, `custom_filter`; Special Filter runs the same convolution), a window
+  in `dialogs/matrix_ops.rs`, the menu entry in the matrix window, and `argos matrix custom-filter`.
+- Tests: `matrix_filter::custom_tests` (reference table, rounding-only sum, one-row matrix, missing cells, refusals,
+  the work limit), `matrix_custom_filter` (menu, window, kernel from a matrix, refusal, undo) and
+  `custom_filter_takes_a_typed_kernel_or_the_sheet_of_another_matrix` (command line).
+
+**Argos's choices** (not in the pages found): the odd sizes and the limit of 99; the refusal messages; the rule for
+Map over a kernel wider than the matrix; the limit of 100 million multiplications; the default kernel 1 2 1 / 2 4 2 /
+1 2 1; the names "Custom Filter of MBookN" and "Custom Filter".
 
 ## Worksheet > Convert to Matrix > Extract: a misreading of Expand
 
@@ -41,4 +57,6 @@ worksheet to a matrix, the matrix chapter of the older manual, and the worksheet
   names of the output, Map Padding at the border, and the sign of the Prewitt and Sobel results (both inferred).
 - The matrix window lays out every column in each frame, so a 2000 x 2000 matrix draws slowly (older than this task;
   a task of its own).
-- Custom Filter (`filter2`), documented beside Special Filter, is not in Argos's menu.
+- Measure Custom Filter in Origin: its default divisor, its default padding, the padding for a kernel wider than the
+  matrix (Map is inferred from the padding page), and the names of the output (all inferred or Argos's choice).
+- Masked cells are not in the matrix model, so a custom filter does not skip them (the matrix has no masks).

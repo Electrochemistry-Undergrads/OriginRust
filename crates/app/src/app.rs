@@ -9209,6 +9209,12 @@ impl ArgosApp {
             M::Expand => Some(Form::Expand { cols: 2, rows: 2 }),
             M::Shrink => Some(Form::Shrink { cols: 2, rows: 2 }),
             M::SpecialFilter => Some(Form::special_filter()),
+            M::CustomFilter => {
+                // The other matrix books, for a kernel taken from one of them (T755), as Subtract lists them.
+                let choices: Vec<(WindowId, String)> =
+                    self.doc.project().matrix_books().filter(|m| m.id != id).map(|m| (m.id, m.name.clone())).collect();
+                Some(Form::custom_filter(choices))
+            }
             M::Dwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: false }),
             M::Idwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: true }),
             M::Replace => Some(Form::replace()),

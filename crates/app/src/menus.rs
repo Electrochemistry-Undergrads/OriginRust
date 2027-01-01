@@ -131,6 +131,8 @@ pub enum MatrixCmd {
     Inverse,
     /// Analysis > Mathematics > Special Filter (T755).
     SpecialFilter,
+    /// Analysis > Mathematics > Custom Filter (T755): a kernel typed in or taken from another matrix.
+    CustomFilter,
     /// Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196).
     Fft2,
     Ifft2,
@@ -1320,6 +1322,7 @@ fn base(kind: WindowKind) -> Vec<Menu> {
                         "&Mathematics",
                         vec![
                             item("&Special Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
+                            item("&Custom Filter...", Cmd::Matrix(MatrixCmd::CustomFilter)),
                             item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse)),
                             item("2D &Volume Integrate", Cmd::Matrix(MatrixCmd::Integrate)),
                             item("2D Inter&polate/Extrapolate...", Cmd::Matrix(MatrixCmd::Interpolate)),

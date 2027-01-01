@@ -511,14 +511,16 @@ fn escape_during_a_ctrl_drag_copies_nothing_and_the_clipboard_is_kept() {
     crate::shape_clip::clear();
     let mut h = start(vec![data_file("ctrl-drag-escape")]);
     let id = graph(&h).id;
-    let rect = filled_rect();
-    h.state_mut().doc.apply("Shape", |p| p.graph_mut(id).unwrap().layers[0].shapes = vec![rect.clone()]);
+    // The rectangle goes on the clipboard; the Ctrl+drag is of the ellipse, so a copy of the
+    // dragged object would show up as a pasted Ellipse.
+    let mut ellipse = Shape::new(ShapeKind::Ellipse, (0.6, 0.6), (0.7, 0.8));
+    ellipse.fill = Some(argos_core::Color::rgba(20, 20, 220, 255));
+    h.state_mut().doc.apply("Shapes", |p| p.graph_mut(id).unwrap().layers[0].shapes = vec![filled_rect(), ellipse]);
     settle(&mut h);
-    // The object goes on the clipboard; a Ctrl+drag of it must not replace it.
     assert!(crate::shape_clip::copy(project(&h).graph(id).unwrap(), 0, 0));
-    // A Ctrl+drag with Escape pressed while the button is down: nothing is copied and nothing moves.
+    // A Ctrl+drag of the ellipse with Escape pressed while the button is down: nothing is copied and nothing moves.
     let ctrl = egui::Modifiers::COMMAND;
-    let (from, to) = (frame_point(&h, 0.3, 0.4), frame_point(&h, 0.5, 0.6));
+    let (from, to) = (frame_point(&h, 0.65, 0.7), frame_point(&h, 0.75, 0.8));
     let button = |pos, pressed| egui::Event::PointerButton {
         pos,
         button: egui::PointerButton::Primary,
@@ -539,11 +541,84 @@ fn escape_during_a_ctrl_drag_copies_nothing_and_the_clipboard_is_kept() {
         h.step();
     }
     settle(&mut h);
-    assert_eq!(shapes(&h).len(), 1, "Escape leaves no copy");
-    assert!(close_to(shapes(&h)[0].x1.min(shapes(&h)[0].x2), 0.2), "and the object does not move");
-    // A Ctrl+drag after that copies again, and the clipboard still holds the first object.
-    ctrl_drag_frame(&mut h, (0.3, 0.4), (0.5, 0.6));
-    assert_eq!(shapes(&h).len(), 2, "a Ctrl+drag copies");
+    assert_eq!(shapes(&h).len(), 2, "Escape leaves no copy");
+    assert!(close_to(shapes(&h)[1].x1.min(shapes(&h)[1].x2), 0.6), "and the ellipse does not move");
+    // A Ctrl+drag after that copies again, and the clipboard still holds only the rectangle.
+    ctrl_drag_frame(&mut h, (0.65, 0.7), (0.75, 0.8));
+    assert_eq!(shapes(&h).len(), 3, "a Ctrl+drag copies");
     let pasted = crate::shape_clip::placed_all(project(&h).graph(id).unwrap(), 0, (0.0, 0.0));
-    assert!(matches!(pasted.first(), Some(crate::shape_clip::Pasted::Shape(s)) if s.kind == rect.kind));
+    assert!(
+        matches!(pasted.as_slice(), [crate::shape_clip::Pasted::Shape(s)] if s.kind == ShapeKind::Rectangle),
+        "the clipboard holds one Rectangle, not the dragged Ellipse"
+    );
+}
+
+#[test]
+fn escape_during_a_ctrl_drag_still_cancels_when_ctrl_is_let_go_before_the_button() {
+    let mut h = start(vec![data_file("ctrl-drag-escape-release")]);
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Label", |p| {
+        let l = &mut p.graph_mut(id).unwrap().layers[0];
+        let font = l.new_label_font();
+        l.labels.push(argos_core::graph::TextLabel::new("note", 0.3, 0.3, font));
+    });
+    settle(&mut h);
+    let x0 = project(&h).graph(id).unwrap().layers[0].labels[0].x;
+    let ctrl = egui::Modifiers::COMMAND;
+    let (from, to) = (frame_point(&h, 0.32, 0.28), frame_point(&h, 0.52, 0.48));
+    let press = |pos, pressed, modifiers| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers,
+    };
+    let escape =
+        egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: ctrl };
+    // Ctrl is held for the press and the Escape, then let go; the button is let go last.
+    for (event, modifiers) in [
+        (egui::Event::PointerMoved(from), ctrl),
+        (press(from, true, ctrl), ctrl),
+        (egui::Event::PointerMoved(from.lerp(to, 0.5)), ctrl),
+        (escape, ctrl),
+        (egui::Event::PointerMoved(to), egui::Modifiers::NONE),
+    ] {
+        h.event_modifiers(event, modifiers);
+        h.step();
+    }
+    // Frames with Ctrl up before the button is let go, so the release sees Ctrl up.
+    h.step();
+    h.step();
+    h.event_modifiers(press(to, false, egui::Modifiers::NONE), egui::Modifiers::NONE);
+    h.step();
+    settle(&mut h);
+    let labels = project(&h).graph(id).unwrap().layers[0].labels.clone();
+    assert_eq!(labels.len(), 1, "no copy after Escape, even with Ctrl let go before the button");
+    assert!(close_to(labels[0].x, x0), "and the label does not move: {:?} x0={x0}", labels[0]);
+    assert_eq!(h.state().doc.undo_label(), Some("Label"), "no change was made");
+}
+
+#[test]
+fn ctrl_drag_of_an_unselected_label_copies_only_that_label() {
+    use argos_plot::scene::ObjectKind;
+    crate::shape_clip::clear();
+    let mut h = start(vec![data_file("ctrl-drag-unselected")]);
+    let id = graph(&h).id;
+    let ellipse = Shape::new(ShapeKind::Ellipse, (0.6, 0.6), (0.7, 0.8));
+    h.state_mut().doc.apply("Objects", |p| {
+        let l = &mut p.graph_mut(id).unwrap().layers[0];
+        l.shapes = vec![filled_rect(), ellipse.clone()];
+        let font = l.new_label_font();
+        l.labels.push(argos_core::graph::TextLabel::new("note", 0.75, 0.2, font));
+    });
+    settle(&mut h);
+    // The rectangle and the ellipse are selected; the label is not.
+    select(&mut h, &[ObjectKind::Shape(0), ObjectKind::Shape(1)]);
+    ctrl_drag_frame(&mut h, (0.77, 0.18), (0.97, 0.38));
+    let s = shapes(&h);
+    assert_eq!(s.len(), 2, "the selected objects are neither copied nor moved");
+    assert!(close_to(s[0].x1.min(s[0].x2), 0.2) && close_to(s[1].x1.min(s[1].x2), 0.6), "{s:?}");
+    let labels = project(&h).graph(id).unwrap().layers[0].labels.clone();
+    assert_eq!(labels.len(), 2, "the dragged label is copied");
+    assert!(close_to(labels[0].x, 0.75) && close_to(labels[0].y, 0.2), "the original stays");
+    assert!(close_to(labels[1].x, 0.95) && close_to(labels[1].y, 0.4), "{:?}", labels[1]);
 }

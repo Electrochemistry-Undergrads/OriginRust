@@ -287,7 +287,7 @@ pub struct GraphUi {
     resize_drag: Option<ResizeDrag>,
     /// Escape consumes the rest of a selected-shape pointer gesture.
     cancelled_shape_gesture: bool,
-    /// Escape was pressed during a drag of objects: a Ctrl+drag then copies nothing (T125).
+    /// Escape was pressed with Ctrl held during a drag of objects: the drag then copies and moves nothing (T125).
     copy_escaped: bool,
     /// A label being dragged.
     label_drag: Option<LabelDrag>,
@@ -497,9 +497,9 @@ enum ReleaseAs {
 fn release_as(ui: &egui::Ui, escaped: bool) -> ReleaseAs {
     let ctrl = ui.input(|i| i.modifiers.command);
     match (ctrl, escaped) {
-        (true, true) => ReleaseAs::Cancelled,
+        (_, true) => ReleaseAs::Cancelled,
         (true, false) => ReleaseAs::Copy,
-        (false, _) => ReleaseAs::Move,
+        (false, false) => ReleaseAs::Move,
     }
 }
 
@@ -1384,11 +1384,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         }
     }
 
-    // Escape during a drag of objects (T125) ends the Ctrl+drag without a copy; no drag, no flag.
+    // Escape pressed during a Ctrl+drag of objects (T125) cancels it: no copy and no move, whatever
+    // Ctrl is when the button is let go. A plain drag is not affected.
     let dragging_objects = state.multi_drag.is_some() || state.label_drag.is_some() || state.shape_drag.is_some();
     if !dragging_objects {
         state.copy_escaped = false;
-    } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+    } else if ui.input(|i| i.key_pressed(egui::Key::Escape) && i.modifiers.command) {
         state.copy_escaped = true;
     }
     // A Ctrl+drag of drawn objects or text shows the copy cursor while it lasts (T125).
@@ -1506,7 +1507,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                 GraphUi::select_all(&mut state.selected, &mut state.also, members);
             }
         }
-        if state.multi_selection().len() > 1 {
+        // A pressed object outside the selection is dragged alone by the blocks below.
+        if state.multi_selection().len() > 1 && state.multi_selection().contains(&(layer, kind)) {
             state.multi_drag = Some((0.0, 0.0));
             actions.push(Action::ActivateLayer { graph: graph_id, layer });
         }

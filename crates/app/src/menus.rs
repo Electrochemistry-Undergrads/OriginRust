@@ -575,6 +575,8 @@ pub enum Cmd {
     GroupedHistogram,
     /// Plot > Statistics > Run Chart... (T270).
     RunChart,
+    /// Plot > Statistics > Pareto Chart - Binned Data (T319): the selected category and count columns.
+    ParetoBinned,
     /// Plot > Line + Symbol > Line Series (T82).
     PlotLineSeries,
     /// Plot > Symbol > Y Error.
@@ -1947,13 +1949,16 @@ fn plot_menu() -> Vec<Entry> {
                     item("Stacked Histograms", Cmd::Plot(Template::StackedHistograms)),
                     item("Grouped Histogram...", Cmd::GroupedHistogram),
                 ],
-                vec![item("Pareto", Cmd::Plot(Template::Pareto))],
+                vec![
+                    item("P&areto", Cmd::Plot(Template::Pareto)),
+                    item("Pareto C&hart - Binned Data", Cmd::ParetoBinned),
+                ],
                 vec![
                     item("Marginal Histograms", Cmd::Plot(Template::MarginalHistograms)),
                     item("Marginal Box Charts", Cmd::Plot(Template::MarginalBoxCharts)),
                 ],
                 vec![item("2D Kernel Density...", Cmd::Plot(Template::Kde2d))],
-                vec![item("QC (X bar R) Chart", Cmd::Plot(Template::QcXbarR)), item("&Run Chart...", Cmd::RunChart)],
+                vec![item("&QC (X bar R) Chart", Cmd::Plot(Template::QcXbarR)), item("&Run Chart...", Cmd::RunChart)],
                 // Every letter of the label was taken; C moves Marginal Box Charts to n.
                 vec![item("S&catter Matrix", Cmd::Plot(Template::ScatterMatrix))],
                 // T151: the same windows as Statistics > Descriptive Statistics.
@@ -2939,9 +2944,16 @@ pub fn quick_peaks_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bo
 }
 
 /// The Quick Sigmoidal Fit gadget's menu (T141, measured): Origin's list; New Output, Change Function, Change Data,
-/// Fix ROI Position and Expand work, the rest is not done yet.
+/// Fix ROI Position, Expand and Show Asymptote work, the rest is not done yet.
 /// `function` is the fit's function (ticked in Change Function); `plots` and `plot` are the visible plots of the layer and the one measured.
-pub fn sigmoid_gadget_menu(function: &str, plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
+/// `asymptotes` is Show Asymptote (T141), on by default; its entry toggles it.
+pub fn sigmoid_gadget_menu(
+    function: &str,
+    plots: &[(usize, String)],
+    plot: usize,
+    fixed: bool,
+    asymptotes: bool,
+) -> Vec<Entry> {
     let functions = crate::gadget::SIGMOID_FUNCTIONS
         .iter()
         .enumerate()
@@ -2962,7 +2974,10 @@ pub fn sigmoid_gadget_menu(function: &str, plots: &[(usize, String)], plot: usiz
         sub("Change Function", functions),
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
         fix_roi_item(fixed),
-        grey("\u{2713} Show Asymptote"),
+        item(
+            if asymptotes { "\u{2713} Show Asymptote" } else { "Show Asymptote" },
+            Cmd::Gadget(GadgetOp::ToggleAsymptote),
+        ),
         sep(),
         grey("Switch to NLFit..."),
         grey("Find X/Y..."),
@@ -4614,6 +4629,10 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Plot(template) => Action::PlotColumns { book: book?, columns: c.selected.to_vec(), template: *template },
         Cmd::GroupedHistogram => Action::GroupedHistogram { book: book?, columns: c.selected.to_vec() },
         Cmd::RunChart => Action::RunChart { book: book?, columns: c.selected.to_vec() },
+        Cmd::ParetoBinned => {
+            book?;
+            Action::ParetoBinned { columns: c.selected.to_vec() }
+        }
         Cmd::SetAs(designation) => {
             book?;
             Action::SetDesignation { columns: some()?, designation: *designation }

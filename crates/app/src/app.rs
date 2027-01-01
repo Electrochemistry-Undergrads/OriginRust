@@ -1914,6 +1914,7 @@ impl ArgosApp {
                 snap: false,
                 di: Default::default(),
                 rise: Default::default(),
+                hide_asymptotes: false,
             });
             self.focus(graph);
             return;
@@ -1981,6 +1982,7 @@ impl ArgosApp {
             snap: kind == crate::gadget::GadgetKind::VerticalCursor,
             di: Default::default(),
             rise: Default::default(),
+            hide_asymptotes: false,
         });
         if kind == crate::gadget::GadgetKind::VerticalCursor
             && let Some(g) = state.gadget.as_mut()
@@ -2026,6 +2028,7 @@ impl ArgosApp {
         let Some(g) = &mut state.gadget else { return };
         match op {
             GadgetOp::ToggleBaseline => g.end_point_baseline = !g.end_point_baseline,
+            GadgetOp::ToggleAsymptote => g.hide_asymptotes = !g.hide_asymptotes,
             GadgetOp::Preferences => {
                 let (from, to) = (g.x0.min(g.x1), g.x0.max(g.x1));
                 self.gadget_prefs = Some(GadgetPrefs {
@@ -3823,6 +3826,7 @@ impl ArgosApp {
                     None => self.warn("A grouped histogram needs a numeric column and a group column".to_string()),
                 }
             }
+            Action::ParetoBinned { columns } => self.plot_pareto_binned(&columns),
             Action::RunChart { book, columns } => {
                 let project = self.doc.project();
                 let numeric = |id: &ColumnId| project.column(*id).is_some_and(|c| c.data.is_numeric());
@@ -5936,6 +5940,19 @@ impl ArgosApp {
             .collect()
     }
 
+    /// Plot > Statistics > Pareto Chart - Binned Data (T319): the category column, then its count column, makes the
+    /// ParetoBin sheet and its chart; any other selection is refused with a message.
+    fn plot_pareto_binned(&mut self, columns: &[ColumnId]) {
+        let [data, counts] = columns[..] else {
+            self.warn("Select the category column, then its count column, for the binned Pareto chart".to_string());
+            return;
+        };
+        match self.doc.edit("Plot columns", |p| p.plot_pareto_binned(data, counts)) {
+            Ok(_) => self.say("Plotted a Pareto chart of binned data".to_string()),
+            Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+        }
+    }
+
     fn plot_columns(&mut self, book: WindowId, columns: Vec<ColumnId>, template: Template) {
         // An UpSet plot (T403): the selected columns are the sets (else the 0/1 columns of the active sheet).
         if template == Template::UpSet {
@@ -6106,12 +6123,8 @@ impl ArgosApp {
         // A Pareto chart counts the cells of the one selected column, text or numbers (Origin's Raw Data); with
         // two columns selected, the first holds the categories and the second their counts (Binned Data, T319).
         if template == Template::Pareto {
-            if let [data, counts] = columns[..] {
-                match self.doc.edit("Plot columns", |p| p.plot_pareto_binned(data, counts)) {
-                    Ok(_) => self.say("Plotted a Pareto chart of binned data".to_string()),
-                    Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
-                }
-                return;
+            if columns.len() == 2 {
+                return self.plot_pareto_binned(&columns);
             }
             let [column] = columns[..] else {
                 self.warn("Select one column whose values are counted, or a category and a count column, for the Pareto chart".to_string());
@@ -6883,19 +6896,26 @@ impl ArgosApp {
     fn show_qc_chart(&mut self, ctx: &egui::Context) {
         use crate::dialogs::qc_chart::QcOutcome;
         let Some(d) = &mut self.qc_chart else { return };
-        let (column, size) = match d.show(ctx) {
+        let (column, size, sigma) = match d.show(ctx) {
             QcOutcome::Open => return,
             QcOutcome::Closed => {
                 self.qc_chart = None;
                 return;
             }
-            QcOutcome::Make { column, size } => (column, size),
+            QcOutcome::Make { column, size, sigma } => (column, size, sigma),
         };
-        self.qc_chart = None;
-        match self.doc.edit("QC (X bar R) Chart", |p| p.plot_qc_xbar_r(column, size)) {
+        let prompt = self.qc_chart.take();
+        match self.doc.edit("QC (X bar R) Chart", |p| p.plot_qc_xbar_r_sigma(column, size, sigma)) {
             Ok((_, graph)) => {
                 self.focus(graph);
                 self.say(format!("Made an X bar R chart in subgroups of {size}"));
+            }
+            // A refused Num Sigma: the prompt stays open with the message, to type another.
+            Err(e @ argos_core::project::ProjectError::QcLimits) => {
+                self.qc_chart = prompt.map(|mut d| {
+                    d.error = Some(e.to_string());
+                    d
+                });
             }
             Err(e) => self.warn(e.to_string()),
         }

@@ -51,6 +51,7 @@ fn both_menu_items_are_live_and_plot_the_selected_group_and_data_columns() {
     assert!(entry_enabled(&h, "Grouped Box Charts"));
     assert!(entry_enabled(&h, "Interval Plot"));
     assert!(entry_enabled(&h, "Pareto"));
+    assert!(entry_enabled(&h, "Pareto Chart - Binned Data"));
     close_menus(&mut h);
 
     plot(&mut h, &["Electrolyte", "Current"], Template::GroupedColumns);
@@ -137,4 +138,37 @@ fn interval_plot_and_pareto_plot_from_a_selection_and_warn_on_a_wrong_one() {
     plot(&mut h, &["Electrolyte"], Template::IntervalPlot);
     assert_eq!(project(&h).graphs().count(), before + 3);
     assert!(h.state().status.contains("Nothing to plot"));
+}
+
+#[test]
+fn pareto_chart_binned_data_menu_item_takes_the_two_selected_columns_and_warns_on_others() {
+    // T319: Plot > Statistics > Pareto Chart - Binned Data uses the category and count columns selected, and
+    // one Undo removes the chart and its ParetoBin sheet.
+    let mut h = start(vec![indexed_file("pareto-binned-menu")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheets = project(&h).workbook(book).unwrap().sheets.len();
+    let graphs = project(&h).graphs().count();
+    let ctx = h.ctx.clone();
+    let (electrolyte, current) = (column_id(&h, "Electrolyte"), column_id(&h, "Current"));
+
+    h.state_mut().books.get_mut(&book).unwrap().selected = vec![electrolyte, current];
+    let action = menus::resolve(&menus::Cmd::ParetoBinned, &h.state().menu_context()).unwrap();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    assert_eq!(project(&h).graphs().last().unwrap().layers.len(), 2);
+    assert!(project(&h).workbook(book).unwrap().sheets.iter().any(|s| s.name.starts_with("ParetoBin")));
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs);
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets);
+
+    // One column selected: no graph, and the message says what to select.
+    h.state_mut().books.get_mut(&book).unwrap().selected = vec![electrolyte];
+    let action = menus::resolve(&menus::Cmd::ParetoBinned, &h.state().menu_context()).unwrap();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs);
+    assert!(h.state().status.contains("Select the category column, then its count column"), "{}", h.state().status);
 }

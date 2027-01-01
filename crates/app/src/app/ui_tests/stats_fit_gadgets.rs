@@ -61,6 +61,7 @@ fn statistics_leaves_out_rows_on_the_range_ends_and_quick_fit_opens_at_20_to_70_
         snap: false,
         di: Default::default(),
         rise: Default::default(),
+        hide_asymptotes: false,
     };
     let s = g.stats(&x, &y).unwrap();
     assert_eq!((s.n, s.mean), (9, 10.0));
@@ -101,6 +102,7 @@ fn quick_fit_of_a_line_gives_intercept_slope_and_x_intercept_as_measured() {
         snap: false,
         di: Default::default(),
         rise: Default::default(),
+        hide_asymptotes: false,
     };
     let line: Vec<f64> = x.iter().map(|v| 2.0 + 3.0 * v).collect();
     let l = line_of(&g, &x, &line).unwrap();

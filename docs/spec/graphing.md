@@ -4264,7 +4264,10 @@ menu, PNG exports `re-workspace/scratch/t83-origin/interval.png`, `pareto.png`):
 outline, left axis "Count" from 0 to 1.1 × the total and no X title, and the cumulative percent as a thin blue line
 with blue squares at the bar centres (no (0, 0) start), each labelled above, on a right axis "Cumulative Frequency"
 from 0 to 110 with a tick every 20 labelled 0% to 100%. **Still different:** the interval plot's two-entry legend
-(Argos lists one entry per column) and the labels' 7 significant digits (Argos writes the full value).
+(Argos lists one entry per column). The cumulative labels take 7 significant digits in Argos too (T316: the
+Pareto charts set `DataLabels::significant` to 7; on a raw Pareto always, on a binned chart only while its cumulative
+column has the General format, so a column format such as one decimal wins there; the label's Decimal Digits wins
+when set; other labelled plots keep the full value).
 
 **Pareto Chart - Binned Data (measured 2026-11-21 in Origin 2016, T319):** `plot_paretobin` takes a Data Input Range
 (the categories) and a Count Input Range, with Recalculate (Auto), Combine Smaller Values (off; By Percent or By Count,
@@ -4272,7 +4275,10 @@ tick label "Other") and Output Data. On dent 4, scratch 9, crack 2, chip 4, stai
 book with the columns Data, Count and Cumulative Frequency (comments: the category column's name), sorted by count
 with equal counts in sheet order (scratch 9, dent 4, chip 4, crack 2, stain 1; 45, 65, 85, 95, 100 %), and draws it
 exactly as the raw-data chart (Count 0..22 = 1.1 x the total 20, right axis 0..110 %). Argos: Plot > Statistics >
-Pareto with two columns selected (the categories, then the counts) does the same (`Project::plot_pareto_binned`);
+Pareto with two columns selected (the categories, then the counts) does the same (`Project::plot_pareto_binned`), and
+the menu item Pareto Chart - Binned Data (T319) does the same with the two columns selected, refusing other selections
+with "Select the category column, then its count column, for the binned Pareto chart" (the menu's Alt letters are
+marked by hand so that every item has one);
 rows without a category or a count are left out; Combine Smaller Values is not built.
 
 **What Argos does** (unmeasured unless listed above):
@@ -9129,8 +9135,16 @@ Probed with 20 values in column B, selected alone.
   `PlotDecor::qc_center`, template `qc-xbar-r`):
   - Same workbook, statistics, layers, ranges, lines and labels. The lines are the layers' straight lines;
     the labels are free text labels.
-  - Subgroup sizes are 2 to 10, at 3 sigma.
-  - Left out: the hatched band, the statistics table, the "Make QC Chart" panel, and a Num Sigma setting.
+  - Subgroup sizes are 2 to 10. The prompt also takes Num Sigma (3 by default, typed as text; a number above 0, otherwise the window
+    stays open with "the number of sigmas must be greater than 0"),
+    and both charts' limits follow it: X bar +- k sigma for the means. Argos's choice, not measured: for
+    k = 3 the range limits are D3 and D4 R bar as Origin's, for other k they are R bar (1 -+ k d3 / d2),
+    with the lower limit at 0 when it is below 0. Origin's range limits for other k are not measured.
+    A k that is not above 0 is refused with "the number of sigmas must be greater than 0". A k so large that
+    the limits or the axes around them overflow is refused with "the control limits are too large to draw;
+    enter a smaller number of sigmas"; the window stays open here too (Argos's choice, not measured).
+    The command line (`plot_columns`) uses 3.
+  - Left out: the hatched band, the statistics table, and the "Make QC Chart" panel.
   - `plot_columns` with the template (the CLI) uses subgroups of 3.
 
 ## 34. Zoom graph: Plot > Specialized > Zoom (T112, measured 2026-11-16, Origin 2016)
@@ -9884,7 +9898,8 @@ curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
   - The graph gains a text box with the same report and the legend entry "Boltzmann Fit of B".
 - **Not measured:** the other functions' labels beyond the four above, the label when the fit fails or with too few
   points, what New Output does the second time or for All Curves, Update Last Output, Switch to NLFit, Fix ROI,
-  Show Asymptote off, the Preferences pages' effect, the minimum number of points.
+  the Preferences pages' effect, the minimum number of points, and whether Origin hides the asymptotes when Show
+  Asymptote is unticked (Argos hides them; see below, Argos's choice).
 
 **Argos** follows this; each item is pinned by a test in `crates/app/src/app/ui_tests/sigmoid_gadget.rs`.
 
@@ -9896,11 +9911,14 @@ curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
 - **What it draws:** the blue fit curve, the red asymptote lines (A1, A2 or Vmax) and the label above, as measured.
   The label reads "Sigmoidal fit failed in the range" when there is no fit.
 - **Menu:** Origin's list; New Output (O), Change Function (the current function ticked), Change Data, Expand to
-  Full Plot(s) Range and Fix ROI Position work (T142, below), the rest is grey.
+  Full Plot(s) Range and Fix ROI Position work (T142, below), and Show Asymptote (T141, Argos's choice, not
+  measured): on when the gadget opens, a tick mark and the red asymptote lines (A1, A2 and Vmax where the function
+  has them, as drawn); choosing it again hides them and choosing it once more shows them. The fit, the label and
+  the output do not change, and the switch is a view setting of the gadget, not an undo step. The rest is grey.
   New Output adds the two fit curve columns to the plot's sheet and the report to the Results Log (one undo step
   "Quick Sigmoidal Fit"). Delete (Esc) closes the gadget.
-- **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, Show
-  Asymptote off, the Parameters, Fit Control and Fit Curve options.
+- **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, the
+  Parameters, Fit Control and Fit Curve options.
 
 ## FFT gadget: Gadgets > FFT... (T142, 2026-11-18; measured 2026-12-08)
 

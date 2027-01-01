@@ -28,7 +28,7 @@
 <path d="M225.918 299.87L401.28 171.281L576.642 106.987" fill="none" stroke="#0000FF" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M221.418 295.37L230.418 295.37L230.418 304.37L221.418 304.37ZM396.78 166.781L405.78 166.781L405.78 175.781L396.78 175.781ZM572.142 102.487L581.142 102.487L581.142 111.487L572.142 111.487Z" fill="#0000FF"/>
 <text x="225.918" y="294.37" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle">50</text>
-<text x="401.28" y="165.781" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle">83.3333333333333</text>
+<text x="401.28" y="165.781" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle">83.33333</text>
 <text x="576.642" y="101.487" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle">100</text>
 </g>
 <g class="overlay">

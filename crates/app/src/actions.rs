@@ -1186,6 +1186,10 @@ pub enum Action {
         book: WindowId,
         columns: Vec<ColumnId>,
     },
+    /// Plot > Statistics > Pareto Chart - Binned Data (T319): the category column, then its count column.
+    ParetoBinned {
+        columns: Vec<ColumnId>,
+    },
     /// Plot > Line + Symbol > Line Series: one plot of the rows of the selected Y columns, k-point segments.
     PlotLineSeries {
         book: WindowId,

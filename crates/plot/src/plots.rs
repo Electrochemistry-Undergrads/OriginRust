@@ -426,8 +426,15 @@ fn draw_data_labels(
         if !labels.labels_row(i) {
             continue;
         }
-        let number = |v: f64| match labels.decimals {
-            Some(d) if v.is_finite() => format!("{v:.*}", usize::from(d)),
+        // T316: Origin's Pareto cumulative labels take 7 significant digits where the worksheet's format is General
+        // (a binned chart's cumulative column) and always on a raw Pareto, whose Y is the source column.
+        let significant_here = matches!(pd.label_format, argos_core::format::NumberFormat::General)
+            || matches!(pd.plot.stat, Some(argos_core::graph::StatPlot::ParetoCumulative));
+        let number = |v: f64| match (labels.decimals, labels.significant) {
+            (Some(d), _) if v.is_finite() => format!("{v:.*}", usize::from(d)),
+            (None, Some(n)) if v.is_finite() && significant_here => {
+                argos_core::format::format_general(v, usize::from(n))
+            }
             // as the worksheet shows it
             _ => match pd.label_format {
                 argos_core::format::NumberFormat::General => label_number(v),

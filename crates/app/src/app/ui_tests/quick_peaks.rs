@@ -22,6 +22,7 @@ fn gadget(x0: f64, x1: f64) -> Integrator {
         snap: false,
         di: Default::default(),
         rise: Default::default(),
+        hide_asymptotes: false,
     }
 }
 

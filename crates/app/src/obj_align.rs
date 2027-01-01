@@ -27,6 +27,10 @@ pub enum Arrange {
     CenterV,
     SameWidth,
     SameHeight,
+    /// Distribute Horizontally (T159): the outer objects stay, the ones between get equal gaps.
+    DistributeH,
+    /// Distribute Vertically (T159): as DistributeH, along the page's y axis.
+    DistributeV,
 }
 
 impl Arrange {
@@ -35,6 +39,7 @@ impl Arrange {
         match self {
             Arrange::SameWidth => "Make same width",
             Arrange::SameHeight => "Make same height",
+            Arrange::DistributeH | Arrange::DistributeV => "Distribute objects",
             _ => "Align objects",
         }
     }
@@ -96,6 +101,9 @@ pub enum Change {
 /// The changes `op` makes to `others`, with `reference` the last-selected object (it stays put).
 /// Objects that already match make no change.
 pub fn plan(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
+    if matches!(op, Arrange::DistributeH | Arrange::DistributeV) {
+        return distribute(op, reference, others);
+    }
     const EPS: f64 = 1e-9;
     let (rx, ry, rw, rh) = reference.bounds;
     let (ref_w, ref_h) = reference.extent.unwrap_or((rw, rh));
@@ -113,7 +121,7 @@ pub fn plan(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
             Arrange::Bottom => Some((0.0, ry + rh - (y + h))),
             Arrange::CenterV => Some((rx + rw / 2.0 - (x + w / 2.0), 0.0)),
             Arrange::CenterH => Some((0.0, ry + rh / 2.0 - (y + h / 2.0))),
-            Arrange::SameWidth | Arrange::SameHeight => None,
+            Arrange::SameWidth | Arrange::SameHeight | Arrange::DistributeH | Arrange::DistributeV => None,
         };
         if let Some((dx, dy)) = shift {
             if dx.abs() > EPS || dy.abs() > EPS {
@@ -128,6 +136,43 @@ pub fn plan(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
             _ => continue,
         };
         out.push(Change::Resize { layer: m.layer, shape, width, height });
+    }
+    out
+}
+
+/// Distribute Horizontally or Vertically (T159) over the reference and the others, at least three in
+/// all (fewer make no change). The object that starts first and the one that starts last stay; the
+/// ones between move, in the order they start, so that every gap to the next object is the same.
+/// The gap is measured between the drawn bounds and may be negative when objects overlap. Argos's
+/// choice (gaps, not centres, are equal; not measured). Frames of no size make no change.
+fn distribute(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
+    const EPS: f64 = 1e-9;
+    let mut all: Vec<Member> = others.iter().copied().chain(std::iter::once(*reference)).collect();
+    if all.len() < 3 || all.iter().any(|m| m.frame.2 <= 0.0 || m.frame.3 <= 0.0) {
+        return Vec::new();
+    }
+    let horizontal = op == Arrange::DistributeH;
+    // (start, size) of a member along the axis.
+    let span = |m: &Member| if horizontal { (m.bounds.0, m.bounds.2) } else { (m.bounds.1, m.bounds.3) };
+    all.sort_by(|a, b| {
+        let ((sa, za), (sb, zb)) = (span(a), span(b));
+        sa.total_cmp(&sb).then((sa + za).total_cmp(&(sb + zb)))
+    });
+    let n = all.len();
+    let (first_start, first_size) = span(&all[0]);
+    let (last_start, _) = span(&all[n - 1]);
+    let between: f64 = all[1..n - 1].iter().map(|m| span(m).1).sum();
+    let gap = (last_start - (first_start + first_size) - between) / (n - 1) as f64;
+    let mut end = first_start + first_size;
+    let mut out = Vec::new();
+    for m in &all[1..n - 1] {
+        let (start, size) = span(m);
+        let delta = end + gap - start;
+        if delta.abs() > EPS {
+            let (dx, dy) = if horizontal { (delta / m.frame.2, 0.0) } else { (0.0, delta / m.frame.3) };
+            out.push(Change::Move { layer: m.layer, target: m.target, dx, dy });
+        }
+        end += gap + size;
     }
     out
 }
@@ -365,6 +410,56 @@ mod tests {
         let reference = shape(0, (200.0, 100.0, 40.0, 20.0));
         assert!(plan(Arrange::Left, &reference, &[shape(1, (200.0, 10.0, 5.0, 5.0))]).is_empty());
         assert!(plan(Arrange::SameWidth, &reference, &[shape(1, (0.0, 0.0, 40.0, 5.0))]).is_empty());
+    }
+
+    #[test]
+    fn distribute_horizontally_gives_equal_gaps_and_only_the_middle_object_moves() {
+        // Starts 0, 12 and 50, all 10 wide: the gaps are (50 - 10 - 10) / 2 = 15, so the middle one
+        // moves by 13 (its start goes from 12 to 25). The reference is the middle one here.
+        let reference = shape(0, (12.0, 100.0, 10.0, 20.0));
+        let others = [shape(1, (0.0, 100.0, 10.0, 20.0)), shape(2, (50.0, 100.0, 10.0, 20.0))];
+        assert_eq!(
+            plan(Arrange::DistributeH, &reference, &others),
+            [Change::Move { layer: 0, target: Target::Shape(0), dx: 13.0 / FRAME.2, dy: 0.0 }]
+        );
+        // The reference at an end is left where it is, and the others in between move.
+        let reference = shape(0, (0.0, 100.0, 10.0, 20.0));
+        let others = [shape(1, (12.0, 100.0, 10.0, 20.0)), shape(2, (50.0, 100.0, 10.0, 20.0))];
+        assert_eq!(
+            plan(Arrange::DistributeH, &reference, &others),
+            [Change::Move { layer: 0, target: Target::Shape(1), dx: 13.0 / FRAME.2, dy: 0.0 }]
+        );
+    }
+
+    #[test]
+    fn distribute_keeps_the_gaps_equal_with_different_widths() {
+        // Widths 10, 20 and 10 at starts 0, 20 and 60: the gap is (60 - 10 - 20) / 2 = 15, so the middle
+        // one starts at 25 and ends at 45, 15 before the last.
+        let reference = shape(0, (0.0, 100.0, 10.0, 20.0));
+        let others = [shape(1, (20.0, 100.0, 20.0, 20.0)), shape(2, (60.0, 100.0, 10.0, 20.0))];
+        assert_eq!(
+            plan(Arrange::DistributeH, &reference, &others),
+            [Change::Move { layer: 0, target: Target::Shape(1), dx: 5.0 / FRAME.2, dy: 0.0 }]
+        );
+    }
+
+    #[test]
+    fn distribute_needs_three_objects_and_an_even_row_does_not_change() {
+        let reference = shape(0, (0.0, 100.0, 10.0, 20.0));
+        assert!(plan(Arrange::DistributeH, &reference, &[shape(1, (50.0, 100.0, 10.0, 20.0))]).is_empty());
+        let even = [shape(1, (15.0, 100.0, 10.0, 20.0)), shape(2, (30.0, 100.0, 10.0, 20.0))];
+        assert!(plan(Arrange::DistributeH, &reference, &even).is_empty());
+    }
+
+    #[test]
+    fn distribute_vertically_moves_only_in_y() {
+        let reference = shape(0, (100.0, 0.0, 10.0, 10.0));
+        let others = [shape(1, (100.0, 12.0, 10.0, 10.0)), shape(2, (100.0, 50.0, 10.0, 10.0))];
+        assert_eq!(
+            plan(Arrange::DistributeV, &reference, &others),
+            [Change::Move { layer: 0, target: Target::Shape(1), dx: 0.0, dy: 13.0 / FRAME.3 }]
+        );
+        assert_eq!(Arrange::DistributeV.undo_label(), "Distribute objects");
     }
 
     #[test]

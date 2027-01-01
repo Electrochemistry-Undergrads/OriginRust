@@ -10404,10 +10404,18 @@ older Origin removes such a line on Reconstruct. (Both read as search extracts, 
   selected together.
 - **Buttons:** Align Left, Align Right, Align Top, Align Bottom, Align Horizontal Center (same centre Y:
   Origin's "Horizontal"), Align Vertical Center (same centre X: Origin's "Vertical"), Make Same Width
-  and Make Same Height. They have no menu entries and are state-disabled until two or more drawn
-  objects or text labels are selected. Each press is one undo step ("Align objects", "Make same width",
-  "Make same height"). A press that changes nothing adds no step. The selection stays, so the next
-  button acts on the same objects.
+  and Make Same Height, and Distribute Horizontally and Distribute Vertically (T159, below). They have
+  no menu entries and are state-disabled until two or more drawn objects or text labels are selected
+  (three or more for the two Distribute buttons). Each press is one undo step ("Align objects", "Make
+  same width", "Make same height", "Distribute objects"). A press that changes nothing adds no step. The
+  selection stays, so the next button acts on the same objects.
+- **Distribute (T159, Argos's choice, not measured):** with three or more selected objects, the first
+  and the last by their start stay, and the ones between move, in the order they start, so that the gap
+  between every two neighbours is the same. The gap is measured between the drawn bounds (not the
+  centres), and it may be negative when objects overlap. Distribute Horizontally works along x and
+  Distribute Vertically along y, each as one undo step. Two objects, or an even row, change nothing.
+  The buttons have their own icons (two lines at the sides with three bars between them, turned for
+  the vertical one), drawn for Argos, with tooltips.
 - **Argos choices, not measured:**
   - Alignment uses each object's drawn bounds (what the handles surround).
   - A resized drawn object keeps its left (or top) edge. Its new size is the reference's own extent,

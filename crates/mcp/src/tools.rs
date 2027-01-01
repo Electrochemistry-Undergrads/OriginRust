@@ -2596,6 +2596,38 @@ mod tests {
     }
 
     #[test]
+    fn row_statistics_give_the_numbers_of_the_command_line() {
+        // T839: row 1 holds 1, 2 and 6 in A, B and C: mean 3, sum 9, maximum 6 and the P50 (the median) 2, as
+        // `argos analyze rowstats --add sum --add max --percentiles 50` gives.
+        let mut s = sheet_with(3, &["A", "B", "C"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        for (id, row1) in ids.iter().zip([1.0, 2.0, 6.0]) {
+            *s.project.column_mut(*id).unwrap().numeric_mut().unwrap() = [row1, 0.0, 0.0].into();
+        }
+        let request = json!({"tool": "row_statistics", "columns": ["A", "B", "C"], "options": {
+            "add": ["sum", "max"], "percentiles": [50]
+        }});
+        if let Err(e) = analyze(&mut s.ctx(), &request) {
+            panic!("{}", e.message);
+        }
+        let sheet = &s.project.workbooks().next().unwrap().sheets[0];
+        let first = |name: &str| {
+            let c = sheet.columns.iter().find(|c| c.long_name == name).unwrap_or_else(|| panic!("no {name}"));
+            c.numeric().unwrap()[0]
+        };
+        assert_eq!((first("Mean"), first("Sum"), first("Maximum"), first("P50")), (3.0, 9.0, 6.0, 2.0));
+        // Unknown quantities and percentiles outside 0 to 100 are refused by name.
+        let request = json!({"tool": "row_statistics", "columns": ["A"], "options": {"add": ["nope"]}});
+        let e = analyze(&mut s.ctx(), &request).err().expect("refused");
+        assert!(e.message.contains("unknown quantity \"nope\""), "{}", e.message);
+        let request = json!({"tool": "row_statistics", "columns": ["A"], "options": {"percentiles": [101]}});
+        let e = analyze(&mut s.ctx(), &request).err().expect("refused");
+        assert!(e.message.contains("between 0 and 100"), "{}", e.message);
+        let request = json!({"tool": "row_statistics", "columns": ["A"], "options": {"quantile_method": "median"}});
+        assert!(analyze(&mut s.ctx(), &request).is_err());
+    }
+
+    #[test]
     fn statistics_combined_and_extremes_answer_the_combined_set() {
         // T839: A holds 1, 2, 4 and B 3, 5, 6: one row of six numbers (mean 3.5), and an Extreme Values sheet.
         let mut s = sheet_with(3, &["A", "B"]);

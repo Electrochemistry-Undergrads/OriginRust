@@ -284,15 +284,15 @@ are tools here (`peaks` and `stats` are also accepted under their command-line n
 command name with `_` for `-` (`fft_filter`, `reduce_dup`, `column_math`, `mannwhitney`, `anova2`,
 `signal_correlation`); a name with `-` is accepted too, and so is any case. Two kinds:
 
-- **Hand-mapped** (21: integrate, math, column_math, subtract_ref, smooth, differentiate, normalize,
-  baseline, interpolate, find_peaks, statistics, fft, hilbert, envelope, level_crossing,
+- **Hand-mapped** (22: integrate, math, column_math, subtract_ref, smooth, differentiate, normalize,
+  baseline, interpolate, find_peaks, statistics, row_statistics, fft, hilbert, envelope, level_crossing,
   median_filter, decimate, translate, subtract_line, polygon_area, intersect). Their options are
   those `list_analysis_tools` gives; a column a tool reads besides the Y columns (a reference, a
   second signal) is an option holding a name.
 - **Bridged** (all others, among them convolution, signal_correlation, ifft, fft_filter, iir_filter, iir_apply,
   fir_filter, coherence,
   trace_interp, average, reduce_dup, reduce_x, reduce_group, ttest, vartest, proptest, anova, power, anova2, mannwhitney,
-  signrank, rowstats, rowttest, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
+  signrank, rowstats (the same numbers as row_statistics; its options come from the command line), rowttest, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
   discfreq, bin2d, normality, distfit, probplot, qqplot, pca, roc, kmeans, kaplan_meier, graphsummary,
   sort, filter). Their options are generated
   from the command line's own option definitions (`argos_ops::args`, clap), so a new option or

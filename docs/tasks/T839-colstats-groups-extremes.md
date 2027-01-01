@@ -133,7 +133,7 @@ All numbers above pass, the window offers the options, `argos analyze stats --gr
 - Statistics on Rows: Group by column label rows, variance divisor: a different input model; separate task.
 - Exclude Empty / Exclude Text Dataset, Plots tab (histograms, box charts), flat-sheet output options, dataset identifier choices: output features, not statistics.
 - Categorical order of groups: needs the column's category settings; separate task.
-- Statistics on Rows in the MCP server: the server has no row statistics tool; adding one is a separate task.
+- Statistics on Rows in the MCP server: done later as the hand-mapped `row_statistics` tool (same numbers as `rowstats`, which stays bridged from the command line; the brief's "not MCP" is out of date).
 
 ## Not measured
 

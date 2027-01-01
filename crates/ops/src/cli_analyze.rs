@@ -1558,25 +1558,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 ..Default::default()
             };
             for name in &add {
-                match name.trim().to_ascii_lowercase().as_str() {
-                    "limits" | "cl" | "ci" => spec.confidence_limits = true,
-                    "sem" => spec.sem = true,
-                    "min" => spec.min = true,
-                    "max" => spec.max = true,
-                    "n" => spec.n = true,
-                    "sum" => spec.sum = true,
-                    "q1" => spec.q1 = true,
-                    "median" => spec.median = true,
-                    "q3" => spec.q3 = true,
-                    "missing" => spec.missing = true,
-                    other => match analysis::StatQuantity::parse(other) {
-                        Some(q) if q != analysis::StatQuantity::SumWeights => spec.more.set(q, true),
-                        _ => bail!(
-                            "unknown quantity {other:?}; use sem, min, max, n, sum, q1, median, q3, missing, limits, {}",
-                            analysis::StatQuantity::keys().replace("sumweights, ", "")
-                        ),
-                    },
-                }
+                spec.add(name).map_err(|e| anyhow!(e))?;
             }
             (target, Job::Tool(Tool::RowStatistics(spec)))
         }

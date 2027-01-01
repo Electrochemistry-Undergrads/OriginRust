@@ -200,7 +200,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T211](T211-cell-links.md) | Cell links: Paste Link, Paste Link Transpose, Remove Links (B5 slice, ADR 0014) | M | done 2026-11-20 (workbook-model 13j0), not measured; graph Paste Link: T756; left: Paste Special |
 | [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; print/export: T754 |
 | [T216](T216-graph-picture.md) | Graph page Insert Images From Files... (PNG picture objects) | M | done 2026-11-20 (graphing 17.9), not measured; left: SVG and TIF, EMF/EPS; JPEG, GIF and BMP, and several files at once, on graph pages 2026-12-31 (not measured) |
-| [T220](T220-window-dependents.md) | Window Properties lists Dependents / plotted workbooks | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: names as links). done 2026-11-20 (ui-command-map Window Properties), not measured |
+| [T220](T220-window-dependents.md) | Window Properties lists Dependents / plotted workbooks | S | done 2026-11-20 (ui-command-map Window Properties), not measured; names are links 2027-01-01 |
 | [T224](T224-plot-by-group.md) | argos plot --group with XY templates: one curve per group value (plotgroup) | S | done 2026-11-20 (graphing 17.10), not measured; left: graph/layer grouping |
 | [T228](T228-sampling-interval-check.md) | Set Sampling Interval: From X Column checks even spacing (vinc) | S | done 2026-11-20 (workbook-model 13d), not measured |
 | [T231](T231-import-sparklines.md) | Import Options > Add Sparklines (No / Yes / if less than 50 columns), themes, argos import --sparklines | S | done 2026-11-20 (import-ascii 10), default No; left: auto width, write protection |
@@ -269,7 +269,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T267](T267-poisson-rate.md) | One- and two-sample Poisson rate tests (Origin 2026b): calc, analysis, CLI, dialogs | M | done 2026-11-20, not measured; left: Raw/Indexed input, plots, power |
 | [T268](T268-step-measure.md) | Centred steps measured in Origin: codes 13 and 14 match T252; .opj reads/writes 14 | S | done 2026-11-20 |
 | [T269](T269-normalize-measure.md) | Normalize ref/cell measured in Origin: scaling as built, type default min (now the default) | S | done 2026-11-20 |
-| [T270](T270-run-chart.md) | Plot > Statistics > Run Chart (Origin 2025b/2026) | S | done 2026-11-21, not measured |
+| [T270](T270-run-chart.md) | Plot > Statistics > Run Chart (Origin 2025b/2026) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: subgroups from a column). done 2026-11-21, not measured |
 | [T271](T271-grouped-histogram.md) | Plot > Statistics > Grouped Histogram (Origin 2026) | S | done 2026-11-21, not measured |
 | [T272](T272-custom-colors-race.md) | Custom colours file: retry while Windows says access denied (flaky test) | S | done 2026-11-21 |
 | [T273](T273-export-select-measure.md) | Export of the selected cells measured in Origin (expASC select): matches T247 byte for byte | S | done 2026-11-21 |
@@ -324,7 +324,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T345](T345-parity-recalc-links.md) | Stale parity row corrected: Recalculate links 15 tools, not 3 | S | done 2026-11-21 (docs only) |
 | [T350](T350-explorer-comments.md) | Project Explorer: Comments column (first line, sortable) | S | done 2026-11-25 |
 | [T311](T311-qqplot-measure.md) | Measure Q-Q Plot against Origin (expected values, y = x line ends, band) | S | done 2026-11-21 (statistics 16.2a) |
-| [T312](T312-import-nonnum.md) | Text import: text in a numeric column read as text, stop, new sheet or new columns (NonNum), as Origin 2016 | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: options for AI assistants). done 2026-11-21, measured |
+| [T312](T312-import-nonnum.md) | Text import: text in a numeric column read as text, stop, new sheet or new columns (NonNum), as Origin 2016 | S | done 2026-11-21, measured; options for AI assistants 2027-01-01 |
 | [T313](T313-scatter-matrix-measure.md) | Measure Scatter Matrix against Origin (page, grid, tick labels, titles, symbols, tick step) | S | done 2026-11-21 (graphing 35); fit lines, r and Adj. R-Square in the cells 2026-12-31 |
 | [T315](T315-import-two-digit-years.md) | Text import: two-digit years (M/d/yy, dd.MM.yy, dd-MMM-yy) with Origin 2016's 00-44 window | S | done 2026-11-21, measured |
 | [T316](T316-interval-pareto-measure.md) | Copy Origin 2016's measured Pareto chart and interval plot title | S | done 2026-11-21 (graphing 14.29); 7 digits in the Pareto labels 2027-01-01 |
@@ -442,7 +442,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T836](T836-concatenate-fit.md) | Multi-Data Fit Mode "Concatenate Fit" in Fit Linear, Polynomial Fit and NLFit | M | done 2026-12-27, not measured (joined fit follows OriginLab's help; report layout not measured) |
 | [T837](T837-pie-geometry.md) | Pie charts: starting azimuth, direction, view angle, thickness and exploded slices | M | done 2026-12-27, not measured |
 | [T838](T838-distfit-discrete.md) | Distribution Fit: Binomial and Poisson, Descriptive Statistics and Quantiles tables | M | done 2026-12-27, not measured |
-| [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | done 2026-12-27, not measured |
+| [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: Statistics on Rows for AI assistants). done 2026-12-27, not measured |
 | [T840](T840-means-plot.md) | Means Plot of the ANOVAs; Grouping Letters for three-way and repeated measures ANOVA; numbers too large to square are refused | M | done 2026-12-27, not measured |
 | [T841](T841-peak-fit-control.md) | Multiple peak fit: shared widths and shapes, fixed parameters, start value and bounds of single parameters | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T842](T842-date-patterns.md) | Date and time patterns: typed patterns and a type per column in the ASCII import, Custom Display of date columns | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
@@ -577,7 +577,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T34](T34-frozen-panes.md) | Worksheet frozen panes (View: Freeze/Unfreeze Panes) | L | done 2026-11-15 (gui-look.md 3 "Frozen panes"); left: Origin's counting, limit, divider look and unfreeze rules unmeasured |
 | [T35](T35-conditional-highlight.md) | Conditional formatting: highlight min/max, top/bottom | M | done 2026-11-15; rest of the submenu done as T120-T123 |
 | [T36](T36-cell-notes.md) | Worksheet cell notes (add, hover, edit, delete) | M | done 2026-11-15 (`cell-notes`, macOS) |
-| [T37](T37-violin-plot.md) | Violin plot (kernel density silhouettes per Y column, box/quartile/point variants) | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: toolbar button). done 2026-11-15 (graphing 14.22); left: Split Violin, grouped violins, violin settings (bandwidth, extend, scale), Origin's defaults unmeasured |
+| [T37](T37-violin-plot.md) | Violin plot (kernel density silhouettes per Y column, box/quartile/point variants) | M | done 2026-11-15 (graphing 14.22); left: Split Violin, grouped violins, violin settings (bandwidth, extend, scale), Origin's defaults unmeasured; Violin with Box button 2027-01-01 |
 | [T38](T38-recent-files.md) | Recent Projects and Recent Imports (File menu lists that survive a restart) | M | done, merged 2026-11-15 (`docs/spec/recent-files.md`); left: Origin measurements, Recent Books/Graphs/Exports |
 | [T39](T39-plot-sort-x.md) | Line plots connected in X order without sorting the sheet | M | done 2026-11-15 (graphing 18.9, `plot-sort-x`, macOS); left: Origin's effect on symbols, fills, missing values, ties and splines unmeasured |
 | [T385](T385-smith-measure.md) | Measure Smith Chart against Origin (grid, labels, line plot) | S | done 2026-11-22 (graphing 37) |
@@ -599,7 +599,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T433](T433-project-browser.md) | View > Project Browser (Origin 2025b): books, sheets, columns and graphs in one searchable list; preview, Go To, set Long Name/Units/Comments on many | S | done 2026-11-24 (workbook-model 13s); picture of the graph 2027-01-01 |
 | [T436](T436-latex-math.md) | LaTeX math in graph text, slice 1 (Origin 2023b): `$...$` spans become label markup (scripts, Greek, symbols, \frac as a/b, \sqrt) | S | done 2026-11-24 (graphing "LaTeX math in graph text") |
 | [T439](T439-linked-reports.md) | Linked reports (Origin 2019b): a Notes window with %(...)/$(...) links and ![caption](Graph) figures; Preview; export HTML or Markdown with PNGs | S | done 2026-11-25 (notes-window.md "Linked reports") |
-| [T442](T442-auto-refresh.md) | File > Import > Auto Refresh (Origin 2019b/2026): re-import the source every N s, only when changed, pausable | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: mark in the Project Explorer). done 2026-11-25 (workbook-model 13t) |
+| [T442](T442-auto-refresh.md) | File > Import > Auto Refresh (Origin 2019b/2026): re-import the source every N s, only when changed, pausable | S | done 2026-11-25 (workbook-model 13t); mark in the Project Explorer 2027-01-01 |
 | [T443](T443-operation-tree.md) | Workbook operation tree in Object Manager (Origin 2027): linked analyses by result sheet, inputs/outputs, Recalculate, Auto/Manual, stop following | S | done 2026-11-25 (analysis-tools 23) |
 | [T444](T444-slicer-scope-extract.md) | Graph Slicer: layer scope and Extract to a new workbook (rest of T406) | S | done 2026-11-25 (graphing "Graph Slicer"); computed plots (histograms, box charts, pies and others) follow the slicer 2026-12-31 |
 | [T448](T448-cell-formulas.md) | Cell formulas (=A1*10, ranges, other sheets) and the Formula Bar (Origin 2019/2021) | M | done 2026-11-25 (workbook-model 13u) |
@@ -708,7 +708,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T650](T650-edf-import.md) | Import EDF and BDF recordings (Origin's layout and scaling) | S | done 2026-12-04 (import-edf.md); EDF+ and BDF+ annotations and gaps 2026-12-31 |
 | [T649](T649-netcdf-import.md) | Import classic NetCDF files (Origin's layout of the 1-D variables) | S | done 2026-12-04 (import-netcdf.md) |
 | [T648](T648-spc-import.md) | Import Thermo Galactic SPC spectra (Origin's layout and type names) | S | done 2026-12-04 (import-spc.md) |
-| [T647](T647-wav-import.md) | Import WAV sound files (Origin's layout: a column per channel, sampling interval 1/rate) | S | done 2026-12-04 (import-wav.md) |
+| [T647](T647-wav-import.md) | Import WAV sound files (Origin's layout: a column per channel, sampling interval 1/rate) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: A-law and mu-law). done 2026-12-04 (import-wav.md) |
 | [T646](T646-jcamp-import.md) | Import JCAMP-DX spectra (XYDATA in plain and compressed form, peak tables, compound files) | S | done 2026-12-04 (import-jcamp.md); NTUPLES blocks 2026-12-31 |
 | [T645](T645-graph-maker-kinds.md) | Graph Maker plot types: Area, Bar, Stacked Column, Histogram, Box Chart, Violin | S | done 2026-12-03 (graphing "Graph Maker") |
 | [T644](T644-graph-maker-drag.md) | Graph Maker: drag columns onto the slots | S | done 2026-12-03 (graphing "Graph Maker") |

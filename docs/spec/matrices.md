@@ -458,9 +458,6 @@ levels or data, is refused with the reason. Argos's choice: the workbook holds o
   goes round the circle therefore passes the end of the range (say 400 after 350), and a closed line's closing point is
   its last one. Argos's choice: Origin's columns for such a line are not measured.
 - A full polar grid's lines run from 0 to 360 degrees at the same place, as they are drawn; they are open in the list.
-- The polar grid (rings and spokes, the template's grey, 0.5 pt) is drawn over the colours of a new Polar Contour, so
-  radius and angle can be read inside the circle (source: T399's brief; the line style is Argos's choice). Its Grid on
-  Top of Data box is on for a new one and off in a saved graph that has it off; it is saved with the graph.
 
 **In the app:** Plot Details lists the contour under its layer and opens on it, for XYZ columns, a matrix and a grid:
 the tab Color Map/Contours has Color Fill and the Boundary group, and for XYZ columns also Show Grid Lines and Show Data
@@ -786,6 +783,9 @@ to 0 is filled.
   - As Origin's: north up and clockwise, no level lines, the reversed rainbow (`FieldPalette::RainbowReversed`,
     gray above and black below), the radius axis from the smallest radius, and a grid whose angles stop one even
     step short of 360 closed round the circle (`FieldGrid::wrap_full_circle`).
+  - The polar grid (rings and spokes, the template's grey, 0.5 pt) is drawn over the colours of a new Polar Contour, so
+    radius and angle can be read inside the circle (source: T399's brief; the line style is Argos's choice). Its Grid on
+    Top of Data box is on for a new one and off in a saved graph that has it off; it is saved with the graph.
 - **Ternary Contour, Origin 2016 (measured by T401, 2026-11-23, `re-workspace/scratch/t401`):** with columns X, Y,
   Z, Z (A, B, C in percent and the value) it draws the Contour - Color Fill look: the rainbow (blue lowest), thin
   black lines at the inner major levels, 8 x 5 levels (0 to 100 for values 0 to 100), the colour scale titled with

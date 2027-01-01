@@ -224,7 +224,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T396](T396-named-cells.md) | Named cells: Define Name... on a data cell, formulas read the name | S | done 2026-11-23 (expression-language), not measured |
 | [T400](T400-named-ranges.md) | Named ranges: Define Name... on selected cells of a column, mean(Name) | S | done 2026-11-23 (expression-language), not measured |
 | [T402](T402-chord-diagram.md) | Plot > Categorical > Chord Diagram and argos plot -t chord | S | done 2026-11-23 (graphing 14.34), not measured |
-| [T403](T403-upset-plot.md) | Plot > Categorical > UpSet Plot and argos plot -t upset | S | done 2026-11-23 (graphing 14.35), not measured; axes of the bar charts 2027-01-01 |
+| [T403](T403-upset-plot.md) | Plot > Categorical > UpSet Plot and argos plot -t upset | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: UpSet plot from lists). done 2026-11-23 (graphing 14.35), not measured; axes of the bar charts 2027-01-01 |
 | [T404](T404-pivot-intervals.md) | Time Series Pivot: every N periods and fiscal years | S | done 2026-11-23 (statistics 32), not measured |
 | [T407](T407-find-notes.md) | Find in Project (and Project Files) searches notes windows | S | done 2026-11-23 (gui-look), not measured |
 | [T417](T417-excel-formulas.md) | Excel import keeps same-row column formulas | S | done 2026-11-24 (import-excel 4), not measured |
@@ -329,7 +329,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T315](T315-import-two-digit-years.md) | Text import: two-digit years (M/d/yy, dd.MM.yy, dd-MMM-yy) with Origin 2016's 00-44 window | S | done 2026-11-21, measured |
 | [T316](T316-interval-pareto-measure.md) | Copy Origin 2016's measured Pareto chart and interval plot title | S | done 2026-11-21 (graphing 14.29); 7 digits in the Pareto labels 2027-01-01; two-entry legend 2027-01-01 |
 | [T318](T318-baseline-als-dataset.md) | Peak Analyzer baselines Use Existing Dataset and Asymmetric Least Squares Smoothing (window, CLI) | M | done 2026-11-21; ALS not measured (Pro) |
-| [T319](T319-pareto-binned.md) | Pareto Chart - Binned Data as Origin 2016 (ParetoBin sheet, sort, same chart) | S | done 2026-11-21 (graphing 14.29); menu item 2027-01-01 |
+| [T319](T319-pareto-binned.md) | Pareto Chart - Binned Data as Origin 2016 (ParetoBin sheet, sort, same chart) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: combine smaller values). done 2026-11-21 (graphing 14.29); menu item 2027-01-01 |
 | [T398](T398-ec50-marks.md) | Opt-in EC50 marks on dose-response fit graphs (Origin 2027) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: EC50 label). done 2026-11-23 (fitting "EC50 marks"); marks of several data sets 2026-12-31 |
 | [T397](T397-qpcr.md) | qPCR relative quantification (ddCt, Pfaffl) and standard-curve efficiency (Origin 2027 assay apps) | S | done 2026-11-23 (statistics 50) |
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
@@ -454,7 +454,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |
-| [T753](T753-cell-wrap-text.md) | Set Data Style > Wrap Text for worksheet cells (B5 slice); Float now runs on over empty cells | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: wrapped text in the column label rows). done 2026-12-22, not measured (gui-look Set Data Style) |
+| [T753](T753-cell-wrap-text.md) | Set Data Style > Wrap Text for worksheet cells (B5 slice); Float now runs on over empty cells | S | done 2026-12-22, not measured (gui-look Set Data Style); wrapped text in the column label rows 2027-01-01 |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |
@@ -581,7 +581,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T38](T38-recent-files.md) | Recent Projects and Recent Imports (File menu lists that survive a restart) | M | done, merged 2026-11-15 (`docs/spec/recent-files.md`); left: Origin measurements, Recent Books/Graphs/Exports |
 | [T39](T39-plot-sort-x.md) | Line plots connected in X order without sorting the sheet | M | done 2026-11-15 (graphing 18.9, `plot-sort-x`, macOS); left: Origin's effect on symbols, fills, missing values, ties and splines unmeasured |
 | [T385](T385-smith-measure.md) | Measure Smith Chart against Origin (grid, labels, line plot) | S | done 2026-11-22 (graphing 37) |
-| [T389](T389-piper-measure.md) | Measure Piper diagram against Origin (grids, side labels, titles, sample symbols) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: sample legend of the Piper diagram). done 2026-11-23 (graphing 39) |
+| [T389](T389-piper-measure.md) | Measure Piper diagram against Origin (grids, side labels, titles, sample symbols) | S | done 2026-11-23 (graphing 39); sample legend 2027-01-01 |
 | [T390](T390-markers-measure.md) | Measure graph Data > Mark Data Range against Origin (red lines across the layer) | S | done 2026-11-23 (graphing 40) |
 | [T395](T395-table-measure.md) | Measure Graph > New Table against Origin (5 x 8 default, up to 9) | S | done 2026-11-23 (graphing Tables) |
 | [T399](T399-polar-contour-measure.md) | Measure Polar Contour against Origin (north clockwise, no lines, reversed rainbow, closed circle) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: grid lines over polar contours). done 2026-11-23 (matrices 7k) |
@@ -725,7 +725,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T630](T630-fill-right.md) | Cell formula Fill Right (relative columns move along the sheet) | S | done 2026-12-03 (workbook-model 13u) |
 | [T629](T629-cell-references-across-sheets.md) | Cell formula references from other sheets follow rows; renamed or deleted columns and renamed sheets | S | done 2026-12-02 (workbook-model 13u) |
 | [T491](T491-cell-references-follow-rows.md) | Cell formula references follow inserted and deleted rows (ranges grow and shrink, #REF!) | S | done 2026-11-26 (workbook-model 13u) |
-| [T492](T492-pasted-formulas.md) | Pasted spreadsheet formulas (`=...` cells) become cell formulas | S | done 2026-11-26 (workbook-model 13u) |
+| [T492](T492-pasted-formulas.md) | Pasted spreadsheet formulas (`=...` cells) become cell formulas | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: copy and paste cell formulas). done 2026-11-26 (workbook-model 13u) |
 | [T493](T493-flash-fill-numbers.md) | Flash Fill keeps number and date columns as numbers and dates; dates read as shown | S | done 2026-11-27 (workbook-model 13r) |
 | [T494](T494-quantreg-standard-errors.md) | Quantile Regression standard errors and Prob>|t| (robust or iid kernel estimates) | S | done 2026-11-27 (statistics 29) |
 | [T624](T624-arima-forecast-variance.md) | ARIMA exact-ML forecast bands from the Kalman state covariance | S | done 2026-12-01 (statistics 43) |

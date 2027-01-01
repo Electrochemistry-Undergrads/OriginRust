@@ -10199,8 +10199,14 @@ instead); OK starts the gadget.
   the number of points between the two edges with the end segments continued, an orange line and the two-line label. At
   least two rows (three for the splines). New Output writes the sheet above (one undo step "Interpolate"; a second output
   adds a numbered pair of columns).
+- **Keep Derivative Graph when Close ROI** (Argos's choice, not measured): the tick is a setting of the gadget, off by
+  default, kept by Preferences' OK and not saved with the project. Closing the gadget with it on (the menu's Delete or Esc) makes the preview an ordinary graph "gDerivative" and a workbook "wDerivative", one undo step
+  "Keep Derivative Graph". The workbook has one sheet with X, the curve (its plot's name, over the rows used, so that it
+  stays as it was seen) and the derivative (titled "1st Deriv" or "2nd Deriv"); the graph has the curve above and the
+  derivative below, X axes linked, the Y titles of the two panels and no legend. Each kept graph has its own workbook.
+  With fewer than two rows nothing is kept and a warning says so. Closing with the item off is as before.
 - **Not done:** the plot added to the graph by New Output, Fit Limits To, Y at Specified X, line colour and width,
-  Keep Derivative Graph, the wDerivative workbook, All Plots and Select..., themes.
+  All Plots and Select..., themes.
 
 **Range gadgets (T142, 2026-12-31; not measured in Origin):** on every range gadget whose menu offers them (FFT,
 Differentiate, Interpolate, Quick Sigmoidal Fit and Quick Peaks; Rise Time, Statistics and Quick Fit have them too;

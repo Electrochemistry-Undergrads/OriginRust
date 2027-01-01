@@ -2090,9 +2090,15 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             .unwrap_or_default();
         let c = graph_context(graph_id, state.active_layer, state.tool());
         state.gadget_rect = gadget.show(ui, doc.project(), graph_id, geom, fit, &to_screen, placement, &c, actions);
+        // Differentiate with Keep Derivative Graph ticked: Esc closes it the way the menu item does (one step).
+        let keep = gadget.kind == crate::gadget::GadgetKind::Differentiate && gadget.keep_graph;
         state.gadget = Some(gadget);
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            state.gadget = None;
+            if keep {
+                actions.push(Action::Gadget { graph: graph_id, op: crate::gadget::GadgetOp::Close });
+            } else {
+                state.gadget = None;
+            }
         }
     }
 

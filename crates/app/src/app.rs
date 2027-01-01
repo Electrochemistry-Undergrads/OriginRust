@@ -1912,6 +1912,7 @@ impl ArgosApp {
                 circle: false,
                 absolute: false,
                 snap: false,
+                keep_graph: false,
                 di: Default::default(),
                 rise: Default::default(),
                 hide_asymptotes: false,
@@ -1980,6 +1981,7 @@ impl ArgosApp {
             circle: false,
             absolute: false,
             snap: kind == crate::gadget::GadgetKind::VerticalCursor,
+            keep_graph: false,
             di: Default::default(),
             rise: Default::default(),
             hide_asymptotes: false,
@@ -2080,6 +2082,8 @@ impl ArgosApp {
             // Fix ROI Position of the range gadgets (T142): the range stops following the mouse, for every kind that
             // shows the menu item; Rise Time, Statistics and Quick Fit share this field.
             GadgetOp::ToggleFixed => g.rise.fixed = !g.rise.fixed,
+            // Differentiate (T145): a setting of the gadget, read when it closes.
+            GadgetOp::ToggleKeepGraph => g.keep_graph = !g.keep_graph,
             // Change Data of the range gadgets: another visible plot of the gadget's layer, measured instead.
             GadgetOp::ChangeData(plot) => {
                 let layer = g.layer;
@@ -2097,6 +2101,27 @@ impl ArgosApp {
             GadgetOp::FitOrder(n) => g.y0 = f64::from(n.clamp(1, 7)),
             // Rise Time only (`rise_command`).
             GadgetOp::NewOutputLayer | GadgetOp::NewOutputGraph | GadgetOp::GoToReport => {}
+            // Differentiate with Keep Derivative Graph ticked (T145): the preview becomes a graph and a workbook, one
+            // undo step, and the gadget goes.
+            GadgetOp::Close if g.kind == crate::gadget::GadgetKind::Differentiate && g.keep_graph => {
+                let g = *g;
+                state.gadget = None;
+                let project = self.doc.project();
+                let (x, y) = crate::gadget::gadget_xy(project, graph, g.layer, g.plot).unwrap_or_default();
+                let source = g.derivative_source(&x, &y);
+                let derivative = g.derivative(&x, &y);
+                let name = crate::gadget::plot_name(project, graph, g.layer, g.plot);
+                if source.len() < 2 {
+                    self.warn("Keep Derivative Graph: too few points in the range".to_string());
+                    return;
+                }
+                let made = self.doc.apply("Keep Derivative Graph", |p| {
+                    crate::gadget::keep_derivative(p, &name, g.di.order, &source, &derivative)
+                });
+                if made.is_none() {
+                    self.warn("Keep Derivative Graph: the graph could not be made".to_string());
+                }
+            }
             GadgetOp::Close => state.gadget = None,
             // Interpolate (T145, measured): the curve goes to the Result sheet of the workbook Interpolate.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Interpolate => {

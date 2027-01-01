@@ -2284,7 +2284,8 @@ fn observation_texts(
         ObservationLabels::Column(id) => {
             let index = sheet.column_index(id).ok_or(AnalysisError::NoSuchColumn(id))?;
             let column = &sheet.columns[index];
-            Ok(Some(rows.map(|r| column.cell_text(r)).collect()))
+            // The text the worksheet shows (0.841470985 in General is shown as 0.84147).
+            Ok(Some(rows.map(|r| column.shown_text(r)).collect()))
         }
     }
 }

@@ -994,6 +994,18 @@ mod observation_label_tests {
     }
 
     #[test]
+    fn a_numeric_label_column_gives_the_text_the_worksheet_shows() {
+        let (mut p, ids, _) = labelled(false);
+        let book = p.workbooks().next().unwrap().id;
+        let values = vec![0.841_470_985, 2.0 / 3.0, 1.0, 10.0, 0.5, 3.0, 4.0, 5.0];
+        let num = p.add_column(book, 0, Designation::Label, ColumnData::numeric(values)).unwrap();
+        let spec =
+            PcaSpec { score_plot: true, scree: false, labels: ObservationLabels::Column(num), ..Default::default() };
+        let r = p.analyze(&Request { columns: ids, rows: RowRange::All, tool: Tool::Pca(spec) }).unwrap();
+        assert_eq!(observations(&p, &r)[..3], ["0.84147", "0.66667", "1"]);
+    }
+
+    #[test]
     fn row_numbers_are_the_numbers_of_the_source_sheet() {
         let (mut p, ids, _) = labelled(false);
         let spec = PcaSpec { score_plot: true, scree: false, labels: ObservationLabels::Rows, ..Default::default() };

@@ -52,8 +52,8 @@ fn a_year_its_square_and_its_cube_reach_the_maximum() {
             // The cube's coefficient is the same in both frames, and so is its error.
             close(a.coefficients[3], b.coefficients[3], 1e-5, &format!("{what}: cube"));
             close(a.se[3], b.se[3], 1e-5, &format!("{what}: its standard error"));
-            // The intercept: the centred intercept is the raw fit's prediction at 2012, and its error follows the
-            // same linear map (the cancellation of the raw terms is why the tolerance is absolute).
+            // The intercept: the centred intercept is the raw fit's prediction at 2012 (the cancellation of the raw
+            // terms is why the tolerance is absolute).
             let map = [1.0, 2012.0, 2012.0 * 2012.0, 2012.0f64.powi(3)];
             let intercept: f64 = (0..4).map(|i| map[i] * a.coefficients[i]).sum();
             assert!(
@@ -61,16 +61,30 @@ fn a_year_its_square_and_its_cube_reach_the_maximum() {
                 "{what}: intercept {intercept} instead of {}",
                 b.coefficients[0]
             );
-            // The variance of the intercept is a sum of terms of size about 2012^6 times the cube's; the tolerance
-            // is on the size of those terms, not on their sum.
-            let terms: Vec<f64> =
-                (0..4).flat_map(|i| (0..4).map(move |j| (i, j))).map(|(i, j)| map[i] * map[j] * a.cov[i][j]).collect();
-            let (var, size): (f64, f64) = (terms.iter().sum(), terms.iter().map(|t| t.abs()).sum());
-            assert!(
-                (var - b.se[0].powi(2)).abs() <= 1e-9 * size,
-                "{what}: intercept variance {var} instead of {}",
-                b.se[0].powi(2)
-            );
+            // The errors of the year and its square, from the centred covariance: with c the centred coefficients the
+            // square's is c2 - 3 * 2012 c3 and the year's c1 - 2 * 2012 c2 + 3 * 2012^2 c3. (The intercept's variance
+            // cannot be turned from one frame to the other like this: its terms are far larger than their sum.)
+            let error = |w: [f64; 4]| {
+                let var: f64 = (0..4).map(|i| (0..4).map(|j| w[i] * w[j] * b.cov[i][j]).sum::<f64>()).sum();
+                var.sqrt()
+            };
+            close(a.se[1], error([0.0, 1.0, -2.0 * 2012.0, 3.0 * 2012.0 * 2012.0]), 1e-5, &format!("{what}: se year"));
+            close(a.se[2], error([0.0, 0.0, 1.0, -3.0 * 2012.0]), 1e-5, &format!("{what}: se square"));
+            // Predictions inside the data. At 2012 the centred row is 0, so the location's error is the centred
+            // intercept's.
+            for year in [2010.0f64, 2012.0] {
+                let d = year - 2012.0;
+                let pa = a.percentile(&[year, year * year, year.powi(3)], 0.5, 0.95);
+                let pb = b.percentile(&[d, d * d, d * d * d], 0.5, 0.95);
+                close(pa.estimate, pb.estimate, 1e-6, &format!("{what}: median at {year}"));
+                close(pa.se_log, pb.se_log, 1e-6, &format!("{what}: error of the log median at {year}"));
+                close(pa.lower, pb.lower, 1e-6, &format!("{what}: lower limit at {year}"));
+                close(pa.upper, pb.upper, 1e-6, &format!("{what}: upper limit at {year}"));
+            }
+            for (i, (ra, rb)) in a.residuals(&raw, &t).iter().zip(b.residuals(&centred, &t)).enumerate() {
+                assert!((ra.0 - rb.0).abs() <= 1e-6, "{what}: residual {i}: {} instead of {}", ra.0, rb.0);
+                close(ra.1, rb.1, 1e-6, &format!("{what}: Cox-Snell residual {i}"));
+            }
         }
     }
 }
@@ -98,6 +112,17 @@ fn too_few_failures_is_reported_before_redundancy() {
     assert_eq!(
         life_regression(&three, &[1.0, 2.0, 3.0], &[true, true, true], LifeDist::Weibull).unwrap_err(),
         LifeRegError::TooFewFailures(3)
+    );
+    // One row, or a covariate that is constant in the few rows there are: every such column is flat.
+    for x in [vec![vec![5.0]], vec![vec![1.0, 2.0]]] {
+        assert_eq!(
+            life_regression(&x, &[1.0], &[true], LifeDist::Weibull).unwrap_err(),
+            LifeRegError::TooFewFailures(1)
+        );
+    }
+    assert_eq!(
+        life_regression(&[vec![7.0, 1.0], vec![7.0, 2.0]], &[1.0, 2.0], &[true, true], LifeDist::Weibull).unwrap_err(),
+        LifeRegError::TooFewFailures(2)
     );
 }
 

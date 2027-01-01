@@ -426,18 +426,18 @@ fn maximize(data: &Data<'_>, mut theta: Vec<f64>) -> Option<(Vec<f64>, f64, Vec<
 /// turned back at the end.
 fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression, LifeRegError> {
     let (scaled, means, sizes) = crate::util::standard_columns(data.x);
-    if sizes.iter().any(|v| *v <= 0.0) {
-        return Err(LifeRegError::Redundant);
-    }
     let n = data.lt.len();
     let p = sizes.len();
     // Too few failures comes before any check on the covariates: with no more rows than covariates the columns are
-    // always dependent, and that is not what is wrong with the data (T830).
+    // always dependent (and constant with one row), and that is not what is wrong with the data (T830).
     let k = p + 1;
     let failures = used.iter().filter(|f| **f).count();
     let free = if data.dist == LifeDist::Exponential { k } else { k + 1 };
     if failures < free {
         return Err(LifeRegError::TooFewFailures(failures));
+    }
+    if sizes.iter().any(|v| *v <= 0.0) {
+        return Err(LifeRegError::Redundant);
     }
     // Nearly redundant covariates (T830) are fitted on orthogonal columns, as Cox does: the same model, but the
     // maximum is found from well-conditioned columns. A covariate that is a combination of the others is refused.

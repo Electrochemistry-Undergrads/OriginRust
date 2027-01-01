@@ -1183,10 +1183,13 @@ pub(crate) fn find_layout<F: AsRef<str>>(
     let columns = start.map_or(0, |s| all[s].1.len());
     let (dl, du, dc, dc_to) = detect_labels(all, header_lines, columns, text);
     let comments_line = opts.comments_line.unwrap_or(dc);
+    // The comments cannot run past the last line of the file: a huge `comments_to` would otherwise ask
+    // for one row per number up to it (the import of a small file then aborts on the allocation).
+    let last_line = all.last().map_or(0, |(i, _)| i + 1).max(comments_line);
     let comments_to = match (opts.comments_to, opts.comments_line) {
         _ if comments_line == 0 => 0,
-        (Some(to), _) => to.max(comments_line),
-        (None, None) => dc_to.max(comments_line),
+        (Some(to), _) => to.min(last_line).max(comments_line),
+        (None, None) => dc_to.min(last_line).max(comments_line),
         (None, Some(_)) => comments_line,
     };
     Layout {

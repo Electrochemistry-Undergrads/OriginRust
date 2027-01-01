@@ -14,6 +14,7 @@
 //!   axes.
 
 use crate::Color;
+use crate::analysis::AnalysisError;
 use crate::graph::{PlotKind, SymbolShape};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
@@ -41,6 +42,34 @@ impl Project {
             return Err(ProjectError::MarginalColumns("a marginal plot needs one Y column with an X column"));
         }
         self.plot_marginal_groups(template, ys)
+    }
+
+    /// [`Project::plot_marginal_groups`] for one Y column split by a group column (T110, Plot > Statistics with a
+    /// group column selected): the values of `group` make the groups, as `--group` on the command line (the grouped
+    /// sheet is made by [`Project::group_columns`]). The Y axis is titled after the Y column itself.
+    pub fn plot_marginal_by_group(
+        &mut self,
+        template: Template,
+        y: ColumnId,
+        group: ColumnId,
+    ) -> Result<WindowId, AnalysisError> {
+        if group == y {
+            return Err(AnalysisError::BadOption("the group column must not be the Y column".into()));
+        }
+        let (book, sheet) = self
+            .workbooks()
+            .find_map(|b| b.sheets.iter().position(|s| s.column(y).is_some()).map(|i| (b.id, i)))
+            .ok_or(AnalysisError::NoSuchColumn(y))?;
+        let (_, grouped) = self.group_columns(book, sheet, &[y], group)?;
+        let id = self.plot_marginal_groups(template, &grouped).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+        let title = self.column(y).map(|c| {
+            let base = if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() };
+            if c.units.is_empty() { base } else { format!("{base} ({})", c.units) }
+        });
+        if let Some(layer) = self.graph_mut(id).and_then(|g| g.layers.first_mut()) {
+            layer.y_axis.title = title;
+        }
+        Ok(id)
     }
 
     /// [`Project::plot_marginal`] for several Y columns: several Y columns, each with its own X column, are the groups of a grouped marginal plot (T373,
@@ -185,6 +214,41 @@ mod tests {
         assert_eq!(graph.layers[2].plots[0].kind, PlotKind::MarginalBox);
         assert_eq!(graph.layers[0].plots[0].symbol.color, Color::rgb(0, 0, 255));
         assert_eq!(graph.layers[1].plots[0].line.color, Color::RED);
+    }
+
+    #[test]
+    fn a_group_column_that_is_the_y_column_is_an_error() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0])).unwrap();
+        assert!(p.plot_marginal_by_group(Template::MarginalBoxCharts, y, y).is_err());
+    }
+
+    #[test]
+    fn one_y_column_by_a_group_column_gives_a_grouped_marginal_plot() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0])).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0, 1.0, 5.0, 3.0, 6.0])).unwrap();
+        let key = p
+            .add_column(
+                book,
+                0,
+                Designation::Disregard,
+                ColumnData::text(["a", "b", "a", "b", "a", "b"].iter().map(|s| s.to_string()).collect()),
+            )
+            .unwrap();
+        let g = p.plot_marginal_by_group(Template::MarginalHistograms, y, key).unwrap();
+        let graph = p.graph(g).unwrap();
+        assert_eq!(graph.layers.iter().map(|l| l.plots.len()).collect::<Vec<_>>(), [2, 2, 2]);
+        let name = p.column(y).unwrap().short_name.clone();
+        assert_eq!(
+            p.graph(g).unwrap().layers[0].y_axis.title.as_deref(),
+            Some(name.as_str()),
+            "the Y column's own name"
+        );
+        assert_eq!(p.workbook(book).unwrap().sheets.len(), 2, "the grouped sheet");
     }
 
     #[test]

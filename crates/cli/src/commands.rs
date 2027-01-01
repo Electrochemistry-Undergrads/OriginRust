@@ -131,6 +131,8 @@ fn flag_settings(r: &ReadOptions) -> ReadSettings {
         no_rename_columns: r.no_rename_columns,
         no_rename_sheet: r.no_rename_sheet,
         no_rename_book: r.no_rename_book,
+        sheet_name_range: r.sheet_name_range.unwrap_or((1, 0)),
+        book_name_range: r.book_name_range.unwrap_or((1, 0)),
         blocks_as_sheets: r.blocks_as_sheets,
         keep_leading_zeros: r.keep_leading_zeros,
         non_numeric: match r.non_numeric {

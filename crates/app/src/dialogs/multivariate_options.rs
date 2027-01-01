@@ -775,6 +775,12 @@ impl MultiOptions {
                 ui.checkbox(&mut self.life_reg.graph, "Graph of the percentile lives against the first covariate");
                 // T532.
                 ui.checkbox(&mut self.life_reg.residuals, "Standardized and Cox-Snell residuals");
+                // T532: the probability plot of the Cox-Snell residuals (time and censor data only).
+                let s = &mut self.life_reg;
+                ui.add_enabled(
+                    !s.windows,
+                    egui::Checkbox::new(&mut s.residual_plot, "Probability plot of the Cox-Snell residuals"),
+                );
             }
             AnalysisKind::Turnbull => {
                 ui.label("The chosen columns are the start and the end of each failure window: equal for an exact failure, an empty end if it was still working, an empty start if it failed before the end.");

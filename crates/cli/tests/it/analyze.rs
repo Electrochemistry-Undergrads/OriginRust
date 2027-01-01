@@ -2666,6 +2666,34 @@ fn life_data_regression_runs_from_the_command_line() {
     assert!(ok && out.contains("exact, 0 right-") && out.contains("accelerated failure time"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1,2"]);
     assert!(!ok && err.contains("one value per covariate"), "{err}");
+    // The probability plot of the Cox-Snell residuals (T532): the only graph, then a second one after the percentile graph.
+    let one = dir.join("lr1.argos");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "lifereg",
+        file,
+        "--y",
+        "dose,hours,cens",
+        "--residual-plot",
+        "--save",
+        one.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert_eq!(argos_io::project_file::load(&one).unwrap().graphs().count(), 1);
+    let two = dir.join("lr2.argos");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "lifereg",
+        file,
+        "--y",
+        "dose,hours,cens",
+        "--graph",
+        "--residual-plot",
+        "--save",
+        two.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert_eq!(argos_io::project_file::load(&two).unwrap().graphs().count(), 2);
 }
 
 /// Turnbull's nonparametric estimate with arbitrary censoring (spec `statistics.md` section 53, T409).

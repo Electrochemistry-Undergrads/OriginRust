@@ -222,6 +222,8 @@ fn apply_ascii(r: &mut ReadSettings, o: &AsciiOptions) {
     apply_delimiter(r, &o.delimiter);
     r.set_shared(shared_of_ascii(o));
     r.no_rename_sheet = !o.rename_sheet;
+    r.sheet_name_range = o.sheet_name_range;
+    r.book_name_range = o.book_name_range;
     r.decimal_comma = o.decimal_comma;
     r.thousands = match o.thousands {
         Thousands::Auto => ThousandsSetting::Auto,
@@ -280,6 +282,8 @@ pub fn merge(themed: &ReadSettings, flags: &ReadSettings, explicit: &dyn Fn(&str
         no_rename_columns,
         no_rename_sheet,
         no_rename_book,
+        sheet_name_range,
+        book_name_range,
         blocks_as_sheets,
         sparklines,
         non_numeric,

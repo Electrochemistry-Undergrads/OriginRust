@@ -2737,6 +2737,9 @@ pub struct Lifereg {
     /// Write the standardized and Cox-Snell residuals of each case.
     #[arg(long)]
     pub residuals: bool,
+    /// Draw a probability plot of the Cox-Snell residuals against the exponential line (time and censor data).
+    #[arg(long)]
+    pub residual_plot: bool,
     /// Reference levels of text covariates, comma-separated: a text covariate with one of them is compared
     /// against it (default: its first level).
     #[arg(long, value_delimiter = ',')]

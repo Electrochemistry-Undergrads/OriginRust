@@ -1,6 +1,6 @@
 # T110: Marginal Histograms and Marginal Box Charts
 
-**Status:** done 2026-11-16 (Claude Windows "t30-origin", graphing.md 32): both measured (three layers and their frames, bins, colours, box size) and built as new plot kinds in linked margin layers. Left: Origin's Min-Max whiskers with markers, its count-axis rounding, the scatter axes without end margins.
+**Status:** done 2026-11-16 (Claude Windows "t30-origin", graphing.md 32): both measured (three layers and their frames, bins, colours, box size) and built as new plot kinds in linked margin layers. Plot > Statistics with one Y and one group column selected makes the grouped marginal plot (graphing 32; Argos's choice, not measured in Origin). Left: Origin's Min-Max whiskers with markers, its count-axis rounding, the scatter axes without end margins.
 **Size:** M. **Source:** greyed inventory package B4 (Plot > Statistics > Marginal Histograms,
 Marginal Box Charts).
 **Spec:** `docs/spec/graphing.md` (a new section).

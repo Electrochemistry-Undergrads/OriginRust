@@ -626,6 +626,21 @@ pub enum Format {
     Ascii,
 }
 
+/// `FROM,TO` or `FROM` (TO 0) for the file-name trimming options.
+fn name_range(s: &str) -> Result<(i32, i32), String> {
+    let bad = || format!("'{s}' is not FROM,TO (two whole numbers, for example 1,4 or -4)");
+    let mut parts = s.split(',');
+    let from = parts.next().and_then(|p| p.trim().parse::<i32>().ok()).ok_or_else(bad)?;
+    let to = match parts.next() {
+        None => 0,
+        Some(p) => p.trim().parse::<i32>().map_err(|_| bad())?,
+    };
+    if parts.next().is_some() {
+        return Err(bad());
+    }
+    Ok((from, to))
+}
+
 /// Options that control how data files are read.
 #[derive(Args, Debug, Clone)]
 pub struct ReadOptions {
@@ -737,6 +752,13 @@ pub struct ReadOptions {
     /// Delimited text and Excel: leave the long name of the book empty instead of the file name.
     #[arg(long)]
     pub no_rename_book: bool,
+    /// Delimited text: keep only the characters FROM to TO of the file name in the sheet's name (from 1, both
+    /// included; a negative number counts from the end; TO 0: to the end). Give one number for FROM to TO 0.
+    #[arg(long = "trim-sheet-name", value_name = "FROM,TO", value_parser = name_range, allow_hyphen_values = true)]
+    pub sheet_name_range: Option<(i32, i32)>,
+    /// Delimited text: the same for the long name of the book, which includes the extension (1,-4 drops `.csv`).
+    #[arg(long = "trim-book-name", value_name = "FROM,TO", value_parser = name_range, allow_hyphen_values = true)]
+    pub book_name_range: Option<(i32, i32)>,
     /// Delimited text: a file with several blocks of data separated by blank lines gets one sheet per block.
     #[arg(long)]
     pub blocks_as_sheets: bool,

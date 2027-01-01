@@ -23,7 +23,6 @@ fn busy_text_options() -> AsciiOptions {
         short_name_line: 2,
         rename_sheet: false,
         rename_book: false,
-        // the trimming ranges have no CLI flags yet, so a CLI theme keeps the defaults
         sheet_name_range: (1, 0),
         book_name_range: (1, 0),
         decimal_comma: true,
@@ -277,4 +276,26 @@ fn the_mode_and_graph_tick_of_a_theme_are_not_applied() {
     let s = AsciiSettings { mode: ImportMode::NewSheet, plot: false, ..AsciiSettings::default() };
     save_theme(&dir, "m", &s).unwrap();
     assert_eq!(load(&dir, "m").unwrap().read, ReadSettings::default());
+}
+
+#[test]
+fn the_file_name_trimming_comes_back_from_a_theme() {
+    let dir = scratch("trim-names");
+    let settings = AsciiSettings {
+        ascii: AsciiOptions { sheet_name_range: (2, 5), book_name_range: (1, -4), ..busy_text_options() },
+        ..AsciiSettings::default()
+    };
+    save_theme(&dir, "trim", &settings).unwrap();
+    let o = load(&dir, "trim").unwrap().read.ascii_options().unwrap();
+    assert_eq!(o.sheet_name_range, (2, 5));
+    assert_eq!(o.book_name_range, (1, -4));
+}
+
+#[test]
+fn a_typed_name_range_replaces_only_its_own_theme_value() {
+    let themed = ReadSettings { sheet_name_range: (2, 5), book_name_range: (1, -4), ..ReadSettings::default() };
+    let flags = ReadSettings { sheet_name_range: (1, 3), ..ReadSettings::default() };
+    let merged = merge(&themed, &flags, &given(&["sheet_name_range"]));
+    assert_eq!(merged.sheet_name_range, (1, 3));
+    assert_eq!(merged.book_name_range, (1, -4));
 }

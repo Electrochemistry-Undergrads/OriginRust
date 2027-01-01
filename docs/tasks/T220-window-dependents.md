@@ -8,7 +8,13 @@ workbooks.
 
 ## Left
 
-- Measure Origin's Dependents list (layout, what it includes); jumping to a listed window.
+- Measure Origin's Dependents list (layout, what it includes).
+
+## Links (2027-01-01, Claude)
+
+Each name in "Dependents:" and "Plots data of:" is a link that shows that window, also when it was hidden,
+closed or minimised; the Window Properties window stays open. Argos's choice, not measured. Test:
+`a_plotted_book_link_in_window_properties_shows_a_hidden_book_and_keeps_the_dialog`.
 
 ## Auxiliary data bookkeeping (2026-12-08, codex:apple)
 

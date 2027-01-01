@@ -15,4 +15,9 @@ column" in the import window and `--non-numeric` on the CLI (also kept in import
 
 ## Left
 
-- NonNum 4 (new hidden workbook), LeadingZeros; the choice in the Excel window, the wizard and MCP.
+- NonNum 4 (new hidden workbook), LeadingZeros; the choice in the Excel window and the wizard (MCP: done, see below).
+
+## MCP (done)
+
+`import_files` takes `ascii.non_numeric` and `ascii.comments_to`, with the same results as the command line
+(test `import_files_takes_non_numeric_and_the_last_comments_line_as_the_command_line_does`).

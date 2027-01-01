@@ -52,3 +52,24 @@ fn auxiliary_workbooks_are_listed_in_window_properties_without_edits() {
     assert_eq!(h.state().doc.undo_label().map(str::to_string), undo);
     assert_eq!(argos_plot::render_svg(project(&h), graph).unwrap(), svg);
 }
+
+#[test]
+fn a_plotted_book_link_in_window_properties_shows_a_hidden_book_and_keeps_the_dialog() {
+    let mut h = start(vec![data_file("window-auxiliary-dependents")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let graph = project(&h).graphs().next().unwrap().id;
+    let book_name = project(&h).workbook(book).unwrap().name.clone();
+    let undo = h.state().doc.undo_label().map(str::to_string);
+    h.state_mut().workspace.hide(book);
+    settle(&mut h);
+    assert!(!h.state().workspace.is_shown(book));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::RenameWindow(graph), &ctx);
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Link, &book_name).click();
+    settle(&mut h);
+    assert_eq!(h.state().workspace.active(), Some(book));
+    assert!(h.state().workspace.is_shown(book));
+    assert!(h.state().rename.is_some(), "the Window Properties window stays open");
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), undo);
+}

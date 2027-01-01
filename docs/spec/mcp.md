@@ -106,9 +106,10 @@ companion and the reason, and `structuredContent` has `{companion, refusal}`.
  "format": "auto|chi|ascii",
  "file_name_in_comments": false,
  "ascii": {"delimiter": "auto|comma|tab|semicolon|space|<one character>",
-           "header_lines": 0, "long_name_line": 0, "units_line": 0, "comments_line": 0,
+           "header_lines": 0, "long_name_line": 0, "units_line": 0, "comments_line": 0, "comments_to": 0,
            "decimal_comma": false, "thousands": "auto|off|comma|dot|space|apostrophe",
-           "skip_rows": 0, "max_rows": 0, "dates": "detect|text", "date_order": "mdy|dmy"},
+           "skip_rows": 0, "max_rows": 0, "dates": "detect|text", "date_order": "mdy|dmy",
+           "non_numeric": "text|stop|new-sheet|new-columns"},
  "chi": {"split_scans": true, "split_segments": true, "add_milliamp": true,
          "add_charge": true, "invert_current": false, "exact_time": true},
  "excel": {"sheets": ["Name or 1-based position"], "include_hidden": false, "cell_formats": true},
@@ -120,7 +121,7 @@ companion and the reason, and `structuredContent` has `{companion, refusal}`.
 `argos import`. An Excel file (`.xls`, `.xlsx`, `.xlsm`) becomes one workbook with a sheet per Excel
 sheet; `excel.sheets` picks sheets, `excel.include_hidden` adds hidden ones, `excel.cell_formats` (default true) turns off
 Import Cell Formats when false, and the header and row
-settings of `ascii` apply too (see `docs/spec/import-excel.md`). `plot` adds a default graph per book. Result
+settings of `ascii` apply too (see `docs/spec/import-excel.md`); `comments_to` and `non_numeric` are for delimited text only and do not apply to Excel files. `plot` adds a default graph per book. Result
 `{imported:[{file, book, format, suggested_template, warnings}], errors:[string], graphs:[string]}`.
 A file that fails is listed in `errors` and the others are imported; the call is a tool error only
 when no file was imported.

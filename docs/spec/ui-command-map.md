@@ -480,6 +480,9 @@ Argos (T220, 2026-11-20, not measured): Window > Properties also lists a workboo
 graphs that plot its columns, the other workbooks whose formulas name it `[Book1]...`, and the other
 workbooks that hold its analysis results or cells linked to it) and, for a graph, the workbooks it
 **plots data of**; "none" when there are none. Read-only (`Project::dependents`, `Project::plotted_books`).
+Each name in those lists is a link: a click shows that window (also when it was hidden, closed or minimised, as
+Focus does) and leaves the Window Properties window open with its typed text; nothing in the project changes.
+The link behaviour is Argos's choice (not measured).
 Argos bookkeeping correction (T220, 2026-12-08; no fresh Native measurement): these lists
 also include workbooks supplying horizontal errors, base, symbol size/colour, parallel colour,
 treemap categories/order or sunburst categories. Graph slicer columns are data references too.

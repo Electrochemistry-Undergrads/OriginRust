@@ -2465,6 +2465,9 @@ Re-Import (13l, T98). Argos adds a timer to Re-Import Directly.
   missing file is not tried again until the user unpauses it.
 - **Saved:** the setting is in the workbook (`Workbook::refresh`) in the `.argos` file; the timer runs while the
   project is open.
+- **The mark (Argos's choice, not measured):** a workbook with Auto Refresh has a small disc at the upper right of its
+  Project Explorer icon: green while it runs, amber with two white bars when paused. The row's tooltip says
+  "Auto Refresh: every 60 s" or "... every 60 s, paused". The mark goes when Auto Refresh is stopped.
 
 
 Keep the data out of the project file (T534, Origin's Data Connector option, not measured): the Auto Refresh window

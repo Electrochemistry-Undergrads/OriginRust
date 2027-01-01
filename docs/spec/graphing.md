@@ -3696,7 +3696,9 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
   templates: page, axes and the colours starting at red are the box chart's (the box chart is measured, 14.15).
   Each Y column is one violin standing at 1, 2, 3, ... in plot order with its name as the tick label, as boxes do.
   The box chart's own drawing and goldens are untouched. `plot_columns_double_y`, `--y2` and MCP refuse a violin
-  (no right Y axis, like the lollipop). Origin's help has a "Violin with Box" button on the 2D Graphs toolbar ([W:origin-help/violin-plot]); Argos has not added it yet (see not done below).
+  (no right Y axis, like the lollipop). Origin's help has a "Violin with Box" button on the 2D Graphs toolbar ([W:origin-help/violin-plot]); Argos has one beside
+  Box Chart (T37, Argos's choice: the exact place on Origin's bar is not measured). It does what the menu item does, with
+  its greying and its message for a missing selection, and its icon is Argos's own drawing.
 - Density (`crates/calc/src/kde.rs`, documented formulas): Gaussian kernel and the Scott bandwidth `0.9 A n^-1/5`,
   `A = min(SD, IQR/1.349)`; Silverman, `k x SD` and a fixed width are chosen on the Distribution tab, with
   `--violin-bandwidth` or in MCP's style (see below). Argos's choices: the IQR uses the quartiles of the box chart; with IQR 0 (many equal values) `A`
@@ -3779,7 +3781,7 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
   the box chart's statistics, marks per variant, half violin side, missing/filtered/masked data, degenerate columns,
   legend, fill transparency, centring on the tick, outliers far from the bulk, log axis), `kde.rs` tests for the grid with far outliers, golden `violin.svg`, core template and serde tests, UI menu test, CLI test, `.opj` warning
   test.
-- Not done: the "Violin with Box" button of the 2D Graphs toolbar (and the buttons of the other variants, if Origin has them), grouped violins
+- Not done: the buttons of the other violin variants on the 2D Graphs toolbar (if Origin has them), grouped violins
   from indexed data, the Fill of the violin in Plot Details (the fill colour is Argos's), distribution curve types other than kernel smooth, the
   curve next to box, binned data (Data tab bins), and everything about Origin's real defaults. Measuring Origin's defaults (grid, extend, scale, width, colours, inner box)
   is left for a session with Origin.

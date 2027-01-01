@@ -10,6 +10,7 @@ use argos_core::column::{Column, ColumnData, Designation, RecalcMode};
 use argos_core::project::Window;
 use argos_core::template::Template;
 use argos_core::{ColumnId, Project, WindowId};
+use argos_io::ascii::NonNumeric;
 use argos_ops::analyze::{Job, Outcome, Target};
 use argos_ops::args::{AnalyzeTool, tool};
 use argos_ops::cli_analyze::{estimation_spec, job_from, power_spec};
@@ -502,12 +503,14 @@ struct AsciiArgs {
     long_name_line: Option<usize>,
     units_line: Option<usize>,
     comments_line: Option<usize>,
+    comments_to: Option<usize>,
     decimal_comma: bool,
     thousands: Option<String>,
     skip_rows: usize,
     max_rows: usize,
     dates: Option<String>,
     date_order: Option<String>,
+    non_numeric: Option<String>,
 }
 
 /// Which sheets of an Excel file to read. The header and row settings are those of `ascii`.
@@ -573,6 +576,19 @@ fn read_settings(a: &ImportArgs) -> Result<ReadSettings, ToolError> {
     r.long_name_line = x.long_name_line;
     r.units_line = x.units_line;
     r.comments_line = x.comments_line;
+    r.comments_to = x.comments_to;
+    r.non_numeric = match one_of(
+        "non_numeric",
+        x.non_numeric.as_deref().unwrap_or("text"),
+        &["text", "stop", "new-sheet", "new-columns"],
+    )?
+    .as_str()
+    {
+        "stop" => NonNumeric::Stop,
+        "new-sheet" => NonNumeric::NewSheet,
+        "new-columns" => NonNumeric::NewColumns,
+        _ => NonNumeric::ReadAsText,
+    };
     r.decimal_comma = x.decimal_comma;
     r.thousands = match one_of(
         "thousands",

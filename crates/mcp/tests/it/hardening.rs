@@ -420,3 +420,53 @@ fn an_excel_file_is_imported_and_a_sheet_is_exported_to_xlsx() {
     let contents = ok(&call(&mut s, "list_contents", json!({})));
     assert_eq!(contents["workbooks"].as_array().unwrap().len(), 2, "{contents}");
 }
+
+#[test]
+fn import_files_takes_non_numeric_and_the_last_comments_line_as_the_command_line_does() {
+    // T312: a text cell in a numeric column, with the choices of --non-numeric.
+    let d = Dirs::new("non-numeric");
+    let mut s = d.server();
+    std::fs::write(d.root.join("x.csv"), "x,y\n1,2\n3,bad\n5,6\n").unwrap();
+    let new_sheet =
+        ok(&call(&mut s, "import_files", json!({"files": ["x.csv"], "ascii": {"non_numeric": "new-sheet"}})));
+    assert!(new_sheet.is_object() || new_sheet.is_array(), "{new_sheet}");
+    let c = ok(&call(&mut s, "list_contents", json!({})));
+    assert_eq!(c["workbooks"][0]["sheets"].as_array().unwrap().len(), 2, "{c}");
+    let stop = ok(&call(&mut s, "import_files", json!({"files": ["x.csv"], "ascii": {"non_numeric": "stop"}})));
+    assert!(stop.is_object() || stop.is_array(), "{stop}");
+    let c = ok(&call(&mut s, "list_contents", json!({})));
+    let last = c["workbooks"].as_array().unwrap().last().unwrap();
+    assert_eq!(last["sheets"][0]["rows"], 1, "{c}");
+    let bad = call(&mut s, "import_files", json!({"files": ["x.csv"], "ascii": {"non_numeric": "sideways"}}));
+    assert_eq!(bad["isError"], true, "{bad}");
+    assert!(text(&bad).contains("new-columns"), "{}", text(&bad));
+    // T312: comments_to joins the comment lines 2 to 3 into one column comment.
+    std::fs::write(d.root.join("c.csv"), "alpha,beta\nc one,d one\nc two,d two\ns,A\n1,2\n3,4\n").unwrap();
+    ok(&call(
+        &mut s,
+        "import_files",
+        json!({"files": ["c.csv"], "ascii": {"header_lines": 4, "long_name_line": 1, "comments_line": 2, "comments_to": 3}}),
+    ));
+    let c = ok(&call(&mut s, "list_contents", json!({})));
+    let last = c["workbooks"].as_array().unwrap().last().unwrap();
+    let cols = last["sheets"][0]["columns"].as_array().unwrap();
+    assert_eq!(cols[0]["comments"], "c one\nc two", "{c}");
+}
+
+#[test]
+fn a_huge_comments_to_is_limited_to_the_lines_of_the_file_not_allocated_per_number() {
+    // A client's comments_to of a trillion must not ask for a row per number up to it: the comments stop at
+    // the file's last line, so the import replies normally.
+    let d = Dirs::new("huge-comments-to");
+    let mut s = d.server();
+    std::fs::write(d.root.join("h.csv"), "alpha,beta\nc one,d one\nc two,d two\ns,A\n1,2\n3,4\n").unwrap();
+    let r = call(
+        &mut s,
+        "import_files",
+        json!({"files": ["h.csv"], "ascii": {"header_lines": 4, "long_name_line": 1, "comments_line": 2, "comments_to": 1_000_000_000_000u64}}),
+    );
+    assert_eq!(r["isError"], false, "{r}");
+    let c = ok(&call(&mut s, "list_contents", json!({})));
+    let last = c["workbooks"].as_array().unwrap().last().unwrap();
+    assert_eq!(last["sheets"][0]["rows"], 2, "{c}");
+}

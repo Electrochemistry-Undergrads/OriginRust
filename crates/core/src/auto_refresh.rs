@@ -37,6 +37,18 @@ impl Default for AutoRefresh {
     }
 }
 
+impl AutoRefresh {
+    /// The words that say the setting: `Every 60 s`, or `Every 60 s, paused` (the Data Connector and the
+    /// Project Explorer's mark tooltip show them).
+    pub fn summary(&self) -> String {
+        if self.paused {
+            format!("Every {} s, paused", self.every_seconds)
+        } else {
+            format!("Every {} s", self.every_seconds)
+        }
+    }
+}
+
 impl Project {
     /// Sets (or with `None` stops) workbook `book`'s auto refresh; the interval is kept within
     /// [`MIN_SECONDS`]..=[`MAX_SECONDS`]. Refused for a workbook that was not imported from a file.
@@ -80,5 +92,12 @@ mod tests {
         assert_eq!(back.workbook(b).unwrap().refresh, p.workbook(b).unwrap().refresh);
         p.set_auto_refresh(b, None).unwrap();
         assert!(p.workbook(b).unwrap().refresh.is_none());
+    }
+
+    #[test]
+    fn the_summary_says_running_or_paused() {
+        let running = AutoRefresh { every_seconds: 60, ..Default::default() };
+        assert_eq!(running.summary(), "Every 60 s");
+        assert_eq!(AutoRefresh { paused: true, ..running }.summary(), "Every 60 s, paused");
     }
 }

@@ -188,6 +188,40 @@ fn delete_data_in_region_deletes_a_masked_point_once_the_mask_is_disabled() {
 }
 
 #[test]
+fn delete_data_in_region_keeps_a_hidden_masked_point() {
+    // Row 4 is masked and Hide Masked Points is on: the graph does not draw the point, so its value stays.
+    let mut h = region_graph("hidden-mask", false);
+    let c = project(&h).workbooks().next().unwrap().sheet().columns[1].id;
+    h.state_mut().doc.apply("Mask", |p| {
+        p.hide_masked = true;
+        p.column_mut(c).unwrap().mask.insert(4);
+    });
+    settle(&mut h);
+    pick_on_shape(&mut h, 0, "Delete Data in Region");
+    settle(&mut h);
+    let after = values(&h, 1);
+    assert_eq!(missing(&after), [3, 5, 6]);
+    assert_eq!(after[4], 4.0);
+}
+
+#[test]
+fn delete_data_in_region_keeps_the_points_outside_the_frame() {
+    // X axis 0 to 5 and a box from the middle of the frame to right of it: the points 6 and 7 are in the box, but
+    // clipped at the frame and not drawn.
+    let mut h = region_graph("clip", false);
+    let gid = graph(&h).id;
+    h.state_mut().doc.apply("Wide box", |p| {
+        let l = &mut p.graph_mut(gid).unwrap().layers[0];
+        l.x_axis.max = Some(5.0);
+        l.shapes[0] = Shape::new(ShapeKind::Rectangle, (0.5, 0.0), (1.4, 1.0));
+    });
+    settle(&mut h);
+    pick_on_shape(&mut h, 0, "Delete Data in Region");
+    settle(&mut h);
+    assert_eq!(missing(&values(&h, 1)), [3, 4, 5]);
+}
+
+#[test]
 fn delete_data_in_region_says_what_it_deleted_and_what_it_left_alone() {
     // A second curve of the same points is calculated by a formula: its cells stay, and one status line reports the
     // four points deleted beside the column left alone.

@@ -4,9 +4,11 @@
 //! A drawn object's corners are fractions of its layer's frame. A plot's point is inside when its place on the page
 //! (through the layer's axis scales, so log and reciprocal axes and reversed limits count) falls inside the
 //! rectangle, or inside the ellipse inscribed in it. Every plot of the layer is searched over the rows it shows;
-//! rows with a missing X or Y are left out. Offsets of stacked plots are not applied.
+//! rows with a missing X or Y are left out. Only what the layer draws is found: nothing outside the rectangle the data
+//! is clipped to, inside an axis break or in a layer that is hidden or shows no data. Offsets of stacked plots are not
+//! applied.
 
-use crate::{PlotError, layout_geometry};
+use crate::{PlotError, Rect, layout_geometry};
 use argos_core::graph::{Layer, Plot, TickLabelSource};
 use argos_core::shape::ShapeKind;
 use argos_core::{Column, Project, WindowId};
@@ -37,6 +39,12 @@ fn inside(kind: ShapeKind, (x1, y1, x2, y2): (f64, f64, f64, f64), (u, v): (f64,
         }
         _ => u >= lo_x && u <= hi_x && v >= lo_y && v <= hi_y,
     }
+}
+
+/// Whether the page point `(x, y)` is in the clip rectangle `r`; a point on its edge is, whatever the rounding.
+fn in_clip(r: Rect, (x, y): (f64, f64)) -> bool {
+    const EDGE: f64 = 1e-6;
+    x >= r.x - EDGE && x <= r.x + r.w + EDGE && y >= r.y - EDGE && y <= r.y + r.h + EDGE
 }
 
 /// The data points of every plot of layer `layer` inside drawn object `shape` of that layer (a rectangle or an
@@ -102,6 +110,12 @@ pub fn points_in_shapes(
         return Ok(Some(Vec::new()));
     }
 
+    // A hidden layer, or one with Show Elements: Data off, draws no point.
+    if l.display.hidden || !l.display.show_data {
+        return Ok(Some(Vec::new()));
+    }
+    let clip = crate::layout::data_clip(l, &g.page, geom);
+
     let mut out = Vec::new();
     for (k, p) in l.plots.iter().enumerate() {
         // Only what the plot shows (T422): a hidden plot is not searched, and neither are the rows a sheet filter,
@@ -125,8 +139,9 @@ pub fn points_in_shapes(
             if !(x.is_finite() && y.is_finite()) {
                 continue;
             }
-            let (px, py) = geom.data_to_page(x, y);
-            if !(px.is_finite() && py.is_finite()) {
+            // No place: inside an axis break, or a value the scale does not have (0 on a log axis).
+            let Some((px, py)) = geom.checked_data_to_page(x, y) else { continue };
+            if !in_clip(clip, (px, py)) {
                 continue;
             }
             let at = ((px - f.x) / f.w, (py - f.y) / f.h);
@@ -222,6 +237,58 @@ mod tests {
         // A hidden plot is not searched at all.
         p.graph_mut(g).unwrap().layers[0].plots[0].visible = false;
         assert_eq!(points_in_shape(&p, g, 0, whole).unwrap(), Some(Vec::new()));
+    }
+
+    /// The rows of the first plot found in shape `k`.
+    fn rows_in(p: &Project, g: WindowId, k: usize) -> Vec<usize> {
+        points_in_shape(p, g, 0, k).unwrap().unwrap().first().map_or(Vec::new(), |f| f.rows.clone())
+    }
+
+    #[test]
+    fn points_clipped_at_the_frame_are_not_found() {
+        let (mut p, g) = project();
+        // The box begins in the middle of the frame and ends right of it. X axis 0 to 5: the points 6 and 7 are in the
+        // box but not drawn; 5 stands on the frame.
+        let r = add(&mut p, g, ShapeKind::Rectangle, (0.5, 0.0, 1.4, 1.0));
+        p.graph_mut(g).unwrap().layers[0].x_axis.max = Some(5.0);
+        assert_eq!(rows_in(&p, g, r), [3, 4, 5]);
+        // Without the clip the data runs on to the edge of the page: 8 is in the box but off the page.
+        let graph = p.graph_mut(g).unwrap();
+        graph.layers[0].display.clip_data = false;
+        graph.layers[0].x_axis.max = Some(6.0);
+        assert_eq!(rows_in(&p, g, r), [3, 4, 5, 6, 7]);
+    }
+
+    #[test]
+    fn points_without_a_place_on_an_axis_are_not_found() {
+        let (mut p, g) = project();
+        let r = add(&mut p, g, ShapeKind::Rectangle, (-0.5, -0.5, 1.5, 1.5));
+        // A break from 3.5 to 6.5 hides the points 4, 5 and 6.
+        p.graph_mut(g).unwrap().layers[0].x_axis.axis_breaks = vec![argos_core::graph::AxisBreak::new(3.5, 6.5)];
+        assert_eq!(rows_in(&p, g, r), [0, 1, 2, 3, 7, 8, 9, 10]);
+        // On a log axis from 2 the points 0 (no logarithm) and 1 (left of the frame) are not drawn.
+        let x = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+        (x.axis_breaks, x.scale, x.min) = (Vec::new(), ScaleKind::Log10, Some(2.0));
+        assert_eq!(rows_in(&p, g, r), (2..=10).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_layer_that_draws_no_data_has_no_points_in_a_region() {
+        let (mut p, g) = project();
+        let r = add(&mut p, g, ShapeKind::Rectangle, (0.0, 0.0, 1.0, 1.0));
+        p.graph_mut(g).unwrap().layers[0].display.show_data = false;
+        assert!(rows_in(&p, g, r).is_empty(), "Show Elements: Data is off");
+        let display = &mut p.graph_mut(g).unwrap().layers[0].display;
+        (display.show_data, display.hidden) = (true, true);
+        assert!(rows_in(&p, g, r).is_empty(), "the layer is hidden");
+    }
+
+    #[test]
+    fn skip_points_thins_the_symbols_but_not_the_points_found() {
+        let (mut p, g) = project();
+        let r = add(&mut p, g, ShapeKind::Rectangle, (0.25, 0.0, 0.65, 1.0));
+        p.graph_mut(g).unwrap().layers[0].plots[0].symbol.every = 3;
+        assert_eq!(rows_in(&p, g, r), [3, 4, 5, 6]);
     }
 
     #[test]

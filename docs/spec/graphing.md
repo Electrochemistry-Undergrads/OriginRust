@@ -5931,7 +5931,12 @@ has no such tool, so this is Argos's own. The right-click menu of a drawn rectan
 Region (lines, arrows and pictures do not): every plot of the object's layer is searched over the rows it shows, and a
 point is inside when its place on the page, through the layer's axis scales (log, reciprocal, reversed limits), lies
 inside the rectangle or the ellipse inscribed in it (`argos_plot::region::points_in_shape`); rows with a missing X or Y
-are left out and the offsets of stacked plots are not applied. The X is the one drawn: that of the Y column's sampling
+are left out and the offsets of stacked plots are not applied. Only points the layer draws are found, by Extract, Mask,
+Unmask and Delete alike (Argos's own rule, not measured): a shape may reach past the frame, but a point outside the
+rectangle the data is clipped to is left out (the layer's frame; the page with Clip Data to Frame off; a point exactly on
+the edge counts), and so is a point inside an axis break or without a place on the axis's scale (0 or less on a log
+axis). A hidden layer and a layer with Show Elements: Data off have no points to find. Skip Points only thins the symbols:
+the rows between them are still points of the plot, so they are extracted, masked and deleted with the others. The X is the one drawn: that of the Y column's sampling
 interval if it has one, even beside an X column, and the category's number for text X with the tick labels Categories.
 The points go to a new workbook "Extracted from
 region": per plot with points inside, an X column (the plot's X name, the sampling interval's name or "X", "Row" without any), a Y column (its Y name) and a

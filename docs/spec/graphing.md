@@ -10214,7 +10214,8 @@ instead); OK starts the gadget.
   "Keep Derivative Graph". The workbook has one sheet with X, the curve (its plot's name, over the rows used, so that it
   stays as it was seen) and the derivative (titled "1st Deriv" or "2nd Deriv"); the graph has the curve above and the
   derivative below, X axes linked, the Y titles of the two panels and no legend. Each kept graph has its own workbook.
-  With fewer than two rows nothing is kept and a warning says so. Closing with the item off is as before.
+  An X column of dates or times keeps its date format (the X column is 24 wide, as in the Vertical Cursor report). With
+  fewer than two rows nothing is kept and a warning says so. Closing with the item off is as before.
 - **Not done:** the plot added to the graph by New Output, Fit Limits To, Y at Specified X, line colour and width,
   All Plots and Select..., themes.
 
@@ -10293,8 +10294,9 @@ clipboard and the report sheet read; raw outputs local only).**
   rows below moving up as Delete Rows does; a column calculated by a formula keeps its formula and is calculated again,
   and the status bar says how many such columns were left alone. Each is one undo step. Points that the table does not
   see are never changed: masked points, points of a hidden plot, points filtered out, points outside the Set As Begin /
-  End range and points beyond a fixed axis limit (an automatic limit takes every value). The last rule also decides what
-  the table counts, which is Argos's choice too.
+  End range and points the layer does not draw (beyond a fixed axis limit, a value a log axis rejects, outside the frame
+  of a linked panel, where the layer's resolved geometry decides; a reversed axis draws every point). The last rule also
+  decides what the table counts, which is Argos's choice too.
 - **Not done:** the Preferences box, Create Categories, the circular ROI, the Expand items, the toolbar icons,
   Real-time Calculation off.
 

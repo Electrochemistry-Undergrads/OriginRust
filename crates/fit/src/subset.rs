@@ -253,6 +253,10 @@ mod tests {
         }
         // The full model is still fitted for Cp when it is not listed: the best model's Cp is unchanged.
         assert_eq!(r.n, plain.n);
+        // Without options the result is the plain one; a largest size above the candidates limits nothing.
+        assert_eq!(best_subsets_with(&xs, &y, &SubsetOptions::default()).unwrap(), plain);
+        let above = SubsetOptions { forced: vec![], max_size: Some(9) };
+        assert_eq!(best_subsets_with(&xs, &y, &above).unwrap(), plain);
         assert!(best_subsets_with(&xs, &y, &SubsetOptions { forced: vec![4], max_size: None }).is_err());
         assert!(best_subsets_with(&xs, &y, &SubsetOptions { forced: vec![], max_size: Some(0) }).is_err());
         let clash = SubsetOptions { forced: vec![0, 2], max_size: Some(1) };

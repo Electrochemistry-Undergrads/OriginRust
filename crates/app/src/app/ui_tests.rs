@@ -1533,6 +1533,57 @@ fn multiple_regression_compare_models_and_rank_models_are_in_the_fitting_menu() 
     assert_eq!(sheet_names(&h).len(), n - 1);
 }
 
+/// Analysis > Fitting > Best Subset Selection... (T347): "In every model" for one candidate and the largest number of
+/// predictors give a sheet whose every subset has that candidate and at most two predictors; one undo step.
+#[test]
+fn best_subset_selection_forces_a_predictor_and_limits_the_size_from_its_window() {
+    let mut text = String::from("a,b,c,y\n");
+    for i in 0..30 {
+        let (a, b, c) = (f64::from(i) / 3.0, (f64::from(i) * 1.7).sin(), (f64::from(i) * 0.4).cos() * 2.0);
+        text.push_str(&format!("{a},{b},{c},{}\n", 3.0 + 1.5 * a + 0.8 * c + 0.02 * (f64::from(i) * 5.1).sin()));
+    }
+    let data = csv_file("bestsubsets", "bs", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - bs.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let ctx = h.ctx.clone();
+    let (y, a, b, c) = {
+        let sheet = &project(&h).workbooks().next().unwrap().sheets[0];
+        let id = |name: &str| sheet.column_by_name(name).unwrap().id;
+        (id("y"), id("a"), id("b"), id("c"))
+    };
+    h.state_mut().apply(Action::FitMore { book, column: Some(y), kind: FitMoreKind::BestSubset }, &ctx);
+    settle(&mut h);
+    assert!(has_label(&h, "Largest number of predictors") && has_label(&h, "In every model"));
+    h.state_mut().fit_more.as_mut().unwrap().choose_x_for_test(&[a, b, c]);
+    settle(&mut h);
+    // The boxes are drawn in the order of the candidates: the second one is b's.
+    h.query_all_by_label("In every model").nth(1).expect("the box of b").click();
+    settle(&mut h);
+    click(&mut h, "Largest number of predictors");
+    click(&mut h, "OK");
+    assert!(h.state().fit_more.is_none(), "{:?}", h.state().fit_more.as_ref().and_then(|w| w.problem_for_test()));
+    let sheet = project(&h)
+        .workbooks()
+        .next()
+        .unwrap()
+        .sheets
+        .iter()
+        .rev()
+        .find(|s| s.name.starts_with("BestSubsets"))
+        .expect("the best subsets sheet");
+    // The subsets with b and at most two predictors: {b}, {a, b} and {b, c}.
+    assert_eq!(sheet.row_count(), 3);
+    for r in 0..sheet.row_count() {
+        assert!(sheet.columns[0].cell_text(r).contains('b'), "row {r}");
+    }
+    assert!(sheet.columns[1].numeric().unwrap().iter().all(|k| *k <= 2.0));
+    assert_eq!(h.state().doc.undo_label(), Some("Best Subset Selection"));
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert!(!project(&h).workbooks().next().unwrap().sheets.iter().any(|s| s.name.starts_with("BestSubsets")));
+}
+
 #[test]
 fn the_quick_fits_open_nlfit_with_a_preset_function_and_a_locked_category() {
     let mut h = start(vec![decays_file("fitquick")]);

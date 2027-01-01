@@ -719,8 +719,11 @@ fn best_subsets_can_force_a_predictor_and_limit_the_size() {
         stdout.lines().filter(|l| l.starts_with('a') || l.starts_with('b') || l.starts_with('c')).collect();
     assert_eq!(rows.len(), 3, "{stdout}");
     assert!(rows.iter().all(|l| l.contains('b')), "{stdout}");
-    let (ok, _, stderr) = argos(&["fit", d, "--y", "y", "--best-subsets", "--force", "b"]);
-    assert!(!ok && stderr.contains("--best-subsets") && !stderr.is_empty(), "{stderr}");
+    // Regression without --best-subsets: the refusal must come from --force's and --max-predictors' own requirement.
+    let (ok, _, stderr) = argos(&["fit", d, "--y", "y", "--regress", "a,b", "--force", "b"]);
+    assert!(!ok && stderr.contains("--best-subsets"), "{stderr}");
+    let (ok, _, stderr) = argos(&["fit", d, "--y", "y", "--regress", "a,b", "--max-predictors", "2"]);
+    assert!(!ok && stderr.contains("--best-subsets"), "{stderr}");
     let (ok, _, stderr) = argos(&["fit", d, "--y", "y", "--regress", "a,b", "--best-subsets", "--force", "c"]);
     assert!(!ok && stderr.contains("--force c is not one of the --regress columns"), "{stderr}");
     let _ = std::fs::remove_dir_all(&dir);

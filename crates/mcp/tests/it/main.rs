@@ -4,6 +4,7 @@
 
 mod analyze_bridge;
 mod batch;
+mod best_subsets;
 mod box_form;
 mod executor;
 mod hardening;

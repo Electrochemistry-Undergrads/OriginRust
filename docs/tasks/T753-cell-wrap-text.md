@@ -18,7 +18,6 @@ Print and worksheet image export show the lines since [T754](T754-sheet-text-pri
 
 ## Left
 
-- Reading `wrapText` from `.xlsx`: the Excel import reads no cell formats at all. Export writes it.
 - Wrap Text as a worksheet default (Worksheet Properties > Format); Print and the worksheet image still show
   only the first line of a wrapped Comments label (`crates/core/src/sheet_print.rs`).
 - Measure Origin: Wrap Text and Float both on, a row lower than its text, and wrapped number cells.

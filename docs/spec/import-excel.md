@@ -378,9 +378,9 @@ Origin takes over and how each looks. Everything below is Argos's choice [S].
     in pixels (points x 4/3). Hidden columns and rows are read as shown and keep the standard size.
 - **Places.** A format follows its cell through header rows, skipped and removed rows, partial import and
   column checkboxes. The header rows' cells give the Long Name, Units and Comments cells their formats;
-  the heights of header rows are lost. The label cells keep Wrap Text and the vertical alignment, but the
-  grid draws a label on one line in a row as high as its fonts (the Filter row apart), so a long wrapped
-  heading is cut off. Cells above the data that are no label row give nothing. Styled
+  the heights of header rows are lost. The label cells keep Wrap Text and the vertical alignment. A wrapped
+  heading shows its lines and its label row grows to them (T753, gui-look.md, Wrap Text), also in projects
+  imported before that; the vertical alignment is kept but not shown. Cells above the data that are no label row give nothing. Styled
   empty cells add no rows or columns.
 - **Records.** One record (`FormatRange`) per stretch of rows in one format, shared by the columns with
   the same stretch; a column that ends in its own column style stays open to the end, so rows added later

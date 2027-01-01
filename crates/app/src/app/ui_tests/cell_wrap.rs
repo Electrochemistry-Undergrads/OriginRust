@@ -560,6 +560,89 @@ fn a_long_name_wraps_in_a_narrow_column_and_a_wide_one_shows_it_in_one_line() {
 }
 
 #[test]
+fn a_drag_of_the_column_border_changes_the_lines_and_the_row_height() {
+    use argos_core::cellformat::LabelKind;
+    let (mut h, b) = start_label("label-wrap-drag");
+    edit_sheet(&mut h, |s| {
+        s.view.long_name = true;
+        s.columns[1].long_name = LONG.into();
+        s.columns[1].width = None;
+        s.apply_cell_format(label_wrap(b, LabelKind::LongName), wrap_on());
+    });
+    let wide = lines(&h, "several");
+    let top = grid_text(&h, "short").rect().top();
+    let revision = h.state().doc.revision();
+    // The label is clipped at the right border of its column.
+    let border = egui::pos2(painted(&h, "several")[0].2.right(), grid_text(&h, "B(Y1)").rect().center().y);
+    drag(&mut h, border, border + egui::vec2(-60.0, 0.0));
+    assert_eq!(h.state().doc.revision(), revision, "only the window knows the dragged width");
+    let narrow = lines(&h, "several");
+    assert!(narrow.len() > wide.len() && narrow.join(" ") == LONG, "{wide:?} {narrow:?}");
+    let moved = grid_text(&h, "short").rect().top() - top;
+    assert!(moved > 8.0, "the row is higher: {moved}");
+}
+
+#[test]
+fn a_wrapped_math_label_is_as_high_as_the_lines_it_draws() {
+    use argos_core::cellformat::LabelKind;
+    let (mut h, b) = start_label("label-wrap-math");
+    edit_sheet(&mut h, |s| {
+        s.apply_cell_format(label_wrap(b, LabelKind::Comments), wrap_on());
+    });
+    let mut show = |comment: &str, width: u16, start: &str| {
+        edit_sheet(&mut h, |s| {
+            s.columns[1].comments = comment.into();
+            s.columns[1].width = Some(width);
+        });
+        (lines(&h, start), grid_text(&h, "short").rect().top())
+    };
+    let source = r"$\mathrm{Concentration}$ of $\mathrm{Calcium}$";
+    for (width, count) in [(40, 1), (12, 2)] {
+        let plain = show("Concentration of Calcium", width, "Conc");
+        assert_eq!(plain.0.len(), count, "{plain:?}");
+        assert_eq!(show(source, width, "Conc"), plain, "the same lines and the same row height");
+    }
+}
+
+/// Design rule of T753: a sheet whose labels do not wrap is laid out as before, without measuring a column.
+#[test]
+fn labels_without_wrap_text_keep_their_usual_height() {
+    use crate::actions::LabelRow;
+    use argos_core::cellformat::LabelKind;
+    let (mut h, b) = start_label("label-wrap-off");
+    edit_sheet(&mut h, |s| {
+        s.columns[1].long_name = LONG.into();
+        s.columns[1].formula = Some("col(A) + col(A) + col(A) + col(A) + col(A)".into());
+        // Neither a wrapping data cell nor the switch on a row that does not take it changes the labels.
+        s.apply_cell_format(FormatTarget::cells(vec![b], 0, Some(3)), wrap_on());
+        s.apply_cell_format(label_wrap(b, LabelKind::Formula), wrap_on());
+    });
+    let sheet = first_sheet(&h);
+    let rows = [LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula];
+    let width = |_: &argos_core::Column| -> f32 { panic!("no width is needed") };
+    let layout = crate::worksheet_layout::Layout::new(&h.ctx, sheet, &sheet.format_index(), &rows, None, &width);
+    assert_eq!(layout.labels, [crate::grid::ROW_HEIGHT * sheet.font_defaults.size_scale(); 4]);
+}
+
+#[test]
+fn resize_cells_does_not_widen_a_column_for_a_wrapping_label() {
+    use argos_core::cellformat::LabelKind;
+    let (mut h, b) = start_label("label-wrap-resize");
+    edit_sheet(&mut h, |s| {
+        s.columns[1].data = ColumnData::text(vec!["short".into()]);
+        s.columns[1].comments = LONG.into();
+    });
+    resize_cells(&mut h, None);
+    assert!(first_sheet(&h).columns[1].width > Some(20), "one line: as wide as the comment");
+    menu(&mut h, "Edit", "Undo");
+    edit_sheet(&mut h, |s| {
+        s.apply_cell_format(label_wrap(b, LabelKind::Comments), wrap_on());
+    });
+    resize_cells(&mut h, None);
+    assert_eq!(first_sheet(&h).columns[1].width, Some(20), "the column keeps its width");
+}
+
+#[test]
 fn many_lines_stay_within_eight_rows_and_mark_the_cut() {
     use argos_core::cellformat::LabelKind;
     let (mut h, b) = start_label("label-wrap-many");

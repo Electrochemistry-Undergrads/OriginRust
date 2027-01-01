@@ -1036,7 +1036,6 @@ pub(crate) fn label_rows(sheet: &Worksheet) -> Vec<LabelRow> {
     rows
 }
 
-/// The model's name of a label row (for cell formats).
 /// Whether a label row takes Set Data Style > Wrap Text (T753): the long name, units, comments and the user
 /// parameters. F(x)=, the sampling interval, sparklines, categories and the filter keep their own look.
 pub(crate) fn wraps_label(row: &LabelRow) -> bool {
@@ -1066,6 +1065,7 @@ fn label_wrap_widths(
         .collect()
 }
 
+/// The model's name of a label row (for cell formats).
 pub fn label_kind(row: &LabelRow) -> argos_core::cellformat::LabelKind {
     use argos_core::cellformat::LabelKind;
     match row {
@@ -2504,8 +2504,7 @@ fn label_cell(
         }
     } else if !whole.is_empty() {
         // T753: the lines of the label as the row is high; LaTeX math is drawn as styled runs (T485).
-        let mut look = manual;
-        look.rich_text |= has_math(&whole);
+        let look = wrapped_label_style(manual, &whole);
         wrapped_text(ui, inner, ("label text", column.id.0, row_title(row)), &whole, color, &look);
     } else {
         ui.scope_builder(UiBuilder::new().max_rect(inner).layout(aligned_layout(manual.h_align, false, false)), |ui| {
@@ -2552,6 +2551,11 @@ fn label_cell(
 /// Whether a label holds a `$...$` LaTeX math span (T485).
 pub(crate) fn has_math(text: &str) -> bool {
     matches!(argos_plot::latex::expand(text), std::borrow::Cow::Owned(_))
+}
+
+/// The style a wrapping label is drawn and measured with (T753): LaTeX math goes the way of Rich Text.
+pub(crate) fn wrapped_label_style<'a>(style: ResolvedStyle<'a>, text: &str) -> ResolvedStyle<'a> {
+    ResolvedStyle { rich_text: style.rich_text || has_math(text), ..style }
 }
 
 /// The text a label cell is edited with (the whole comment, not just its first line).

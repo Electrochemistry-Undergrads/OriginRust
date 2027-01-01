@@ -104,7 +104,8 @@ impl Layout {
                         if style.wrap && crate::grid::wraps_label(l) && !text.is_empty() {
                             let width =
                                 (column_width(c) - crate::grid::LABEL_INSET - 2.0 * crate::grid::WRAP_MARGIN).max(8.0);
-                            let lines = crate::grid::wrapped_height(ctx, &text, &style, width) + 2.0;
+                            let look = crate::grid::wrapped_label_style(style, &text);
+                            let lines = crate::grid::wrapped_height(ctx, &text, &look, width) + 2.0;
                             plain.max(f64::from(lines).min(MAX_WRAPPED_ROWS * base))
                         } else {
                             plain

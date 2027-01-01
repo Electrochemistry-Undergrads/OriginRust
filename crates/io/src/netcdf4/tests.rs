@@ -136,14 +136,27 @@ fn dimension_list(w: &mut W, dim: u64) -> (u8, Vec<u8>) {
 
 /// A 1-D float64 variable with attributes; gives its header address.
 fn variable(w: &mut W, v: &[f64], attrs: Vec<(u8, Vec<u8>)>) -> u64 {
+    variable_in(w, simple(v.len() as u64), v, attrs)
+}
+
+/// A float64 variable of the dataspace `space` (a `simple` one, or a two-dimensional one) with attributes.
+fn variable_in(w: &mut W, space: Vec<u8>, v: &[f64], attrs: Vec<(u8, Vec<u8>)>) -> u64 {
     let raw: Vec<u8> = v.iter().flat_map(|x| x.to_le_bytes()).collect();
     let at = w.alloc(&raw);
     let mut layout = vec![4, 1];
     layout.extend(at.to_le_bytes());
     layout.extend((raw.len() as u64).to_le_bytes());
-    let mut msgs = vec![(1, simple(v.len() as u64)), (3, f64_type()), (8, layout)];
+    let mut msgs = vec![(1, space), (3, f64_type()), (8, layout)];
     msgs.extend(attrs);
     w.ohdr(&msgs)
+}
+
+/// A two-dimensional dataspace of `rows` by `cols`.
+fn simple2(rows: u64, cols: u64) -> Vec<u8> {
+    let mut s = vec![2, 2, 0, 1];
+    s.extend(rows.to_le_bytes());
+    s.extend(cols.to_le_bytes());
+    s
 }
 
 /// A link message with a creation order.
@@ -536,4 +549,102 @@ fn groups_written_by_the_netcdf_library_are_sheets() {
     assert!(r.attributes.contains(&("/a: title".to_string(), "inner".to_string())), "{:?}", r.attributes);
     assert!(r.attributes.contains(&("Sheet a_deep".to_string(), "/a/deep".to_string())), "{:?}", r.attributes);
     assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+}
+
+#[test]
+fn a_two_dimensional_coordinate_of_the_root_is_not_copied_into_a_group() {
+    // A CF station name: station(station, strlen) is a two-dimensional dimension scale of the root. The group's T
+    // on station takes the station's values as X only when they are one-dimensional: flattened, they are no column.
+    let mut w = W::new();
+    let station = variable_in(
+        &mut w,
+        simple2(3, 2),
+        &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        vec![text_attr("CLASS", "DIMENSION_SCALE"), text_attr("NAME", "station"), int_attr("_Netcdf4Dimid", 0)],
+    );
+    let dl = dimension_list(&mut w, station);
+    let t = variable(&mut w, &[20.5, 21.0, 22.0], vec![dl]);
+    let a = group(&mut w, &[("T", t)], vec![]);
+    let root = group(&mut w, &[("station", station), ("a", a)], vec![]);
+    let r = read_netcdf(&w.finish(root), "stations.nc").unwrap();
+    assert_eq!(r.workbook.sheets.len(), 1, "the root has no one-dimensional variable");
+    let a = &r.workbook.sheets[0];
+    assert_eq!(a.name, "a");
+    let names: Vec<&str> = a.columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["/a/T"]);
+    assert_eq!(a.columns[0].numeric().unwrap(), [20.5, 21.0, 22.0]);
+}
+
+#[test]
+fn the_root_sheet_is_named_after_its_last_column_not_a_trailing_compound() {
+    // The compound variable "rec" comes last in the file and is not imported: the root's sheet is "a", the last
+    // column it holds, as before groups were read.
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    let dl = dimension_list(&mut w, time);
+    let a = variable(&mut w, &[1.0, 2.0], vec![dl]);
+    let mut rec_t = vec![(3 << 4) | 6, 1, 0, 0];
+    rec_t.extend(4u32.to_le_bytes());
+    rec_t.extend(b"ok\0\0");
+    rec_t.extend([0x10, 0x08, 0, 0]);
+    rec_t.extend(4u32.to_le_bytes());
+    rec_t.extend([0, 0, 32, 0]);
+    let raw = vec![1u8, 0, 0, 0, 2, 0, 0, 0];
+    let at = w.alloc(&raw);
+    let mut layout = vec![3, 1];
+    layout.extend(at.to_le_bytes());
+    layout.extend((raw.len() as u64).to_le_bytes());
+    let dl = dimension_list(&mut w, time);
+    let rec = w.ohdr(&[(1, simple(2)), (3, rec_t), (8, layout), dl]);
+    let root = group(&mut w, &[("time", time), ("a", a), ("rec", rec)], vec![]);
+    let r = read_netcdf(&w.finish(root), "trailing.nc").unwrap();
+    assert_eq!(r.workbook.sheets[0].name, "a");
+    let names: Vec<&str> = r.workbook.sheets[0].columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["time", "a"]);
+    assert!(r.warnings.iter().any(|w| w.starts_with("rec: compound variables")), "{:?}", r.warnings);
+}
+
+#[test]
+fn every_link_counts_toward_the_object_limit() {
+    // A matrix (not imported) linked from the root again and again: each link is read and counted, so the walk stops
+    // at 100,000 links with a warning, and the one-dimensional variable before them is imported.
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    let matrix = variable_in(&mut w, simple2(2, 3), &[0.0; 6], vec![]);
+    let names: Vec<String> = (0..100_000).map(|i| format!("m{i}")).collect();
+    let mut links: Vec<(&str, u64)> = vec![("time", time)];
+    links.extend(names.iter().map(|n| (n.as_str(), matrix)));
+    let root = group(&mut w, &links, vec![]);
+    let r = read_netcdf(&w.finish(root), "many.nc").unwrap();
+    assert_eq!(r.workbook.sheets.len(), 1);
+    assert_eq!(r.workbook.sheets[0].columns.len(), 1);
+    assert!(r.warnings.iter().any(|w| w.contains("more than 100000 objects")), "{:?}", r.warnings);
+}
+
+#[test]
+fn a_dataset_linked_under_two_names_is_two_variables_with_those_names() {
+    // The same coordinate linked as "time" and as "again": each link is a variable of its own name.
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    let root = group(&mut w, &[("time", time), ("again", time)], vec![]);
+    let r = read_netcdf(&w.finish(root), "twice.nc").unwrap();
+    let names: Vec<&str> = r.workbook.sheets[0].columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["time", "again"]);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+}
+
+#[test]
+fn a_large_dataset_linked_from_many_places_stops_at_the_value_budget() {
+    // Twenty-one links to a matrix of a million values: the twenty-first would read more values than the file may
+    // hold, so the walk stops there with a warning. The matrix is not imported.
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    let big = variable_in(&mut w, simple2(1000, 1000), &vec![1.0; 1_000_000], vec![]);
+    let names: Vec<String> = (0..21).map(|i| format!("big{i}")).collect();
+    let mut links: Vec<(&str, u64)> = vec![("time", time)];
+    links.extend(names.iter().map(|n| (n.as_str(), big)));
+    let root = group(&mut w, &links, vec![]);
+    let r = read_netcdf(&w.finish(root), "big.nc").unwrap();
+    assert_eq!(r.workbook.sheets[0].columns.len(), 1);
+    assert!(r.warnings.iter().any(|w| w.contains("the variables hold more than")), "{:?}", r.warnings);
 }

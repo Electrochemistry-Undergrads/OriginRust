@@ -12,7 +12,7 @@
 //! As the classic importer, for each group with one-dimensional variables one sheet: the root's sheet first, then
 //! the groups in the order the file lists them (a group before its subgroups). In a sheet one block per dimension
 //! (the last-defined dimension first, and in definition order within one); a coordinate variable is X, the others Y,
-//! and a coordinate that belongs to a parent group is copied in front of the block as X. The long name is the
+//! and a one-dimensional coordinate that belongs to a parent group is copied in front of the block as X. The long name is the
 //! variable's name (a variable of a group is named with its group, "/g1/T"), the units its `units` attribute
 //! (`None` when it has none) and the comment its `long_name`; `_FillValue` cells are empty; a character variable is
 //! one text cell. A group's sheet is named after its path without the first "/" ("g1_sub"), at most 28 characters;
@@ -26,13 +26,17 @@ use argos_core::ColumnId;
 use argos_core::column::{Column, ColumnData, Designation, default_short_name};
 use argos_core::worksheet::ImportSource;
 use argos_core::{WindowId, Workbook, Worksheet};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const NOT_A_VARIABLE: &str = "This is a netCDF dimension but not a netCDF variable";
 /// The most groups nested in each other that are read (a damaged file may nest them without end).
 const MAX_DEPTH: usize = 32;
-/// The most objects read from the file (groups and datasets together).
+/// The most links read from the file (groups and datasets, each link counted, so a dataset linked from many groups
+/// counts many times).
 const MAX_OBJECTS: usize = 100_000;
+/// The most values read from the file, counting a dataset each time it is linked (a hostile file may link one
+/// large dataset from many groups).
+const MAX_READ_VALUES: usize = 20_000_000;
 
 fn attr<'a>(d: &'a Dataset, name: &str) -> Option<&'a str> {
     d.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
@@ -60,14 +64,29 @@ struct Dim {
     group: usize,
 }
 
+/// The number of values of a decoded variable.
+fn value_count(v: &Values) -> usize {
+    match v {
+        Values::Numbers(x) => x.len(),
+        Values::Texts(t) => t.len(),
+        Values::Records(r) => r.iter().map(|(_, v)| value_count(v)).max().unwrap_or(0),
+    }
+}
+
 /// The groups and datasets of the file, walked from the root in link creation order; a group is entered before its
-/// subgroups. An object is read once (a link back to an object already read gives nothing), and the walk stops at
-/// `MAX_OBJECTS` objects and `MAX_DEPTH` levels with a warning.
+/// subgroups. A group is entered once (a link back to a group already read gives nothing); a dataset linked from
+/// several groups is a variable of each, and is copied rather than decoded again. The walk stops with a warning at
+/// `MAX_OBJECTS` links, `MAX_READ_VALUES` values and `MAX_DEPTH` levels of groups.
 struct Walk<'a> {
     file: &'a File<'a>,
     groups: Vec<Group>,
     flat: Vec<Flat>,
+    /// The addresses of the groups read (the root too), against a link back to one.
     seen: HashSet<u64>,
+    /// The index in `flat` of each dataset decoded, by address.
+    decoded: HashMap<u64, usize>,
+    objects: usize,
+    values: usize,
     warnings: Vec<String>,
 }
 
@@ -77,20 +96,47 @@ impl Walk<'_> {
         if g == 0 { name.to_string() } else { format!("{}/{name}", self.groups[g].path) }
     }
 
+    /// Counts `n` more values read; false, with the warning, when the file's values would be too many.
+    fn take_values(&mut self, n: usize) -> bool {
+        if self.values + n > MAX_READ_VALUES {
+            self.warnings.push(format!("the variables hold more than {MAX_READ_VALUES} values; the rest is not read"));
+            return false;
+        }
+        self.values += n;
+        true
+    }
+
     fn visit(&mut self, links: Vec<crate::hdf5::format::Link>, g: usize, depth: usize) {
         for link in links {
-            if self.seen.len() >= MAX_OBJECTS {
+            self.objects += 1;
+            if self.objects > MAX_OBJECTS {
                 self.warnings.push(format!("the file has more than {MAX_OBJECTS} objects; the rest is not read"));
                 return;
             }
             let full = self.full(g, &link.name);
+            if let Some(&k) = self.decoded.get(&link.addr) {
+                let mut copy = self.flat[k].data.clone();
+                if !self.take_values(value_count(&copy.values)) {
+                    return;
+                }
+                // The link's name is the variable's name here, whatever name the dataset was first read under.
+                copy.path = link.name.clone();
+                self.flat.push(Flat { group: g, data: copy });
+                continue;
+            }
             match self.file.dataset_at(link.addr, &link.name) {
                 // Enumerations (boolean variables) are left out, as before T665: their texts would be placed by the
                 // Re-Import of an older book by position, where a column the file gained would take another's place.
                 Ok(Some(d)) if matches!(d.dtype, crate::hdf5::format::Dtype::Enum { .. }) => {
                     self.warnings.push(format!("{full}: enumeration variables are not imported"))
                 }
-                Ok(Some(d)) => self.flat.push(Flat { group: g, data: d }),
+                Ok(Some(d)) => {
+                    if !self.take_values(value_count(&d.values)) {
+                        return;
+                    }
+                    self.decoded.insert(link.addr, self.flat.len());
+                    self.flat.push(Flat { group: g, data: d });
+                }
                 Ok(None) => {
                     // A group is read once: a link back to a group already read ends there.
                     if !self.seen.insert(link.addr) {
@@ -170,6 +216,9 @@ pub(crate) fn read_netcdf4(
         }],
         flat: Vec::new(),
         seen: HashSet::from([root]),
+        decoded: HashMap::new(),
+        objects: 0,
+        values: 0,
         warnings: Vec::new(),
     };
     walk.visit(root_links, 0, 0);
@@ -190,8 +239,9 @@ pub(crate) fn read_netcdf4(
     // Dimensions of the whole file: (id, name, address) sorted by id.
     // A dataset linked from two groups is one dimension.
     let mut dims: Vec<Dim> = Vec::new();
+    let mut dim_addrs: HashSet<u64> = HashSet::new();
     for (i, f) in flat.iter().enumerate().filter(|(_, f)| attr(&f.data, "CLASS") == Some("DIMENSION_SCALE")) {
-        if dims.iter().any(|x| x.addr == f.data.addr) {
+        if !dim_addrs.insert(f.data.addr) {
             continue;
         }
         dims.push(Dim {
@@ -203,18 +253,19 @@ pub(crate) fn read_netcdf4(
         });
     }
     dims.sort_by(|a, b| (a.id, &a.name, a.addr).cmp(&(b.id, &b.name, b.addr)));
+    let dim_at: HashMap<u64, usize> = dims.iter().enumerate().map(|(k, x)| (x.addr, k)).collect();
     let is_variable = |d: &Dataset| !attr(d, "NAME").is_some_and(|n| n.starts_with(NOT_A_VARIABLE));
     let dim_of = |i: usize, g: usize| -> Option<usize> {
         let d = &flat[i].data;
         if d.dims.len() != 1 {
             return None;
         }
-        if let Some(k) = dims.iter().position(|x| x.addr == d.addr) {
+        if let Some(&k) = dim_at.get(&d.addr) {
             return Some(k);
         }
         let list = d.refs.iter().find(|(k, _)| k == "DIMENSION_LIST").and_then(|(_, l)| l.first()?.first().copied());
         if let Some(addr) = list {
-            return dims.iter().position(|x| x.addr == addr);
+            return dim_at.get(&addr).copied();
         }
         // Without a dimension list: the one dimension of that length among those of the group and its parents.
         let same: Vec<usize> = dims
@@ -253,11 +304,15 @@ pub(crate) fn read_netcdf4(
         list.sort_by_key(|&(k, i)| (std::cmp::Reverse(k), i));
         let mut sheet = Worksheet::new("Sheet1");
         // A coordinate of a parent group's dimension, in front of the block: as X.
+        // Only a one-dimensional coordinate is a column: a two-dimensional one (a CF station name) is not.
+        let own: HashSet<u64> = list.iter().map(|&(_, i)| flat[i].data.addr).collect();
         let mut copied: Vec<usize> = Vec::new();
+        let mut copied_set: HashSet<usize> = HashSet::new();
         for &(k, _) in list.iter() {
             let coordinate = &flat[dims[k].flat];
-            let own = list.iter().any(|&(_, i)| flat[i].data.addr == dims[k].addr);
-            if dims[k].group != g && !own && !copied.contains(&dims[k].flat) && is_variable(&coordinate.data) {
+            let one_dim = coordinate.data.dims.len() == 1;
+            let parent = dims[k].group != g && !own.contains(&dims[k].addr) && one_dim && is_variable(&coordinate.data);
+            if parent && copied_set.insert(dims[k].flat) {
                 copied.push(dims[k].flat);
             }
         }
@@ -291,9 +346,9 @@ pub(crate) fn read_netcdf4(
         if sheet.columns.is_empty() {
             continue;
         }
-        // The root's sheet is named after its last variable, as before groups were read; a group's after its path.
+        // The root's sheet is named after its last column, as before groups were read; a group's after its path.
         sheet.name = if g == 0 {
-            let last = list.last().map_or(String::new(), |&(_, i)| flat[i].data.path.clone());
+            let last = sheet.columns.last().map_or(String::new(), |c| c.long_name.clone());
             let name: String = last.chars().take(31).collect();
             if name.trim().is_empty() { "Sheet1".to_string() } else { name }
         } else {

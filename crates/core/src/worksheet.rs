@@ -517,6 +517,16 @@ pub struct ImportedSheet {
     /// count); `None` means `columns`. Fewer now means one was deleted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub registered: Option<usize>,
+    /// The root sheet of a NetCDF-4 file (its variables are not in a group, T666). It is named after one of its
+    /// variables, which the file may change, so Re-Import pairs it by its place, not by its name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub root: bool,
+}
+
+/// True for the root sheet of a NetCDF-4 import: its last column is a variable of the root, whose long name has no
+/// group path ("/a/T" names a variable of group "a"). Group sheets always end with a column of their own group.
+pub fn is_netcdf_root(sheet: &Worksheet) -> bool {
+    sheet.columns.last().is_some_and(|c| !c.long_name.starts_with('/'))
 }
 
 // JSON object keys are strings. Decode them explicitly because a Workbook inside the
@@ -565,12 +575,15 @@ impl Workbook {
     /// Notes in the source what an import filled, and marks the columns, when the source does not say yet.
     pub(crate) fn record_imported(&mut self) {
         let Some(source) = self.source.as_mut().filter(|s| s.imported.is_empty()) else { return };
+        let netcdf = source.importer == "netcdf";
         for (k, sheet) in self.sheets.iter_mut().enumerate() {
+            let root = netcdf && is_netcdf_root(sheet);
             source.imported.push(ImportedSheet {
                 name: sheet.name.clone(),
                 columns: sheet.columns.len(),
                 skipped: false,
                 registered: None,
+                root,
             });
             for col in &mut sheet.columns {
                 col.imported_sheet = Some(k);

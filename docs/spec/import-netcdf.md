@@ -56,7 +56,7 @@ version 2 B-tree name index, as the library stores more than 8 links) are read.
 The workbook is the classic one of section 2: the
 one-dimensional variables grouped by dimension, the last-defined first, in definition order within one; coordinate
 variables X; long name, `units` (or `None`), `long_name` as comment, `_FillValue` empty; the sheet named after the last
-variable; the global attributes (those not starting with `_`) as header facts.
+column's variable (a compound variable, left out, is not one); the global attributes (those not starting with `_`) as header facts.
 
 Variables in groups (T666, Argos's choice; Origin 2016 imports no NetCDF-4 file, so nothing is measured): the groups
 are walked from the root in link creation order, a group before its subgroups. Each group with one-dimensional
@@ -67,13 +67,18 @@ has none). A group's sheet is named after its path without the first "/", "/" wr
 a variable of a subgroup can use a dimension of its parent group; when that dimension's coordinate is in a parent
 group, a copy of it is put in front of the group's block as X. Dimensions are matched by the `DIMENSION_LIST`
 address, and a variable without that list is matched to a dimension of its own group or of a parent group with the
-same length, never to one of another group. The global attributes are followed by each group's attributes as
+same length, never to one of another group. A parent group's coordinate is copied in only when it is one-dimensional (a
+two-dimensional one, such as a CF station name, is not). The global attributes are followed by each group's attributes as
 "/a: title" and, for each group sheet, "Sheet a_deep" = "/a/deep". Groups without a variable of their own or below
 them are named in one warning ("groups without variables that can be read: ..."). A group linked from two places is
-read once (a link back to an ancestor ends there); a dataset linked twice is read twice. A damaged or huge file gives
-warnings, never a failure: a subgroup that cannot be read is named with its path and the import goes on, nesting
-deeper than 32 levels and more than 100,000 objects are not read. A Re-Import of a book with more than one sheet
-pairs its sheets by name, as for HDF5 (a lost group's sheet stays empty); a book of one sheet is read as before.
+read once (a link back to an ancestor ends there); a dataset linked twice is read twice, each time counted. A damaged
+or huge file gives warnings, never a failure: a subgroup that cannot be read is named with its path and the import
+goes on, nesting deeper than 32 levels is not read, and so are links past 100,000 (groups and datasets, each link
+counted) and values past 20,000,000 (each dataset counted again for each link; Argos's choices, not measured). A
+dataset linked again is copied, not decoded again. A Re-Import of a book with more than one sheet pairs the root's
+sheet with the file's root sheet whatever its name, since the root's name is one of its variables, which the file
+may change; a group's sheet is paired only with a group sheet of the same name (a lost group's sheet stays empty,
+and no other sheet is given to it); a book of one sheet is read as before (Argos's choices, not measured).
 
 Measured on 2026-12-12 (T686, `re-workspace/scratch/t685-imports/netcdf4`): Origin 2016 **cannot import NetCDF-4
 files**. Its own `netcdf.dll` (4.0.1 over HDF5 1.8.6, called through ctypes) wrote seven files (coordinates, fill

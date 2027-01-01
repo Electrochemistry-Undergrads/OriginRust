@@ -65,7 +65,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T73](T73-change-xy-ungroup.md) | 4 (B3), P1 | S | Done 2026-11-15: plot right-click Change X, Change Y, Ungroup as Origin 2016 |
 | [T75](T75-scatter-central.md) | 4 (B4), P1 | S | Done 2026-11-16: Scatter Central (axes crossing in the middle, X axis offset) |
 | [T79](T79-column-scatter.md) | 4 (B4), P1 | S | Done 2026-11-16: Column Scatter |
-| [T82](T82-line-series.md) | 4 (B4), P1 | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: command line and AI assistants). Done 2026-11-16: Line Series (one plot, k-point segments, helper sheet) |
+| [T82](T82-line-series.md) | 4 (B4), P1 | S | Done 2026-11-16: Line Series (one plot, k-point segments, helper sheet); command line and AI assistants 2027-01-01 |
 | [T85](T85-histogram-probabilities.md) | 4 (B4), P1 | S | Histogram + Probabilities; graph shipped 2026-11-19 and Results Log summary 2026-11-28. Right axis title and bin-centered steps matched in the 2026-11-29 follow-up. |
 | [T76](T76-grouped-indexed-plots.md) | Plot > Column/Bar/Pie > Grouped Columns (indexed data), Plot > Statistics > Grouped Box Charts (B4 slice) | M | Done 2026-11-16 (`grouped-indexed`, graphing 14.28, Origin docs only, unmeasured); left: dialog, raw-data statistics, stacking, table tick labels, more than two groups |
 | [T83](T83-interval-and-pareto.md) | Plot > Statistics > Interval Plot and Pareto (B4 slice) | M | Done 2026-11-16 (`interval-pareto`, graphing 14.29, measured, matched by T316); left: dialogs, binned Pareto, groups, drop lines, count table |
@@ -99,7 +99,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T107](T107-vector-plots.md) | Plot > Specialized > Vector XYAM, Vector XYXY | M | plots, legend arrows, Vector tab styling and data selectors, XYAM angle conventions and real-world magnitude (graphing 30). Initial multiplier is Origin's (249 cases); open: XYAM automatic range |
 | [T108](T108-stock-plots.md) | Plot > Stock: High-Low-Close, Japanese Candlestick, OHLC Bar Chart | M | done 2026-11-16 (graphing 31); left: Plot Details price tabs, date X axis |
 | [T109](T109-stock-volume-line.md) | Plot > Stock: OHLC-Volume, Line | M | done 2026-11-16 (graphing 31); left: exact X range, volume label format |
-| [T110](T110-marginal-plots.md) | Plot > Statistics: Marginal Histograms, Marginal Box Charts | M | done 2026-11-16 (graphing 32); left: Min-Max whiskers, count-axis rounding |
+| [T110](T110-marginal-plots.md) | Plot > Statistics: Marginal Histograms, Marginal Box Charts | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: groups from the menu). done 2026-11-16 (graphing 32); left: Min-Max whiskers, count-axis rounding |
 | [T111](T111-qc-chart.md) | Plot > Statistics: QC (X bar R) Chart | M | done 2026-11-16 (graphing 33); left: hatched band, statistics table; Num Sigma 2027-01-01 |
 | [T112](T112-zoom-plot.md) | Plot > Specialized > Zoom | M | done 2026-11-16 (graphing 34); curve drawn over the region 2026-12-31 |
 | [T113](T113-wind-rose.md) | Plot > Specialized > Wind Rose (Binned Data, Raw Data) | M | done 2026-11-16 (graphing 36), not measured (Origin COM unregistered); left: measure and match |
@@ -338,7 +338,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T596](T596-capability-sbar.md) | S bar within sigma for Process Capability | S | done 2026-11-30 (statistics 36) |
 | [T587](T587-capability-groups.md) | Process Capability with subgroups from an ID column | S | done 2026-11-30 (statistics 36) |
 | [T535](T535-fit-rout.md) | Robust fit and outlier removal (ROUT) for nonlinear fits | S | done 2026-11-30 (fitting, ROUT); outliers can be masked 2026-12-31 |
-| [T532](T532-lifereg-residuals.md) | Residuals of Life Data Regression | S | done 2026-11-30 (statistics 48) |
+| [T532](T532-lifereg-residuals.md) | Residuals of Life Data Regression | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: Cox-Snell probability plot). done 2026-11-30 (statistics 48) |
 | [T586](T586-mirror-sheets.md) | Mirror Sheet on the sheet tab; a column's mirror source and mirrors in Column Properties, Stop Mirroring | S | done 2026-11-30 (partly) |
 | [T615](T615-mirror-sheet-sync.md) | Mirror sheets take new source columns; mirrors follow renames; Go To in Column Properties' Mirror box | S | done 2026-12-01 |
 | [T533](T533-data-sets.md) | Worksheet > Data Sets: replicate data sets, Summarize Replicates (Mean/SD/N), Mean +/- SD graph (Origin 2026b Life Science tables, slice 1) | S | done 2026-11-30 (workbook-model 13v) |
@@ -559,7 +559,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T16](T16-numeric-differences.md) | Small numeric/behaviour differences (Mann-Whitney print, spline, error caps) | S | 1, 5 done, 4 done (Origin's KS, Lilliefors and Kendall-with-missing p rules found and copied, 2026-12-13); 3 done (`d0dbb37`) (cap width 8 pt); 2 done (`94063b4`) (natural spline, 900 limit, B-spline and Bezier added); 6 done (Origin's automatic B-spline factor, analysis-tools 5) |
 | [T17](T17-docs-cleanup.md) | Stale spec paragraphs and parity counts | S | done (item 3 with T20, `522c625`) |
 | [T18](T18-backlog.md) | Large items not yet briefed (scripting, 3D, Options, importers, templates) | - | backlog |
-| [T19](T19-import-and-column-dialogs.md) | ASCII import options, Import Wizard pages, Column Properties formats | M | items 1 and 3 done; delimiter sets, consecutive-run combining and row/column range-pattern selection with except-first batch scope added; seven Import Wizard pages measured and added (remaining controls in brief) |
+| [T19](T19-import-and-column-dialogs.md) | ASCII import options, Import Wizard pages, Column Properties formats | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: trim file names on the command line). items 1 and 3 done; delimiter sets, consecutive-run combining and row/column range-pattern selection with except-first batch scope added; seven Import Wizard pages measured and added (remaining controls in brief) |
 | [T20](T20-automatic-axis-range.md) | Automatic axis range as Origin (8 % margin, step rule, log padding), Rescale Margin | M | done (`522c625`) |
 | [T21](T21-graph-defaults.md) | Graph defaults as Origin: colour order, fonts, line widths, ticks, symbols, dashes | M | done; four stock legend anchors, major tick lengths in .opj and measured thin-width dash interpolation and round dash caps copied; backend width rounding, other template legend placements and chosen minor tick lengths remain |
 | [T22](T22-curve-mathematics.md) | Mathematics: Average Multiple Curves, Intersect, Polygon Area | M | done, merged (`734a1ff`); Origin details unmeasured (spec `analysis-curve-math.md`) |
@@ -686,7 +686,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T673](T673-signal-missing-values.md) | Missing values inside signals: Decimation, Convolution and Correlation as Origin 2016 | S | done 2026-12-08 (analysis-tools 13, 13.4) |
 | [T672](T672-hdf5-compound.md) | HDF5 compound (record) datasets as a column per member (Origin's naming) | S | done 2026-12-08 (import-hdf5.md) |
 | [T671](T671-sie-import.md) | Import nCode / Somat SIE files (decoders run in Argos; Origin's layout, not measured) | S | done 2026-12-08 (import-sie.md) |
-| [T670](T670-cdf-import.md) | Import NASA CDF files (Origin's layout) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: compressed files). done 2026-12-08 (import-cdf.md) |
+| [T670](T670-cdf-import.md) | Import NASA CDF files (Origin's layout) | S | done 2026-12-08 (import-cdf.md); compressed files 2027-01-01 |
 | [T669](T669-sas-import.md) | Import SAS data sets (sas7bdat; Origin's reader, not measured) | S | done 2026-12-08 (import-sas.md); compressed and big-endian files 2026-12-31 |
 | [T668](T668-jnb-import.md) | Import SigmaPlot notebook worksheets (Origin's reader, not measured) | S | done 2026-12-08 (import-jnb.md) |
 | [T667](T667-matlab73-import.md) | Import MATLAB 7.3 MAT-files through the HDF5 reader (T653's layout) | S | done 2026-12-08 (import-matlab.md 4) |

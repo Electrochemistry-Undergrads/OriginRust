@@ -14,6 +14,9 @@ path as the book's long name.
 ## Left
 
 - Huffman and adaptive Huffman compression (refused by name), multi-file sets, VAX encodings and CDF 2.x files.
+- To check with a real file: the DimVarys flags of a zVariable are ignored, so a dimension that does not vary counts
+  with its full size (seen in the code only).
+- A damaged file that announces up to 50 million records can still take much memory or time.
 
 ## Tests
 

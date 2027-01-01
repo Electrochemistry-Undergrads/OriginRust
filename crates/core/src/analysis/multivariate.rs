@@ -991,6 +991,13 @@ mod observation_label_tests {
             g.layers[0].plots[0].decor.labels.form == LabelForm::Column { column: obs_id(&p, &r) },
             "the score labels"
         );
+        let loadings = &g.layers[1].plots[0].decor.labels;
+        let LabelForm::Column { column } = loadings.form else { panic!("the loadings keep a label column") };
+        assert!(loadings.enable);
+        let c = p.column(column).unwrap();
+        let shown: Vec<&str> =
+            (0..c.data.len()).filter_map(|r| c.data.text_cell(r)).filter(|t| !t.is_empty()).collect();
+        assert_eq!(shown, ["A", "B", "C"], "the loading labels are still the variables");
     }
 
     #[test]

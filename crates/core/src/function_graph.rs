@@ -192,5 +192,6 @@ mod tests {
         assert_eq!((t_col.designation, t_col.long_name.as_str()), (Designation::Disregard, "t"));
         assert_eq!(plot.x, Some(columns[1].id), "the plot's X is the second column, not t");
         assert!(p.add_parametric_function(g, 3, "t", "t", (0.0, 1.0), 10).is_err());
+        assert_eq!(p.workbooks().count(), 1, "a refused call leaves no book behind");
     }
 }

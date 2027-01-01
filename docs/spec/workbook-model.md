@@ -2540,9 +2540,14 @@ Formula Bar. Origin 2016 has neither.
   cell formula when it can be read, with the spreadsheet names that differ replaced (`AVERAGE(` is `mean(`, `PI()` is
   `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`; T785: MOD
   `rmod2`, a remainder of real numbers with the divisor's sign, as in the Excel import; and the
-  comparisons `=` and `<>` written `==` and `!=`; IF, SUM, MIN, MAX, MEDIAN, VAR, SQRT ... are the same, any case;
-  INT keeps the meaning of Origin's function, truncation); one that cannot be read is pasted as its text,
-  as if typed. Commas inside the parentheses of a field that starts with `=` do not split the pasted text (T499), so
+  comparisons `=` and `<>` written `==` and `!=`; T464/T499: AND, OR and NOT written `&&`, `||` and `!` (`AND(a, b)`
+  is `((a)&&(b))`; a range or a bare cell reference among the arguments of AND or OR is refused), COUNT of a range
+  `count(range,1)` (the numbers of the range, a one-row range too); a COUNT of a single cell is refused, and
+  Argos's own `count(A1:A3, 2)` in small letters and `count(col(A))` stay as they are; IF, SUM, MIN,
+  MAX, MEDIAN, VAR, SQRT ... are the same, any case; INT keeps the meaning of Origin's function, truncation); one that
+  cannot be read is pasted as its text, as if typed. A formula with any call that cannot be read (a COUNT of one cell,
+  say) is not a cell formula as a whole: Argos would otherwise count the other calls' cells by its own rule, so no part
+  of it is rewritten and the text is kept. Commas inside the parentheses of a field that starts with `=` do not split the pasted text (T499), so
   `=IF(A1>1, 2, 3)` pastes as one cell.
   The column's type is decided by the other pasted cells. Every pasted cell loses the formula it had, as a cell typed
   over does; all formulas are worked out once after the paste, so a pasted formula reads cells pasted with it. The

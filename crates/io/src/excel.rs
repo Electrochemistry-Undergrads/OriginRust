@@ -1078,10 +1078,31 @@ fn keep_formulas(
             None => {
                 // T464: each cell keeps its own formula as a cell formula where Argos can read it.
                 let data_row = |r: usize| a.row_lines.iter().position(|&x| x == r);
+                // Columns whose numbers are not those of Excel: with a TRUE or FALSE cell (Argos keeps it as 1 or 0), or
+                // with a date or time that was imported as text. COUNT of them is refused (T499).
+                let other_count = |j: usize, c: usize| {
+                    let numbers = sheet.columns[j].numeric().unwrap_or_default();
+                    a.row_lines.iter().enumerate().any(|(i, &r)| match view.cell(r, c) {
+                        Data::Bool(_) => true,
+                        Data::DateTime(_) | Data::DateTimeIso(_) | Data::DurationIso(_) => {
+                            numbers.get(i).is_none_or(|x| x.is_nan())
+                        }
+                        _ => false,
+                    })
+                };
+                let miscounted_cols: Vec<bool> = if with.iter().any(|&(_, t)| t.to_ascii_uppercase().contains("COUNT"))
+                {
+                    places.iter().enumerate().map(|(j, &c)| other_count(j, c)).collect()
+                } else {
+                    Vec::new()
+                };
+                let miscounted = |c: usize| {
+                    places.iter().position(|&p| p == c).is_some_and(|j| miscounted_cols.get(j) == Some(&true))
+                };
                 let column_id = sheet.columns[j].id;
                 let mut missed = None;
                 for &(r, t) in &with {
-                    match (formulas::translate_cell(t, &data_row, &name_of), data_row(r)) {
+                    match (formulas::translate_cell(t, &data_row, &name_of, &miscounted), data_row(r)) {
                         (Some(formula), Some(row)) => sheet
                             .cell_formulas
                             .push(argos_core::cell_formula::CellFormula::new(column_id, row, formula)),

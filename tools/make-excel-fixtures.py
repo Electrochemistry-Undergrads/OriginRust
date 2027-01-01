@@ -261,9 +261,21 @@ def formulas():
     patch_cached("formulas.xlsx", "xl/worksheets/sheet1.xml", cached)
 
 
+def logic():
+    """T464, T499: AND in an IF and COUNT of a range are cell formulas of their cells (logic.xlsx)."""
+    wb = new_book()
+    ws = wb.active
+    ws.title = "Logic"
+    ws.append(["x", "flag", "count"])
+    for r, x in zip(range(2, 5), (1, 2, 3)):
+        ws.append([x, f"=IF(AND(A{r}>1,A{r}<3),1,0)", "=COUNT(A2:A4)" if r == 2 else None])
+    save(wb, "logic.xlsx")
+    patch_cached("logic.xlsx", "xl/worksheets/sheet1.xml", {"B2": 0, "C2": 3, "B3": 1, "B4": 0})
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for fn in (basic, legacy, date1904, leap1900, merged, hidden, charts, mixed, leading, origin_kinds, formulas):
+    for fn in (basic, legacy, date1904, leap1900, merged, hidden, charts, mixed, leading, origin_kinds, formulas, logic):
         fn()
     for p in sorted(OUT.iterdir()):
         size = p.stat().st_size

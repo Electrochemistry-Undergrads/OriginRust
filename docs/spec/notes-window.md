@@ -98,11 +98,14 @@ Origin 2016's Notes window has no links. In Argos a Notes window's text is the r
   The Notes window itself is not changed. Delete Intermediate Books is off and greyed while a report is chosen, as
   the reports read those books. The status line counts the reports written.
 - **Rich text (T439, Argos's choice, not measured):** the Preview and the HTML show `**bold**` and `*italic*` (the
-  opening mark followed by, the closing mark preceded by, a character that is not a space; an unmatched mark stays
-  as typed; `\*` is a star; `2 * 3` stays), bullet lists `- ` or `* `, numbered lists `N. ` (numbered from 1),
+  opening mark followed by, the closing mark preceded by, a character that is not a space, and an opening mark not
+  after a letter, digit, `_` or `)`, a closing mark not before a letter, digit or `_`; an unmatched mark stays
+  as typed; `\*` is a star; `2 * 3`, `a*x + b*x`, `x**2` and `run_*.csv` stay), bullet lists `- ` or `* `, numbered
+  lists `N. ` (the number typed on the first item, the next ones counting on, as the HTML `start`; Argos's choice),
   and pipe tables (a line with `|` and a separator line of `-` and `:` cells; `\|` is a pipe inside a cell; short
   rows are filled, long rows cut). One level only. Structure is read from the text as typed, before links are
   resolved, so a value from a link is never a list or emphasis; its text is escaped in HTML. The Markdown export is
-  the text as typed with the values (`core/report_text.rs`).
+  the text as typed with the values (`core/report_text.rs`). In the Preview a blank line between blocks shows as one
+  line of space, a list item wraps, and a table cell is not wrapped so that its header stays whole.
 - **Not done:** links by fit-report name, metadata links.
 

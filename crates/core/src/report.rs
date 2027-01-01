@@ -7,7 +7,8 @@
 //! - a line that is only `![caption](Graph1)` is graph Graph1 as a figure with its caption;
 //! - a link that does not work shows `[link error: ...]` in its place.
 //!
-//! In the HTML a line starting `# `, `## ` or `### ` is a heading, blank lines separate paragraphs and the text is
+//! In the HTML and the Preview the text is formatted as [`report_text`] reads it: headings (`#`, `##`, `###`), paragraphs
+//! (blank lines separate them), bold (`**`), italic (`*`), bullet and numbered lists and pipe tables. Every text is
 //! escaped; the Markdown is the resolved text as typed.
 //!
 //! **Batch reuse** (T583): a report written against one book can be re-pointed at another: every `[Book]` reference
@@ -229,9 +230,11 @@ fn html_block(block: &Block, body: &mut String, has_table: &mut bool) {
             let lines: Vec<String> = lines.iter().map(|line| html_spans(line)).collect();
             body.push_str(&format!("<p>{}</p>\n", lines.join("<br>\n")));
         }
-        Block::List { ordered, items } => {
+        Block::List { ordered, start, items } => {
             let tag = if *ordered { "ol" } else { "ul" };
-            body.push_str(&format!("<{tag}>\n"));
+            // The numbers as typed: an `ol` starts at the first item's number.
+            let open = if *ordered && *start != 1 { format!("<{tag} start=\"{start}\">") } else { format!("<{tag}>") };
+            body.push_str(&format!("{open}\n"));
             for item in items {
                 body.push_str(&format!("<li>{}</li>\n", html_spans(item)));
             }
@@ -350,6 +353,16 @@ mod tests {
         let md = to_markdown(&parts, &|n| n.to_string());
         assert!(md.starts_with("**2** mA\n- first\n"), "{md}");
         assert!(md.contains("| **a** & b | 2 *2* |"), "{md}");
+    }
+
+    #[test]
+    fn a_numbered_list_keeps_the_number_typed_for_its_first_item() {
+        // A year typed as a list number stays as typed in the HTML (`start`); a list from 1 has no attribute.
+        let p = Project::new();
+        let html = to_html("T", &p.report_parts("2027. Results\n2028. More"), &|n| n.to_string());
+        assert!(html.contains("<ol start=\"2027\">\n<li>Results</li>"), "{html}");
+        let plain = to_html("T", &p.report_parts("1. a\n2. b"), &|n| n.to_string());
+        assert!(plain.contains("<ol>\n<li>a</li>"), "{plain}");
     }
 
     /// A text cell is its text, and a format of the link counts; a number without one keeps its digits.

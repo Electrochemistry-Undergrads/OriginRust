@@ -482,6 +482,34 @@ fn a_report_preview_shows_bold_lists_and_tables_formatted() {
 }
 
 #[test]
+fn a_report_preview_wraps_long_items_spaces_paragraphs_and_keeps_headers_whole() {
+    // T439 review: a long list item flows over lines, a blank line between paragraphs shows as space, and a
+    // table header is not broken into narrow lines.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let long = "word ".repeat(120).trim_end().to_string();
+    let text =
+        format!("First paragraph.\n\nSecond paragraph.\n\n- {long}\n\n| Temperature (K) | n |\n|---|---|\n| 21 | 3 |");
+    let mut notes = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        notes = p.add_notes();
+        p.notes_mut(notes).unwrap().text = text.clone();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::Focus(notes), &ctx);
+    settle(&mut h);
+    h.get_by_label("Preview").click();
+    settle(&mut h);
+    let first = h.get_by_label("First paragraph.").rect();
+    let second = h.get_by_label("Second paragraph.").rect();
+    assert!(second.min.y - first.max.y > 10.0, "a blank line between paragraphs shows as space");
+    let item = h.get_by_label(&long).rect();
+    assert!(item.height() > 40.0, "a long list item wraps over lines (height {})", item.height());
+    let header = h.get_by_label("Temperature (K)").rect();
+    assert!(header.height() < 30.0, "a table header is not broken into lines (height {})", header.height());
+}
+
+#[test]
 fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     // T442: an imported CSV, File > Import > Auto Refresh... OK (60 s, only when changed).
     let path = data_file("auto-refresh");

@@ -21,8 +21,9 @@ pub enum Block {
     Heading(u8, String),
     /// Paragraph lines; each line is a list of spans.
     Paragraph(Vec<Vec<Span>>),
-    /// Consecutive `- ` or `* ` items (unordered) or `N. ` items (ordered, numbered from 1).
-    List { ordered: bool, items: Vec<Vec<Span>> },
+    /// Consecutive `- ` or `* ` items (unordered) or `N. ` items (ordered). `start` is the number typed on
+    /// the first item (1 when unordered), so a list shows the numbers as typed, as its HTML `start` does.
+    List { ordered: bool, start: u64, items: Vec<Vec<Span>> },
     /// A header row, then body rows, each cell a list of spans. Rows have the header's width.
     Table { head: Vec<Vec<Span>>, rows: Vec<Vec<Vec<Span>>> },
 }
@@ -39,16 +40,18 @@ pub fn blocks(text: &str, resolve: &dyn Fn(&str) -> String) -> Vec<Block> {
         } else if let Some((level, rest)) = heading(line) {
             out.push(Block::Heading(level, resolve(rest)));
             i += 1;
-        } else if let Some((ordered, _)) = list_item(line) {
+        } else if let Some((first, _)) = list_item(line) {
+            let ordered = first.is_some();
+            let start = first.unwrap_or(1);
             let mut items = Vec::new();
             while i < lines.len() {
                 match list_item(lines[i]) {
-                    Some((kind, content)) if kind == ordered => items.push(spans(content, resolve)),
+                    Some((number, content)) if number.is_some() == ordered => items.push(spans(content, resolve)),
                     _ => break,
                 }
                 i += 1;
             }
-            out.push(Block::List { ordered, items });
+            out.push(Block::List { ordered, start, items });
         } else if let Some((head, rows, next)) = table(&lines, i, resolve) {
             out.push(Block::Table { head, rows });
             i = next;
@@ -74,17 +77,19 @@ fn heading(line: &str) -> Option<(u8, &str)> {
     ["### ", "## ", "# "].iter().zip([3u8, 2, 1]).find_map(|(m, level)| line.strip_prefix(m).map(|rest| (level, rest)))
 }
 
-/// A list item: whether it is numbered, and its text. `- ` and `* ` are unordered, `N. ` ordered.
-fn list_item(line: &str) -> Option<(bool, &str)> {
+/// A list item: its typed number (`None` for `- ` and `* `, which are unordered) and its text. A number too
+/// large to read stays text.
+fn list_item(line: &str) -> Option<(Option<u64>, &str)> {
     let t = line.trim_start();
     if let Some(rest) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) {
-        return Some((false, rest));
+        return Some((None, rest));
     }
     let digits = t.bytes().take_while(u8::is_ascii_digit).count();
     if digits == 0 {
         return None;
     }
-    t[digits..].strip_prefix(". ").map(|rest| (true, rest))
+    let number = t[..digits].parse::<u64>().ok()?;
+    t[digits..].strip_prefix(". ").map(|rest| (Some(number), rest))
 }
 
 /// Whether a pipe table starts at line `i`: a line with `|`, then a separator line.
@@ -132,16 +137,28 @@ fn split_cells(line: &str) -> Vec<String> {
     let t = if t.ends_with('|') && !t.ends_with("\\|") { &t[..t.len() - 1] } else { t };
     let mut cells = Vec::new();
     let mut cell = String::new();
-    let mut chars = t.chars().peekable();
-    while let Some(c) = chars.next() {
+    let chars: Vec<char> = t.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if matches!(c, '%' | '$')
+            && chars.get(i + 1) == Some(&'(')
+            && let Some(end) = crate::report::link_end(&chars, i + 1)
+        {
+            // A link is copied whole: a `|` inside it (`||` is a formula's or) does not cut the row.
+            cell.extend(&chars[i..end]);
+            i = end;
+            continue;
+        }
         match c {
-            '\\' if chars.peek() == Some(&'|') => {
+            '\\' if chars.get(i + 1) == Some(&'|') => {
                 cell.push('|');
-                chars.next();
+                i += 1;
             }
             '|' => cells.push(std::mem::take(&mut cell).trim().to_string()),
             _ => cell.push(c),
         }
+        i += 1;
     }
     cells.push(cell.trim().to_string());
     cells
@@ -184,8 +201,12 @@ pub fn spans(line: &str, resolve: &dyn Fn(&str) -> String) -> Vec<Span> {
                 if !text.is_empty() {
                     tokens.push(Token::Text(std::mem::take(&mut text)));
                 }
-                let open = after.is_some_and(|a| !a.is_whitespace());
-                let close = before.is_some_and(|b| !b.is_whitespace());
+                // A star inside a word or a formula (`a*x`, `x**2`, `run_*.csv`) is no mark: an opener does not
+                // follow a letter, digit, `_` or `)`, and a closer does not precede a letter, digit or `_`.
+                let open = after.is_some_and(|a| !a.is_whitespace())
+                    && before.is_none_or(|b| !(b.is_alphanumeric() || matches!(b, '_' | ')')));
+                let close = before.is_some_and(|b| !b.is_whitespace())
+                    && after.is_none_or(|a| !(a.is_alphanumeric() || a == '_'));
                 tokens.push(Token::Mark { stars: run, open, close, matched: None });
             }
             i += run;
@@ -312,9 +333,22 @@ mod tests {
         let b = blocks("Intro\n- one\n* two\n\n3. three\n4. four\nAfter", &|s| s.to_string());
         assert_eq!(b.len(), 4, "{b:?}");
         assert!(matches!(&b[0], Block::Paragraph(lines) if lines.len() == 1));
-        assert!(matches!(&b[1], Block::List { ordered: false, items } if items.len() == 2));
-        assert!(matches!(&b[2], Block::List { ordered: true, items } if items.len() == 2));
+        assert!(matches!(&b[1], Block::List { ordered: false, items, .. } if items.len() == 2));
+        assert!(matches!(&b[2], Block::List { ordered: true, start: 3, items } if items.len() == 2));
         assert!(matches!(&b[3], Block::Paragraph(lines) if lines.len() == 1));
+    }
+
+    #[test]
+    fn typed_numbers_are_kept_and_a_split_list_goes_on() {
+        // A year typed as a list number stays that number; a list split by a blank line goes on counting.
+        let b = blocks("2027. Results of the run", &|s| s.to_string());
+        assert!(matches!(&b[0], Block::List { ordered: true, start: 2027, items } if items.len() == 1), "{b:?}");
+        let b = blocks("1. a\n\n2. b", &|s| s.to_string());
+        assert!(matches!(&b[0], Block::List { start: 1, .. }), "{b:?}");
+        assert!(matches!(&b[1], Block::List { start: 2, .. }), "{b:?}");
+        // A number too large to read is text.
+        let b = blocks("99999999999999999999999999. x", &|s| s.to_string());
+        assert!(matches!(&b[0], Block::Paragraph(_)), "{b:?}");
     }
 
     #[test]
@@ -340,6 +374,26 @@ mod tests {
         assert_eq!(rows[1].len(), 2, "a long row is cut");
         assert_eq!(rows[2][0][0].text, "x | y");
         assert!(matches!(&b[1], Block::Paragraph(_)));
+    }
+
+    #[test]
+    fn a_star_inside_a_word_or_a_formula_is_not_emphasis() {
+        // Stars between letters, digits or underscores are part of the text (a formula or a file name).
+        assert_eq!(shown(&plain("y = a*x + b*x")), "y = a*x + b*x");
+        assert_eq!(shown(&plain("x**2 + y**2")), "x**2 + y**2");
+        assert_eq!(shown(&plain("L*W*H")), "L*W*H");
+        assert_eq!(shown(&plain("run_*.csv and data_*.csv")), "run_*.csv and data_*.csv");
+        // Emphasis still works next to punctuation and at a line end.
+        assert_eq!(shown(&plain("(*x*) and **y**.")), "(_x_) and **y**.");
+    }
+
+    #[test]
+    fn a_pipe_inside_a_link_does_not_cut_a_table_cell() {
+        let b = blocks("| ok | $(1>2||3>2) |\n|---|---|\n| a | b |", &|s| s.to_string());
+        let Block::Table { head, rows } = &b[0] else { panic!("{b:?}") };
+        assert_eq!(head.len(), 2, "{head:?}");
+        assert_eq!(head[1][0].text, "$(1>2||3>2)");
+        assert_eq!(rows[0].len(), 2);
     }
 
     #[test]

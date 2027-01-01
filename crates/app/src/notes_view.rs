@@ -127,26 +127,31 @@ fn preview_block(ui: &mut egui::Ui, block: &Block, salt: (usize, usize)) {
         }
         Block::Paragraph(lines) => {
             for line in lines {
-                preview_spans(ui, line, false);
+                preview_spans(ui, line);
             }
         }
-        Block::List { ordered, items } => {
+        Block::List { ordered, start, items } => {
             for (n, item) in items.iter().enumerate() {
-                ui.horizontal_top(|ui| {
-                    ui.label(if *ordered { format!("{}.", n + 1) } else { "\u{2022}".to_string() });
-                    preview_spans(ui, item, false);
+                // The number as typed for the first item, counting on from it (as the HTML `start` does).
+                let marker =
+                    if *ordered { format!("{}.  ", start.saturating_add(n as u64)) } else { "\u{2022}  ".into() };
+                // Wrapped, so a long item flows over lines inside the window instead of running past its edge.
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(marker);
+                    span_labels(ui, item, false);
                 });
             }
         }
         Block::Table { head, rows } => {
+            // A grid cell is not wrapped: its column grows to the text, so a header is never broken mid-word.
             egui::Grid::new(("report_table", salt)).striped(true).show(ui, |ui| {
                 for cell in head {
-                    preview_spans(ui, cell, true);
+                    ui.horizontal(|ui| span_labels(ui, cell, true));
                 }
                 ui.end_row();
                 for row in rows {
                     for cell in row {
-                        preview_spans(ui, cell, false);
+                        ui.horizontal(|ui| span_labels(ui, cell, false));
                     }
                     ui.end_row();
                 }
@@ -155,30 +160,34 @@ fn preview_block(ui: &mut egui::Ui, block: &Block, salt: (usize, usize)) {
     }
 }
 
-/// The spans of a line or a cell: one plain label when there is nothing to format, else the spans side
-/// by side with bold and italic.
-fn preview_spans(ui: &mut egui::Ui, spans: &[Span], heading: bool) {
+/// The spans of a paragraph line: one plain label when there is nothing to format, else the spans side by side
+/// with bold and italic, wrapped.
+fn preview_spans(ui: &mut egui::Ui, spans: &[Span]) {
     if let [only] = spans
         && !only.bold
         && !only.italic
-        && !heading
     {
         ui.label(&only.text);
         return;
     }
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        for span in spans {
-            let mut text = egui::RichText::new(&span.text);
-            if span.bold || heading {
-                text = text.strong();
-            }
-            if span.italic {
-                text = text.italics();
-            }
-            ui.label(text);
+    ui.horizontal_wrapped(|ui| span_labels(ui, spans, false));
+}
+
+/// The spans as labels in the current row, with no space between them; `heading` makes them bold.
+fn span_labels(ui: &mut egui::Ui, spans: &[Span], heading: bool) {
+    let saved = ui.spacing().item_spacing.x;
+    ui.spacing_mut().item_spacing.x = 0.0;
+    for span in spans {
+        let mut text = egui::RichText::new(&span.text);
+        if span.bold || heading {
+            text = text.strong();
         }
-    });
+        if span.italic {
+            text = text.italics();
+        }
+        ui.label(text);
+    }
+    ui.spacing_mut().item_spacing.x = saved;
 }
 
 /// The report, resolved, as it will read.
@@ -190,6 +199,10 @@ fn preview(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut NotesUi)
             match part {
                 ReportPart::Text { blocks, .. } => {
                     for (block_no, block) in blocks.iter().enumerate() {
+                        // A blank line between blocks (a new paragraph) shows as a line of space.
+                        if block_no > 0 {
+                            ui.add_space(ui.text_style_height(&egui::TextStyle::Body));
+                        }
                         preview_block(ui, block, (part_no, block_no));
                     }
                 }

@@ -261,8 +261,9 @@ fn batch_report_needs_append_and_is_not_combined_with_delete_books() {
     let folder = dir.join("reports");
     let without_append =
         ["batch", s(&run1), "-t", s(&template), "-o", s(&out), "--report", "Notes1", "--report-folder", s(&folder)];
-    let (ok, _, _) = argos(&without_append);
+    let (ok, _, stderr) = argos(&without_append);
     assert!(!ok, "a report needs --append, so that its window is in the project");
+    assert!(stderr.contains("--append"), "clap names the missing option: {stderr}");
     let with_delete = [
         "batch",
         s(&run1),
@@ -312,6 +313,83 @@ fn batch_report_does_not_overwrite_a_report_of_a_file_with_the_same_name() {
     assert!(ok, "{stdout}{stderr}");
     assert!(stdout.contains("1 report(s)"), "{stdout}");
     assert!(stderr.contains("run1.html") && stderr.contains("not written"), "{stderr}");
+    let first = std::fs::read_to_string(folder.join("run1.html")).unwrap();
+    assert!(first.contains("1.2"), "the first file's report is kept: {first}");
+}
+
+#[test]
+fn batch_report_book_must_be_linked_by_the_report_letter_case_ignored() {
+    let dir = scratch("report-book");
+    let (template, run1, _) = setup(&dir);
+    let out = project_with_report(&dir);
+    let folder = dir.join("reports");
+    let typo = [
+        "batch",
+        s(&run1),
+        "-t",
+        s(&template),
+        "-o",
+        s(&out),
+        "--append",
+        "--report",
+        "Notes1",
+        "--report-book",
+        "Asay",
+        "--report-folder",
+        s(&folder),
+    ];
+    let (ok, stdout, stderr) = argos(&typo);
+    assert!(!ok, "{stdout}{stderr}");
+    assert!(stderr.contains("[Assay]"), "the report's own book is named: {stderr}");
+    assert!(!folder.exists(), "nothing is written before the check");
+    let right = [
+        "batch",
+        s(&run1),
+        "-t",
+        s(&template),
+        "-o",
+        s(&out),
+        "--append",
+        "--report",
+        "Notes1",
+        "--report-book",
+        "assay",
+        "--report-folder",
+        s(&folder),
+    ];
+    let (ok, stdout, stderr) = argos(&right);
+    assert!(ok, "{stdout}{stderr}");
+    assert!(folder.join("run1.html").exists());
+}
+
+#[test]
+fn batch_report_names_that_differ_only_in_letter_case_are_one_file() {
+    let dir = scratch("report-case");
+    let (template, run1, _) = setup(&dir);
+    let out = project_with_report(&dir);
+    // Run1.html and run1.html are one file on Windows and macOS: the second report is not written.
+    std::fs::create_dir_all(dir.join("other")).unwrap();
+    let other = dir.join("other").join("Run1.csv");
+    std::fs::write(&other, "t,v\n1,9\n2,9\n").unwrap();
+    let folder = dir.join("reports");
+    let args = [
+        "batch",
+        s(&run1),
+        s(&other),
+        "-t",
+        s(&template),
+        "-o",
+        s(&out),
+        "--append",
+        "--report",
+        "Notes1",
+        "--report-folder",
+        s(&folder),
+    ];
+    let (ok, stdout, stderr) = argos(&args);
+    assert!(ok, "{stdout}{stderr}");
+    assert!(stdout.contains("1 report(s)"), "{stdout}");
+    assert!(stderr.contains("not written"), "{stderr}");
     let first = std::fs::read_to_string(folder.join("run1.html")).unwrap();
     assert!(first.contains("1.2"), "the first file's report is kept: {first}");
 }

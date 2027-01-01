@@ -2338,8 +2338,11 @@ window is its own, **unmeasured**:
   `--output` is re-pointed at each book made, as the window does, and written to DIR as `<file name>.html` or
   `.md` (`--report-format`, html by default); `--report-book` defaults to the first book the links name. It needs
   `--append` (the window must be in the project, so an unknown name is refused before anything is written) and
-  is refused with `--delete-books`. The report is written after the books are made and the project is saved;
-  the window is not changed (not measured: Argos's choice). Two files of one name would write one report name: the
+  is refused with `--delete-books`. The report is written after the books are made and before the project is saved
+  (a failed save then leaves reports of books the project lacks, not measured: Argos's choice); a `--report-book`
+  that no link of the report names (letter case ignored) is refused before anything is written, naming the book the
+  links do name; the window is not changed (not measured: Argos's choice). Reports whose names differ only in letter
+  case are one file, as on Windows and macOS. Two files of one name would write one report name: the
   second is not written and a warning names it (an existing report of an earlier run is replaced, as the window does).
 - Not done: import filters saved in the template, the graph-window variant that runs a graph template,
   Origin's own summary layout and identifier choices, Minimize/Hide for intermediate books. MCP:

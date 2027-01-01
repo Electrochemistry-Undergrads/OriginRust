@@ -108,9 +108,17 @@ fn report_source(project: &Project, name: &str, book: Option<&str>) -> Result<(S
         let have = if have.is_empty() { "none".to_string() } else { have.join(", ") };
         bail!("no Notes window named '{name}' in the project (its Notes windows: {have})");
     };
+    let used = argos_core::report::first_book(&notes.text);
     let book = match book {
-        Some(b) => b.to_string(),
-        None => argos_core::report::first_book(&notes.text).context("the report names no book; give --report-book")?,
+        Some(b) => {
+            // The report's links must name the book, letter case ignored, or nothing would be re-pointed (T583).
+            if !notes.text.to_lowercase().contains(&format!("[{}]", b.to_lowercase())) {
+                let links = used.map_or_else(|| "no book".to_string(), |u| format!("[{u}]"));
+                bail!("the report has no link to [{b}]: its links name {links} (check --report-book)");
+            }
+            b.to_string()
+        }
+        None => used.context("the report names no book; give --report-book")?,
     };
     Ok((notes.text.clone(), book))
 }

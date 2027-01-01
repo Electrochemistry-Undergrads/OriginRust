@@ -48,7 +48,8 @@ pub struct FileReports<'a> {
 pub fn write_file_reports(project: &Project, r: &FileReports, made: &[(WindowId, String)]) -> (usize, Vec<String>) {
     let mut problems = Vec::new();
     let mut written = 0;
-    let mut paths: Vec<PathBuf> = Vec::new();
+    // Names compare without letter case: Run1.html and run1.html are one file on Windows and macOS (T583).
+    let mut written_names: Vec<String> = Vec::new();
     if let Err(e) = std::fs::create_dir_all(r.folder) {
         problems.push(format!("{}: {e}", r.folder.display()));
     }
@@ -56,14 +57,15 @@ pub fn write_file_reports(project: &Project, r: &FileReports, made: &[(WindowId,
         let Some(book) = project.workbook(*book_id) else { continue };
         let stem = Path::new(title).file_stem().map_or_else(|| title.clone(), |s| s.to_string_lossy().into_owned());
         let path: PathBuf = r.folder.join(format!("{stem}.{}", if r.markdown { "md" } else { "html" }));
-        if paths.contains(&path) {
+        let key = path.to_string_lossy().to_lowercase();
+        if written_names.contains(&key) {
             problems.push(format!(
                 "{}: another file of the batch has this name; its report is not written",
                 path.display()
             ));
             continue;
         }
-        paths.push(path.clone());
+        written_names.push(key);
         let text_for = argos_core::report::rebind_book(r.text, r.book, &book.name);
         match export_report_text(project, title, &text_for, &path) {
             Ok(_) => written += 1,

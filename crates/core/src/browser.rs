@@ -58,24 +58,44 @@ pub struct BrowsedPlot {
 }
 
 impl GraphBrowser {
-    /// "Y3 (2 of 5)": what the bar above the graph says.
+    /// "Y3 (2 of 5)": what the bar above the graph says, for the datasets stored with the browser.
     pub fn caption(&self, project: &Project) -> String {
-        if self.items.get(self.current).is_none() {
-            return String::new();
-        }
-        format!("{} ({} of {})", self.item_name(project, self.current), self.current + 1, self.items.len())
+        self.caption_for(project, &self.items, self.current)
     }
 
-    /// The name of dataset `i` as the browser lists it (T410): the column, with its sheet or book in brackets when
-    /// the browser steps through sheets or books. Empty when the dataset or its column is gone.
+    /// The caption for the datasets `items` with `current` shown (T410): see [`GraphBrowser::live_items`].
+    pub fn caption_for(&self, project: &Project, items: &[BrowserItem], current: usize) -> String {
+        if items.get(current).is_none() {
+            return String::new();
+        }
+        format!("{} ({} of {})", self.name_of(project, &items[current]), current + 1, items.len())
+    }
+
+    /// The name of dataset `i` of the stored datasets, as the browser lists it (T410).
     pub fn item_name(&self, project: &Project, i: usize) -> String {
-        let Some(item) = self.items.get(i) else { return String::new() };
+        self.items.get(i).map_or_else(String::new, |item| self.name_of(project, item))
+    }
+
+    /// The name of dataset `item` as the browser lists it (T410): the column, with its sheet or book in brackets when
+    /// the browser steps through sheets or books. Empty when the column is gone.
+    pub fn name_of(&self, project: &Project, item: &BrowserItem) -> String {
         match project.locate(item.y) {
             Some((_, sheet, col)) if self.by == BrowseBy::Sheets => format!("[{}] {}", sheet.name, col.display_name()),
             Some((book, _, col)) if self.by == BrowseBy::Books => format!("[{}] {}", book.name, col.display_name()),
             Some((_, _, col)) => col.display_name().to_string(),
             None => String::new(),
         }
+    }
+
+    /// The datasets the browser steps through now, and the one shown (T410): the list is read again from the project,
+    /// so a column added or removed since the browser was made is in or out of it. `current` is the dataset of the
+    /// browsed plot; the list is empty when the plot or its datasets are gone.
+    pub fn live_items(&self, project: &Project, graph: WindowId) -> (Vec<BrowserItem>, usize) {
+        let Some(y) = project.graph(graph).and_then(|g| g.layers.get(self.layer)?.plots.get(self.plot)).map(|p| p.y)
+        else {
+            return (Vec::new(), 0);
+        };
+        project.browser_items(y, self.by).unwrap_or_default()
     }
 }
 
@@ -189,18 +209,31 @@ impl Project {
     /// Shows dataset `to` of graph `graph`'s browser: the browsed plot reads its columns and the layer
     /// rescales to it.
     pub fn browse_graph(&mut self, graph: WindowId, to: usize) -> Result<(), ProjectError> {
-        // Everything is checked before anything changes.
+        // Everything is checked before anything changes. The datasets are read from the project again (T410), so
+        // `to` is a place in the list the bar shows.
         let g = self.graph(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
         let b = g.browser.as_ref().ok_or(ProjectError::NoBrowser)?;
-        let item = *b.items.get(to).ok_or(ProjectError::NoBrowser)?;
-        let (layer, plot) = (b.layer, b.plot);
-        g.layers.get(layer).and_then(|l| l.plots.get(plot)).ok_or(ProjectError::NoSuchPlot(plot))?;
+        let (items, _) = b.live_items(self, graph);
+        let item = *items.get(to).ok_or(ProjectError::NoBrowser)?;
+        let (layer, plot, by) = (b.layer, b.plot, b.by);
+        let l = g.layers.get(layer).ok_or(ProjectError::NoSuchPlot(plot))?;
+        l.plots.get(plot).ok_or(ProjectError::NoSuchPlot(plot))?;
         self.column(item.y).ok_or(ProjectError::NoSuchColumn(item.y))?;
-        let others: Vec<(usize, BrowserItem)> =
-            b.others.iter().filter_map(|o| Some((o.plot, *o.items.get(to)?))).collect();
+        // The plots that step with it (T489) are read again as well; one whose list no longer lines up is left out.
+        let kept: Vec<BrowsedPlot> = b
+            .others
+            .iter()
+            .filter_map(|o| {
+                let (its, _) = self.browser_items(l.plots.get(o.plot)?.y, by).ok()?;
+                (its.len() == items.len()).then_some(BrowsedPlot { plot: o.plot, items: its })
+            })
+            .collect();
+        let others: Vec<(usize, BrowserItem)> = kept.iter().map(|o| (o.plot, o.items[to])).collect();
         let g = self.graph_mut(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
         if let Some(b) = g.browser.as_mut() {
+            b.items = items;
             b.current = to;
+            b.others = kept;
         }
         let l = &mut g.layers[layer];
         // T489: the plots stepping with it take their own datasets
@@ -260,6 +293,32 @@ mod tests {
         assert!(p.clear_graph_browser(g));
         assert_eq!(p.graph(g).unwrap().layers[0].plots[0].y, y1, "the plot keeps the dataset it shows");
         assert!(!p.clear_graph_browser(g));
+    }
+
+    #[test]
+    fn the_list_follows_the_columns_added_and_removed() {
+        // T410: the list is read from the project again, so a column added to the sheet joins it and a removed one
+        // leaves it; stepping reads it again too.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let ys: Vec<ColumnId> = (0..3)
+            .map(|k| p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![k as f64, 1.0])).unwrap())
+            .collect();
+        let g = p.plot_columns(Template::Line, &[ys[0]]).unwrap();
+        p.set_graph_browser(g, 0, 0, BrowseBy::Columns).unwrap();
+        let ids = |items: &[BrowserItem]| items.iter().map(|i| i.y).collect::<Vec<_>>();
+        let browser = |p: &Project| p.graph(g).unwrap().browser.clone().unwrap();
+        assert_eq!(ids(&browser(&p).live_items(&p, g).0), ys);
+        let y4 = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![9.0, 9.0])).unwrap();
+        assert_eq!(ids(&browser(&p).live_items(&p, g).0), [ys[0], ys[1], ys[2], y4]);
+        p.workbook_mut(b).unwrap().sheets[0].columns.retain(|c| c.id != ys[1]);
+        let (items, current) = browser(&p).live_items(&p, g);
+        assert_eq!(ids(&items), [ys[0], ys[2], y4]);
+        assert_eq!(current, 0);
+        p.browse_graph(g, 2).unwrap();
+        assert_eq!(p.graph(g).unwrap().layers[0].plots[0].y, y4);
+        assert_eq!(browser(&p).live_items(&p, g).1, 2);
+        assert!(browser(&p).caption(&p).ends_with("(3 of 3)"));
     }
 
     #[test]

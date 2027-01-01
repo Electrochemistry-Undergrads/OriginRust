@@ -3461,7 +3461,8 @@ impl ArgosApp {
                     if next { (current + 1 < n).then_some(current + 1) } else { current.checked_sub(1) }
                 };
                 if let Some(b) = g.and_then(|g| g.browser.as_ref()) {
-                    if let Some(to) = step(b.current, b.items.len()) {
+                    let (items, current) = b.live_items(self.doc.project(), graph);
+                    if let Some(to) = step(current, items.len()) {
                         self.apply(Action::BrowseGraph { graph, to }, ctx);
                     }
                 } else if let Some(e) = g.and_then(|g| g.explorer) {

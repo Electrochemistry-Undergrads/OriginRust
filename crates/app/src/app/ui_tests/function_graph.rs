@@ -231,10 +231,48 @@ fn browser_graph_jumps_to_a_dataset_from_the_list() {
     h.get_by_label("Previous").click();
     settle(&mut h);
     assert_eq!(plot(&h), ys[3]);
-    // One Undo of the jump brings back the dataset the browser started on.
+    // One Undo takes back the jump and the Previous after it: they are one step, and the step below is the browser's
+    // creation. The dataset the browser started on is shown again, and the browser is still there.
     h.state_mut().doc.undo();
-    h.state_mut().doc.undo();
+    settle(&mut h);
     assert_eq!(plot(&h), ys[0]);
+    assert_eq!(project(&h).graph(graph).unwrap().browser.as_ref().unwrap().current, 0);
+    assert_eq!(h.state().doc.undo_label(), Some("Browser Graph"));
+}
+
+#[test]
+fn browser_graph_list_follows_a_column_added_to_the_sheet() {
+    // T410: a column added after the browser was made joins the list at once, with its number.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut graph = argos_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        for k in 0..3 {
+            let v = vec![k as f64, k as f64 + 1.0];
+            let y = p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap();
+            p.column_mut(y).unwrap().short_name = format!("C{}", k + 1);
+        }
+        let first = p.workbook(book).unwrap().sheet().columns[0].id;
+        graph = p.plot_columns(argos_core::template::Template::Line, &[first]).unwrap();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::BrowserGraph { graph, layer: 0 }, &ctx);
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    h.state_mut().doc.apply("added", |p| {
+        let y =
+            p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![9.0, 9.0])).unwrap();
+        p.column_mut(y).unwrap().short_name = "C4".into();
+    });
+    settle(&mut h);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("C1")).click();
+    settle(&mut h);
+    assert!(h.query_by_label("4: C4").is_some(), "the list has the added column");
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
 }
 
 #[test]

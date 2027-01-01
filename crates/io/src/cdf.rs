@@ -27,6 +27,8 @@ use std::path::Path;
 
 /// The most values read.
 const MAX_VALUES: usize = 50_000_000;
+/// The most dimensions a CDF variable may have (the format's `CDF_MAX_DIMS`).
+const MAX_DIMS: i32 = 10;
 const CDF_CHAR: i32 = 51;
 const CDF_UCHAR: i32 = 52;
 
@@ -204,6 +206,18 @@ fn compressed_values(
     unpack(method, data, total)
 }
 
+/// The values in one record of a variable with `count` dimensions, `size` giving each one's size: `None` for a count
+/// outside the format's limits, a size that is cut off or not positive, or a product that overflows.
+fn values_per_record(count: i32, size: impl Fn(u64) -> Option<i32>) -> Option<usize> {
+    if !(0..=MAX_DIMS).contains(&count) {
+        return None;
+    }
+    (0..count as u64).try_fold(1usize, |all, k| {
+        let size = usize::try_from(size(k)?).ok().filter(|&s| s > 0)?;
+        all.checked_mul(size)
+    })
+}
+
 struct Variable {
     name: String,
     kind: i32,
@@ -257,12 +271,15 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
     let mut warnings = Vec::new();
     let mut variables = Vec::new();
     let mut total = 0usize;
+    // Each compressed block belongs to one index entry, and plain text fits in the file: damage that uses the same
+    // bytes again and again would fill the memory from a small file.
+    let mut blocks: HashSet<u64> = HashSet::new();
+    let mut plain_text = 0usize;
     for (head, z) in [(rvdr, false), (zvdr, true)] {
         let mut at = head;
-        let mut seen = 0;
+        let mut seen = HashSet::new();
         while at != 0 {
-            seen += 1;
-            if seen > 100_000 {
+            if !seen.insert(at) || seen.len() > 100_000 {
                 return Err(bad());
             }
             if r.kind(at).ok_or_else(bad)? != if z { 8 } else { 3 } {
@@ -276,38 +293,35 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
             let elems = usize::try_from(r.i32(at + 64).ok_or_else(bad)?).unwrap_or(1).max(1);
             let num = r.i32(at + 68).ok_or_else(bad)?;
             let name = r.name(at + 84).ok_or_else(bad)?;
-            let dims = if z {
-                let n = r.i32(at + 340).ok_or_else(bad)?;
-                (0..n.max(0) as u64).map(|k| r.i32(at + 344 + 4 * k).unwrap_or(1)).product::<i32>()
-            } else if r_num_dims > 0 {
-                // rVariables share the global dimensions; DimVarys after the name tells which vary.
-                let sizes: Vec<i32> = (0..r_num_dims as u64).map(|k| r.i32(gdr + 84 + 4 * k).unwrap_or(1)).collect();
-                sizes
-                    .iter()
-                    .enumerate()
-                    .map(|(k, &s)| if r.i32(at + 340 + 4 * k as u64).unwrap_or(0) != 0 { s } else { 1 })
-                    .product()
+            // Origin 2016 puts a variable with dimensions in one column, its values in stored order (2 records
+            // of 3 gave 6 rows).
+            let per_record = if z {
+                let count = r.i32(at + 340).ok_or_else(bad)?;
+                values_per_record(count, |k| r.i32(at + 344 + 4 * k))
             } else {
-                1
+                // rVariables share the global dimensions; DimVarys after the name tells which vary.
+                values_per_record(r_num_dims, |k| match r.i32(at + 340 + 4 * k)? {
+                    0 => Some(1),
+                    _ => r.i32(gdr + 84 + 4 * k),
+                })
             };
+            let bad_dims = || fail(format!("variable {name} has damaged dimensions"));
+            let per_record = per_record.ok_or_else(bad_dims)?;
             // The compression record of a compressed variable (flag 4); its values are in CVVR blocks.
             let var_method = if vflags & 4 != 0 { r.off(at + 72).and_then(|cpr| method(&r, cpr)) } else { None };
             at = next;
-            // Origin 2016 puts a variable with dimensions in one column, its values in stored order (2 records
-            // of 3 gave 6 rows).
-            let per_record = usize::try_from(dims).unwrap_or(1).max(1);
             let text = kind == CDF_CHAR || kind == CDF_UCHAR;
             let Some(w) = width(kind) else {
                 warnings.push(format!("variable {name} has data type {kind}, which is not read"));
                 continue;
             };
-            let records = if vflags & 1 == 0 { 1 } else { usize::try_from(max_rec + 1).unwrap_or(0) };
-            total += records.saturating_mul(per_record);
+            let records = if vflags & 1 == 0 { 1 } else { usize::try_from(i64::from(max_rec) + 1).unwrap_or(0) };
+            total = total.saturating_add(records.saturating_mul(per_record));
             if total > MAX_VALUES {
                 return Err(fail(format!("more than {MAX_VALUES} values")));
             }
             let item = if text { w * elems } else { w };
-            let size = item * per_record;
+            let size = item.checked_mul(per_record).ok_or_else(bad_dims)?;
             let mut cells: Vec<Option<Cow<[u8]>>> = vec![None; records];
             // Walk the index records, nested ones too.
             // An index record met twice is a loop (damage): an error, so that a block is unpacked once.
@@ -339,12 +353,12 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
                             let off = r.off(x + 28 + 8 * n + 8 * e).ok_or_else(bad)?;
                             match r.kind(off).ok_or_else(bad)? {
                                 7 => {
-                                    for (k, rec) in (first..=last).enumerate() {
-                                        let Some(slot) = usize::try_from(rec).ok().and_then(|i| cells.get_mut(i))
-                                        else {
-                                            continue;
-                                        };
-                                        *slot = r.bytes(off + 12 + (k * size) as u64, size).map(Cow::Borrowed);
+                                    // only the variable's own records: the entry may name many more
+                                    let end = (i64::from(last) + 1).min(records as i64);
+                                    for rec in i64::from(first.max(0))..end {
+                                        let k = (rec - i64::from(first)) as u64;
+                                        let at = k.checked_mul(size as u64).and_then(|b| b.checked_add(off + 12));
+                                        cells[rec as usize] = at.and_then(|at| r.bytes(at, size)).map(Cow::Borrowed);
                                     }
                                 }
                                 6 => stack.push(off),
@@ -359,6 +373,9 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
                                     unpacked = unpacked.saturating_add(n.saturating_mul(size));
                                     if unpacked > records.saturating_mul(size) {
                                         return Err(damaged("the blocks hold more than the variable's records"));
+                                    }
+                                    if !blocks.insert(off) {
+                                        return Err(damaged("a compressed block is used twice"));
                                     }
                                     let plain = compressed_values(&r, off, var_method, n, size)
                                         .map_err(|e| fail(format!("variable {name} is compressed: {e}")))?;
@@ -375,6 +392,13 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
                         }
                     }
                     _ => return Err(bad()),
+                }
+            }
+            if text {
+                let plain = cells.iter().flatten().filter(|c| matches!(c, Cow::Borrowed(_)));
+                plain_text = plain.fold(plain_text, |sum, c| sum.saturating_add(c.len()));
+                if plain_text > bytes.len() {
+                    return Err(damaged("its texts use the same bytes more than once"));
                 }
             }
             // Each record's bytes split into its values; a record no index covers is missing.
@@ -404,9 +428,10 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
     // Variable attributes: UNITS gives the units.
     let mut units: Vec<(bool, i32, String)> = Vec::new();
     let mut at = adr;
-    let mut seen = 0;
-    while at != 0 && seen < 100_000 {
-        seen += 1;
+    // A loop in the lists ends at its first repeat; the first entry of a variable counts.
+    let mut seen = HashSet::new();
+    let mut seen_entries = HashSet::new();
+    while at != 0 && seen.len() < 100_000 && seen.insert(at) {
         if r.kind(at).ok_or_else(bad)? != 4 {
             return Err(bad());
         }
@@ -417,7 +442,7 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
             for (head, z) in [(r.off(at + 20).ok_or_else(bad)?, false), (r.off(at + 48).ok_or_else(bad)?, true)] {
                 let mut e = head;
                 let mut steps = 0;
-                while e != 0 && steps < 100_000 {
+                while e != 0 && steps < 100_000 && seen_entries.insert((z, e)) {
                     steps += 1;
                     let enext = r.off(e + 12).ok_or_else(bad)?;
                     let kind = r.i32(e + 24).ok_or_else(bad)?;
@@ -725,6 +750,126 @@ mod tests {
         v[1180 + 12..1180 + 20].copy_from_slice(&(extra as i64).to_be_bytes());
         let msg = read_cdf(&v, "twice.cdf").unwrap_err().to_string();
         assert!(msg.contains("damaged") && msg.contains("more than"), "{msg}");
+    }
+
+    #[test]
+    fn a_compressed_block_used_twice_is_refused() {
+        // the same block for records 0 to 1 and 2 to 3: within volt's size, but a small file could repeat it for ever
+        let mut v = with_compressed_volt(5, &gzip(&A[1236..1252]));
+        let extra = push_vxr(&mut v, 2, 3, A.len() as u64);
+        put32(&mut v, 1180 + 32, 1);
+        put64(&mut v, 1180 + 12, extra);
+        let msg = read_cdf(&v, "twice.cdf").unwrap_err().to_string();
+        assert!(msg.contains("damaged") && msg.contains("used twice"), "{msg}");
+    }
+
+    fn put32(f: &mut [u8], at: usize, v: i32) {
+        f[at..at + 4].copy_from_slice(&v.to_be_bytes());
+    }
+
+    fn put64(f: &mut [u8], at: usize, v: u64) {
+        f[at..at + 8].copy_from_slice(&v.to_be_bytes());
+    }
+
+    /// C with vec as its only variable, a zVariable or an rVariable, of `count` dimensions of `sizes`. Its descriptor
+    /// (at 820 in C) and the global one (at 320) are copied to the end, where the sizes have room.
+    fn vec_with_dims(z: bool, count: i32, sizes: &[i32]) -> Vec<u8> {
+        let words = |v: &[i32]| v.iter().flat_map(|s| s.to_be_bytes()).collect::<Vec<u8>>();
+        let mut f = C.to_vec();
+        let vdr = f.len();
+        f.extend_from_within(820..820 + 340);
+        if z {
+            f.extend(words(&[count]));
+            f.extend(words(sizes));
+        } else {
+            put32(&mut f, vdr + 8, 3);
+            f.extend(words(&vec![-1; sizes.len()])); // every dimension varies
+        }
+        let gdr = f.len();
+        f.extend_from_within(320..404);
+        put64(&mut f, gdr + 12, if z { 0 } else { vdr as u64 });
+        put64(&mut f, gdr + 20, if z { vdr as u64 } else { 0 });
+        if !z {
+            put32(&mut f, gdr + 56, count);
+            f.extend(words(sizes));
+        }
+        put64(&mut f, 8 + 12, gdr as u64);
+        f
+    }
+
+    #[test]
+    fn dimensions_of_z_and_r_variables_are_read() {
+        for z in [true, false] {
+            for sizes in [&[3][..], &[1, 3], &[1, 1, 1, 1, 1, 1, 1, 1, 1, 3]] {
+                let r = read_cdf(&vec_with_dims(z, sizes.len() as i32, sizes), "d.cdf").unwrap();
+                assert_eq!(columns(&r), [("vec".to_string(), vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0])]);
+            }
+        }
+    }
+
+    #[test]
+    fn damaged_dimension_counts_and_sizes_are_errors() {
+        for z in [true, false] {
+            let error = |count, sizes: &[i32]| {
+                let r = read_cdf(&vec_with_dims(z, count, sizes), "d.cdf");
+                r.expect_err(&format!("z {z}, {count} dimensions of {sizes:?}")).to_string()
+            };
+            for (count, sizes) in [(11, &[1; 11][..]), (-1, &[]), (1, &[0]), (1, &[-3]), (10, &[i32::MAX; 10])] {
+                let msg = error(count, sizes);
+                assert!(msg.contains("vec has damaged dimensions"), "{msg}");
+            }
+            // 2^32 values a record: more than is read
+            let msg = error(2, &[65536, 65536]);
+            assert!(msg.contains("more than 50000000 values"), "{msg}");
+            // last, because a reader that believes this count takes very long
+            let msg = error(i32::MAX, &[3]);
+            assert!(msg.contains("vec has damaged dimensions"), "{msg}");
+        }
+    }
+
+    #[test]
+    fn the_highest_record_number_is_an_error() {
+        let mut f = A.to_vec();
+        put32(&mut f, 836 + 24, i32::MAX); // volt's last record
+        let msg = read_cdf(&f, "m.cdf").unwrap_err().to_string();
+        assert!(msg.contains("more than 50000000 values"), "{msg}");
+    }
+
+    #[test]
+    fn an_index_entry_far_past_the_records_is_read_quickly() {
+        let mut f = A.to_vec();
+        put32(&mut f, 1180 + 32, i32::MAX); // the last record of volt's index entry
+        let start = std::time::Instant::now();
+        let r = read_cdf(&f, "far.cdf").unwrap();
+        assert_eq!(columns(&r)[1].1, volt_is_as_in_a());
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn texts_that_share_their_bytes_are_refused() {
+        // volt as text of 1300 characters, its 4 records all at the same place of a file of about 2700 bytes
+        let mut f = A.to_vec();
+        put32(&mut f, 836 + 20, CDF_CHAR);
+        put32(&mut f, 836 + 64, 1300);
+        let mut next = 0;
+        for rec in 0..4 {
+            let at = push_vxr(&mut f, rec, rec, 1224);
+            put64(&mut f, at as usize + 12, next);
+            next = at;
+        }
+        put64(&mut f, 836 + 28, next);
+        let msg = read_cdf(&f, "t.cdf").unwrap_err().to_string();
+        assert!(msg.contains("volt has a damaged index") && msg.contains("same bytes"), "{msg}");
+    }
+
+    #[test]
+    fn a_loop_of_unit_entries_ends_at_its_first_repeat() {
+        // the entry with "V" is UNITS' last: pointed to itself it repeats for ever
+        let mut f = A.to_vec();
+        let entry = f.len() - 57;
+        put64(&mut f, entry + 12, entry as u64);
+        let r = read_cdf(&f, "u.cdf").unwrap();
+        assert_eq!(r.workbook.sheets[0].columns[1].units, "V");
     }
 
     #[test]

@@ -24,10 +24,19 @@ Compression (T670): a file compressed as a whole (its CCR record after the magic
 as the plain file) and variables compressed per block (CVVR records, flag 4 of the variable, its CPR) are read for
 GZIP (kind 5; gzip or zlib data) and zero run-length (kind 1: a 0 and a count c stand for c + 1 zeros). Huffman and
 adaptive Huffman (kinds 2 and 3) are refused by name. A block that unpacks to other than its announced size, a cut
-block, an offset outside the file, an index record met twice (a loop), an index entry outside the variable's records and
-blocks that together hold more than the variable's records are refused with the reason (the last three as damaged
-indexes, before anything is unpacked), never read past their bounds; a file that announces more than 400 MB of values is
-refused too. Multi-file sets and VAX encodings are refused with the reason. A whole file compressed
+block, an offset outside the file and an index record met twice (a loop) are refused with the reason, never read past
+their bounds. The index is walked and each block is unpacked as it is met. Before a compressed block is unpacked, it is
+refused as a damaged index if its records lie outside the variable's, if the variable's blocks up to this one would
+hold more than all its records, or if the block was used before; so never more than the variable's own size is
+unpacked. These three checks are for compressed blocks only: of an uncompressed index entry, the records outside the
+variable are skipped. A compressed file or block that announces more than 400 MB is refused too.
+
+Dimensions: a count below 0 or above 10 (the format's limit), a size that is not positive (for an rVariable: of a
+dimension that varies) and a product that overflows are refused as damaged, before that variable's values are read. So
+is a variable that brings the file's values to more than 50 million. Uncompressed texts that together are longer than
+the file (index entries that share their bytes) are refused as a damaged index.
+
+Multi-file sets and VAX encodings are refused with the reason. A whole file compressed
 by cdflib 1.3.17 (GZIP, 300 records of two double columns) reads to the same values as its plain twin, exported by
 argos as CSV and compared with cdflib's reading (equal to 15 significant digits). Files with GZIP per variable
 (cdflib's default) in both byte orders, with several blocks and sparse records, import to the same CSV as their

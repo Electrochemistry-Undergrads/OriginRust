@@ -91,6 +91,8 @@ impl Integrator {
         // The layer's geometry as it is drawn: linked, reversed and log axes and axis breaks count as the window draws them.
         let geometry = argos_plot::layout_geometry(project, graph).unwrap_or_default();
         let Some(geom) = geometry.get(self.layer) else { return Vec::new() };
+        // A hidden layer, or one that shows no data, draws no point, so none is counted or changed.
+        let Some(area) = argos_plot::region::DrawnArea::new(g, self.layer, geom) else { return Vec::new() };
         let places = argos_plot::stack_places(project, graph, self.layer).unwrap_or_default();
         let lifts = argos_core::stack::cumulative_add(project, layer);
         let (xl, xh) = (self.x0.min(self.x1), self.x0.max(self.x1));
@@ -124,7 +126,7 @@ impl Integrator {
                 .filter(|&r| x[r].is_finite() && y[r].is_finite())
                 // A point the layer does not draw (beyond a fixed limit, a value a log axis rejects, outside the frame)
                 // is not seen either.
-                .filter(|&r| drawn(geom, shift, place.x(x[r]), place.y(y[r] + lift(r))))
+                .filter(|&r| area.place((place.x(x[r]), place.y(y[r] + lift(r))), shift).is_some())
                 .filter(|&r| {
                     let inside = x[r] >= xl && x[r] <= xh && y[r] >= yl && y[r] <= yh;
                     inside != outer
@@ -136,21 +138,6 @@ impl Integrator {
         }
         out
     }
-}
-
-/// Whether the layer draws the point (x, y), moved by `shift` on the page (a waterfall): its place is finite and inside
-/// the area the curves are clipped to (the frame, for a waterfall the whole layer), edges included.
-fn drawn(geom: &argos_plot::LayerGeometry, shift: (f64, f64), x: f64, y: f64) -> bool {
-    const EDGE: f64 = 1e-6;
-    let (px, py) = geom.data_to_page(x, y);
-    let (px, py) = (px + shift.0, py + shift.1);
-    let f = geom.clip;
-    px.is_finite()
-        && py.is_finite()
-        && px >= f.x - EDGE
-        && px <= f.x + f.w + EDGE
-        && py >= f.y - EDGE
-        && py <= f.y + f.h + EDGE
 }
 
 /// Why Clear Data and Delete Worksheet Rows cannot work on these points, if so: their places on the screen are not

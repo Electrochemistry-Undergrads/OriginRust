@@ -381,19 +381,24 @@ fn a_plot_with_an_offset_is_seen_where_it_is_drawn() {
 
 #[test]
 fn a_later_curve_of_a_waterfall_is_seen_outside_the_front_frame() {
-    // The same curve twice, the second one moved right and up on the page: both are drawn whole.
+    // The same curve twice, the second one moved right and up on the page, with axis X up to 18. Rows 19 and 20 of the
+    // first curve are right of the front frame but inside the layer; those of the second one are moved out of it.
     let (mut h, graph, dir) = open_parabola("waterfall");
     set_rect(&mut h, graph, HOLDS_8);
     edit_graph(&mut h, |g| {
         let l = &mut g.layers[0];
         l.plots.push(l.plots[0].clone());
         l.stack = argos_core::graph::Stack::Waterfall { dx_percent: 20.0, dy_percent: 20.0 };
+        l.x_axis.max = Some(18.0);
     });
     let g = h.state().graphs[&graph].gadget.unwrap();
-    for (outer, n) in [(false, 8), (true, 12)] {
-        let found = g.cluster_hits(project(&h), graph, outer, false);
-        assert_eq!(found.iter().map(|p| p.hits.len()).collect::<Vec<_>>(), [n, n]);
-    }
+    let rows = |outer: bool, plot: usize| -> Vec<usize> {
+        g.cluster_hits(project(&h), graph, outer, false)[plot].hits.iter().map(|p| p.row + 1).collect()
+    };
+    assert_eq!(rows(false, 0), [7, 13, 14, 15, 16, 17, 18, 19]);
+    assert_eq!(rows(false, 1), [7, 13, 14, 15, 16, 17, 18]);
+    assert_eq!(rows(true, 0), [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 20]);
+    assert_eq!(rows(true, 1), [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -425,5 +430,56 @@ fn clear_data_takes_repeated_text_at_its_categories() {
     set_rect(&mut h, graph, [1.5, 2.5, -5.0, 30.0]);
     cluster_edit(&mut h, "Clear Data");
     assert_eq!(missing_y(&h), (1..=10).map(|k| 2 * k).collect::<Vec<_>>());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Opens the gadget over the 8 points, changes the layer's display and checks that no point is seen or can be removed.
+fn check_nothing_is_seen(name: &str, change: fn(&mut argos_core::graph::LayerDisplay)) {
+    let (mut h, graph, dir) = open_parabola(name);
+    set_rect(&mut h, graph, HOLDS_8);
+    assert!(!hits_of(&h, graph, false).is_empty() && !hits_of(&h, graph, true).is_empty());
+    edit_graph(&mut h, move |g| change(&mut g.layers[0].display));
+    assert_eq!(hits_of(&h, graph, false), []);
+    assert_eq!(hits_of(&h, graph, true), []);
+    assert!(removal_is_grey(&mut h));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_hidden_layer_has_no_points() {
+    check_nothing_is_seen("hidden-layer", |d| d.hidden = true);
+}
+
+#[test]
+fn a_layer_with_show_data_off_has_no_points() {
+    check_nothing_is_seen("show-data-off", |d| d.show_data = false);
+}
+
+#[test]
+fn without_the_clip_points_beyond_an_axis_limit_are_seen() {
+    // Axis X up to 18: row 19 is drawn right of the frame only with Clip Data to Frame off.
+    let (mut h, graph, dir) = open_parabola("no-clip");
+    set_rect(&mut h, graph, HOLDS_8);
+    edit_graph(&mut h, |g| g.layers[0].x_axis.max = Some(18.0));
+    assert_eq!(hits_of(&h, graph, false).last().unwrap().0, 18);
+    edit_graph(&mut h, |g| g.layers[0].display.clip_data = false);
+    assert_eq!(hits_of(&h, graph, false).last().unwrap().0, 19);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_polar_graph_has_no_points_below_its_radius_range() {
+    // Radius 5 to 25: the smaller values would lie across the centre, inside the frame, and are not drawn.
+    let (mut h, graph, dir) = open_parabola("polar");
+    set_rect(&mut h, graph, [-1.0, 21.0, -5.0, 30.0]);
+    let all = hits_of(&h, graph, false);
+    edit_graph(&mut h, |g| {
+        let l = &mut g.layers[0];
+        l.coords = argos_core::graph::Coords::Polar(Default::default());
+        (l.y_axis.min, l.y_axis.max) = (Some(5.0), Some(25.0));
+    });
+    let expect: Vec<(usize, f64)> = all.iter().copied().filter(|p| p.1 >= 5.0).collect();
+    assert!(!expect.is_empty() && expect.len() < all.len());
+    assert_eq!(hits_of(&h, graph, false), expect);
     let _ = std::fs::remove_dir_all(&dir);
 }

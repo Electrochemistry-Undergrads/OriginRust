@@ -10343,8 +10343,11 @@ clipboard and the report sheet read; raw outputs local only).**
   rows below moving up as Delete Rows does; a column calculated by a formula keeps its formula and is calculated again,
   and the status bar says how many such columns were left alone. Each is one undo step. Points that the table does not
   see are never changed: masked points, points of a hidden plot, points filtered out (by the worksheet or by the graph's
-  slicer), points outside the Set As Begin / End range and points the layer does not draw (beyond a fixed axis limit, a value a log axis rejects, outside the frame
-  of a linked panel, where the layer's resolved geometry decides; a reversed axis draws every point). The last rule also
+  slicer), points outside the Set As Begin / End range and points the layer does not draw: all points of a hidden layer
+  or of one with Show Elements: Data off, and points beyond a fixed axis limit (with Clip Data to Frame off: beyond the
+  page), with a value a log axis rejects, inside an axis break, beyond the radius range of a polar graph or outside the
+  frame of a linked panel, where the layer's resolved geometry decides; a reversed axis draws every point. Delete Data in
+  Region uses the same rule (`argos_plot::region::DrawnArea`). This rule also
   decides what the table counts, which is Argos's choice too. X is the value a point is drawn at: the sampling interval
   of the Y column, or the number of its category with the tick labels Categories, before the X column. In a stacked
   layer a point is seen where it is drawn, offset and waterfall shift included, while the rectangle is compared with the

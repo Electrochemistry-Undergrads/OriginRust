@@ -38,6 +38,8 @@ pub struct AnovaState {
     power_alpha: f64,
     /// The grouping letters table of the means comparison (T833).
     letters: bool,
+    /// The means comparison plot: the difference of each pair's means with its interval (T840).
+    pub comparison_plot: bool,
     /// The one-way window's two boxes "Means Plot (SD as Error)" and "(SE as Error)" (T840).
     means: [bool; 2],
     /// The two-way window's "Mean Plot" box and the error bars it draws, SE at first (T840).
@@ -62,6 +64,7 @@ impl Default for AnovaState {
             power_sizes: "50 100 200".to_string(),
             power_alpha: 0.05,
             letters: false,
+            comparison_plot: false,
             means: [false; 2],
             mean_plot: false,
             mean_error: MeansError::Se,
@@ -74,6 +77,12 @@ impl Default for AnovaState {
 /// control group) and not none. Welch's test has the Games-Howell comparison, which has all pairs.
 pub fn letters_possible(equal_variance: bool, comparison: Option<MeansComparison>) -> bool {
     comparison.is_some() && (!equal_variance || comparison != Some(MeansComparison::Dunnett))
+}
+
+/// Whether the means comparison plot can be made: it needs a means comparison with intervals, so not Holm's (which gives
+/// none). Welch's test has the Games-Howell comparison, which has intervals, whatever the method chosen.
+pub fn means_comparison_plot_possible(equal_variance: bool, comparison: Option<MeansComparison>) -> bool {
+    comparison.is_some() && (!equal_variance || !comparison.is_some_and(MeansComparison::is_holm))
 }
 
 /// The factor and data column the one-way window starts with when its chosen columns can only be indexed data: a text
@@ -138,6 +147,7 @@ impl AnovaState {
             power_alpha: self.power_alpha,
             letters: self.letters && letters_possible(!welch, comparison),
             means_plots: self.means_plots(two_way),
+            means_comparison_plot: self.comparison_plot && means_comparison_plot_possible(!welch, comparison),
         })
     }
 
@@ -180,7 +190,7 @@ impl AnovaState {
     }
 
     /// The row of tabs and the tabs other than Input. True when Input is shown, which the caller draws.
-    pub fn tabs(&mut self, ui: &mut Ui, two_way: bool) -> bool {
+    pub fn tabs(&mut self, ui: &mut Ui, two_way: bool, comparison: Option<MeansComparison>) -> bool {
         ui.horizontal(|ui| {
             for (tab, label) in [
                 (Tab::Input, "Input"),
@@ -246,6 +256,15 @@ impl AnovaState {
                     ui.checkbox(&mut self.means[1], "Means Plot (SE as Error)");
                 }
                 ui.weak("The graph of the group means with error bars. Its data go to the end of the report sheet.");
+                // Two-way designs have no Welch test: the comparison is the chosen one.
+                let equal = self.equal_variance || two_way;
+                ui.add_enabled(
+                    means_comparison_plot_possible(equal, comparison),
+                    egui::Checkbox::new(&mut self.comparison_plot, "Means Comparison Plot"),
+                )
+                .on_hover_text(
+                    "One point per pair at the difference of its means, with the confidence interval as error bar and a line at zero; the significant pairs in red. Needs a means comparison with intervals, so not Holm's.",
+                );
             }
         }
         false

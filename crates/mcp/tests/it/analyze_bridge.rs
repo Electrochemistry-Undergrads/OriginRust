@@ -247,6 +247,13 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
     );
     parity(
         &dir,
+        "anova",
+        &["B", "C", "D"],
+        json!({"means_comparison_plot": true}),
+        &["anova", "--y", "B,C,D", "--means-comparison-plot"],
+    );
+    parity(
+        &dir,
         "histogram",
         &["C"],
         json!({"bins": 8, "no_graph": true}),

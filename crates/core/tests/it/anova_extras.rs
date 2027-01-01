@@ -1125,3 +1125,186 @@ fn several_lines_of_a_means_plot_show_their_legend() {
     let main = all.iter().find(|g| p.graph(**g).unwrap().long_name.ends_with(": A")).expect("the A graph");
     assert!(!p.graph(*main).unwrap().layers[0].legend.visible, "one line: no legend");
 }
+
+// ----- T840: the means comparison plot ----------------------------------------------------------------------------
+
+/// Three groups P, Q, R of four numbers (the reference example of the means comparison plot, scipy's Tukey HSD).
+fn pqr() -> (Project, WindowId, Vec<ColumnId>) {
+    let mut p = Project::new();
+    let book = p.add_workbook("pqr");
+    let ids =
+        [("P", vec![10.0, 11.0, 12.0, 13.0]), ("Q", vec![12.0, 13.0, 14.0, 15.0]), ("R", vec![14.0, 15.0, 16.0, 17.5])]
+            .into_iter()
+            .map(|(n, v)| add(&mut p, book, n, ColumnData::numeric(v)))
+            .collect();
+    (p, book, ids)
+}
+
+fn comparison_plot(tukey: MeansComparison) -> AnovaSpec {
+    AnovaSpec {
+        comparison: Some(tukey),
+        extras: AnovaExtras { means_comparison_plot: true, ..Default::default() },
+        ..Default::default()
+    }
+}
+
+/// The pairs of a comparison plot's sheet: (label, difference, half width) per row, the difference and half width of the
+/// significant or of the other pairs, whichever the row has.
+fn pairs_of_plot(cols: &[Col], title: &str) -> Vec<(String, f64, f64)> {
+    let at = cols.iter().position(|c| c.0 == title).unwrap();
+    let rest = &cols[at + 1..];
+    let labels = &cols[at].2;
+    let column = |name: &str| rest.iter().position(|c| c.0 == name).map(|i| (rest[i].3.clone(), rest[i + 1].3.clone()));
+    let (ns, ns_half) =
+        column("Not significant").unwrap_or_else(|| (vec![f64::NAN; labels.len()], vec![f64::NAN; labels.len()]));
+    let (s, s_half) =
+        column("Significant").unwrap_or_else(|| (vec![f64::NAN; labels.len()], vec![f64::NAN; labels.len()]));
+    labels
+        .iter()
+        .enumerate()
+        .map(|(k, l)| if ns[k].is_nan() { (l.clone(), s[k], s_half[k]) } else { (l.clone(), ns[k], ns_half[k]) })
+        .collect()
+}
+
+#[test]
+fn the_tukey_plot_has_the_differences_and_limits_of_the_table_of_the_same_analysis() {
+    let (mut p, book, ids) = pqr();
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::Anova(comparison_plot(MeansComparison::Tukey))).unwrap();
+    let g = graphs(&r);
+    assert_eq!(g.len(), 1, "one graph for the comparison");
+    let title = "Means Comparison Plot (Tukey): Factor";
+    assert_eq!(p.graph(g[0]).unwrap().long_name, title);
+    // scipy.stats.tukey_hsd(P, Q, R), confidence_interval(0.95): the half widths are the same for every pair.
+    let want = [
+        ("Q - P", 2.0, -0.6882872592934461, 4.688287259293446),
+        ("R - P", 4.125, 1.4367127407065539, 6.813287259293446),
+        ("R - Q", 2.125, -0.5632872592934461, 4.813287259293446),
+    ];
+    let rows = pairs_of_plot(&cols, title);
+    assert_eq!(rows.iter().map(|r| r.0.as_str()).collect::<Vec<_>>(), want.map(|w| w.0));
+    // The report's own table of the same analysis gives the same differences and limits.
+    let table_diff = after(&cols, "Tukey comparison", "MeanDiff").3.clone();
+    let table_lcl = after(&cols, "Tukey comparison", "LCL").3.clone();
+    let table_ucl = after(&cols, "Tukey comparison", "UCL").3.clone();
+    for (k, (_, diff, lcl, ucl)) in want.into_iter().enumerate() {
+        let (_, got_diff, half) = rows[k];
+        close(got_diff, diff);
+        close(got_diff - half, lcl);
+        close(got_diff + half, ucl);
+        close(table_diff[k], got_diff);
+        close(table_lcl[k], got_diff - half);
+        close(table_ucl[k], got_diff + half);
+    }
+    close(rows[0].2, 2.688287259293446);
+    let layer = &p.graph(g[0]).unwrap().layers[0];
+    assert_eq!((layer.x_axis.min, layer.x_axis.max), (Some(0.5), Some(3.5)));
+    let ticks: Vec<&str> = layer.x_axis.special_ticks.iter().map(|t| t.label.as_str()).collect();
+    assert_eq!(ticks, ["Q - P", "R - P", "R - Q"]);
+    // Plots: not significant (black), significant (red), the zero line.
+    let colors: Vec<_> = layer.plots.iter().map(|pl| pl.symbol.color).collect();
+    assert_eq!(colors[0], argos_core::Color::rgb(0, 0, 0));
+    assert_eq!(colors[1], argos_core::Color::rgb(255, 0, 0));
+    assert_eq!(layer.plots.len(), 3);
+}
+
+#[test]
+fn the_comparison_plot_is_off_by_default_and_adds_its_columns_after_the_others() {
+    let (mut p, book, ids) = pqr();
+    let plain = AnovaSpec { comparison: Some(MeansComparison::Tukey), ..Default::default() };
+    let (_, before) = analyze(&mut p, book, &ids, Tool::Anova(plain.clone())).unwrap();
+    let (r, with) = analyze(&mut p, book, &ids, Tool::Anova(comparison_plot(MeansComparison::Tukey))).unwrap();
+    assert_eq!(graphs(&r).len(), 1);
+    assert_eq!(format!("{:?}", &with[..before.len()]), format!("{before:?}"), "the old columns stay as they are");
+}
+
+#[test]
+fn holm_gives_no_intervals_so_a_note_and_no_graph() {
+    let (mut p, book, ids) = pqr();
+    let spec = comparison_plot(MeansComparison::HolmBonferroni);
+    let (r, _) = analyze(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    assert!(graphs(&r).is_empty(), "no graph without intervals");
+    assert!(
+        r.notes
+            .iter()
+            .any(|n| n == "The means comparison plot needs confidence intervals; Bonferroni-Holm gives none."),
+        "{:?}",
+        r.notes
+    );
+}
+
+#[test]
+fn a_comparison_plot_without_a_comparison_is_refused() {
+    let (mut p, book, ids) = pqr();
+    let spec = AnovaSpec {
+        comparison: None,
+        extras: AnovaExtras { means_comparison_plot: true, ..Default::default() },
+        ..Default::default()
+    };
+    let err = match analyze(&mut p, book, &ids, Tool::Anova(spec)) {
+        Err(e) => e,
+        Ok(_) => panic!("the plot without a comparison is refused"),
+    };
+    assert!(err.to_string().contains("the means comparison plot needs a means comparison"), "{err}");
+}
+
+#[test]
+fn welch_plots_games_howell_with_the_limits_of_its_own_table() {
+    let (mut p, book, ids) = pqr();
+    let spec = AnovaSpec { equal_variance: false, ..comparison_plot(MeansComparison::Tukey) };
+    let (r, cols) = analyze(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    assert_eq!(graphs(&r).len(), 1);
+    let title = "Means Comparison Plot (Games-Howell): Factor";
+    assert_eq!(p.graph(graphs(&r)[0]).unwrap().long_name, title);
+    let lcl = after(&cols, "Games-Howell comparison", "LCL").3.clone();
+    let ucl = after(&cols, "Games-Howell comparison", "UCL").3.clone();
+    let rows = pairs_of_plot(&cols, title);
+    for (k, (_, diff, half)) in rows.iter().enumerate() {
+        close(diff - half, lcl[k]);
+        close(diff + half, ucl[k]);
+    }
+}
+
+#[test]
+fn many_pairs_give_a_note_and_no_graph() {
+    let mut p = Project::new();
+    let book = p.add_workbook("many");
+    let ids: Vec<ColumnId> = (0..15)
+        .map(|g| {
+            add(&mut p, book, &format!("g{g}"), ColumnData::numeric(vec![g as f64, g as f64 + 1.0, g as f64 + 0.5]))
+        })
+        .collect();
+    let (r, _) = analyze(&mut p, book, &ids, Tool::Anova(comparison_plot(MeansComparison::Tukey))).unwrap();
+    assert!(graphs(&r).is_empty(), "105 pairs: no graph");
+    assert!(r.notes.iter().any(|n| n.contains("has 105 pairs")), "{:?}", r.notes);
+}
+
+#[test]
+fn the_two_way_plot_has_one_graph_per_factor_and_interaction_and_one_undo_removes_them() {
+    let (mut p, book, ids) = two_way_indexed(false);
+    let spec = TwoWayAnovaSpec { comparison: Some(MeansComparison::Tukey), ..Default::default() };
+    let spec = TwoWayAnovaSpec { extras: AnovaExtras { means_comparison_plot: true, ..Default::default() }, ..spec };
+    let (r, _) = analyze(&mut p, book, &ids, Tool::TwoWayAnova(spec)).unwrap();
+    let titles: Vec<String> = graphs(&r).iter().map(|g| p.graph(*g).unwrap().long_name.clone()).collect();
+    assert_eq!(
+        titles,
+        ["Means Comparison Plot (Tukey): A", "Means Comparison Plot (Tukey): B", "Means Comparison Plot (Tukey): A*B"]
+    );
+    let mut doc = Document::new(p);
+    let book = doc.project().workbooks().next().unwrap().id;
+    let before = doc.project().graphs().count();
+    let sheets = doc.project().workbook(book).unwrap().sheets.len();
+    let request = Request {
+        columns: ids.clone(),
+        rows: RowRange::All,
+        tool: Tool::TwoWayAnova(TwoWayAnovaSpec {
+            comparison: Some(MeansComparison::Tukey),
+            extras: AnovaExtras { means_comparison_plot: true, ..Default::default() },
+            ..Default::default()
+        }),
+    };
+    doc.apply("Two-way ANOVA", |p| p.analyze_to(&request, &OutputTarget::NewSheet)).unwrap();
+    assert_eq!(doc.project().graphs().count(), before + 3);
+    doc.undo();
+    assert_eq!(doc.project().workbook(book).unwrap().sheets.len(), sheets);
+    assert_eq!(doc.project().graphs().count(), before, "the three plots are gone");
+}

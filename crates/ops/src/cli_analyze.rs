@@ -2943,6 +2943,7 @@ fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
         power_alpha: args.power_alpha,
         letters: args.letters,
         means_plots: means_errors(&args.means_plot),
+        means_comparison_plot: args.means_comparison_plot,
     }
 }
 

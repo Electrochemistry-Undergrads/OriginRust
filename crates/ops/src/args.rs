@@ -1762,6 +1762,10 @@ pub struct AnovaExtraArgs {
     /// measures ANOVA; repeated measures take se only.
     #[arg(long, value_enum, value_delimiter = ',')]
     pub means_plot: Vec<MeansErrorArg>,
+    /// Means comparison plot: the difference of the means of every pair with its confidence interval (needs a
+    /// means comparison with intervals, not Holm).
+    #[arg(long)]
+    pub means_comparison_plot: bool,
 }
 
 /// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison, a two-sample t-test or a rank test

@@ -252,7 +252,19 @@ the standard error of section 25, which Origin prints (`crates/calc/tests/it/ori
 number differ, their spread (largest minus smallest) is above 1e150, below 1e-150, or overflows. Equal numbers (any size) are
 not refused and give sums of squares 0 and no F; infinite input is not refused (its own handling).
 
-**Not built:** Bar Chart, Box Chart, Means Comparison Plot, Residual Plots; the categorical order of levels; a plot-data sheet of its own.
+**Means Comparison Plot (T840, Argos's layout, not measured in Origin):** the one-way and two-way ANOVA have the box
+"Means Comparison Plot" (`analyze anova --means-comparison-plot`, MCP `means_comparison_plot`), off by default. One
+point per pair at the difference of its means (later minus earlier, the names "LATER - EARLIER"), X at 1, 2, ..., the
+pair names as tick labels, and the confidence interval of the comparison's own table as the error bar (its half width).
+Significant pairs are red and the others black, with a dotted line at zero; the X range is 0.5 to pairs + 0.5 and the
+Y title "Difference of Means" with the unit. Its data are columns after the means plots, one graph per comparison: for
+the one-way ANOVA "Factor", for the two-way ANOVA A, B and A*B. Welch's test gives the Games-Howell comparison. The
+Holm methods have no intervals: a note, no graph. More than 100 pairs: a note, no graph. A comparison is needed: without
+one the option is refused. The differences and limits are checked against scipy's `tukey_hsd` on the reference example of
+`crates/core/tests/it/anova_extras.rs` (P, Q, R). **Not built:** the comparison plot of the three-way and the repeated
+measures ANOVA; thinning of the tick labels for many pairs (every pair keeps its label).
+
+**Not built:** Bar Chart, Box Chart, Residual Plots; the categorical order of levels; a plot-data sheet of its own.
 
 ## 3 Frequency counts and histogram
 

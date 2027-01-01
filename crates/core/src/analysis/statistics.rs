@@ -769,6 +769,9 @@ pub(super) fn pair_note(inputs: &[Input<'_>], c: &calc::Comparison) -> String {
 fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     check_alpha(spec.alpha)?;
     spec.extras.check()?;
+    if spec.extras.means_comparison_plot && spec.comparison.is_none() {
+        return Err(AnalysisError::BadOption("the means comparison plot needs a means comparison".into()));
+    }
     if spec.indexed && spec.comparison.is_some() && inputs.len() > MAX_COMPARED_LEVELS {
         return Err(AnalysisError::BadOption(format!(
             "the factor has {} levels; the means of at most {MAX_COMPARED_LEVELS} are compared pair by pair (is a column of IDs or continuous numbers used as a factor?)",
@@ -784,7 +787,7 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
         effect: r.effect_size(),
         powers: r.powers(spec.extras.power_alpha, &super::anova_extras::power_sizes(&spec.extras, n)),
     };
-    let mut out =
+    let (mut out, pairs) =
         if spec.equal_variance { pooled_anova(spec, inputs, &r, &units)? } else { welch(spec, inputs, &units)? };
     let levene = |test| calc::equal_variance_test(&groups, test);
     super::anova_extras::add_blocks(&spec.extras, "groups", levene, &[term], n, &mut out.on_sheet, &mut out.notes);
@@ -802,6 +805,22 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
         };
         super::means_plot::add(&plot, &mut out.on_sheet, &mut out.graphs, &mut out.notes);
     }
+    // The means comparison plot after the means plots (T840); Welch's is Games-Howell.
+    if spec.extras.means_comparison_plot {
+        let method =
+            if spec.equal_variance { spec.comparison.map_or("", MeansComparison::label) } else { "Games-Howell" };
+        let names: Vec<String> = inputs.iter().map(|i| i.name.clone()).collect();
+        super::means_plot::add_comparison(
+            "Factor",
+            method,
+            &pairs,
+            &names,
+            &units,
+            &mut out.on_sheet,
+            &mut out.graphs,
+            &mut out.notes,
+        );
+    }
     Ok(out)
 }
 
@@ -810,7 +829,12 @@ pub(super) const GROUPING_LETTERS_DUNNETT: &str =
     "Grouping letters need all pairs of means; Dunnett compares with the control only.";
 
 /// The report with one error mean square for all groups: the ANOVA table and the chosen means comparison.
-fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: &str) -> Result<Output, AnalysisError> {
+fn pooled_anova(
+    spec: &AnovaSpec,
+    inputs: &[Input<'_>],
+    r: &calc::Anova,
+    units: &str,
+) -> Result<(Output, Vec<calc::Comparison>), AnalysisError> {
     let mut on_sheet = group_columns(inputs, &r.groups, units);
 
     let mut table = ResultTable::new(&["DF", "Sum of Squares", "Mean Square", "F", "Prob>F"]);
@@ -846,6 +870,7 @@ fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: 
         num(r.grand_mean)
     ));
     let mut comparison_pairs = Vec::new();
+    let mut plot_pairs = Vec::new();
     if let Some(method) = spec.comparison {
         if method == MeansComparison::Dunnett && spec.control >= inputs.len() {
             return Err(AnalysisError::BadOption(format!(
@@ -856,6 +881,7 @@ fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: 
         }
         let comparisons = r.compare_with_control(method, spec.control, spec.alpha);
         comparison_pairs = comparisons.iter().map(|c| (c.i, c.j)).collect();
+        plot_pairs = comparisons.clone();
         // Column titles and row labels follow Origin's one-way report (measured, spec section 15.1): "MeanDiff",
         // "SEM" (here "SE": the group table above already has a "SEM" column on this sheet), "q Value" (Tukey) / "t Value" (Holm), "Prob", "Alpha", "Sig", then the limits (none for Holm);
         // rows are "later earlier" (Dunnett: "level control"). Dunnett's statistic title is the repeated-measures
@@ -917,7 +943,8 @@ fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: 
             }
         }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs, graphs: Vec::new() })
+    let out = Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs, graphs: Vec::new() };
+    Ok((out, plot_pairs))
 }
 
 // ----- histogram -------------------------------------------------------------------------------------
@@ -1294,6 +1321,9 @@ pub(super) fn two_way_anova(
             "Dunnett's test needs one control group; it is available in the one-way ANOVA only".to_string(),
         ));
     }
+    if spec.extras.means_comparison_plot && spec.comparison.is_none() {
+        return Err(AnalysisError::BadOption("the means comparison plot needs a means comparison".into()));
+    }
     let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
     // Masked cells and rows the worksheet filter hides are missing values, as for the other tools (T253).
     fn values<'a>(sheet: &Worksheet, c: &'a Column) -> Result<std::borrow::Cow<'a, [f64]>, AnalysisError> {
@@ -1470,7 +1500,12 @@ pub(super) fn two_way_anova(
                 .to_string(),
         );
     }
+    // The grouping letters of each set: its name, group names, means and comparisons (T833). Also the means
+    // comparison plot's (T840), so the sets are kept for both.
+    let mut letter_sets: Vec<(String, Vec<String>, Vec<f64>, Vec<calc::Comparison>)> = Vec::new();
+    let mut method_label = "";
     if let Some(method) = spec.comparison.filter(|_| r.error.df > 0.0) {
+        method_label = method.label();
         let stat_name = match method {
             MeansComparison::Tukey => "q",
             MeansComparison::Scheffe => "F",
@@ -1479,8 +1514,6 @@ pub(super) fn two_way_anova(
         let mut label = Vec::new();
         let mut all = Vec::new();
         let mut sets = Vec::new();
-        // The grouping letters of each set: its name, group names, means and comparisons (T833).
-        let mut letter_sets: Vec<(String, Vec<String>, Vec<f64>, Vec<calc::Comparison>)> = Vec::new();
         // The numbers of each group of a factor: those whose index (by `key`) is the group's.
         let groups_of = |names: &[String], key: &dyn Fn(usize) -> usize| -> Vec<crate::compplot::ComparisonGroup> {
             names
@@ -1624,6 +1657,21 @@ pub(super) fn two_way_anova(
             super::means_plot::add(&pab, &mut on_sheet, &mut graphs, &mut plotted);
         }
         notes.extend(plotted);
+    }
+    // The means comparison plot of each set of pairs, after the means plots (T840): A, B, then A*B.
+    if spec.extras.means_comparison_plot {
+        for (factor, names, _, list) in &letter_sets {
+            super::means_plot::add_comparison(
+                factor,
+                method_label,
+                list,
+                names,
+                &units,
+                &mut on_sheet,
+                &mut graphs,
+                &mut notes,
+            );
+        }
     }
     Ok((
         Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new(), graphs },

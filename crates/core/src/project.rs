@@ -3051,7 +3051,10 @@ pub fn are_set_lists(columns: &[&Column]) -> bool {
                     t.to_ascii_lowercase().as_str(),
                     "yes" | "no" | "true" | "false" | "x" | "y" | "n" | "+" | "-"
                 );
-                if t.parse::<f64>().is_ok() || flag {
+                // A name such as Nan or Inf is no number, though Rust parses it as one: a number has a digit.
+                let number = c.data.text_cell(r).is_none()
+                    || (t.contains(|d: char| d.is_ascii_digit()) && t.parse::<f64>().is_ok());
+                if number || flag {
                     return false;
                 }
                 names.insert(t);

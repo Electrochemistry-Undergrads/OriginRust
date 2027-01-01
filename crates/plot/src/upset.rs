@@ -589,6 +589,20 @@ mod tests {
     }
 
     #[test]
+    fn a_member_named_nan_or_inf_is_a_name_not_a_number() {
+        // T403: A lists Ann and Nan, B lists Inf and Cy: four people in one set each, nobody in both.
+        let mut p = Project::new();
+        let b = p.add_workbook("people");
+        let cells = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["Ann", "Nan"]))).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["Inf", "Cy"]))).unwrap();
+        let g = p.plot_columns(Template::UpSet, &[a, c]).unwrap();
+        let u = counts_of(&p, g);
+        let got: Vec<(Vec<usize>, usize)> = u.intersections.iter().map(|i| (i.sets.clone(), i.count)).collect();
+        assert_eq!(got, vec![(vec![0], 2), (vec![1], 2)]);
+    }
+
+    #[test]
     fn flags_and_numbers_keep_today_s_reading() {
         // T403: yes, no, x and FALSE cells are flags, numbers are not names: upset_lists stays off.
         let mut p = Project::new();

@@ -1483,8 +1483,8 @@ pub struct PlotArgs {
     #[arg(long)]
     pub upset_no_axes: bool,
     /// UpSet plot (T403): the set columns hold a membership flag (1 or 0) per row, or a list of the members of each
-    /// set (one name per cell, any order and length); auto reads the columns (lists when each has two or more names
-    /// that are not numbers or flag words).
+    /// set (one name per cell, any order and length); auto reads the columns (lists when no cell
+    /// is a number or a flag word such as yes, no or x, and at least one column has two different names).
     #[arg(long, default_value = "auto", value_parser = ["auto", "flags", "lists"])]
     pub upset_input: String,
     /// Chord diagram (T598): leave out the ticks and values round the ring.

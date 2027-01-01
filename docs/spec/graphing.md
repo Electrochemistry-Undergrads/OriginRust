@@ -4517,7 +4517,7 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
   so the counts are those of the same sets as a flag table. Each column's own masked rows are left out; the graph's row
   mask is not used. Auto (new plots) reads lists when no cell of any set column is a number or a flag word (yes, no,
   true, false, x, y, n, +, -; letter case ignored) and at least one column holds two different names (a column with
-  one name or none is still a list), else flags, as before
+  one name or none is still a list; Nan and Inf are names), else flags, as before
   (`argos_core::project::are_set_lists`). Numbers in lists (patient IDs) are read as flags unless the input is set to
   lists. Old files read flags. Argos's rule, not measured in Origin.
 - Intersections are exclusive: a row counts once, for the exact sets it is in. They are sorted by size (largest

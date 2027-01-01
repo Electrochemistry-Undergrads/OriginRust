@@ -297,11 +297,7 @@ pub fn shift_columns(formula: &str, offset: i64, order: &dyn Fn(Option<&str>) ->
             quoted = !quoted;
         }
         if !quoted && (i == 0 || !(word(chars[i - 1]) || chars[i - 1] == '$')) {
-            let bang = (i..chars.len()).take_while(|&k| word(chars[k]) || chars[k] == '!').find(|&k| chars[k] == '!');
-            let (sheet, at) = match bang {
-                Some(b) if b > i => (Some(chars[i..b].iter().collect::<String>()), b + 1),
-                _ => (None, i),
-            };
+            let (sheet, at) = sheet_before(&chars, i);
             if let Some((ca, letters, ra, row, end)) = reference_at(&chars, at) {
                 let range = (chars.get(end) == Some(&':'))
                     .then(|| reference_at(&chars, end + 1))
@@ -535,6 +531,17 @@ fn reference_at(chars: &[char], i: usize) -> Option<(bool, String, bool, usize, 
     (row >= 1).then_some((col_abs, letters, row_abs, row, k))
 }
 
+/// The sheet name of a `Sheet!` at `i`, if there is one, and where the reference after it starts. The `!` of `!=`
+/// names no sheet (`A1!=0` compares A1, T492).
+fn sheet_before(chars: &[char], i: usize) -> (Option<String>, usize) {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let bang = (i..chars.len()).find(|&k| !word(chars[k])).filter(|&k| k > i && chars[k] == '!');
+    match bang {
+        Some(b) if chars.get(b + 1) != Some(&'=') => (Some(chars[i..b].iter().collect()), b + 1),
+        _ => (None, i),
+    }
+}
+
 /// `formula` with its references to moved cells rewritten for `edit` (T491). `moved(sheet, letters)` says whether
 /// the column of that short name (in the sheet named, `None` the formula's own) is one whose rows changed. A
 /// reference to a deleted cell, or a range all of whose rows were deleted, becomes `#REF!`.
@@ -554,11 +561,7 @@ pub(crate) fn move_references(formula: &str, edit: &RowEdit, moved: &dyn Fn(Opti
         }
         if !quoted && (i == 0 || !(word(chars[i - 1]) || chars[i - 1] == '$')) {
             // An optional `Sheet!` before the reference.
-            let bang = (i..chars.len()).take_while(|&k| word(chars[k]) || chars[k] == '!').find(|&k| chars[k] == '!');
-            let (sheet, at) = match bang {
-                Some(b) if b > i => (Some(chars[i..b].iter().collect::<String>()), b + 1),
-                _ => (None, i),
-            };
+            let (sheet, at) = sheet_before(&chars, i);
             // T632: a sheet named after `]` is another workbook's; its references are not this book's to move.
             let other_book = i > 0 && chars[i - 1] == ']';
             if let Some((ca, letters, ra, row, end)) = reference_at(&chars, at)
@@ -632,11 +635,7 @@ pub(crate) fn rename_references(
             quoted = !quoted;
         }
         if !quoted && (i == 0 || !(word(chars[i - 1]) || chars[i - 1] == '$')) {
-            let bang = (i..chars.len()).take_while(|&k| word(chars[k]) || chars[k] == '!').find(|&k| chars[k] == '!');
-            let (sheet, at) = match bang {
-                Some(b) if b > i => (Some(chars[i..b].iter().collect::<String>()), b + 1),
-                _ => (None, i),
-            };
+            let (sheet, at) = sheet_before(&chars, i);
             if let Some((ca, letters, ra, row, end)) = reference_at(&chars, at) {
                 let range = (chars.get(end) == Some(&':'))
                     .then(|| reference_at(&chars, end + 1))
@@ -2168,6 +2167,26 @@ mod tests {
         let copied = copy_of(&p, c, &[1], 0..1);
         p.paste_copied(other, 0, 1, 2, &copied, false).unwrap();
         assert_eq!(p.cell_formula(there, 2), Some("[Book3]Sheet1!A3"), "the book-named reference moves by rows");
+    }
+
+    #[test]
+    fn a_reference_before_not_equal_moves_like_any_other() {
+        // T492: `A1!=0` in B1 pasted on C2 is `B2!=0` (not `A2!=0`, which is 1).
+        let mut p = Project::new();
+        let (b, _, bb) = a_123_and_b(&mut p);
+        let c = p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 3])).unwrap();
+        p.set_cell_formula(bb, 0, "A1!=0").unwrap();
+        p.set_cell_formula(bb, 1, "A2-2").unwrap();
+        let copied = copy_of(&p, b, &[1], 0..1);
+        p.paste_copied(b, 0, 2, 1, &copied, false).unwrap();
+        assert_eq!(p.cell_formula(c, 1), Some("B2!=0"));
+        assert_eq!(texts(&p, c)[1], "0", "B2 is 2 - 2 = 0");
+        // Fill Right, inserted rows and a renamed column read the same references.
+        p.fill_cell_formula_right(bb, 0).unwrap();
+        assert_eq!(p.cell_formula(c, 0), Some("B1!=0"));
+        let insert = RowEdit::Insert { at: 0, count: 2 };
+        assert_eq!(move_references("A1!=0 + Raw!A1!=A2", &insert, &|s, _| s.is_none()), "A3!=0 + Raw!A1!=A4");
+        assert_eq!(rename_references("A1!=0", &|s, l| s.is_none() && l == "A", Some("X"), None), "X1!=0");
     }
 
     #[test]

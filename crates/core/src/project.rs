@@ -1503,8 +1503,10 @@ impl Project {
         let Some(ws) = self.workbook(book).and_then(|b| b.sheets.get(sheet)) else {
             return Vec::new();
         };
+        // The sample names of a Piper diagram are no composition column, also when typed into a new column (T389).
+        let names = |c: &Column| template == Template::Piper && c.data.is_names();
         let ys: Vec<&Column> =
-            ws.columns.iter().filter(|c| c.designation == Designation::Y && c.data.is_numeric()).collect();
+            ws.columns.iter().filter(|c| c.designation == Designation::Y && c.data.is_numeric() && !names(c)).collect();
         // A scatter matrix compares variables of any unit (T114).
         if template == Template::DoubleY || template == Template::ScatterMatrix || template.multi_y().is_some() {
             return ys.iter().map(|c| c.id).collect();

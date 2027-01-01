@@ -6292,14 +6292,15 @@ impl ArgosApp {
             }
             return;
         }
-        // The text columns of the selection: a Piper diagram's sample names (T389).
+        // The columns of names in the selection: a Piper diagram's sample names (T389). They are no Y columns.
         let text_names: Vec<ColumnId> = if template == Template::Piper {
             let project = self.doc.project();
-            columns.iter().copied().filter(|id| project.column(*id).is_some_and(|c| !c.data.is_numeric())).collect()
+            columns.iter().copied().filter(|id| project.column(*id).is_some_and(|c| c.data.is_names())).collect()
         } else {
             Vec::new()
         };
-        let ys = self.plot_y_columns(book, columns, template);
+        let mut ys = self.plot_y_columns(book, columns, template);
+        ys.retain(|id| !text_names.contains(id));
         // Text columns only: a nested frequency treemap or sunburst counts the rows (T392).
         if ys.is_empty() && matches!(template, Template::Treemap | Template::Sunburst) && !categories.is_empty() {
             match self.doc.edit("Plot columns", |p| p.plot_columns(template, &categories)) {

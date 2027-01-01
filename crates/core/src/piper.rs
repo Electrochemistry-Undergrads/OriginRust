@@ -142,6 +142,20 @@ mod tests {
     }
 
     #[test]
+    fn the_default_columns_leave_out_names_typed_into_a_new_column() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let name = p.add_column(b, 0, Designation::Y, ColumnData::default()).unwrap();
+        p.column_mut(name).unwrap().set_cell_text(0, "Well 1");
+        p.column_mut(name).unwrap().units = "site".into();
+        let ids: Vec<ColumnId> = (0..6)
+            .map(|k| p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![k as f64 + 1.0])).unwrap())
+            .collect();
+        assert_eq!(p.default_plot_columns(b, 0, Template::Piper), ids);
+        assert_eq!(p.default_plot_columns(b, 0, Template::Line), [name], "other graphs as before");
+    }
+
+    #[test]
     fn the_sample_names_column_is_saved_and_old_specs_load_without_it() {
         let ids: Vec<ColumnId> = (0..7).map(ColumnId).collect();
         let spec =

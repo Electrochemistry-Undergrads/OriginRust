@@ -81,3 +81,33 @@ fn deleting_the_name_column_takes_the_names_off_and_undo_brings_them_back() {
     settle(&mut h);
     assert_eq!(plot(&h), (Some(name), true));
 }
+
+/// Names typed into a new column: it stays Text & Numeric, whatever its designation (T389).
+#[test]
+fn names_typed_into_a_new_column_name_the_samples_of_a_piper_diagram() {
+    let mut h = start(vec![piper_file("typed")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let ctx = h.ctx.clone();
+    let book = h.state().books.keys().next().copied().unwrap();
+    let mut name = None;
+    h.state_mut().doc.apply("Add column", |p| {
+        name = Some(p.add_column(book, 0, Designation::Y, argos_core::ColumnData::default()).unwrap());
+    });
+    let name = name.unwrap();
+    for (row, text) in ["Well 1", "Spring", "River"].into_iter().enumerate() {
+        h.state_mut().apply(Action::SetCell { column: name, row, text: text.into() }, &ctx);
+    }
+    assert!(project(&h).column(name).unwrap().data.is_mixed(), "typing leaves the column Text & Numeric");
+    for designation in [Designation::Y, Designation::X, Designation::Label] {
+        h.state_mut().apply(Action::SetDesignation { columns: vec![name], designation }, &ctx);
+        let mut columns = composition(&h);
+        columns.push(name);
+        let before = project(&h).graphs().count();
+        let template = argos_core::template::Template::Piper;
+        h.state_mut().apply(Action::PlotColumns { book, columns, template }, &ctx);
+        settle(&mut h);
+        assert_eq!(project(&h).graphs().count(), before + 1, "{designation:?}: {}", h.state().status);
+        let spec = project(&h).graphs().last().unwrap().layers[0].plots[0].decor.piper.unwrap();
+        assert_eq!(spec.sample_id, Some(name), "{designation:?}");
+    }
+}

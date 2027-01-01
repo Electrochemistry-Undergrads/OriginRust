@@ -142,3 +142,33 @@ fn a_piper_diagram_without_numbers_or_with_a_right_axis_is_refused_and_writes_no
         assert!(!ok && e.contains("cannot have a right Y axis") && !svg.exists(), "{group}: {e}");
     }
 }
+
+/// Names typed into a new column of a project: the column is Text & Numeric, not Text.
+#[test]
+fn a_piper_diagram_takes_typed_names_of_a_saved_project() {
+    use argos_core::{ColumnData, Designation};
+    let dir = scratch("piper-typed");
+    let (file, svg) = (dir.join("p.argos"), dir.join("o.svg"));
+    let mut project = argos_core::Project::new();
+    let book = project.add_workbook("Water");
+    let site = project.add_column(book, 0, Designation::Y, ColumnData::default()).unwrap();
+    let column = project.column_mut(site).unwrap();
+    column.long_name = "site".into();
+    column.set_cell_text(0, "Well 1");
+    column.set_cell_text(1, "River");
+    assert!(column.data.is_mixed());
+    for k in 0..6 {
+        let data = ColumnData::numeric(vec![1.0 + f64::from(k), 2.0]);
+        project.add_column(book, 0, Designation::Y, data).unwrap();
+    }
+    argos_io::project_file::save(&project, &file).unwrap();
+    let plot = |group: &str| {
+        argos(&["plot", file.to_str().unwrap(), "-t", "piper", "--group", group, "-o", svg.to_str().unwrap()])
+    };
+    let (ok, e) = plot("B");
+    assert!(!ok && e.contains("are a text column"), "numbers are no names: {e}");
+    let (ok, e) = plot("site");
+    assert!(ok, "{e}");
+    let text = std::fs::read_to_string(&svg).unwrap();
+    assert!(text.contains(">Well 1<") && text.contains(">River<"), "the samples are named in the legend");
+}

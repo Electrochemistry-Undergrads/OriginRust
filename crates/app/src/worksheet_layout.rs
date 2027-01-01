@@ -100,8 +100,10 @@ impl Layout {
                         let plain = measure(style);
                         // Wrap Text on a label (T753): its lines make the row as high as they need, but never
                         // more than a few times the usual height, so that a long comment cannot hide the data.
-                        let text = crate::grid::label_text_full(c, l);
-                        if style.wrap && crate::grid::wraps_label(l) && !text.is_empty() {
+                        // The text is made only for a label that wraps: that of Categories reads every data row.
+                        let wraps = style.wrap && crate::grid::wraps_label(l);
+                        let text = if wraps { crate::grid::label_text_full(c, l) } else { String::new() };
+                        if !text.is_empty() {
                             let width =
                                 (column_width(c) - crate::grid::LABEL_INSET - 2.0 * crate::grid::WRAP_MARGIN).max(8.0);
                             let look = crate::grid::wrapped_label_style(style, &text);

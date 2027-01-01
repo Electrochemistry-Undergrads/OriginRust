@@ -380,7 +380,8 @@ Origin takes over and how each looks. Everything below is Argos's choice [S].
   column checkboxes. The header rows' cells give the Long Name, Units and Comments cells their formats;
   the heights of header rows are lost. The label cells keep Wrap Text and the vertical alignment. A wrapped
   heading shows its lines and its label row grows to them (T753, gui-look.md, Wrap Text), also in projects
-  imported before that; the vertical alignment is kept but not shown. Cells above the data that are no label row give nothing. Styled
+  imported before that; in such a label a vertical alignment of Top shows too. Without Wrap Text
+  a label's vertical alignment is kept but not shown. Cells above the data that are no label row give nothing. Styled
   empty cells add no rows or columns.
 - **Records.** One record (`FormatRange`) per stretch of rows in one format, shared by the columns with
   the same stretch; a column that ends in its own column style stays open to the end, so rows added later

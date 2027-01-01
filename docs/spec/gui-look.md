@@ -1557,11 +1557,12 @@ cell's height to see the effect
   Text and Float (T59) and greys Wrap Text.
 - **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads it (T826), for
   headings too: a project imported before the label rows could wrap now shows their wrapped headings in lines.
-- Print and worksheet image export show the lines too (T754, next paragraph).
+- **Print and worksheet images** show the lines of data cells too (T754, next paragraph). They still draw a label
+  on one line, of Comments the first.
 
 **Print and worksheet images (T754, 2026-12-22, not measured).** Print, Print Preview, the PDF of a sheet, every
 format of Export > Worksheet as Image (whole sheet and selection) and a worksheet on a layout page draw the
-three switches by the rules above; line breaks, "…" and the room of floating text come from the same code
+three switches of data cells by the rules above (a label stays on one line, also with Wrap Text on); line breaks, "…" and the room of floating text come from the same code
 (`argos_core::cell_text`). Origin prints a plain cell that does not fit as `########` (graphing.md 19.8);
 Argos knowingly differs. Wrapped, floating and rich cells were not measured; all of this is Argos's choice:
 

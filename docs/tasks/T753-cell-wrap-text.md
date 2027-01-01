@@ -14,10 +14,11 @@ the row grows to them up to eight usual rows, and the whole text is on hover. Ar
 A double click on the border of the row number gives one row the height of its lines, a drag any height
 ([T819](T819-row-height.md)).
 
-Print and worksheet image export show the lines since [T754](T754-sheet-text-print-export.md).
+Print and worksheet image export show the lines of data cells since [T754](T754-sheet-text-print-export.md).
 
 ## Left
 
-- Wrap Text as a worksheet default (Worksheet Properties > Format); Print and the worksheet image still show
-  only the first line of a wrapped Comments label (`crates/core/src/sheet_print.rs`).
+- Wrap Text as a worksheet default (Worksheet Properties > Format).
+- Print and worksheet images still draw one line of a wrapped label (Long Name, Units, Comments, parameters)
+  (`crates/core/src/sheet_print.rs`).
 - Measure Origin: Wrap Text and Float both on, a row lower than its text, and wrapped number cells.

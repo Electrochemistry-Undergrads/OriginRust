@@ -26,5 +26,5 @@ without formats took 2.0 s and is taken as load from other work.
 - Format Cells has no Bottom vertical alignment: only Top and Middle (T826 follow-up, Argos's own). Bottom would
   need a new value in the grid, print and Excel code.
 - A width or height that came from the file does not follow a later change of it on Re-Import.
-- Long Name, Units and Comments cells: an imported vertical alignment is kept there but not shown (Wrap Text
-  is, since [T753](T753-cell-wrap-text.md)).
+- Long Name, Units and Comments cells: an imported vertical alignment (Top) shows only in a label with Wrap Text
+  on (since [T753](T753-cell-wrap-text.md)); in other labels it is kept but not shown.

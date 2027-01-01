@@ -9606,7 +9606,8 @@ samples in Origin's symbol and colour sequence.
 - **Argos internals:** plot kind `piper` with `PlotDecor::piper` (the five columns after Ca), template `piper`.
 - **Sample legend (T389, not measured in Origin):** a text column of sample names (the selected text column in the
   app; `-t piper --group NAME` on the command line) names each drawn sample in a legend right of the frame, with
-  the sample's symbol and colour (the colours and shapes repeat after 30 samples). Rows left out of the diagram are
+  the sample's symbol and colour (the colours and shapes repeat after 30 samples). A Text & Numeric column, as every
+  new column is, counts as a text column when it holds text and no number. Rows left out of the diagram are
   not listed; an empty name is "Row N" (N counted from 1). The legend's size, place and cut-off ("... N more" when
   the frame is too short, font not below 5 pt) are Argos's own choice, not measured. The legend keeps to the page:
   with the linked X:Y ratio the frame gives up width (equal units kept), and a long name is cut with "...". Its

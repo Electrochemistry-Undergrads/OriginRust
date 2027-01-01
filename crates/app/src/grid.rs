@@ -2558,8 +2558,16 @@ pub(crate) fn wrapped_label_style<'a>(style: ResolvedStyle<'a>, text: &str) -> R
     ResolvedStyle { rich_text: style.rich_text || has_math(text), ..style }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How often [`label_text_full`] ran on this thread: the layout must not make the text of every label.
+    pub(crate) static FULL_LABEL_TEXTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The text a label cell is edited with (the whole comment, not just its first line).
 pub fn label_text_full(column: &Column, row: &LabelRow) -> String {
+    #[cfg(test)]
+    FULL_LABEL_TEXTS.set(FULL_LABEL_TEXTS.get() + 1);
     match row {
         LabelRow::Comments => column.comments.clone(),
         _ => label_text(column, row),

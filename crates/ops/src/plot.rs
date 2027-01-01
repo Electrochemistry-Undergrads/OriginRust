@@ -842,7 +842,7 @@ fn piper_graph(
         return Ok(project.plot_columns(Template::Piper, ys)?);
     };
     let id = named_columns(project, book, sheet, &[name.to_string()])?[0];
-    if project.numeric(id).is_some() {
+    if !project.column(id).is_some_and(|c| c.data.is_names()) {
         bail!("--group {name}: the sample names of a Piper diagram are a text column");
     }
     if ys.contains(&id) {

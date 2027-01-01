@@ -624,6 +624,27 @@ fn labels_without_wrap_text_keep_their_usual_height() {
     assert_eq!(layout.labels, [crate::grid::ROW_HEIGHT * sheet.font_defaults.size_scale(); 4]);
 }
 
+/// The text of a Categories label reads every data row, so the layout makes only the texts it breaks into lines.
+#[test]
+fn only_a_label_with_wrap_text_has_its_text_made_for_the_layout() {
+    use crate::actions::LabelRow;
+    use argos_core::cellformat::LabelKind;
+    let (mut h, b) = start_label("label-wrap-texts");
+    let made = |h: &Harness<'static, ArgosApp>| {
+        let sheet = first_sheet(h);
+        let rows = [LabelRow::LongName, LabelRow::Comments, LabelRow::Categories];
+        let before = crate::grid::FULL_LABEL_TEXTS.get();
+        crate::worksheet_layout::Layout::new(&h.ctx, sheet, &sheet.format_index(), &rows, None, &|_| 100.0);
+        crate::grid::FULL_LABEL_TEXTS.get() - before
+    };
+    assert_eq!(made(&h), 0);
+    edit_sheet(&mut h, |s| {
+        s.apply_cell_format(label_wrap(b, LabelKind::Comments), wrap_on());
+        s.apply_cell_format(label_wrap(b, LabelKind::Categories), wrap_on());
+    });
+    assert_eq!(made(&h), 1, "the comments; Categories does not take the switch");
+}
+
 #[test]
 fn resize_cells_does_not_widen_a_column_for_a_wrapping_label() {
     use argos_core::cellformat::LabelKind;

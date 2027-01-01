@@ -840,6 +840,21 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             if ui.add_enabled(b.current + 1 < n, push(egui::Button::new("Next"))).clicked() {
                 actions.push(Action::BrowseGraph { graph: graph_id, to: b.current + 1 });
             }
+            // The list of datasets (T410): it is built from the browser each frame, so it follows additions and
+            // removals. The number keeps two columns of the same name apart; names are made while the list is open.
+            let mut pick = b.current;
+            egui::ComboBox::from_id_salt(("browse_pick", graph_id))
+                .width(180.0)
+                .selected_text(b.item_name(doc.project(), b.current))
+                .show_ui(ui, |ui| {
+                    for i in 0..n {
+                        let text = format!("{}: {}", i + 1, b.item_name(doc.project(), i));
+                        ui.selectable_value(&mut pick, i, text);
+                    }
+                });
+            if pick != b.current {
+                actions.push(Action::BrowseGraph { graph: graph_id, to: pick });
+            }
             ui.label(b.caption(doc.project()));
         });
     }

@@ -60,14 +60,22 @@ pub struct BrowsedPlot {
 impl GraphBrowser {
     /// "Y3 (2 of 5)": what the bar above the graph says.
     pub fn caption(&self, project: &Project) -> String {
-        let Some(item) = self.items.get(self.current) else { return String::new() };
-        let name = match project.locate(item.y) {
+        if self.items.get(self.current).is_none() {
+            return String::new();
+        }
+        format!("{} ({} of {})", self.item_name(project, self.current), self.current + 1, self.items.len())
+    }
+
+    /// The name of dataset `i` as the browser lists it (T410): the column, with its sheet or book in brackets when
+    /// the browser steps through sheets or books. Empty when the dataset or its column is gone.
+    pub fn item_name(&self, project: &Project, i: usize) -> String {
+        let Some(item) = self.items.get(i) else { return String::new() };
+        match project.locate(item.y) {
             Some((_, sheet, col)) if self.by == BrowseBy::Sheets => format!("[{}] {}", sheet.name, col.display_name()),
             Some((book, _, col)) if self.by == BrowseBy::Books => format!("[{}] {}", book.name, col.display_name()),
             Some((_, _, col)) => col.display_name().to_string(),
             None => String::new(),
-        };
-        format!("{name} ({} of {})", self.current + 1, self.items.len())
+        }
     }
 }
 
@@ -272,6 +280,9 @@ mod tests {
         assert_eq!(br.items.iter().map(|i| i.y).collect::<Vec<_>>(), ys);
         assert_eq!(br.current, 1);
         assert!(br.caption(&p).starts_with("[Sheet2] "), "{}", br.caption(&p));
+        // The list of the bar (T410) names each dataset as the caption does, and nothing past the end.
+        assert!(br.item_name(&p, 2).starts_with("[Sheet3] "), "{}", br.item_name(&p, 2));
+        assert_eq!(br.item_name(&p, 9), "");
         // Across workbooks (T456): the same column of Sheet1 in another book with the same layout.
         let other = p.add_workbook("");
         p.add_column(other, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();

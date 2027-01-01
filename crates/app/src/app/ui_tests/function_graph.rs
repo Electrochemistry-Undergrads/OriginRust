@@ -196,6 +196,48 @@ fn browser_graph_steps_through_the_columns_from_the_bar() {
 }
 
 #[test]
+fn browser_graph_jumps_to_a_dataset_from_the_list() {
+    // T410: the list beside the bar jumps straight from the first of five Y columns to the fifth.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut graph = argos_core::WindowId(0);
+    let mut ys = Vec::new();
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        for k in 0..5 {
+            let v = vec![k as f64, k as f64 + 1.0];
+            let y = p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap();
+            p.column_mut(y).unwrap().short_name = format!("C{}", k + 1);
+            ys.push(y);
+        }
+        graph = p.plot_columns(argos_core::template::Template::Line, &[ys[0]]).unwrap();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::BrowserGraph { graph, layer: 0 }, &ctx);
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Browser Graph"));
+    // The list shows the dataset in use; its items are numbered.
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("C1")).click();
+    settle(&mut h);
+    h.get_by_label("5: C5").click();
+    settle(&mut h);
+    let plot = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().layers[0].plots[0].y;
+    assert_eq!(plot(&h), ys[4]);
+    assert_eq!(project(&h).graph(graph).unwrap().browser.as_ref().unwrap().current, 4);
+    assert_eq!(h.state().doc.undo_label(), Some("Browse Graph"));
+    assert!(is_disabled(&h, "Next"));
+    h.get_by_label("Previous").click();
+    settle(&mut h);
+    assert_eq!(plot(&h), ys[3]);
+    // One Undo of the jump brings back the dataset the browser started on.
+    h.state_mut().doc.undo();
+    h.state_mut().doc.undo();
+    assert_eq!(plot(&h), ys[0]);
+}
+
+#[test]
 fn time_series_explorer_steps_and_plays_from_the_bar() {
     // T416: a Time Series Explorer of 50 points; Next, Previous, then Play and Pause.
     let mut h = start(Vec::new());

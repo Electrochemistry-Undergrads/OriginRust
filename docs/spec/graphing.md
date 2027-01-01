@@ -10709,6 +10709,9 @@ here is measured.
 - **The bar above the graph:** Previous, Next (each disabled at its end of the list) and the caption, for example
   `B (2 of 3)`, or `[Sheet2] B (2 of 3)` by sheets. A step points the plot at that dataset's columns and rescales the
   layer's X and Y axes to it. Consecutive steps on a graph make one undo step ("Browse Graph").
+  Beside Next, a drop-down list names every dataset as `3: B` (the number, then the name as the caption gives it);
+  a pick is one step to that dataset. The list follows the datasets when they are added or removed (T410; the
+  layout and the numbering are Argos's choice, not measured).
 - **Keys (T450):** Graph > Next Dataset (PageDown) and Previous Dataset (PageUp) step the active graph's browser, as
   Next and Previous do; at the end of the list nothing happens. On a graph without a browser they step a Time Series
   Explorer's interval, and otherwise say there is nothing to step.
@@ -10723,8 +10726,7 @@ here is measured.
   shown, with its X and error columns. A plot whose list has another count or another place for the sheet it shows now
   is left out (it keeps its data). Not with the Y columns of a sheet. `GraphBrowser::others`
   (`BrowsedPlot`), `Project::set_graph_browser_all`; saved with the project.
-- **Not built:** browsed plots in several layers, picking a dataset from a list, the browser in .opj files and in
-  the CLI/MCP.
+- **Not built:** browsed plots in several layers, the browser in .opj files and in the CLI/MCP.
 
 ## Time Series Explorer: Plot > Specialized > Time Series Explorer (T416, 2026-11-24; Origin 2024b's, Argos's own)
 

@@ -9,7 +9,7 @@ Remove Browser leaves the plot on the dataset it shows. Argos's own design (Orig
 
 ## Left
 
-- Several browsed plots per graph, a list to pick a dataset from, the browser in .opj files and in the CLI/MCP.
+- Several browsed plots per graph, the browser in .opj files and in the CLI/MCP.
   (Keyboard stepping: T450; across workbooks: T456.)
 
 ## Tests

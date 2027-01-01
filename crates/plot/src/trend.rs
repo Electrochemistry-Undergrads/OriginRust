@@ -97,16 +97,21 @@ fn clamp(p: (f64, f64)) -> (f64, f64) {
 }
 
 fn has_trendlines(pd: &PlotData) -> bool {
-    !(pd.plot.decor.trendlines.is_empty()
-        || pd.pie.is_some()
-        || pd.boxed.is_some()
-        || !pd.gboxes.is_empty()
-        || pd.violin.is_some()
-        || pd.ridge.is_some()
-        || pd.hex.is_some()
-        || pd.hist_raw.is_some()
-        // a column scatter's X is its column position with a jitter, not data
-        || pd.column_at.is_some())
+    !pd.plot.decor.trendlines.is_empty() && plots_data_pairs(pd)
+}
+
+/// Whether the plot draws its X and Y columns as the pairs of data they are (a scatter, a line, a symbol plot).
+/// Not a pie, box, violin, ridge, hex or histogram plot, and not a column scatter, whose X is its column position with
+/// a jitter. Trendlines and the prediction ellipse are drawn only where this holds.
+pub(crate) fn plots_data_pairs(pd: &PlotData) -> bool {
+    pd.pie.is_none()
+        && pd.boxed.is_none()
+        && pd.gboxes.is_empty()
+        && pd.violin.is_none()
+        && pd.ridge.is_none()
+        && pd.hex.is_none()
+        && pd.hist_raw.is_none()
+        && pd.column_at.is_none()
 }
 
 /// The number of label lines a layer's trendlines write (the layers that share a frame stack their

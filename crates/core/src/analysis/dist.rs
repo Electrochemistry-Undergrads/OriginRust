@@ -43,6 +43,8 @@ pub(super) struct Look {
     pub y_step: Option<f64>,
     /// Labeled X tick positions to use in place of the numeric ticks.
     pub x_ticks: Vec<crate::graph::SpecialTick>,
+    /// The angle of the X tick labels in degrees, for labels too long to stand side by side; 0 when unset.
+    pub x_tick_angle: Option<f64>,
     /// Draw the axes on all four sides (a closed box).
     pub box_frame: bool,
     /// The line and symbol colour of a plot, by index in `plots`.

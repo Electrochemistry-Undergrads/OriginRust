@@ -392,3 +392,42 @@ fn the_ellipse_level_must_be_above_0_and_below_100_percent() {
     let ok = ScatterMatrixOptions { ellipse: Some(90.0), ..Default::default() };
     assert!(p.plot_scatter_matrix(&cols, &ok).is_ok());
 }
+
+/// The outlines of a filtered sheet are drawn from the rows the filter shows, so the axes must take in their reach
+/// (not the reach of all 20 rows, which would cut them). The filter keeps the first three rows: X = 1, 2, 3 and
+/// Y = 1.5, 1.5, 3.5. With three pairs and 95 % the boundary is c = sqrt(8/3 (0.05^-2 - 1)) = 32.62 standard
+/// deviations from the mean (the sample deviations are 1 and 1.155), so X reaches 2 +- 32.6 and Y 2.17 +- 37.7.
+#[test]
+fn the_axes_of_a_filtered_matrix_take_in_the_ellipses_of_the_rows_shown() {
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let x: Vec<f64> = (1..=20).map(f64::from).collect();
+    let y: Vec<f64> = x.iter().enumerate().map(|(i, v)| v + if i % 2 == 0 { 0.5 } else { -0.5 }).collect();
+    let cx = p.add_column(b, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+    let cy = p.add_column(b, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+    p.set_row_filter(b, 0, "col(A) <= 3").unwrap();
+    let options = ScatterMatrixOptions { ellipse: Some(95.0), ..Default::default() };
+    let g = p.plot_scatter_matrix(&[cx, cy], &options).unwrap();
+    let c = (8.0 / 3.0 * (0.05f64.powi(-2) - 1.0)).sqrt();
+    // The reach (low, high) of three values: the mean +- c times the sample standard deviation.
+    let reach = |v: [f64; 3]| {
+        let m = v.iter().sum::<f64>() / 3.0;
+        let sd = (v.iter().map(|a| (a - m).powi(2)).sum::<f64>() / 2.0).sqrt();
+        (m - c * sd, m + c * sd)
+    };
+    let (x_lo, x_hi) = reach([1.0, 2.0, 3.0]);
+    let (y_lo, y_hi) = reach([1.5, 1.5, 3.5]);
+    let graph = p.graph(g).unwrap();
+    let mut cells = 0;
+    for layer in graph.layers.iter().filter(|l| !l.plots.is_empty()) {
+        cells += 1;
+        // The layer's X is its plot's X column: column A (X) or column B (Y).
+        let (want_x, want_y) =
+            if layer.plots[0].x == Some(cx) { ((x_lo, x_hi), (y_lo, y_hi)) } else { ((y_lo, y_hi), (x_lo, x_hi)) };
+        let (xmin, xmax) = (layer.x_axis.min.unwrap(), layer.x_axis.max.unwrap());
+        let (ymin, ymax) = (layer.y_axis.min.unwrap(), layer.y_axis.max.unwrap());
+        assert!(xmin <= want_x.0 && xmax >= want_x.1, "X {xmin} to {xmax}, outline {want_x:?}");
+        assert!(ymin <= want_y.0 && ymax >= want_y.1, "Y {ymin} to {ymax}, outline {want_y:?}");
+    }
+    assert_eq!(cells, 2);
+}

@@ -1278,6 +1278,50 @@ fn many_pairs_give_a_note_and_no_graph() {
     assert!(r.notes.iter().any(|n| n.contains("has 105 pairs")), "{:?}", r.notes);
 }
 
+/// Long pair labels ("x / p - y / q") would print over each other side by side: they turn by 90 degrees.
+#[test]
+fn the_two_way_plot_turns_its_long_labels_and_the_one_way_plot_keeps_them_level() {
+    let (mut p, book, ids) = two_way_indexed(false);
+    let spec = TwoWayAnovaSpec { comparison: Some(MeansComparison::Tukey), ..Default::default() };
+    let spec = TwoWayAnovaSpec { extras: AnovaExtras { means_comparison_plot: true, ..Default::default() }, ..spec };
+    let (r, _) = analyze(&mut p, book, &ids, Tool::TwoWayAnova(spec)).unwrap();
+    let g = graphs(&r);
+    let axis = &p.graph(g[2]).unwrap().layers[0].x_axis;
+    assert_eq!(axis.special_ticks.len(), 15, "the A*B pairs: 3 x 5 pairs of the 6 cells");
+    assert_eq!(axis.tick_label_angle_deg, 90.0, "labels such as 'x / p - y / q' are turned");
+
+    let (mut p, book, ids) = pqr();
+    let (r, _) = analyze(&mut p, book, &ids, Tool::Anova(comparison_plot(MeansComparison::Tukey))).unwrap();
+    let axis = &p.graph(graphs(&r)[0]).unwrap().layers[0].x_axis;
+    assert_eq!(axis.tick_label_angle_deg, 0.0, "three short labels stay level");
+}
+
+/// Fourteen levels give 91 pairs: 91 labels turned by 90 degrees would overlap, so every fourth label is shown
+/// (ceil(91 / 25) = 4) and the others stay blank, with their tick marks.
+#[test]
+fn many_pairs_show_every_nth_label_and_keep_every_tick() {
+    let mut p = Project::new();
+    let book = p.add_workbook("fourteen");
+    let ids: Vec<ColumnId> = (0..14)
+        .map(|g| {
+            add(&mut p, book, &format!("g{g}"), ColumnData::numeric(vec![g as f64, g as f64 + 1.0, g as f64 + 0.5]))
+        })
+        .collect();
+    let (r, _) = analyze(&mut p, book, &ids, Tool::Anova(comparison_plot(MeansComparison::Tukey))).unwrap();
+    let g = graphs(&r);
+    assert_eq!(g.len(), 1, "91 pairs: one graph");
+    let axis = &p.graph(g[0]).unwrap().layers[0].x_axis;
+    assert_eq!(axis.special_ticks.len(), 91, "every pair keeps its tick");
+    assert_eq!(axis.special_ticks[0].value, 1.0);
+    assert_eq!(axis.special_ticks[90].value, 91.0);
+    let labelled: Vec<usize> =
+        axis.special_ticks.iter().enumerate().filter(|(_, t)| !t.label.is_empty()).map(|(i, _)| i).collect();
+    assert_eq!(labelled.len(), 23, "the labels at 0, 4, 8, ... are shown");
+    assert!(labelled.iter().all(|i| i % 4 == 0), "{labelled:?}");
+    assert_eq!(axis.special_ticks[0].label, "g1 - g0");
+    assert_eq!(axis.tick_label_angle_deg, 90.0);
+}
+
 #[test]
 fn the_two_way_plot_has_one_graph_per_factor_and_interaction_and_one_undo_removes_them() {
     let (mut p, book, ids) = two_way_indexed(false);

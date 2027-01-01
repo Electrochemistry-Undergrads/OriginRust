@@ -56,7 +56,10 @@ pub fn prediction_ellipse(x: &[f64], y: &[f64], level: f64) -> Option<Ellipse> {
     let a = 1.0 - level;
     let c2 = (nf + 1.0) * (nf - 1.0) / nf * (a.powf(-2.0 / (nf - 2.0)) - 1.0);
     let c = c2.sqrt();
-    let r = (sxy / (sxx * syy).sqrt()).clamp(-1.0, 1.0);
+    // The product sxx * syy is used where it is a normal number (the usual scales, unchanged); where it underflows or
+    // overflows, the roots of each sum are used instead.
+    let product = sxx * syy;
+    let r = if product.is_normal() { sxy / product.sqrt() } else { sxy / sxx.sqrt() / syy.sqrt() }.clamp(-1.0, 1.0);
     Some(Ellipse {
         mean_x: util::mean(&xs),
         mean_y: util::mean(&ys),
@@ -153,6 +156,19 @@ mod tests {
         x.push(100.0);
         y.push(f64::INFINITY);
         assert_eq!(prediction_ellipse(&x, &y, 0.95), prediction_ellipse(&example().0, &example().1, 0.95));
+    }
+
+    /// The correlation must not depend on the scale of the data: sxx * syy leaves the f64 range at 1e-82 (it
+    /// underflows to 0 and the ratio became 1) and at 1e78 (it overflows to infinity and the ratio became 0).
+    #[test]
+    fn the_correlation_survives_very_small_and_very_large_scales() {
+        let (x, y) = example();
+        for scale in [1e-82, 1.0, 1e78] {
+            let xs: Vec<f64> = x.iter().map(|v| v * scale).collect();
+            let ys: Vec<f64> = y.iter().map(|v| v * scale).collect();
+            let e = prediction_ellipse(&xs, &ys, 0.95).unwrap();
+            assert!((e.r - 38.0 / 42.0).abs() < 1e-12, "scale {scale}: r = {}", e.r);
+        }
     }
 
     #[test]

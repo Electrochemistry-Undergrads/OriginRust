@@ -1,7 +1,7 @@
 //! Plot > Statistics > Scatter Matrix (T114): the options of Origin's `plot_matrix` dialog that Argos builds
 //! (Matrix Display, Show in Diagonal Cells, Variables in Diagonal Cells, Gap, Linear Fit with Pearson's r and
-//! Adj. R-Square), with the ones it does not build (confidence ellipse, listwise missing values) shown disabled. OK makes the graph
-//! (`Project::plot_scatter_matrix`); rules in `docs/spec/graphing.md`, "Scatter matrix".
+//! Adj. R-Square, Confidence Ellipse with its level), with the ones it does not build (listwise missing values)
+//! shown disabled. OK makes the graph (`Project::plot_scatter_matrix`); rules in `docs/spec/graphing.md`, "Scatter matrix".
 
 use crate::buttons::PushButton as _;
 use argos_core::scatter_matrix::{MAX_GAP_PCT, MatrixDiagonal, MatrixDisplay, ScatterMatrixOptions};

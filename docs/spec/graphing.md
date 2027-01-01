@@ -9370,13 +9370,16 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
     template `scatter-matrix`. Plot > Statistics > Scatter Matrix opens the options window. OK makes the graph
     in one undo step.
   - CLI: `argos plot -t scatter-matrix [--matrix-display square|upper|lower] [--matrix-diagonal
-    none|histogram] [--matrix-gap PCT] [--matrix-no-names] [--matrix-fit [--matrix-r] [--matrix-adj-r2]]`.
+    none|histogram] [--matrix-gap PCT] [--matrix-no-names] [--matrix-fit [--matrix-r] [--matrix-adj-r2]]
+    [--matrix-ellipse [PCT]]`.
   - MCP: the `plot` tool's `matrix_*` options.
   - The graph is ordinary scatter, histogram and empty layers with text labels. `.argos` saves the fit lines as
     ordinary trendlines; the new `show_r` and `show_adj_r2` flags are written only when on, so a matrix without them
-    saves as before, and older files load with both off (T313).
+    saves as before, and older files load with both off (T313). The ellipse is `decor.ellipse`, written only when
+    set, so a graph without one saves as before; older files load without it (T114).
   - `.opj` does not hold the fit lines or their values: the save warns that trendlines were not written, and the
-    `.opj.argos` companion keeps them (T313).
+    `.opj.argos` companion keeps them (T313). It does not hold the confidence ellipse either: the save warns that it
+    was not written, and the companion keeps it (T114).
 
 ## 36. Wind rose: Plot > Specialized > Wind Rose - Binned Data, Wind Rose - Raw Data (T113, 2026-11-16; Raw Data measured by T324, 2026-11-21)
 

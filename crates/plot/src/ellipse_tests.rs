@@ -98,3 +98,13 @@ fn the_outline_keeps_its_width() {
     });
     assert_eq!(stroke_width, Some(2.0));
 }
+
+/// A column scatter draws its X as the column position with a jitter, and a box, pie or violin has no pairs at all:
+/// an ellipse kept on such a plot (after the kind was changed in Plot Details) is not drawn, as for the trendlines.
+#[test]
+fn a_plot_that_does_not_draw_pairs_gets_no_outline() {
+    let (mut p, g) = project(Some(0.95));
+    assert!(outline(&scene(&p, g)).is_some(), "a scatter of pairs has the outline");
+    p.graph_mut(g).unwrap().layers[0].plots[0].kind = argos_core::graph::PlotKind::ColumnScatter;
+    assert!(outline(&scene(&p, g)).is_none(), "a column scatter has no outline");
+}

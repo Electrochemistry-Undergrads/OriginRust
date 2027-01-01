@@ -112,6 +112,14 @@ pub(super) fn add(
 /// Most pairs of one means comparison plot; a comparison with more gets a note and no graph.
 pub(super) const MAX_PAIRS: usize = 100;
 
+/// Pairs times the length of the longest label up to which the labels stay horizontal; more are turned by 90 degrees.
+/// Argos's own choice (Origin's layout is not measured): a horizontal label needs about 8 pt per character, and the
+/// slot of a pair about 35 pt in a graph of the usual width.
+const HORIZONTAL_LABEL_CHARS: usize = 70;
+
+/// Most pair labels shown; with more, every n-th label is shown and the others are left blank (their tick marks stay).
+const MAX_SHOWN_LABELS: usize = 25;
+
 /// The means comparison plot (T840): one point per pair at the difference of its means (later minus earlier), with the
 /// confidence interval as error bar, and a line at zero. Significant pairs are red, the others black. The data go last
 /// on the sheet; one graph for the comparison. Nothing is made for no pair; a method without intervals (the Holm ones)
@@ -145,8 +153,17 @@ pub(super) fn add_comparison(
     let title = format!("Means Comparison Plot ({method}): {effect}");
     let labels: Vec<String> = pairs.iter().map(|c| format!("{} - {}", names[c.j], names[c.i])).collect();
     on_sheet.push(label_column(&title, labels.clone()));
-    let x_ticks: Vec<SpecialTick> =
-        labels.into_iter().enumerate().map(|(i, label)| SpecialTick { value: (i + 1) as f64, label }).collect();
+    let longest = labels.iter().map(|l| l.chars().count()).max().unwrap_or(0);
+    let tick_angle = (k * longest > HORIZONTAL_LABEL_CHARS).then_some(90.0);
+    let step = k.div_ceil(MAX_SHOWN_LABELS).max(1);
+    let x_ticks: Vec<SpecialTick> = labels
+        .into_iter()
+        .enumerate()
+        .map(|(i, label)| SpecialTick {
+            value: (i + 1) as f64,
+            label: if i % step == 0 { label } else { String::new() },
+        })
+        .collect();
     let pos = on_sheet.len();
     on_sheet.push(numeric(Designation::X, "Position", "", "", (1..=k).map(|i| i as f64).collect()));
     let black = crate::Color::rgb(0, 0, 0);
@@ -193,6 +210,7 @@ pub(super) fn add_comparison(
             y_errors,
             colors,
             dotted: vec![zero],
+            x_tick_angle: tick_angle,
             title: Some(title),
             ..Default::default()
         },

@@ -261,11 +261,9 @@ impl Project {
         let off_cells: Vec<(usize, usize)> = cells.iter().copied().filter(|(r, c)| r != c).collect();
         let mut reach: Vec<Vec<f64>> = vec![Vec::new(); n];
         if let Some(percent) = options.ellipse {
-            // The ellipses leave out masked cells, as the points do: they are drawn from the unmasked numbers.
-            let unmasked: Vec<Vec<f64>> = columns
-                .iter()
-                .map(|&c| self.column(c).and_then(|c| c.numeric_unmasked()).map_or(Vec::new(), |v| v.into_owned()))
-                .collect();
+            // The ellipses leave out masked cells and the rows the worksheet filter hides, as the points do (they are
+            // drawn from the numbers shown), so the reach is worked out from the same numbers.
+            let unmasked: Vec<Vec<f64>> = columns.iter().map(|&c| self.numbers_shown(c)).collect();
             for &(r, c) in &off_cells {
                 if let Some([x0, x1, y0, y1]) = ellipse_reach(&unmasked[c], &unmasked[r], percent) {
                     reach[c].extend([x0, x1]);
@@ -441,6 +439,14 @@ impl Project {
 }
 
 impl Project {
+    /// The numbers of a column as its plot shows them: masked cells and the rows that the worksheet filter hides are
+    /// missing, at their places (`Worksheet::values_of`, the numbers the plot's points and ellipses read). Empty for a
+    /// column without numbers.
+    fn numbers_shown(&self, id: ColumnId) -> Vec<f64> {
+        let Some((_, sheet, column)) = self.locate(id) else { return Vec::new() };
+        sheet.values_of(column).map_or(Vec::new(), std::borrow::Cow::into_owned)
+    }
+
     /// The reach of the ellipses of `graph`'s cells on column `id`, in either role: the values
     /// [`variable_range_with`] takes in with the column's own.
     fn ellipse_reach_of(&self, graph: &crate::graph::Graph, id: ColumnId) -> Vec<f64> {
@@ -451,11 +457,7 @@ impl Project {
             if x != id && y != id {
                 continue;
             }
-            let (Some(xs), Some(ys)) =
-                (self.column(x).and_then(|c| c.numeric_unmasked()), self.column(y).and_then(|c| c.numeric_unmasked()))
-            else {
-                continue;
-            };
+            let (xs, ys) = (self.numbers_shown(x), self.numbers_shown(y));
             if let Some([x0, x1, y0, y1]) = ellipse_reach(&xs, &ys, line.level * 100.0) {
                 if x == id {
                     reach.extend([x0, x1]);

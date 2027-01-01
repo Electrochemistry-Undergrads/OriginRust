@@ -561,6 +561,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
         if left.is_empty() {
             bail!("there are no numeric Y columns to plot");
         }
+        require_numbers(project, &left)?;
         project.plot_with_user_template(&user, &left)?
     } else if let Some(p) = &a.panels {
         panel_graph(project, template_from(a.template.as_deref(), suggested)?, p, a)?
@@ -734,6 +735,9 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             if ys.is_empty() {
                 bail!("--group {name}: there are no Y columns left to plot besides the group column");
             }
+            if template != Template::Pareto {
+                require_numbers(project, &ys)?;
+            }
             let marginal = matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts);
             if marginal && let [y] = ys.as_slice() {
                 // Grouped marginal plots (T373, T110): a scatter and a histogram or box per group; the Y axis is
@@ -760,9 +764,13 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
                 graph
             }
         } else if a.y2.is_empty() && template != Template::DoubleY {
+            if !matches!(template, Template::Pareto | Template::StackedHistograms) {
+                require_numbers(project, &ys)?;
+            }
             project.plot_columns(template, &ys)?
         } else {
             require_two_axes(&left, &right)?;
+            require_numbers(project, &ys)?;
             project.plot_columns_double_y(template, &left, &right)?
         }
     };
@@ -1861,6 +1869,10 @@ fn panel_graph(project: &mut Project, template: Template, p: &PanelsSpec, a: &Pl
     if groups.iter().all(|g| g.is_empty()) {
         bail!("there are no numeric Y columns to plot");
     }
+    if template != Template::Pareto {
+        let all: Vec<ColumnId> = groups.iter().flatten().copied().collect();
+        require_numbers(project, &all)?;
+    }
     let groups = regroup(groups, &p.per_panel)?;
     let layout = panel_layout(shape, groups.len(), template, p)?;
     let graph = project.plot_panels(template, &groups, &layout)?;
@@ -1912,6 +1924,25 @@ fn axis_columns(
 /// Splits columns as Origin's Double-Y command does: 1st, 3rd, ... left; 2nd, 4th, ... right.
 fn alternate(ys: &[ColumnId]) -> (Vec<ColumnId>, Vec<ColumnId>) {
     (ys.iter().step_by(2).copied().collect(), ys.iter().skip(1).step_by(2).copied().collect())
+}
+
+/// A plot needs at least one of its columns to hold numbers (T806): without one it would be
+/// drawn as empty axes, and the command would report success. No columns pass the check.
+fn require_numbers(project: &Project, ys: &[ColumnId]) -> Result<()> {
+    let has_numbers = |id: &ColumnId| project.numeric(*id).is_some_and(|v| v.iter().any(|x| x.is_finite()));
+    if ys.is_empty() || ys.iter().any(has_numbers) {
+        return Ok(());
+    }
+    let mut names: Vec<String> =
+        ys.iter().take(5).filter_map(|id| project.column(*id)).map(|c| format!("'{}'", c.display_name())).collect();
+    if ys.len() > 5 {
+        names.push("...".to_string());
+    }
+    let list = names.join(", ");
+    if ys.len() == 1 {
+        bail!("the column {list} has no numbers to plot");
+    }
+    bail!("the columns {list} have no numbers to plot")
 }
 
 /// A double-Y graph needs a curve for each axis.
@@ -1975,6 +2006,10 @@ fn overlay_files(project: &mut Project, template: Template, a: &PlotSpec) -> Res
     }
     if left.is_empty() && right.is_empty() {
         bail!("there are no numeric Y columns to plot");
+    }
+    if template != Template::Pareto {
+        let all: Vec<ColumnId> = left.iter().chain(&right).copied().collect();
+        require_numbers(project, &all)?;
     }
     let two_axes = !a.y2.is_empty() || template == Template::DoubleY;
     let graph = if two_axes {

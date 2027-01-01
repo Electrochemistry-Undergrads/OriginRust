@@ -136,6 +136,8 @@ fn a_column_without_numbers_is_refused_without_blaming_a_logarithmic_scale() {
         let (ok, e) = run(&more);
         assert!(!ok && e.contains("has no numbers") && !e.contains("logarithmic"), "{more:?}: {e}");
     }
+    let (ok, e) = run(&[]);
+    assert!(!ok && e.contains("has no numbers") && !e.contains("logarithmic"), "no options: {e}");
 }
 
 #[test]

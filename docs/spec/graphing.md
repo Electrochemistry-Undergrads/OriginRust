@@ -4668,6 +4668,9 @@ Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribu
   the second is then estimated. More values than the curve has are refused with both counts, and a number of trials
   below the mean (a Binomial p above 1) is named as the reason.
 - `.opj`: as 14.15 (plain columns, the save warns).
+- `argos plot` and MCP `plot` of columns with no numbers (T806): the usual templates that draw Y columns are refused with
+  "the column 'Name' has no numbers to plot" and writes no file; a plot with one column of numbers still draws. Pareto,
+  stacked histograms and the templates of their own are not checked here. Argos's choice, not measured.
 - **Not built:** Scale to Maximum, the curve's fill colour, Bin Worksheet, and data height and curves in the Grouped
   Histogram window. **Not measured:** all of the above that is called Argos's choice, and
   where Origin's Y axis ends when a curve is higher than the bars.

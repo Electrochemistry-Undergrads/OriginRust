@@ -911,7 +911,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                     state.explorer_play = Some(now);
                 }
             }
-            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(step));
+            // Wake when the interval is due, not a whole step later: a frame of other input in between
+            // would otherwise push the next interval back by that much.
+            if let Some(t) = state.explorer_play {
+                let left = (t + step - now).max(0.0);
+                ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
+            }
         }
     } else {
         state.explorer_play = None;
@@ -2025,9 +2030,10 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         && let Some(f) = t.geometry.first().map(|g| g.frame).filter(|f| f.w > 0.0)
     {
         let (px, py) = to_page(pos);
+        // The band may have been dragged off its interval by hand: a click on that interval puts it back.
         if (f.y..=f.y + f.h).contains(&py)
             && let Some(k) = graph.explorer_interval_at((px - f.x) / f.w)
-            && graph.explorer.is_some_and(|e| e.current != k)
+            && !graph.explorer_band_on(k)
         {
             actions.push(Action::ExploreInterval { graph: graph_id, to: k });
         }

@@ -59,13 +59,31 @@ impl Graph {
         Some(((fraction / width + 1e-9).floor() as usize).min(e.intervals.max(1) - 1))
     }
 
+    /// The X fractions of the frame that interval `interval` covers (T416).
+    fn explorer_span(&self, interval: usize) -> Option<(f64, f64)> {
+        let width = self.explorer_width()?;
+        let start = interval as f64 * width;
+        Some((start.min(1.0), (start + width).min(1.0)))
+    }
+
+    /// True when the region band of an explorer graph lies on interval `interval` as [`Graph::place_explorer_band`]
+    /// puts it. A band dragged by hand is off its interval until the next step or click (T416).
+    pub fn explorer_band_on(&self, interval: usize) -> bool {
+        let Some((x1, x2)) = self.explorer_span(interval) else { return false };
+        let Some(k) = self.layers.get(1).and_then(|l| l.zoom) else { return false };
+        self.layers
+            .first()
+            .and_then(|l| l.shapes.get(k))
+            .is_some_and(|r| (r.x1, r.x2, r.y1, r.y2) == (x1, x2, 0.0, 1.0))
+    }
+
     /// Puts the region band of an explorer graph on its current interval.
     fn place_explorer_band(&mut self) {
-        let (Some(e), Some(width)) = (self.explorer, self.explorer_width()) else { return };
+        let Some(e) = self.explorer else { return };
+        let Some((x1, x2)) = self.explorer_span(e.current) else { return };
         let Some(k) = self.layers.get(1).and_then(|l| l.zoom) else { return };
         if let Some(r) = self.layers.first_mut().and_then(|l| l.shapes.get_mut(k)) {
-            let start = e.current as f64 * width;
-            (r.x1, r.x2) = (start.min(1.0), (start + width).min(1.0));
+            (r.x1, r.x2) = (x1, x2);
             (r.y1, r.y2) = (0.0, 1.0);
         }
     }
@@ -246,5 +264,31 @@ mod tests {
         // A plain Zoom graph is no explorer.
         let z = p.plot_columns(Template::Zoom, &[y]).unwrap();
         assert_eq!(p.graph(z).unwrap().explorer_interval_at(0.5), None);
+    }
+
+    /// T416: a band dragged by hand is on no interval until a step or a click puts it back.
+    #[test]
+    fn a_dragged_band_is_off_its_interval() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric((0..=100).map(f64::from).collect())).unwrap();
+        let y = p
+            .add_column(b, 0, Designation::Y, ColumnData::numeric((0..=100).map(|i| f64::from(i).sin()).collect()))
+            .unwrap();
+        let g = p.plot_columns(Template::TimeSeriesExplorer, &[y]).unwrap();
+        let on = |p: &Project, k: usize| p.graph(g).unwrap().explorer_band_on(k);
+        assert!(on(&p, 0), "the band starts on interval 0");
+        assert!(!on(&p, 1));
+        // Dragged to 70 % of the frame: the band is on no interval, and the current one is not on it.
+        let zoom = p.graph(g).unwrap().layers[1].zoom.unwrap();
+        let r = &mut p.graph_mut(g).unwrap().layers[0].shapes[zoom];
+        (r.x1, r.x2) = (0.7, 0.8);
+        assert!(!on(&p, 0), "a dragged band is off its interval");
+        // A step puts it back on the interval it shows.
+        p.explore_interval(g, 0).unwrap();
+        assert!(on(&p, 0));
+        // A Zoom graph has no band on an interval.
+        let z = p.plot_columns(Template::Zoom, &[y]).unwrap();
+        assert!(!p.graph(z).unwrap().explorer_band_on(0));
     }
 }

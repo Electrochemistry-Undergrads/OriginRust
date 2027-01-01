@@ -10673,14 +10673,16 @@ steps or plays through successive intervals. Origin 2016 has none, so nothing he
   of the frame are equal X intervals. The region is a band the full height of the upper layer covering interval 1
   of 10; the lower layer shows the band, so it keeps the upper layer's Y range and successive intervals compare on
   one scale.
-- **The bar above the graph:** Previous and Next (disabled at the first and last interval), Play / Pause, the caption
-  `Interval k of n` and Intervals, the count (2 to 1000). Play steps one interval a second and stops at the last one;
+- **The bar above the graph:** Previous and Next (disabled at the first and last interval), Play / Pause, Seconds each
+  (see Playback speed), the caption `Interval k of n` and Intervals, the count (2 to 1000). Play steps one interval a
+  second unless Seconds each says otherwise, and stops at the last one;
   Play on the last interval starts again at the first. Changing the count shows the interval that holds the start of
   the one shown before. Consecutive steps on a graph make one undo step ("Explore Interval"), as do consecutive
   changes of the count ("Explorer Intervals").
 - **Model:** `Graph::explorer` (`argos_core::explorer::SeriesExplorer`: the count and the interval shown), saved with
   the project; `Project::plot_time_series_explorer`, `explore_interval`, `set_explorer_intervals`. Moving the band by
-  hand moves the detail as in any Zoom graph; the next step puts it back on an interval.
+  hand moves the detail as in any Zoom graph; the next step, or a click on an interval (below), puts it back on an
+  interval. A band off its interval shows no interval (`Graph::explorer_band_on`).
 - **By length (T453):** By length on the bar splits the X extent into intervals of a set X length instead (1 for a day
   of dates, 7 for a week), a tenth of the extent to start with, edited beside it; the count follows (as many as it
   takes, the last one shorter) and its field is disabled. More than 1000 intervals is refused. Turning it off goes back
@@ -10692,11 +10694,14 @@ steps or plays through successive intervals. Origin 2016 has none, so nothing he
   `Project::set_explorer_rescale_y`, saved with the project.
 - **Click (T416):** a click on the empty part of the upper layer (or on its curve) shows the interval at that X, as
   a step does: the fraction of the frame's width gives the interval, the last one may be shorter (`Graph::explorer_interval_at`). Nothing happens for a click outside the frame, with another tool on (Shift or Ctrl, the data
-  reader, a gadget, a data tool) or when the interval shown is the one clicked. Consecutive clicks and steps make one
-  undo step ("Explore Interval").
+  reader, a gadget, a data tool) or when the band already lies on the interval clicked. A band dragged off its
+  interval is put back by a click on the interval it shows. Consecutive clicks and steps make one undo step
+  ("Explore Interval"). Argos's choice, not measured.
 - **Playback speed (T416):** a field "Seconds each" beside Play sets the seconds each interval shows while playing,
-  0.1 to 60, one second at first. It is a setting of the open window, not saved with the project. Playback stops when
-  the graph is closed or has no explorer. Without Play nothing is redrawn for the explorer.
+  0.1 to 60, one second at first. It is a setting of the open window, not saved with the project. Argos's choice,
+  not measured. Playback stops when the graph's window is closed (hidden) or the graph has no explorer, and opened
+  again it is paused. While it plays, the window is redrawn only when the next interval is due; without Play nothing
+  is redrawn for the explorer.
 - **Not built:** overlapping steps.
 
 ## LaTeX math in graph text (T436, 2026-11-24; Origin 2023b's built-in equation rendering, slice 1, Argos's own)

@@ -312,6 +312,46 @@ fn explorer_plays_at_the_chosen_speed() {
 }
 
 #[test]
+fn playback_stops_when_the_graph_window_is_closed() {
+    // T416: a closed graph is not drawn, so its playback stops; opened again it shows its interval, paused.
+    let mut h = start(Vec::new());
+    let graph = explorer_of_50_points(&mut h);
+    let ctx = h.ctx.clone();
+    let current = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().explorer.unwrap().current;
+    h.get_by_label("Play").click();
+    settle(&mut h);
+    h.state_mut().apply(Action::HideWindow(graph), &ctx);
+    settle(&mut h);
+    let before = current(&h);
+    h.run_steps(60);
+    h.state_mut().apply(Action::Focus(graph), &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label("Play").is_some(), "paused: the window says Play");
+    assert_eq!(current(&h), before, "the interval it was on");
+}
+
+#[test]
+fn a_click_puts_a_band_dragged_by_hand_back_on_its_interval() {
+    // T416: the band dragged off its interval; a click on the interval it shows, 0, puts it back.
+    let mut h = start(Vec::new());
+    let graph = explorer_of_50_points(&mut h);
+    let frame = argos_plot::layout_geometry(project(&h), graph).unwrap()[0].frame;
+    let zoom = project(&h).graph(graph).unwrap().layers[1].zoom.unwrap();
+    h.state_mut().doc.apply("drag", |p| {
+        let r = &mut p.graph_mut(graph).unwrap().layers[0].shapes[zoom];
+        (r.x1, r.x2) = (0.7, 0.8);
+    });
+    settle(&mut h);
+    let on_zero = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().explorer_band_on(0);
+    assert!(!on_zero(&h), "the dragged band is off interval 0");
+    let at = graph_ui(&h).page_point(frame.x + frame.w * 0.05, frame.y + frame.h * 0.1).unwrap();
+    click_at(&mut h, at);
+    settle(&mut h);
+    assert!(on_zero(&h), "the click put the band back on interval 0");
+    assert_eq!(h.state().doc.undo_label(), Some("Explore Interval"));
+}
+
+#[test]
 fn sticky_notes_pin_to_a_sheet_take_text_and_collapse() {
     // T421: Window > Sticky Note on Sheet, typing, a colour, Collapse and Delete Note.
     use argos_core::sticky::{NoteColor, NoteTarget};

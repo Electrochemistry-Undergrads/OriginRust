@@ -12123,6 +12123,13 @@ impl eframe::App for ArgosApp {
                 } else {
                     let doc = &self.doc;
                     crate::plot_hold::mark(doc.project(), self.workspace.active(), &mut self.graphs);
+                    // Playback stops while its window is closed (T416): a closed graph is not drawn, so its
+                    // clock would otherwise go on when the window is opened again.
+                    for (id, g) in self.graphs.iter_mut() {
+                        if !self.workspace.is_shown(*id) {
+                            g.explorer_play = None;
+                        }
+                    }
                     let books = &mut self.books;
                     let formula_bars = &mut self.formula_bars;
                     let show_formula_bar = self.show_formula_bar;

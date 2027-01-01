@@ -2966,7 +2966,7 @@ pub enum AnalyzeTool {
     /// as a ratio of variances (F test, --ratio, first over second). Two --y columns, or --ratio, make the
     /// two-sample test. --levels (percent, comma-separated) adds the confidence intervals.
     Vartest(tool::Vartest),
-    /// Test of a proportion from counts (Origin's Summarized input): --successes and --size once for the
+    /// Test of a proportion from counts (Origin's Summarized input) or from raw outcomes (T26): --successes and --size once for the
     /// one-sample test against --proportion, twice (or comma-separated) for the two-sample test of the
     /// difference against --difference. The data file only names the workbook that receives the result sheet.
     Proptest(tool::Proptest),

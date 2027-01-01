@@ -374,6 +374,9 @@ impl PlotSpec {
                 );
             }
         }
+        if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name) == Some(Template::Piper) {
+            bail!("a Piper diagram cannot have a right Y axis; leave out --y2 and name all six columns with -y");
+        }
         if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name) == Some(Template::Ridgeline) {
             bail!("a ridgeline chart cannot have a right Y axis; leave out --y2 or choose another template");
         }
@@ -834,6 +837,7 @@ fn piper_graph(
     ys: &[ColumnId],
     group: Option<&str>,
 ) -> Result<WindowId> {
+    require_numbers(project, ys)?;
     let Some(name) = group else {
         return Ok(project.plot_columns(Template::Piper, ys)?);
     };

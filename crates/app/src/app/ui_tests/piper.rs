@@ -57,3 +57,27 @@ fn two_text_columns_make_no_piper_diagram_and_a_warning() {
     assert_eq!(project(&h).graphs().count(), before);
     assert!(h.state().status.contains("one text column"), "{}", h.state().status);
 }
+
+#[test]
+fn deleting_the_name_column_takes_the_names_off_and_undo_brings_them_back() {
+    let mut h = start(vec![piper_file("delete")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let ctx = h.ctx.clone();
+    let book = h.state().books.keys().next().copied().unwrap();
+    let name = column_id(&h, "A");
+    let mut columns = composition(&h);
+    columns.push(name);
+    h.state_mut().apply(Action::PlotColumns { book, columns, template: argos_core::template::Template::Piper }, &ctx);
+    settle(&mut h);
+    let plot = |h: &Harness<'static, ArgosApp>| {
+        let plot = &project(h).graphs().last().unwrap().layers[0].plots[0];
+        (plot.decor.piper.unwrap().sample_id, plot.legend_lists_entries())
+    };
+    assert_eq!(plot(&h), (Some(name), true));
+    h.state_mut().apply(Action::DeleteColumns(vec![name]), &ctx);
+    settle(&mut h);
+    assert_eq!(plot(&h), (None, false), "the ordinary legend, with a text to edit");
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(plot(&h), (Some(name), true));
+}

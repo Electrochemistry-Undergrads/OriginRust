@@ -122,3 +122,23 @@ fn a_piper_diagram_names_its_samples_by_the_group_text_column() {
     let plot = &project.graphs().next().unwrap().layers[0].plots[0];
     assert!(plot.decor.piper.unwrap().sample_id.is_some());
 }
+
+#[test]
+fn a_piper_diagram_without_numbers_or_with_a_right_axis_is_refused_and_writes_no_file() {
+    let dir = scratch("piper-refused");
+    let (words, numbers) = (dir.join("words.csv"), dir.join("numbers.csv"));
+    std::fs::write(&words, "a,b,c,d,e,f,g\nh,i,j,k,l,m,n\n").unwrap();
+    std::fs::write(&numbers, "3.1,1.0,0.5,2.0,1.0,3.0,Well1\n1.2,0.5,0.2,1.0,1.0,1.0,River\n").unwrap();
+    let svg = dir.join("o.svg");
+    let plot = |csv: &std::path::Path, columns: &str| {
+        let mut args = vec!["plot", csv.to_str().unwrap(), "-t", "piper", "-o", svg.to_str().unwrap()];
+        args.extend(columns.split(' '));
+        argos(&args)
+    };
+    for group in ["", " --group G"] {
+        let (ok, e) = plot(&words, &format!("-y A -y B -y C -y D -y E -y F{group}"));
+        assert!(!ok && e.contains("have no numbers to plot") && !svg.exists(), "{group}: {e}");
+        let (ok, e) = plot(&numbers, &format!("-y A -y B -y C --y2 D --y2 E --y2 F{group}"));
+        assert!(!ok && e.contains("cannot have a right Y axis") && !svg.exists(), "{group}: {e}");
+    }
+}

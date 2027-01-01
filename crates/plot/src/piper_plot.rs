@@ -139,11 +139,20 @@ fn clip(m: &dyn TextMeasurer, text: &str, font: &Font, fs: f64, max: f64) -> Str
     if text::width(m, text, font, fs) <= max {
         return text.to_string();
     }
-    let mut cut: String = text.to_string();
-    while !cut.is_empty() && text::width(m, &format!("{cut}..."), font, fs) > max {
-        cut.pop();
+    // Found from the front, so that the work does not grow with the square of a very long name.
+    let cut = |chars: usize| text.chars().take(chars).chain("...".chars()).collect::<String>();
+    let fits = |chars: usize| text::width(m, &cut(chars), font, fs) <= max;
+    let total = text.chars().count();
+    let (mut short, mut long) = (0, 16.min(total));
+    while long < total && fits(long) {
+        (short, long) = (long, (2 * long).min(total));
     }
-    format!("{cut}...")
+    // `short` characters fit (or are none), `long` do not.
+    while long - short > 1 {
+        let middle = short + (long - short) / 2;
+        if fits(middle) { short = middle } else { long = middle }
+    }
+    cut(short)
 }
 
 /// Width of a sample's line sample cell in em, as the parallel legend's.
@@ -462,12 +471,23 @@ mod tests {
         assert_inside_page(&p, g, &s);
     }
 
-    /// Each overlay text of the legend lies right of the frame and ends inside the page.
+    /// Each text, symbol and box of the legend lies right of the frame and ends inside the page.
     fn assert_inside_page(p: &Project, g: argos_core::WindowId, s: &scene::Scene) {
         let page = p.graph(g).unwrap().page.width_pt;
         let geom = &layout_geometry(p, g).unwrap()[0];
         let right = geom.frame.x + geom.frame.w;
         for it in &s.layers[0].overlay {
+            if let scene::Item::Path { d, .. } = it {
+                let numbers: Vec<f64> = d
+                    .split(|c: char| c.is_ascii_alphabetic() || c == ' ' || c == ',')
+                    .filter_map(|n| n.parse().ok())
+                    .collect();
+                assert!(numbers.len() >= 6, "{d}");
+                assert!(numbers.chunks(2).all(|at| at[0] >= right && at[0] <= page), "symbol {d}, page {page}");
+            }
+            if let scene::Item::Rect { rect, .. } = it {
+                assert!(rect.x >= right && rect.x + rect.w <= page, "box {rect:?}, page {page}");
+            }
             if let scene::Item::Text(t) = it {
                 let end = t.x + t.text.chars().count() as f64 * 0.55 * t.size;
                 assert!(
@@ -485,13 +505,49 @@ mod tests {
     #[test]
     fn a_long_sample_name_keeps_the_legend_on_the_page() {
         // The Piper template links X:Y: the frame keeps its height per unit, so it gives up width (T389).
+        let (unnamed, u) = named_samples(false);
+        let whole = layout_geometry(&unnamed, u).unwrap()[0].frame;
         for name in ["Borehole at the northern boundary 2026", "Well 1"] {
-            let (p, g) = named_with([name, "", "Spring", "River"], true);
+            let (mut p, g) = named_with([name, "", "Spring", "River"], true);
+            p.graph_mut(g).unwrap().layers[0].legend.frame = true;
             assert!(p.graph(g).unwrap().layers[0].xy_ratio.is_some(), "the Piper template links X:Y");
             let s = layout::build_scene(&p, g, &FixedMetrics).unwrap();
             assert!(overlay_texts(&s).contains(&name.to_string()), "{name}");
+            assert!(s.layers[0].overlay.iter().any(|it| matches!(it, scene::Item::Rect { .. })), "the legend's box");
             assert_inside_page(&p, g, &s);
+            // The frame gives up width and height alike: one X unit stays as long as one Y unit.
+            let geom = &layout_geometry(&p, g).unwrap()[0];
+            assert!(geom.frame.w < whole.w - 1.0, "{name}: {:?} of {whole:?}", geom.frame);
+            let ((x0, y0), (x1, y1)) = (geom.data_to_page(0.0, 0.0), geom.data_to_page(1.0, 1.0));
+            assert!(((x1 - x0) - (y0 - y1)).abs() < 0.5, "{name}: {} vs {}", x1 - x0, y0 - y1);
         }
+    }
+
+    /// [`FixedMetrics`] that counts the characters it measures.
+    #[derive(Default)]
+    struct Counting(std::sync::atomic::AtomicUsize);
+
+    impl fonts::TextMeasurer for Counting {
+        fn width(&self, text: &str, font: &argos_core::graph::Font, size_pt: f64) -> f64 {
+            self.0.fetch_add(text.chars().count(), std::sync::atomic::Ordering::Relaxed);
+            FixedMetrics.width(text, font, size_pt)
+        }
+    }
+
+    #[test]
+    fn a_very_long_name_is_cut_to_what_fits_without_measuring_it_again_and_again() {
+        let font = argos_core::graph::Font::new("Arial", 10.0);
+        // Ten points: 5.5 pt for each character, the three dots included.
+        for (length, fitting) in [(20_000, 37), (20_000, 2), (20_000, 0), (41, 37), (41, 16)] {
+            let m = Counting::default();
+            let name = "x".repeat(length);
+            let cut = super::clip(&m, &name, &font, 10.0, 5.5 * (fitting as f64 + 3.5));
+            assert_eq!(cut, format!("{}...", "x".repeat(fitting)));
+            let measured = m.0.into_inner();
+            assert!(measured < length + 1000, "{measured} characters measured for {length}");
+        }
+        assert_eq!(super::clip(&FixedMetrics, "River", &font, 10.0, 27.6), "River");
+        assert_eq!(super::clip(&FixedMetrics, "River at the mill", &font, 10.0, 1.0), "...");
     }
 
     #[test]

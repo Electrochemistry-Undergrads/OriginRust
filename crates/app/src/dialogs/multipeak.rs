@@ -97,7 +97,8 @@ fn listed(all: &[Vec<String>], peaks: usize) -> Vec<Vec<String>> {
     cells
 }
 
-/// Whether a label is a results table of a multi-peak fit, whatever its source.
+/// Whether a label is a results table of a multi-peak fit, whatever its source. One whose headings or columns the
+/// user edited is the user's own table from then on.
 fn is_results_table(label: &TextLabel) -> bool {
     label.table
         && label.cells().first().is_some_and(|row| {
@@ -156,15 +157,20 @@ impl Page {
 type TableBox = (usize, usize, Rect);
 
 /// The new places of the results tables `others` that a table grown from `old` to `new` would cover: below it
-/// where the page has room, otherwise beside it. `None` when one of them has no place.
+/// where the page has room, otherwise beside it, and off the user's own tables `fixed`, which never move. `None`
+/// when one of them has no place, or when the table would grow over one of `fixed`.
 fn make_room(
     page: Page,
     old: Rect,
     new: Rect,
     others: &[TableBox],
+    fixed: &[Rect],
     legends: &[Rect],
     gap: f64,
 ) -> Option<Vec<TableBox>> {
+    if fixed.iter().any(|r| overlaps(new, *r) && !overlaps(old, *r)) {
+        return None;
+    }
     let mut order: Vec<&TableBox> = others.iter().collect();
     order.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
     // The tables that have their place: where each was, and where it is now.
@@ -174,7 +180,7 @@ fn make_room(
         let mut now = r;
         // Tables that the user laid on one another stay so.
         if placed.iter().any(|(was, is)| overlaps(*is, r) && !overlaps(*was, r)) {
-            let tables: Vec<Rect> = placed.iter().map(|(_, is)| *is).collect();
+            let tables: Vec<Rect> = placed.iter().map(|(_, is)| *is).chain(fixed.iter().copied()).collect();
             now = page
                 .free_place(r, &[r.x], r.y, &tables, legends, gap)
                 .or_else(|| page.free_place(r, &[r.x], r.y, &tables, &[], gap))
@@ -189,9 +195,10 @@ fn make_room(
 /// Puts a results table (`all`: the header and every peak) on a layer, inside the page.
 ///
 /// The results table with the same header, of a fit of the same data, is given the new rows and keeps its place;
-/// the results tables it would grow over are moved. Otherwise a new table goes at the top left of the frame, or
-/// in the middle when the legend is there, below the results tables already on the graph or beside them, clear of
-/// the legends if it can be. Where the page has no room for it, it lists fewer peaks, then it is set smaller.
+/// the results tables it would grow over are moved, but never a table of the user's own. Otherwise a new table
+/// goes at the top left of the frame, or in the middle when the legend is there, below the tables already on the
+/// graph or beside them, clear of the legends if it can be. Where the page has no room for it, it lists fewer
+/// peaks, then it is set smaller.
 fn put_results_table(p: &mut Project, graph: WindowId, layer: usize, all: &[Vec<String>]) {
     let most = all.len().saturating_sub(1).min(TABLE_PEAKS);
     let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) else { return };
@@ -215,12 +222,15 @@ fn put_results_table(p: &mut Project, graph: WindowId, layer: usize, all: &[Vec<
     };
     let Some(g) = p.graph_mut(graph) else { return };
     let page = Page { width: scene.width, height: scene.height };
-    let (mut tables, mut legends): (Vec<TableBox>, Vec<Rect>) = (Vec::new(), Vec::new());
+    // The results tables may be moved; the other tables, the user's own or edited ones, stay where they are.
+    let (mut tables, mut fixed, mut legends) = (Vec::<TableBox>::new(), Vec::<Rect>::new(), Vec::<Rect>::new());
     for o in scene.layers.iter().flat_map(|l| &l.objects) {
         match o.kind {
-            ObjectKind::Label(k) if g.layers[o.layer].labels.get(k).is_some_and(is_results_table) => {
-                tables.push((o.layer, k, o.bounds));
-            }
+            ObjectKind::Label(k) => match g.layers[o.layer].labels.get(k) {
+                Some(t) if is_results_table(t) => tables.push((o.layer, k, o.bounds)),
+                Some(t) if t.table => fixed.push(o.bounds),
+                _ => {}
+            },
             ObjectKind::Legend => legends.push(o.bounds),
             _ => {}
         }
@@ -249,7 +259,7 @@ fn put_results_table(p: &mut Project, graph: WindowId, layer: usize, all: &[Vec<
             let cells = listed(all, peaks);
             let r = Rect { x, y: old.y, ..sized(&cells, 1.0) };
             let fits = !inside || r.y + r.h <= page.height - PAGE_MARGIN;
-            let moved = if fits { make_room(page, old, r, &tables, &legends, gap) } else { None };
+            let moved = if fits { make_room(page, old, r, &tables, &fixed, &legends, gap) } else { None };
             match moved {
                 Some(moved) => Some((moved, r, cells)),
                 None if cells.len() <= old_rows => Some((Vec::new(), r, cells)),
@@ -259,7 +269,7 @@ fn put_results_table(p: &mut Project, graph: WindowId, layer: usize, all: &[Vec<
         (moved, place, cells) = found.unwrap_or_else(|| (Vec::new(), old, listed(all, most)));
         scale = 1.0;
     } else {
-        let others: Vec<Rect> = tables.iter().map(|t| t.2).collect();
+        let others: Vec<Rect> = tables.iter().map(|t| t.2).chain(fixed).collect();
         let mut xs = [new.x, frame.x + 0.5 * frame.w];
         if legends.iter().any(|r| overlaps(*r, Rect { x: page.clamp_x(new.x, new.w), w: 0.25 * frame.w, ..new })) {
             xs.swap(0, 1);
@@ -536,6 +546,7 @@ impl MultiPeakDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dialogs::table_editor::{NEW_COLS, NEW_ROWS};
     use argos_core::graph::LegendPosition;
     use argos_core::template::Template;
     use argos_core::{Column, ColumnData, Designation};
@@ -780,14 +791,15 @@ mod tests {
         let (mut doc, ys, graph) = graph_of(1);
         let mut other = ColumnId(0);
         doc.apply("names", |p| {
-            let (b, _, _) = p.locate(ys[0]).unwrap();
-            let first = b.id;
-            p.workbook_mut(first).unwrap().sheets[0].name = "temperature_sweep_run3_sample_B".into();
-            // A second book whose name differs only in the part that is cut.
-            other = peak_columns(p, 1)[0];
-            let second = p.locate(other).unwrap().0.id;
-            let sheet = &mut p.workbook_mut(second).unwrap().sheets[0];
-            sheet.name = "temperature_sweep_run4_sample_B".into();
+            let book = p.locate(ys[0]).unwrap().0.id;
+            p.workbook_mut(book).unwrap().sheets[0].name = "temperature_sweep_run3_sample_B".into();
+            // A second sheet of the same book: its name differs only in the part that is cut, so that only the
+            // column's number tells the two apart.
+            let sheets = &mut p.workbook_mut(book).unwrap().sheets;
+            sheets.push(Worksheet::new("temperature_sweep_run4_sample_B"));
+            let sheet = sheets.len() - 1;
+            p.add_column(book, sheet, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+            other = p.add_column(book, sheet, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
         });
         let (a, b) = (source_name(doc.project(), ys[0]), source_name(doc.project(), other));
         assert!(a != b && a.starts_with("[Book1]temp") && a.contains("...") && a.contains("sample_B!B"), "{a} {b}");
@@ -807,5 +819,82 @@ mod tests {
         put(&mut doc, graph, &[wide_table(&"W".repeat(60), 2)]);
         clear_tables(doc.project(), graph);
         assert!(doc.project().graph(graph).unwrap().layers[0].labels[0].font.size_pt < TABLE_SIZE);
+    }
+
+    /// Table `user` stays as it is on the graph when the fit of `y` runs, and the fit's own table, of `rows` rows,
+    /// is beside or below it.
+    fn fit_beside(doc: &mut Document, graph: WindowId, y: ColumnId, user: usize, rows: usize) {
+        let label = |doc: &Document, k: usize| doc.project().graph(graph).unwrap().layers[0].labels[k].clone();
+        let (kept, place) = (label(doc, user), boxes(doc.project(), graph).2[user]);
+        fit_peaks(doc, graph, y);
+        let table = clear_tables(doc.project(), graph);
+        assert_eq!(table.len(), 2, "the user's table and the fit's");
+        assert_eq!(label(doc, user), kept, "the user's table is left alone");
+        assert_eq!(table[user], place);
+        let fitted = tables(doc.project(), graph);
+        assert_eq!(fitted.len(), 1);
+        assert_eq!((fitted[0].len(), &fitted[0][0]), (rows, &table_header(&source_name(doc.project(), y))));
+    }
+
+    /// Graph > New Table with the cells `rows` by `columns`, at `y` of the frame.
+    fn new_grid(doc: &mut Document, graph: WindowId, rows: usize, columns: usize, y: f64) {
+        doc.apply("new table", |p| {
+            let l = &mut p.graph_mut(graph).unwrap().layers[0];
+            let font = l.new_label_font();
+            l.labels.push(TextLabel::table(&vec![vec![String::new(); columns]; rows], 0.1, y, font));
+        });
+    }
+
+    #[test]
+    fn a_new_fit_leaves_a_results_table_with_an_edited_heading_or_column_alone_and_does_not_cover_it() {
+        let edits: [fn(&mut Vec<Vec<String>>); 2] =
+            [|cells| cells[0][1] = "Position".into(), |cells| cells.iter_mut().for_each(|row| row.truncate(4))];
+        for edit in edits {
+            let (mut doc, ys, graph) = graph_of(1);
+            fit_peaks(&mut doc, graph, ys[0]);
+            doc.apply("edit", |p| {
+                let label = &mut p.graph_mut(graph).unwrap().layers[0].labels[0];
+                let mut cells = label.cells();
+                edit(&mut cells);
+                label.text = table_text(&cells);
+            });
+            fit_beside(&mut doc, graph, ys[0], 0, 3);
+        }
+    }
+
+    #[test]
+    fn a_fit_does_not_cover_a_table_of_the_users_own() {
+        let (mut doc, ys, graph) = graph_of(1);
+        new_grid(&mut doc, graph, NEW_ROWS, NEW_COLS, 0.1);
+        fit_beside(&mut doc, graph, ys[0], 0, 3);
+    }
+
+    #[test]
+    fn a_refit_with_more_peaks_neither_moves_nor_covers_a_table_of_the_users_own() {
+        let (mut doc, ys, graph) = graph_of(1);
+        let source = source_name(doc.project(), ys[0]);
+        put(&mut doc, graph, &[wide_table(&source, 2)]);
+        new_grid(&mut doc, graph, 3, 3, 0.35);
+        let before = clear_tables(doc.project(), graph);
+        put(&mut doc, graph, &[wide_table(&source, 12)]);
+        let after = clear_tables(doc.project(), graph);
+        assert_eq!(after[1], before[1], "the user's table stays");
+        assert_eq!((after[0].x, after[0].y), (before[0].x, before[0].y), "the refitted table keeps its place");
+        let cells = &tables(doc.project(), graph)[0];
+        assert!(cells.last().unwrap()[0].starts_with('+'), "it lists the peaks it has room for: {cells:?}");
+    }
+
+    #[test]
+    fn a_results_table_that_makes_room_does_not_go_onto_a_table_of_the_users_own() {
+        let (mut doc, _, graph) = graph_of(1);
+        put(&mut doc, graph, &[wide_table("a", 2), wide_table("b", 2)]);
+        // Below the second table, where that one would go.
+        new_grid(&mut doc, graph, 2, 2, 0.38);
+        let before = clear_tables(doc.project(), graph);
+        put(&mut doc, graph, &[wide_table("a", 4)]);
+        let after = clear_tables(doc.project(), graph);
+        assert_eq!(after[2], before[2], "the user's table stays");
+        assert_ne!(after[1], before[1], "the other results table makes room");
+        assert_eq!(tables(doc.project(), graph)[0].len(), 5);
     }
 }

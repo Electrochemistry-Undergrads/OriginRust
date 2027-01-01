@@ -918,13 +918,16 @@ Argos (`crates/app/src/dialogs/multipeak.rs`, the chain of 11 with given centres
   in the middle and followed by the column's internal number in brackets, which keeps two such names apart. Up to
   12 peaks are listed; with more, a last row `+N` counts the rest, which are in the result sheet. The text is 14
   points. Columns, wording and place are Argos's choice (**not measured**): the top left of the frame at x 0.03,
-  or x 0.5 when the legend is at the top left, moved left where the table would leave the page; below the results
-  tables already on the graph, or beside them, and clear of the legend where that is possible. Where the page has
+  or x 0.5 when the legend is at the top left, moved left where the table would leave the page; below the
+  tables already on the graph (results tables and the user's own), or beside them, and clear of the legend where that is possible. Where the page has
   no room, a new table lists fewer peaks (`+N`), then its text is set smaller. A fit of the same data again gives
   its table the new numbers and keeps its place (edits typed into its numbers are lost then); results tables it
-  would grow over move down, or beside it, and where they have no room it lists fewer peaks. A fit of another plot
-  adds a table of its own. The table is known by its first cell, and that name is a snapshot too: a table whose
-  first cell was edited is left alone, and after the book, sheet or column is renamed a new fit adds a new table.
+  would grow over move down, or beside it, and where they have no room it lists fewer peaks. A table that is not a
+  results table (Graph > New Table, or one with edited headings or columns) is never moved: the refitted table
+  lists fewer peaks instead of growing over it. A fit of another plot adds a table of its own. The table is known by
+  its whole header row: a table whose first cell, headings or columns were edited is left alone, and a new fit adds
+  another one beside or below it (one with only its first cell edited may still be moved to make room). The name in the first cell is a snapshot too: after the book, sheet or column is
+  renamed a new fit adds a new table.
   The table is a snapshot that does not follow later changes of the sheet; it is an ordinary table label, which
   can be moved, edited or deleted. Only the curves pile up with repeated fits, as before.
 - **Left out:** Open NLFit and Use Peak Marker (shown disabled), arrow-key stepping specific to Get

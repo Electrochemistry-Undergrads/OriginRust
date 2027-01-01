@@ -966,6 +966,56 @@ mod tests {
     }
 
     #[test]
+    fn a_zlib_compressed_sav_file_imports_as_spss() {
+        // A $FL3 (.zsav) file with one numeric variable and one case, its bytecode in one zlib block (T659).
+        use std::io::Write;
+        let dir = temp("zsav");
+        let mut f = b"$FL3".to_vec();
+        f.extend(format!("{:<60}", "@(#) SPSS DATA FILE test").as_bytes());
+        for x in [2i32, 1, 2, 0, 1] {
+            f.extend(x.to_le_bytes());
+        }
+        f.extend(100f64.to_le_bytes());
+        f.extend(b"07 Dec 2612:00:00");
+        f.extend(format!("{:<64}", "zsav").as_bytes());
+        f.extend([0u8; 3]);
+        assert_eq!(f.len(), 176);
+        for x in [2i32, 0, 0, 0] {
+            f.extend(x.to_le_bytes());
+        }
+        f.extend(b"        ");
+        f.extend(b"X       ");
+        f.extend([999i32.to_le_bytes(), 0i32.to_le_bytes()].concat());
+        let mut plain = vec![253u8, 252, 0, 0, 0, 0, 0, 0];
+        plain.extend(7.5f64.to_le_bytes());
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        z.write_all(&plain).unwrap();
+        let packed = z.finish().unwrap();
+        let header_at = f.len();
+        let block_at = header_at + 24;
+        let trailer_at = block_at + packed.len();
+        for x in [header_at, trailer_at, 24 + 24] {
+            f.extend((x as i64).to_le_bytes());
+        }
+        f.extend(&packed);
+        f.extend(100i64.to_le_bytes());
+        f.extend(0i64.to_le_bytes());
+        f.extend(0i32.to_le_bytes());
+        f.extend(1i32.to_le_bytes());
+        f.extend(0i64.to_le_bytes());
+        f.extend((block_at as i64).to_le_bytes());
+        f.extend((plain.len() as i32).to_le_bytes());
+        f.extend((packed.len() as i32).to_le_bytes());
+        let path = dir.join("x.zsav");
+        std::fs::write(&path, &f).unwrap();
+        let (chi, ascii) = (chi::ChiOptions::default(), ascii::AsciiOptions::default());
+        let r = import_file(&path, ImportKind::Auto, &chi, &ascii).unwrap();
+        assert_eq!(r.format, "spss");
+        let col = &r.workbook.sheets[0].columns[0];
+        assert_eq!(col.numeric().unwrap(), [7.5]);
+    }
+
+    #[test]
     fn auto_picks_the_importer_and_records_the_source() {
         let dir = temp("auto");
         let mut cv = String::from("Sept. 12, 2026\r\nCyclic Voltammetry\r\n\r\nPotential/V, Current/A\r\n\r\n");

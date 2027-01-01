@@ -8,6 +8,9 @@
 //! 1 to 251 are `code - bias`, 253 an 8-byte unit that follows the block, 254 eight spaces, 255 the system-missing
 //! value, 252 the end).
 //!
+//! A zlib-compressed file (`$FL3`, compression 2, T659) has the same dictionary; its cases are bytecode inside zlib
+//! blocks that a trailer lists. The blocks inflate to one stream that is read as the bytecode of an uncompressed-bytecode file.
+//!
 //! As Origin: one sheet named after the file, a column per variable in order with the variable's label (not its name)
 //! as long name, the first column X and the others Y; string variables are text columns; the system-missing value is
 //! an empty cell.
@@ -17,15 +20,18 @@ use argos_core::ColumnId;
 use argos_core::column::{Column, ColumnData, Designation, default_short_name};
 use argos_core::worksheet::ImportSource;
 use argos_core::{WindowId, Workbook, Worksheet};
+use flate2::read::ZlibDecoder;
+use std::borrow::Cow;
+use std::io::Read;
 use std::path::Path;
 
 const HEADER: usize = 176;
 /// The most cells read.
 const MAX_CELLS: usize = 50_000_000;
 
-/// Whether `bytes` start like an SPSS system file.
+/// Whether `bytes` start like an SPSS system file (`$FL2`, or `$FL3` when zlib-compressed).
 pub fn looks_like_sav(bytes: &[u8]) -> bool {
-    bytes.len() >= HEADER && bytes.starts_with(b"$FL2")
+    bytes.len() >= HEADER && (bytes.starts_with(b"$FL2") || bytes.starts_with(b"$FL3"))
 }
 
 /// What an SPSS file gave.
@@ -80,6 +86,14 @@ impl<'a> Cursor<'a> {
         f64::from_le_bytes(a)
     }
 
+    fn i64(&mut self) -> Option<i64> {
+        let mut a: [u8; 8] = self.take(8)?.try_into().ok()?;
+        if self.big {
+            a.reverse();
+        }
+        Some(i64::from_le_bytes(a))
+    }
+
     fn f64(&mut self) -> Option<f64> {
         let unit = self.take(8)?;
         Some(self.f64_of(unit))
@@ -94,18 +108,64 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).trim_end_matches([' ', '\0']).to_string()
 }
 
+/// The cases of a zlib-compressed file (`$FL3`, T659). Three 8-byte integers after the dictionary give the zlib header's
+/// offset, the trailer's offset and its length. The trailer (bias, zero, block size, block count, then per block the
+/// plain offset, the file offset, the plain size and the packed size, all 8 or 4 bytes as given) lists the blocks; they
+/// inflate in order to the bytecode stream. A block must inflate to exactly its plain size.
+fn zlib_cases(
+    bytes: &[u8],
+    dictionary_end: usize,
+    big: bool,
+    fail: &dyn Fn(String) -> IoError,
+) -> Result<Vec<u8>, IoError> {
+    let bad = || fail("the compressed cases are cut short or damaged".into());
+    let mut c = Cursor { b: bytes, at: dictionary_end, big };
+    let _zlib_header = c.i64().ok_or_else(bad)?;
+    let trailer_at = c.i64().ok_or_else(bad)?;
+    let trailer_len = c.i64().ok_or_else(bad)?;
+    let trailer = usize::try_from(trailer_at)
+        .ok()
+        .zip(usize::try_from(trailer_len).ok())
+        .and_then(|(at, len)| bytes.get(at..at.checked_add(len)?))
+        .ok_or_else(bad)?;
+    let mut t = Cursor { b: trailer, at: 0, big };
+    let _bias = t.i64().ok_or_else(bad)?;
+    let _zero = t.i64().ok_or_else(bad)?;
+    let _block_size = t.i32().ok_or_else(bad)?;
+    let blocks = t.count().ok_or_else(bad)?;
+    let mut out = Vec::new();
+    for n in 0..blocks {
+        let _plain_at = t.i64().ok_or_else(bad)?;
+        let file_at = t.i64().ok_or_else(bad)?;
+        let plain = t.count().ok_or_else(bad)?;
+        let packed = t.count().ok_or_else(bad)?;
+        if out.len().saturating_add(plain) > MAX_CELLS * 8 {
+            return Err(fail(format!("more than {MAX_CELLS} values")));
+        }
+        let packed_bytes =
+            usize::try_from(file_at).ok().and_then(|at| bytes.get(at..at.checked_add(packed)?)).ok_or_else(bad)?;
+        // One byte more than announced, so that a block that unpacks to more is seen.
+        let mut piece = Vec::new();
+        let damaged = || fail(format!("compressed block {n} is damaged"));
+        ZlibDecoder::new(packed_bytes).take(plain as u64 + 1).read_to_end(&mut piece).map_err(|_| damaged())?;
+        if piece.len() != plain {
+            return Err(damaged());
+        }
+        out.extend_from_slice(&piece);
+    }
+    Ok(out)
+}
+
 /// Reads the bytes of an SPSS system file; `source` is its path.
 pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
     let path = Path::new(source);
     let file_name = path.file_name().map_or_else(|| source.to_string(), |s| s.to_string_lossy().into_owned());
     let stem = path.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
     let fail = |detail: String| IoError::NoData { source_name: file_name.clone(), detail };
-    if bytes.starts_with(b"$FL3") {
-        return Err(fail("zlib-compressed system files ($FL3) are not read".into()));
-    }
     if !looks_like_sav(bytes) {
-        return Err(fail("the file does not start with an SPSS system-file header ($FL2)".into()));
+        return Err(fail("the file does not start with an SPSS system-file header ($FL2 or $FL3)".into()));
     }
+    let zlib = bytes.starts_with(b"$FL3");
     let layout = i32::from_le_bytes(bytes[64..68].try_into().expect("4 bytes"));
     let big = match layout {
         2 | 3 => false,
@@ -120,7 +180,7 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
     let n_cases = c.i32().ok_or_else(bad)?;
     let bias = c.f64().ok_or_else(bad)?;
     let label = text(&bytes[109..173]);
-    if compression > 1 {
+    if compression > 1 && !(compression == 2 && zlib) {
         return Err(fail(format!("compression {compression} is not read")));
     }
     c.at = HEADER;
@@ -185,7 +245,9 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
         let v = c.f64_of(&unit);
         (v != -f64::MAX).then_some(unit)
     };
-    let mut d = Cursor { b: bytes, at: c.at, big };
+    let body: Cow<[u8]> =
+        if compression == 2 { Cow::Owned(zlib_cases(bytes, c.at, big, &fail)?) } else { Cow::Borrowed(&bytes[c.at..]) };
+    let mut d = Cursor { b: &body, at: 0, big };
     if compression == 0 {
         while units.len() < limit {
             let Some(unit) = d.take(8) else { break };
@@ -402,6 +464,119 @@ mod tests {
         f.extend(end());
         f.extend(1f64.to_le_bytes());
         assert_eq!(numbers(&read_sav(&f, "g.sav").unwrap().workbook.sheets[0].columns[0]), [1.0]);
+    }
+
+    /// The dictionary (with a compression code) and the bytecode cases of `long_strings_and_compressed_cases`'s
+    /// second file.
+    fn bytecode_parts(compression: i32) -> (Vec<u8>, Vec<u8>) {
+        let mut dict = header(2, 4, compression);
+        dict.extend(var("X", 0, None));
+        dict.extend(var("S", 8, None));
+        let names = b"X=TimeAxis\tS=LabelText";
+        for x in [7, 13, 1, names.len() as i32] {
+            dict.extend(x.to_le_bytes());
+        }
+        dict.extend(names);
+        dict.extend(end());
+        let mut body = vec![101, 253, 102, 254, 253, 253, 255, 253];
+        body.extend(b"ab      ");
+        body.extend(3.75f64.to_le_bytes());
+        body.extend(b"cd      ");
+        body.extend(b"ef      ");
+        body.extend([252, 0, 0, 0, 0, 0, 0, 0]);
+        (dict, body)
+    }
+
+    /// A zlib-compressed file ($FL3, compression 2) of `dict` and the cases `body` cut into two zlib blocks at
+    /// `split`. After the dictionary: the zlib header (its offset, the trailer's offset and length), then the blocks,
+    /// then the trailer (bias, zero, block size, block count, and per block the plain offset, the file offset, the
+    /// plain size and the packed size).
+    fn zsav(dict: &[u8], body: &[u8], split: usize) -> Vec<u8> {
+        use std::io::Write;
+        let mut f = dict.to_vec();
+        f[..4].copy_from_slice(b"$FL3");
+        let parts = [&body[..split], &body[split..]];
+        let packed: Vec<Vec<u8>> = parts
+            .iter()
+            .map(|p| {
+                let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+                z.write_all(p).unwrap();
+                z.finish().unwrap()
+            })
+            .collect();
+        let header_at = f.len();
+        let first_block = header_at + 24;
+        let trailer_at = first_block + packed.iter().map(Vec::len).sum::<usize>();
+        let trailer_len = 24 + 24 * packed.len();
+        for x in [header_at, trailer_at, trailer_len] {
+            f.extend((x as i64).to_le_bytes());
+        }
+        for z in &packed {
+            f.extend(z);
+        }
+        f.extend(100i64.to_le_bytes());
+        f.extend(0i64.to_le_bytes());
+        f.extend(0x3ff000i32.to_le_bytes());
+        f.extend((packed.len() as i32).to_le_bytes());
+        let (mut plain_at, mut file_at) = (0i64, first_block as i64);
+        for (z, p) in packed.iter().zip(parts) {
+            f.extend(plain_at.to_le_bytes());
+            f.extend(file_at.to_le_bytes());
+            f.extend((p.len() as i32).to_le_bytes());
+            f.extend((z.len() as i32).to_le_bytes());
+            plain_at += p.len() as i64;
+            file_at += z.len() as i64;
+        }
+        f
+    }
+
+    /// The values of the workbook read from `bytes`: X, then S for each case.
+    fn cells_of(bytes: &[u8]) -> (Vec<u64>, Vec<Option<String>>) {
+        let r = read_sav(bytes, "z.sav").unwrap();
+        let s = &r.workbook.sheets[0];
+        let x = numbers(&s.columns[0]).iter().map(|v| v.to_bits()).collect();
+        let t = (0..4).map(|i| s.columns[1].data.text_cell(i).map(str::to_string)).collect();
+        (x, t)
+    }
+
+    #[test]
+    fn zlib_compressed_cases_read_as_the_uncompressed_bytecode() {
+        let (plain_dict, body) = bytecode_parts(1);
+        let want = cells_of(&[plain_dict, body.clone()].concat());
+        assert_eq!((want.1[0].as_deref(), want.1[3].as_deref()), (Some("ab"), Some("ef")));
+        let (dict, body) = bytecode_parts(2);
+        // Any split of the cases into two blocks gives the same cells, also a split inside a code's 8-byte unit.
+        for split in 1..body.len() {
+            assert_eq!(cells_of(&zsav(&dict, &body, split)), want, "split at {split}");
+        }
+        // A file with compression 2 but the $FL2 magic is refused.
+        let mut fl2 = zsav(&dict, &body, 5);
+        fl2[..4].copy_from_slice(b"$FL2");
+        assert!(read_sav(&fl2, "z.sav").unwrap_err().to_string().contains("compression 2 is not read"));
+    }
+
+    #[test]
+    fn damaged_zlib_files_are_errors() {
+        let (dict, body) = bytecode_parts(2);
+        let good = zsav(&dict, &body, 13);
+        let at = dict.len();
+        let trailer_at = i64::from_le_bytes(good[at + 8..at + 16].try_into().unwrap()) as usize;
+        let mut past_end = good.clone();
+        past_end[at + 8..at + 16].copy_from_slice(&(good.len() as i64 + 100).to_le_bytes());
+        assert!(read_sav(&past_end, "z.sav").unwrap_err().to_string().contains("cut short or damaged"));
+        let mut flipped = good.clone();
+        flipped[at + 24 + 6] ^= 0xff;
+        assert!(read_sav(&flipped, "z.sav").unwrap_err().to_string().contains("compressed block 0 is damaged"));
+        // The first block announces 5 plain bytes fewer than it holds (plain size at entry + 16).
+        let mut short = good.clone();
+        short[trailer_at + 40..trailer_at + 44].copy_from_slice(&5i32.to_le_bytes());
+        assert!(read_sav(&short, "z.sav").unwrap_err().to_string().contains("compressed block 0 is damaged"));
+        // A huge block count does not allocate: the entries are missing.
+        let mut huge = good.clone();
+        huge[trailer_at + 20..trailer_at + 24].copy_from_slice(&i32::MAX.to_le_bytes());
+        assert!(read_sav(&huge, "z.sav").unwrap_err().to_string().contains("cut short or damaged"));
+        // A cut file, in the trailer, is an error too.
+        assert!(read_sav(&good[..good.len() - 3], "z.sav").is_err());
     }
 
     #[test]

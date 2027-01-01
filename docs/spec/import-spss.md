@@ -9,13 +9,20 @@ published system-file layout by `re-workspace/scratch/t659/make_sav.py`, local o
 ## 1. File
 
 A 176-byte header (`$FL2`, product, layout code 2, whose byte order gives the file's, the case size in 8-byte units,
-the compression 0 or 1, the case count, the bias, date, time and a 64-byte file label), dictionary records (2 a
+the compression 0, 1 or 2, the case count, the bias, date, time and a 64-byte file label), dictionary records (2 a
 variable: width 0 for numbers or the string's bytes, an optional label, missing values, the name, and one continuation
 record per further 8 bytes of a string; 3 and 4 value labels; 6 documents; 7 extensions), the terminator 999, then the
 cases. Uncompressed cases are 8-byte units (numbers, or text padded with spaces); compressed cases are blocks of eight
 codes: 1 to 251 the number `code - bias`, 253 an 8-byte unit stored after the block, 254 eight spaces, 255 the
-system-missing value, 252 the end of the data, 0 nothing. Origin decoded a block exactly this way. zlib-compressed
-files (`$FL3`) are refused; a file that ends early keeps its whole cases with a warning.
+system-missing value, 252 the end of the data, 0 nothing. Origin decoded a block exactly this way.
+
+zlib-compressed files (`$FL3`, compression 2; `.zsav`, T659) have the same header and dictionary. After the dictionary
+come three 8-byte integers in the file's byte order: the zlib header's offset, the trailer's offset and the trailer's
+length. The trailer holds the bias, a zero, the block size, the block count and, per block, the plain offset, the file
+offset, the plain size and the packed size. Each block inflates to exactly its plain size (else the file is refused as
+damaged); the blocks joined are the bytecode stream above. Offsets and sizes outside the file, and more than 50 million
+values, are refused. Argos reads the zlib header's offset only to skip it: its contents are not checked (not measured
+against Origin). A file that ends early keeps its whole cases with a warning.
 
 ## 2. Workbook (as Origin 2016)
 

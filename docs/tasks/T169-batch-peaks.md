@@ -9,4 +9,4 @@ on many curves at once (one result sheet, one undo step).
 ## Left
 
 - Measure Origin's Batch Peak Analysis window (inputs, summary report) and its dialog theme handling.
-- Load a theme back into the Peak Analyzer window; the Peak Analyzer submenu (`<Last used>`, themes).
+- The Peak Analyzer submenu (`<Last used>`, themes). Loading a theme into the window is done (Load Theme, spec 11.4).

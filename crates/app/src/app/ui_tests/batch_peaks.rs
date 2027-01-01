@@ -58,3 +58,43 @@ fn a_peak_analyzer_theme_is_saved_and_run_on_every_curve_of_the_sheet() {
     assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets + 6, "three result sheets per curve");
     assert_eq!(h.state().doc.undo_label(), Some("Batch peak analysis"));
 }
+
+#[test]
+fn a_saved_theme_loads_back_into_a_new_peak_analyzer() {
+    let file = peak_file("load-theme");
+    let themes = file.parent().unwrap().join("peak-themes.json");
+    let startup = Startup { paths: vec![file], peak_themes_path: Some(themes.clone()), ..Default::default() };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 900.0))
+        .with_step_dt(0.02)
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
+    h.state_mut().panels.set_pinned(PanelId::Explorer, true);
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    let book = project(&h).workbooks().next().unwrap().id;
+    let a = project(&h).workbook(book).unwrap().sheets[0].columns[1].id;
+
+    // The window's settings are saved under a name, and the window is closed.
+    h.state_mut().apply(Action::Analyze { book, columns: vec![a], kind: AnalysisKind::PeakChain }, &ctx);
+    settle(&mut h);
+    h.get_by_label("Theme").click();
+    h.query_all_by_role(egui::accesskit::Role::TextInput).last().expect("the theme name box").focus();
+    settle(&mut h);
+    h.event(egui::Event::Text("Two peaks".into()));
+    settle(&mut h);
+    click(&mut h, "Save as Theme");
+    let saved = argos_io::peak_themes::load(&themes, "Two peaks").expect("the saved theme").spec;
+    h.state_mut().analysis = None;
+    settle(&mut h);
+
+    // A new Peak Analyzer loads the theme from Load Theme: its settings are the saved ones.
+    h.state_mut().apply(Action::Analyze { book, columns: vec![a], kind: AnalysisKind::PeakChain }, &ctx);
+    settle(&mut h);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Load Theme")).click();
+    settle(&mut h);
+    h.get_by_label("Two peaks").click();
+    settle(&mut h);
+    assert!(h.query_by_label("Loaded the theme Two peaks").is_some(), "the window says what it loaded");
+    let loaded = h.state().analysis.as_ref().expect("the Peak Analyzer is open").tool();
+    assert_eq!(loaded, Ok(argos_core::analysis::Tool::PeakChain(saved)));
+}

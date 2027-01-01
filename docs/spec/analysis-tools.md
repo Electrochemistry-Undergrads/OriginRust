@@ -943,7 +943,14 @@ Analysis Using Theme... (11.1). Neither window was measured; Argos's are its own
   integration and fit) as a named theme in `peak-themes.json` in the settings folder
   (`argos_io::peak_themes`). Names are trimmed and white space collapsed; a theme of the same name
   (letter case ignored) is replaced in its place. A theme this version cannot read is kept in the file
-  and hides no other. Loading a theme back into the window is not offered yet.
+  and hides no other.
+- **Load Theme** (the same row, a list of the saved names, read only while it is open; `(none)` when there
+  is none): the theme's settings fill the window, the inverse of Save as Theme, so that they can be seen,
+  changed and run. The data selection and the graph stay. A theme is loaded without its peak centres (the
+  window never saves any). The anchors of a saved baseline come back as picked points, in X order, which are
+  the same anchors. A file that cannot be read gives a message and changes nothing. Not saved in the file
+  and no undo: these are window settings. A batch run with a theme equals a run from the window after
+  loading it.
 - **Batch Peak Analysis Using Theme...** (Analysis > Peaks and Baseline): a window with the saved themes
   and the curves it runs on: the selected numeric columns of the active workbook, else the columns a plot
   of the active sheet would show; on a graph the active layer's curves. OK runs Peak Analyzer with the

@@ -111,6 +111,44 @@ impl PeakBaselineOptions {
         }
     }
 
+    /// The inverse of [`PeakBaselineOptions::line`] (T169): a theme's straight line.
+    pub fn set_line(&mut self, intercept: Option<f64>, slope: Option<f64>) {
+        self.intercept = intercept;
+        self.slope = slope;
+    }
+
+    /// The inverse of [`PeakBaselineOptions::xps`] (T169): the window shows what a theme holds.
+    pub fn set_xps(&mut self, options: XpsOptions) {
+        let (tougaard, adjustable) = match options.method {
+            XpsMethod::Shirley { final_height } => {
+                self.final_height = final_height;
+                (false, false)
+            }
+            XpsMethod::TougaardHeight { final_height } => {
+                self.final_height = final_height;
+                (true, false)
+            }
+            XpsMethod::TougaardParameter { parameter } => {
+                self.parameter = parameter;
+                (true, true)
+            }
+        };
+        self.tougaard = tougaard;
+        self.adjustable = adjustable;
+        match options.range {
+            XpsRange::Rows(a, b) => {
+                self.by_energy = false;
+                self.rows = (a, b);
+            }
+            XpsRange::Energy(a, b) => {
+                self.by_energy = true;
+                self.energies = (a, b);
+            }
+        }
+        self.start = options.start;
+        self.snap = options.snap;
+    }
+
     /// Straight Line: Origin's A (Intercept) and B (Slope).
     pub fn line_controls(&mut self, ui: &mut egui::Ui) {
         let auto = self.data.as_ref().and_then(|d| argos_calc::straight_line(&d.x, &d.y, None, None));

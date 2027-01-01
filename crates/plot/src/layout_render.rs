@@ -177,10 +177,11 @@ pub fn layout_shape_svg(content: &LayoutContent, size_pt: (f64, f64)) -> Option<
             };
             let len = (x2 - x1).hypot(y2 - y1).max(1e-9);
             let (dx, dy) = ((x2 - x1) / len, (y2 - y1) / len);
-            // Two heads share the line: each is at most half of it, so they do not cross.
-            // A head is shortened in a short line, and keeps its shape: 0.8 of its length wide.
+            // Two heads share the line: each is at most half of it, so they do not cross, and each keeps its shape
+            // (0.8 of its length wide). One head is only cut short by the line's length; it keeps the width it has
+            // in a longer line, as the pages drawn before two heads were possible.
             let head = head_len.min(len / ends.max(1) as f64);
-            let half = 0.4 * head;
+            let half = if ends == 2 { 0.4 * head } else { 0.4 * head_len };
             let start_head = *arrow_start && !shape.closed();
             let (sx, sy) = if start_head { (x1 + dx * head, y1 + dy * head) } else { (x1, y1) };
             let (bx, by) = if *arrow { (x2 - dx * head, y2 - dy * head) } else { (x2, y2) };
@@ -616,6 +617,10 @@ mod tests {
         assert!(both.contains("<line x1=\"6\" y1=\"10\" x2=\"94\" y2=\"10\""), "{both}");
         assert!(both.contains("<polygon points=\"100,10 94,12.4 94,7.6\""), "{both}");
         assert!(both.contains("<polygon points=\"0,10 6,7.6 6,12.4\""), "{both}");
+        // One head on a line shorter than the head (4 pt in a box 4 pt wide): it keeps the width of a head 6 pt long,
+        // as a page saved before the start head drew it.
+        let one = layout_shape_svg(&line(true, false, Dash::Solid), (4.0, 20.0)).unwrap();
+        assert!(one.contains("<polygon points=\"4,10 0,12.4 0,7.6\""), "{one}");
         // A box 8 pt wide: each head is 4 pt long, they meet and do not cross.
         let short = layout_shape_svg(&line(true, true, Dash::Solid), (8.0, 20.0)).unwrap();
         assert!(short.contains("<line x1=\"4\" y1=\"10\" x2=\"4\" y2=\"10\""), "{short}");

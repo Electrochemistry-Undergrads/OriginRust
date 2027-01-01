@@ -295,8 +295,9 @@ several X columns (Argos then writes "A(X1)" as its grid does).
 - T237 dashes and start arrowhead: Object Properties also has "Style", the eight line styles of graph
   lines (graphing 2.1, the same `Dash` list and lengths; written as `stroke-dasharray` in every export),
   and "at the start", a second arrowhead at a line's start (the same head as at the end). A head is
-  shortened so that two heads on a line of less than 12 pt do not cross, and keeps its 0.8 shape
-  (Argos's choice; not measured). Stored as `"dash": "dash_dot"` and `"arrow_start": true`, both left
+  shortened so that two heads on a line of less than 12 pt do not cross; two heads each keep their 0.8 shape, and a
+  single head keeps the width it has on a longer line, so a page that has one head is drawn as before (Argos's
+  choice; not measured). Stored as `"dash": "dash_dot"` and `"arrow_start": true`, both left
   out when solid or off, so old pages load solid with no start head and a page that uses neither is
   saved as before. Style list and head size are Argos's choice, not measured in Origin.
 

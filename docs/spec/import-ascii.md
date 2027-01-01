@@ -644,7 +644,7 @@ What Argos does (`ColumnData::Mixed`, `crates/core/src/column.rs`):
 - Worksheet export and Copy write the text cells (quoted when needed in export) next to the numbers.
 - Sort uses the numbers (text cells sort as missing, last). Set Column Values on a Text & Numeric column stays Text & Numeric and keeps the text cells outside the filled rows.
 
-Not done: file name trimming for sheet and book names (`FNameToShtFrom/To`), per-file modes (`FirstMode` against `Mode`), parameter and block options in the import window, joining several comment lines.
+Not done: per-file modes (`FirstMode` against `Mode`), parameter and block options in the import window, joining several comment lines.
 
 ## 16. Import Wizard pages (measured 2026-11-13)
 

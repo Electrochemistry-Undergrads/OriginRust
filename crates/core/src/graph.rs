@@ -2148,7 +2148,7 @@ fn breaks_one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Axis
     })
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Dash {
     #[default]

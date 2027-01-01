@@ -3,6 +3,7 @@
 //! land are measured from Origin (`docs/spec/layout-page.md`).
 
 use crate::color::Color;
+use crate::graph::Dash;
 use crate::ids::WindowId;
 use serde::{Deserialize, Serialize};
 
@@ -58,8 +59,8 @@ pub enum LayoutContent {
     /// A picture file (T823).
     Image { picture: LayoutPicture },
     /// A drawn object (T237 slice 11) filling the item's box: its line `color` and `width` in tenths
-    /// of a point; a `fill` inside a rectangle or ellipse and an arrowhead at a line's end
-    /// (slice 12).
+    /// of a point; a `fill` inside a rectangle or ellipse, an arrowhead at a line's end
+    /// (slice 12), a dash style and an arrowhead at its start (T237 layout dashes).
     Shape {
         shape: LayoutShape,
         color: Color,
@@ -68,7 +69,16 @@ pub enum LayoutContent {
         fill: Option<Color>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         arrow: bool,
+        /// Left out when solid, so a page that does not use it is saved as before.
+        #[serde(default, skip_serializing_if = "is_solid")]
+        dash: Dash,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        arrow_start: bool,
     },
+}
+
+fn is_solid(dash: &Dash) -> bool {
+    *dash == Dash::Solid
 }
 
 /// The drawn objects of a layout page.
@@ -259,7 +269,15 @@ impl LayoutPage {
     /// Layout > Add Rectangle / Ellipse / Line / Arrow: a black 1 pt `shape` (with an arrowhead when
     /// `arrow`) in the middle of the page, 30 % of its width and 20 % of its height.
     pub fn add_shape(&mut self, shape: LayoutShape, arrow: bool) -> usize {
-        let content = LayoutContent::Shape { shape, color: Color::BLACK, width: 10, fill: None, arrow };
+        let content = LayoutContent::Shape {
+            shape,
+            color: Color::BLACK,
+            width: 10,
+            fill: None,
+            arrow,
+            dash: Dash::Solid,
+            arrow_start: false,
+        };
         self.items.push(LayoutItem { content, x: 0.35, y: 0.4, w: 0.3, h: 0.2, holder: false });
         self.items.len() - 1
     }
@@ -393,6 +411,8 @@ mod tests {
             width: 10,
             fill: None,
             arrow: false,
+            dash: crate::graph::Dash::Solid,
+            arrow_start: false,
         };
         let before = [
             (graph.clone(), [1000.0, 1500.0, 1200.0, 1200.0]),
@@ -539,13 +559,43 @@ mod tests {
                 color: crate::Color::BLACK,
                 width: 10,
                 fill: None,
-                arrow: false
+                arrow: false,
+                dash: crate::graph::Dash::Solid,
+                arrow_start: false,
             }
         );
         // A drawn object saved before fills and arrows (slice 11) still loads.
         let old = r##"{"kind":"shape","shape":"line","color":"#000000","width":10}"##;
         let back: super::LayoutContent = serde_json::from_str(old).unwrap();
-        assert!(matches!(back, super::LayoutContent::Shape { fill: None, arrow: false, .. }), "{back:?}");
+        assert!(
+            matches!(
+                back,
+                super::LayoutContent::Shape {
+                    fill: None,
+                    arrow: false,
+                    dash: crate::graph::Dash::Solid,
+                    arrow_start: false,
+                    ..
+                }
+            ),
+            "{back:?}"
+        );
+        // T237 layout dashes: a dashed double arrow survives saving; a plain shape's text has neither name.
+        let dashed = super::LayoutContent::Shape {
+            shape: super::LayoutShape::HLine,
+            color: crate::Color::BLACK,
+            width: 10,
+            fill: None,
+            arrow: true,
+            dash: crate::graph::Dash::DashDot,
+            arrow_start: true,
+        };
+        let text = serde_json::to_string(&dashed).unwrap();
+        assert!(text.contains("\"arrow_start\":true") && text.contains("dash_dot"), "{text}");
+        let back: super::LayoutContent = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, dashed);
+        let plain = serde_json::to_string(&l.items[4].content).unwrap();
+        assert!(!plain.contains("dash") && !plain.contains("arrow_start"), "{plain}");
         l.background = crate::Color::rgb(255, 255, 200);
         assert_eq!(l.graphs().count(), 2);
         let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();

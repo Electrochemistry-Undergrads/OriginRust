@@ -131,12 +131,21 @@ fn picture_svg(picture: &LayoutPicture, size_pt: (f64, f64)) -> String {
 /// filled; a line can end in a filled arrowhead (4 line widths long, at least 6 pt, 0.8 of that
 /// wide), kept inside the box. `None` when `content` is not a drawn object.
 pub fn layout_shape_svg(content: &LayoutContent, size_pt: (f64, f64)) -> Option<String> {
-    let LayoutContent::Shape { shape, color, width, fill, arrow } = content else { return None };
+    let LayoutContent::Shape { shape, color, width, fill, arrow, dash, arrow_start } = content else { return None };
     let (w, h) = (size_pt.0.max(0.1), size_pt.1.max(0.1));
     let lw = f64::from((*width).max(1)) / 10.0;
     let paint = |c: &Color| format!("rgb({},{},{})\" {{}}-opacity=\"{}", c.r, c.g, c.b, f64::from(c.a) / 255.0);
     let stroke = paint(color).replace("{}", "stroke");
-    let stroke = format!("stroke=\"{stroke}\" stroke-width=\"{lw}\"");
+    // The dash lengths of graphs (T237): the same list as a graph's line, in points, rounded so that
+    // the text stays short; a solid line adds nothing.
+    let dash_attr = match crate::dash::lengths(*dash, lw) {
+        lengths if lengths.is_empty() => String::new(),
+        lengths => {
+            let numbers: Vec<String> = lengths.iter().map(|v| format!("{}", (v * 1e4).round() / 1e4)).collect();
+            format!(" stroke-dasharray=\"{}\"", numbers.join(" "))
+        }
+    };
+    let stroke = format!("stroke=\"{stroke}\" stroke-width=\"{lw}\"{dash_attr}");
     let i = (lw / 2.0).min(w / 2.0).min(h / 2.0);
     let fill_attr = match fill {
         Some(f) if shape.closed() => format!("fill=\"{}\"", paint(f).replace("{}", "fill")),
@@ -156,10 +165,10 @@ pub fn layout_shape_svg(content: &LayoutContent, size_pt: (f64, f64)) -> Option<
             h / 2.0 - i
         ),
         LayoutShape::Line | LayoutShape::LineUp | LayoutShape::HLine | LayoutShape::VLine => {
-            let head = if *arrow { (4.0 * lw).max(6.0) } else { 0.0 };
-            let half = 0.4 * head;
-            // A diagonal line is pulled in from the corners so that its arrowhead fits the box.
-            let m = if *arrow { (half + lw / 2.0).min(w / 2.0).min(h / 2.0) } else { 0.0 };
+            let ends = usize::from(*arrow) + usize::from(*arrow_start && !shape.closed());
+            let head_len = if ends > 0 { (4.0 * lw).max(6.0) } else { 0.0 };
+            // A diagonal line is pulled in from the corners so that its arrowheads fit the box.
+            let m = if ends > 0 { (0.4 * head_len + lw / 2.0).min(w / 2.0).min(h / 2.0) } else { 0.0 };
             let (x1, y1, x2, y2) = match shape {
                 LayoutShape::Line => (m, m, w - m, h - m),
                 LayoutShape::LineUp => (m, h - m, w - m, m),
@@ -168,18 +177,31 @@ pub fn layout_shape_svg(content: &LayoutContent, size_pt: (f64, f64)) -> Option<
             };
             let len = (x2 - x1).hypot(y2 - y1).max(1e-9);
             let (dx, dy) = ((x2 - x1) / len, (y2 - y1) / len);
-            let head = head.min(len);
-            let (bx, by) = (x2 - dx * head, y2 - dy * head);
-            let mut out = format!("<line x1=\"{x1}\" y1=\"{y1}\" x2=\"{bx}\" y2=\"{by}\" fill=\"none\" {stroke}/>");
-            if *arrow {
+            // Two heads share the line: each is at most half of it, so they do not cross.
+            // A head is shortened in a short line, and keeps its shape: 0.8 of its length wide.
+            let head = head_len.min(len / ends.max(1) as f64);
+            let half = 0.4 * head;
+            let start_head = *arrow_start && !shape.closed();
+            let (sx, sy) = if start_head { (x1 + dx * head, y1 + dy * head) } else { (x1, y1) };
+            let (bx, by) = if *arrow { (x2 - dx * head, y2 - dy * head) } else { (x2, y2) };
+            let mut out = format!("<line x1=\"{sx}\" y1=\"{sy}\" x2=\"{bx}\" y2=\"{by}\" fill=\"none\" {stroke}/>");
+            // A filled head with its tip at (tx, ty), pointing along (dx, dy): its base is `head` back.
+            let tip = |out: &mut String, tx: f64, ty: f64, dx: f64, dy: f64| {
+                let (bx, by) = (tx - dx * head, ty - dy * head);
                 let (lx, ly, rx, ry) = (bx - dy * half, by + dx * half, bx + dy * half, by - dx * half);
                 let _ = std::fmt::Write::write_fmt(
-                    &mut out,
+                    out,
                     format_args!(
-                        "<polygon points=\"{x2},{y2} {lx},{ly} {rx},{ry}\" fill=\"{}\" stroke=\"none\"/>",
+                        "<polygon points=\"{tx},{ty} {lx},{ly} {rx},{ry}\" fill=\"{}\" stroke=\"none\"/>",
                         paint(color).replace("{}", "fill")
                     ),
                 );
+            };
+            if *arrow {
+                tip(&mut out, x2, y2, dx, dy);
+            }
+            if start_head {
+                tip(&mut out, x1, y1, -dx, -dy);
             }
             out
         }
@@ -435,6 +457,7 @@ pub fn render_layout_svg(project: &Project, layout: WindowId) -> Result<String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use argos_core::graph::Dash;
     use argos_core::template::Template;
     use argos_core::{ColumnData, Designation};
 
@@ -529,6 +552,8 @@ mod tests {
             width: 40,
             fill: None,
             arrow: false,
+            dash: Dash::Solid,
+            arrow_start: false,
         };
         let r = render_layout_raster(&p, id, 72.0).unwrap();
         let at = |x: f64, y: f64| {
@@ -553,16 +578,97 @@ mod tests {
             width: 40,
             fill: Some(Color::BLUE),
             arrow: false,
+            dash: Dash::Solid,
+            arrow_start: false,
         };
         let r = render_layout_raster(&p, id, 72.0).unwrap();
         let k2 = (((306u32) * r.width + 396) * 4) as usize;
         assert_eq!(&r.rgba[k2..k2 + 3], &[0, 0, 255], "the inside is filled");
-        let arrow =
-            LayoutContent::Shape { shape: LayoutShape::HLine, color: Color::BLACK, width: 10, fill: None, arrow: true };
+        let arrow = LayoutContent::Shape {
+            shape: LayoutShape::HLine,
+            color: Color::BLACK,
+            width: 10,
+            fill: None,
+            arrow: true,
+            dash: Dash::Solid,
+            arrow_start: false,
+        };
         let svg = layout_shape_svg(&arrow, (100.0, 20.0)).unwrap();
         assert!(svg.contains("<line x1=\"0\" y1=\"10\" x2=\"94\" y2=\"10\""), "the line stops at the head: {svg}");
         assert!(svg.contains("<polygon points=\"100,10 94,12.4 94,7.6\""), "{svg}");
         assert!(layout_shape_svg(&LayoutContent::Text { text: "x".into(), size: 9 }, (1.0, 1.0)).is_none());
+    }
+
+    /// T237 layout dashes and start arrowheads: the graph's dash lengths, and a head at each end of a line.
+    #[test]
+    fn a_drawn_layout_line_has_dashes_and_a_head_at_each_end() {
+        let line = |arrow: bool, arrow_start: bool, dash: Dash| LayoutContent::Shape {
+            shape: LayoutShape::HLine,
+            color: Color::BLACK,
+            width: 10,
+            fill: None,
+            arrow,
+            dash,
+            arrow_start,
+        };
+        // Both heads: 6 pt long (4 line widths, at least 6), the line between them, none crossing.
+        let both = layout_shape_svg(&line(true, true, Dash::Solid), (100.0, 20.0)).unwrap();
+        assert!(both.contains("<line x1=\"6\" y1=\"10\" x2=\"94\" y2=\"10\""), "{both}");
+        assert!(both.contains("<polygon points=\"100,10 94,12.4 94,7.6\""), "{both}");
+        assert!(both.contains("<polygon points=\"0,10 6,7.6 6,12.4\""), "{both}");
+        // A box 8 pt wide: each head is 4 pt long, they meet and do not cross.
+        let short = layout_shape_svg(&line(true, true, Dash::Solid), (8.0, 20.0)).unwrap();
+        assert!(short.contains("<line x1=\"4\" y1=\"10\" x2=\"4\" y2=\"10\""), "{short}");
+        assert!(short.contains("<polygon points=\"8,10 4,11.6 4,8.4\""), "{short}");
+        assert!(short.contains("<polygon points=\"0,10 4,8.4 4,11.6\""), "{short}");
+        // A rectangle 4 pt wide: the dash pattern 5.1 and 4.9 line widths, times 4.
+        let rect = LayoutContent::Shape {
+            shape: LayoutShape::Rectangle,
+            color: Color::BLACK,
+            width: 40,
+            fill: None,
+            arrow: false,
+            dash: Dash::Dash,
+            arrow_start: false,
+        };
+        let dashed = layout_shape_svg(&rect, (100.0, 50.0)).unwrap();
+        assert!(dashed.contains("stroke-dasharray=\"20.4 19.6\""), "{dashed}");
+        let solid = LayoutContent::Shape {
+            shape: LayoutShape::Rectangle,
+            color: Color::BLACK,
+            width: 40,
+            fill: None,
+            arrow: false,
+            dash: Dash::Solid,
+            arrow_start: false,
+        };
+        let solid = layout_shape_svg(&solid, (100.0, 50.0)).unwrap();
+        assert!(!solid.contains("dasharray"), "{solid}");
+        // The same lines, 4 pt wide and drawn on the page: a dashed one has white gaps, a solid one none.
+        let mut p = Project::new();
+        let id = p.add_layout();
+        (p.layout_mut(id).unwrap().width_pt, p.layout_mut(id).unwrap().height_pt) = (792.0, 612.0);
+        for (k, dash) in [(0usize, Dash::Solid), (1, Dash::Dash)] {
+            let content = LayoutContent::Shape {
+                shape: LayoutShape::HLine,
+                color: Color::BLACK,
+                width: 40,
+                fill: None,
+                arrow: false,
+                dash,
+                arrow_start: false,
+            };
+            p.layout_mut(id).unwrap().add_at(content, (0.1, 0.2 + 0.3 * k as f64, 0.8, 0.1));
+        }
+        let r = render_layout_raster(&p, id, 72.0).unwrap();
+        let dark_and_light = |k: usize| {
+            let y = ((0.2 + 0.3 * k as f64) * 612.0 + 30.6) as u32;
+            let xs = (0.1 * 792.0) as u32 + 10..(0.9 * 792.0) as u32 - 10;
+            let dark: Vec<bool> = xs.map(|x| pixel(&r, f64::from(x), f64::from(y))[0] < 128).collect();
+            (dark.iter().any(|d| *d), dark.iter().any(|d| !*d))
+        };
+        assert_eq!(dark_and_light(0), (true, false), "a solid line is all dark");
+        assert_eq!(dark_and_light(1), (true, true), "a dashed line has gaps");
     }
 
     /// A picture file of `w` x `h` pixels, the left half red and the right half blue.

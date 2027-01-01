@@ -28,4 +28,3 @@ without formats took 2.0 s and is taken as load from other work.
 - A width or height that came from the file does not follow a later change of it on Re-Import.
 - Long Name, Units and Comments cells are drawn on one line: an imported Wrap Text or vertical alignment is
   kept there but not shown.
-- MCP's `import_files` has no switch for Import Cell Formats (it reads the formats).

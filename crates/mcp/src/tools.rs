@@ -516,6 +516,7 @@ struct AsciiArgs {
 struct ExcelArgs {
     sheets: Vec<String>,
     include_hidden: bool,
+    cell_formats: Option<bool>,
 }
 
 #[derive(Deserialize, Default)]
@@ -596,6 +597,7 @@ fn read_settings(a: &ImportArgs) -> Result<ReadSettings, ToolError> {
     r.day_first = one_of("date_order", x.date_order.as_deref().unwrap_or("mdy"), &["mdy", "dmy"])? == "dmy";
     r.sheets = a.excel.sheets.iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
     r.hidden_sheets = a.excel.include_hidden;
+    r.no_cell_formats = a.excel.cell_formats == Some(false);
     Ok(r)
 }
 
@@ -2288,6 +2290,16 @@ fn simulate_surface(s: &mut Ctx, a_raw: &Value) -> Res {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn excel_cell_formats_are_read_unless_switched_off() {
+        let settings = |json: serde_json::Value| read_settings(&serde_json::from_value(json).unwrap()).unwrap();
+        assert!(!settings(serde_json::json!({"files": ["a.xlsx"]})).no_cell_formats, "on by default");
+        let off = serde_json::json!({"files": ["a.xlsx"], "excel": {"cell_formats": false}});
+        assert!(settings(off).no_cell_formats, "switched off");
+        let on = serde_json::json!({"files": ["a.xlsx"], "excel": {"cell_formats": true}});
+        assert!(!settings(on).no_cell_formats, "switched on");
+    }
 
     #[test]
     fn flag_names_become_parameter_names() {

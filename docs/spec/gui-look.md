@@ -788,7 +788,7 @@ block replaces it.
 
 Argos's Format Cells has Rich Text, Float, Disable Editing, Ellipsis and Display/Digits in that
 order, greys Allow Enter, Wrap Text, Dynamic Merge and Format, keeps Bold, Italic, Underline,
-Horizontal and Clear Formats as its own additions, and takes sizes 1..255 (0 is "Default").
+Strikeout, Horizontal, Vertical (Top or Middle; T826) and Clear Formats as its own additions, and takes sizes 1..255 (0 is "Default").
 Known differences: Display has no Custom; Decimal:1,000 takes only a number of places; a date,
 time, month or weekday column keeps its own format (Origin showed 2.46E+06 for a numeric per-cell
 format on a date, which is not copied); Ellipsis "..." is the plain cut Argos had before; an

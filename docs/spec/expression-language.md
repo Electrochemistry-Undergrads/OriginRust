@@ -953,7 +953,8 @@ old name is rewritten to the new one: a word equal to it outside quotes and `[Bo
 `col(B)[Rate+1]`, in a `%( )` inside a quote and in the condition text of `countif` and the like
 (`"col(A)>Rate"`; the bare word of `">Rate"` is a column and stays); not a function, sheet or column name in `col(...)`, nor a lone label
 code (`[L]`) or a parameter row name in a subscript (the parameter rows of all columns of the workbook are kept, not
-measured: Argos's choice). Other workbooks are not touched. The reference is typed as the manager shows it
+measured: Argos's choice), nor a word of a parameter row name of several words (`col(B)[Bath Temp]`, always read as
+one name). A word is what the formula reads as one, any letters and digits: `ΔT` and `T²` do not read a name `T`. Other workbooks are not touched. The reference is typed as the manager shows it
 (`Sheet1!B2`, `Sheet1!B2:B4`, `Sheet1!A1:C3`); a reference to a missing sheet or cell is refused, and so is one whose
 cells a formula that keeps running reads back: directly, through the columns it reads (also in other sheets and
 workbooks), or through cell formulas and linked cells, which are followed cell by cell, so that another cell of the

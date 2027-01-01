@@ -20,7 +20,9 @@ Edit (T434, rest) renames a name, rewriting the formulas of its workbook that re
   `a_name_in_the_condition_of_countif_and_sumif_keeps_its_cell`,
   `a_reference_that_cell_formulas_read_back_is_refused`, `the_same_name_in_another_workbook_makes_no_circle`,
   `a_circle_through_another_sheet_names_that_sheet`,
-  `a_rename_leaves_the_columns_that_read_a_renamed_formula_alone`.
+  `a_rename_leaves_the_columns_that_read_a_renamed_formula_alone`, `a_word_is_what_the_formula_reads_as_one`,
+  `a_word_of_a_longer_parameter_name_is_no_read`, `a_word_that_a_call_takes_as_written_is_no_read`,
+  `a_cell_that_reads_a_parameter_row_of_several_words_makes_no_circle`.
 - `crates/app/src/app/ui_tests.rs`: `name_manager_edit_renames_a_name_and_changes_what_it_refers_to`.
 
 ## Left
@@ -28,3 +30,6 @@ Edit (T434, rest) renames a name, rewriting the formulas of its workbook that re
 - Project-wide names.
 - A lone subscript word that is a parameter row name of any column of the workbook is kept by a rename, not
   per the column it subscripts (a name and a parameter row of one spelling are ambiguous; not measured).
+- A rename finds the reads with tokens of its own (`named.rs`), since scripts and cell formulas such as `mean(B1:B5)` are
+  not expressions the parser takes. Names, numbers and `%( )` are cut by the lexer (`argos_expr::word_at`,
+  `substitution_close`); which word is a read is still decided beside the parser, not by it.

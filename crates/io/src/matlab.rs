@@ -31,6 +31,9 @@ use std::path::Path;
 /// The most values read per variable, and the most bytes a compressed element may grow to.
 const MAX_VALUES: usize = 50_000_000;
 const MAX_INFLATED: u64 = 2_000_000_000;
+/// The most columns a level 4 file gives in all (T653): a sparse matrix of one row and 32000 columns costs about 50
+/// bytes of file, so the columns and values of all the matrices are counted together.
+const MAX_COLUMNS4: usize = 100_000;
 
 const MI_COMPRESSED: u32 = 15;
 const MI_MATRIX: u32 = 14;
@@ -360,7 +363,12 @@ fn finish(
 ) -> Result<MatlabImport, IoError> {
     let sheet = sheet(&variables);
     if sheet.columns.is_empty() {
-        return Err(fail("the file has no numeric or character arrays to import".into()));
+        // The reason comes with the warning: a file cut or refused in its only matrix says so (as MAT-file 7.3 does).
+        let why = "the file has no numeric or character arrays to import";
+        return Err(match warnings.first() {
+            Some(first) => fail(format!("{why} ({first})")),
+            None => fail(why.into()),
+        });
     }
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.sheets = vec![sheet];
@@ -429,8 +437,11 @@ fn level4(bytes: &[u8]) -> Option<(Vec<Variable>, Vec<String>)> {
     let o = Order { big };
     let mut variables: Vec<Variable> = Vec::new();
     let mut warnings = Vec::new();
+    // The values and columns of the matrices read so far.
+    let (mut cells, mut columns) = (0usize, 0usize);
     let mut at = 0;
-    while at + 20 <= bytes.len() {
+    while at < bytes.len() {
+        // A header cut short is the end of the file too; a first header that is not one is not a level 4 file.
         let Some(h) = header4(bytes, at, big) else {
             if at == 0 {
                 return None;
@@ -461,13 +472,25 @@ fn level4(bytes: &[u8]) -> Option<(Vec<Variable>, Vec<String>)> {
             break;
         }
         if h.kind == 2 {
-            match sparse4(&values, h.rows, h.cols) {
-                Ok(columns) => variables.push((name, columns)),
+            match sparse4(&values, h.rows, h.cols, (cells, columns)) {
+                Ok(dense) => {
+                    cells += dense.iter().map(Vec::len).sum::<usize>();
+                    columns += dense.len();
+                    variables.push((name, dense));
+                }
                 Err(why) => warnings.push(format!("{name} is a sparse matrix that is not read: {why}")),
             }
         } else if h.rows > 0 && h.cols > 0 {
-            // Numbers, and text as its character codes, column by column.
-            variables.push((name, values.chunks(h.rows).map(<[f64]>::to_vec).collect()));
+            if cells.saturating_add(values.len()) > MAX_VALUES || columns.saturating_add(h.cols) > MAX_COLUMNS4 {
+                warnings.push(format!(
+                    "{name} is not read: the file would hold more than {MAX_VALUES} values or {MAX_COLUMNS4} columns"
+                ));
+            } else {
+                // Numbers, and text as its character codes, column by column.
+                cells += values.len();
+                columns += h.cols;
+                variables.push((name, values.chunks(h.rows).map(<[f64]>::to_vec).collect()));
+            }
         }
         at = next;
     }
@@ -475,8 +498,9 @@ fn level4(bytes: &[u8]) -> Option<(Vec<Variable>, Vec<String>)> {
 }
 
 /// A level 4 sparse matrix: its triplets, a k x 3 matrix of 1-based row, column and value whose last row is (rows,
-/// columns, 0), laid out dense with zeros. `values` is the k x `cols` matrix, column by column.
-fn sparse4(values: &[f64], k: usize, cols: usize) -> Result<Vec<Vec<f64>>, String> {
+/// columns, 0), laid out dense with zeros. `values` is the k x `cols` matrix, column by column. `used` are the cells and
+/// columns of the matrices read before it: the sparse one is refused when it would pass the limits (T653).
+fn sparse4(values: &[f64], k: usize, cols: usize, used: (usize, usize)) -> Result<Vec<Vec<f64>>, String> {
     if cols < 3 {
         return Err(format!("it has {cols} columns, not 3"));
     }
@@ -490,6 +514,9 @@ fn sparse4(values: &[f64], k: usize, cols: usize) -> Result<Vec<Vec<f64>>, Strin
     let (m, n) = (m as usize, n as usize);
     if m > MAX_VALUES || n > 32_000 || m.saturating_mul(n) > MAX_VALUES {
         return Err(format!("it is {m} x {n}"));
+    }
+    if used.0.saturating_add(m * n) > MAX_VALUES || used.1.saturating_add(n) > MAX_COLUMNS4 {
+        return Err(format!("it would take the file past {MAX_VALUES} values or {MAX_COLUMNS4} columns"));
     }
     let mut columns = vec![vec![0.0; m]; n];
     for r in 0..k - 1 {
@@ -979,6 +1006,40 @@ mod tests {
         let r = read_matlab(&b, "cut.mat").unwrap();
         assert_eq!(names(&r), ["x 1"]);
         assert!(r.warnings.iter().any(|w| w.contains("ends inside")), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn level_4_sparse_matrices_share_one_limit_of_columns() {
+        // Four sparse matrices of 1 x 30000 (48 bytes of file each): the fourth would pass the 100000 columns of the file.
+        let triplets = f64s(&[1.0, 1.0, 1.0, 30000.0, 5.0, 0.0]);
+        let mut b = Vec::new();
+        for name in ["a", "b", "c", "d"] {
+            b.extend(v4(false, 2, 2, 3, name, &triplets, None));
+        }
+        let r = read_matlab(&b, "many.mat").unwrap();
+        assert_eq!(r.variables, ["a", "b", "c"]);
+        assert_eq!(r.workbook.sheets[0].columns.len(), 90_000);
+        assert!(r.warnings.iter().any(|w| w.contains("d is a sparse matrix that is not read")), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn a_level_4_file_cut_inside_the_next_header_keeps_the_matrices_before() {
+        let first = v4(false, 0, 2, 1, "x", &f64s(&[1.0, 2.0]), None);
+        let second = v4(false, 0, 1, 1, "m", &f64s(&[4.0]), None);
+        for cut in 1..20 {
+            let mut b = first.clone();
+            b.extend(&second[..cut]);
+            let r = read_matlab(&b, "cut.mat").unwrap();
+            assert_eq!(names(&r), ["x 1"], "cut at {cut}");
+            assert!(r.warnings.iter().any(|w| w.contains("ends inside")), "cut at {cut}: {:?}", r.warnings);
+        }
+    }
+
+    #[test]
+    fn a_level_4_file_cut_in_its_only_matrix_says_why() {
+        let full = v4(false, 0, 3, 1, "x", &f64s(&[1.0, 2.0, 3.0]), None);
+        let e = read_matlab(&full[..full.len() - 8], "cut.mat").unwrap_err().to_string();
+        assert!(e.contains("ends inside"), "{e}");
     }
 
     #[test]

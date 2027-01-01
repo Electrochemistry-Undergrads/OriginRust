@@ -13,7 +13,8 @@ column named `<variable> <j>`, character codes for text, the real part of comple
 ## Left
 
 - Cells, structures, objects, sparse and 3-D arrays; MATLAB 7.3 (HDF5) sparse and complex arrays.
+- Level 4: the limit of 50 million values and 100000 columns over the whole file is Argos's choice (not measured); a matrix past it is left out with a warning.
 
 ## Tests
 
-- `crates/io/src/matlab.rs` (4 tests), `crates/cli/tests/import_matlab.rs`.
+- `crates/io/src/matlab.rs` (all level 4 tests), `crates/cli/tests/import_matlab.rs`.

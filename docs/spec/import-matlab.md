@@ -23,9 +23,12 @@ five 4-byte integers (in the file's byte order, which the first one tells: read 
 name's length with its NUL. Then the name, the real numbers column by column and, when the flag is 1, the imaginary
 numbers (skipped, as level 5 complex arrays give their real part). Text is its character codes. A sparse matrix is a
 k x 3 matrix of 1-based row, column and value triplets whose last row is (rows, columns, 0): it is laid out dense with
-zeros. A file that ends inside a matrix keeps the matrices before it, with a warning. Argos reads the scipy-written
-files of this layout (checked against `scipy.io.loadmat`, not against Origin: level 4 import in Origin is not
-measured).
+zeros. A file that ends inside a matrix, or inside the 20-byte header of the next one, keeps the matrices before it,
+with a warning; a file whose only matrix is cut or refused gives that warning as its error. All the matrices of the
+file together are limited to 50 million values and 100000 columns (Argos's choice, not measured): a matrix that would
+pass the limit is not read, with a warning, so that a few hundred sparse matrices of a few dozen bytes cannot exhaust
+memory. Argos reads the scipy-written files of this layout (checked against `scipy.io.loadmat`, not against Origin:
+level 4 import in Origin is not measured).
 
 ## 2. Workbook
 

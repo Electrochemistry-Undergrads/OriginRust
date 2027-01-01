@@ -1300,10 +1300,6 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     }
 }
 
-/// Error bars: along the Y values (along X for horizontal bars) from the Y error column, and along
-/// X from the X error column of a plot that is not a bar plot. Each bar reaches to the side or sides
-/// of the plot's direction and ends in a cap of the plot's cap width. A bar plot's error bars stand
-/// in the middle of its own bars, at the top of a stacked bar.
 /// The colour and width of a plot's error bars (also its legend sample, T316).
 pub(crate) fn error_bar_style(plot: &Plot) -> (Color, f64) {
     let bar = plot.kind.is_bar();
@@ -1313,6 +1309,10 @@ pub(crate) fn error_bar_style(plot: &Plot) -> (Color, f64) {
     (color, plot.error.width_pt.unwrap_or(width))
 }
 
+/// Error bars: along the Y values (along X for horizontal bars) from the Y error column, and along
+/// X from the X error column of a plot that is not a bar plot. Each bar reaches to the side or sides
+/// of the plot's direction and ends in a cap of the plot's cap width. A bar plot's error bars stand
+/// in the middle of its own bars, at the top of a stacked bar.
 fn draw_error_bars(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     let plot = pd.plot;
     let bar = plot.kind.is_bar();

@@ -792,6 +792,24 @@ impl Project {
             l.x_axis.title = Some(g.x_title.clone());
             l.y_axis.title = Some(g.prob.y_title.clone());
         }
+        // The X tick step of each panel with a linear scale: the labels of its numbers get room in the panel's width.
+        let xs: [Vec<usize>; 3] = [
+            vec![g.bars.0, g.curve.0],
+            vec![g.mean_ci.0, g.median_ci.0, g.estimates.0],
+            g.prob.plots.iter().map(|p| p.x).collect(),
+        ];
+        for (layer, cols) in xs.iter().enumerate() {
+            let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+            for v in cols.iter().filter_map(|x| self.column(ids[*x])?.numeric()).flatten() {
+                (lo, hi) = (lo.min(*v), hi.max(*v));
+            }
+            let Some(gr) = self.graph_mut(graph) else { break };
+            let width = gr.layers[layer].frame.width * 11.0;
+            let axis = &mut gr.layers[layer].x_axis;
+            if axis.scale == ScaleKind::Linear {
+                axis.major_step = arrange::room_step(lo, hi, f64::INFINITY, width, 11.0, axis.rescale_margin_pct);
+            }
+        }
         graph
     }
 }

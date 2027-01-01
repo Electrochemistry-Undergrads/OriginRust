@@ -936,6 +936,74 @@ fn the_tick_labels_of_the_narrow_panels_have_room() {
     }
 }
 
+/// The X ticks of a panel fit it: the labels of the axis' step, each about `label_in` inches wide, give no more than
+/// the panel's width in all. The range is the axis' own (with its margins), the step the drawn one or the automatic one.
+fn assert_ticks_have_room(p: &Project, gr: &Graph, layer: usize, width_in: f64, label_in: f64) {
+    let plot_xs = |pl: &argos_core::graph::Plot| {
+        pl.x.map(|id| p.column(id).unwrap().numeric().unwrap().to_vec()).unwrap_or_default()
+    };
+    let xs: Vec<f64> = gr.layers[layer].plots.iter().flat_map(plot_xs).collect();
+    let lo = xs.iter().copied().fold(f64::INFINITY, f64::min);
+    let hi = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let axis = &gr.layers[layer].x_axis;
+    let (min, max, own) = argos_core::autorange::linear_range_edges(lo, hi, axis.rescale_margin_pct, true, true);
+    let step = axis.major_step.unwrap_or(own);
+    let labels = (max - min) / step;
+    assert!(labels * label_in <= width_in, "layer {layer}: step {step} puts {labels:.1} labels in {width_in} in");
+}
+
+#[test]
+fn the_tick_labels_of_huge_numbers_with_a_small_spread_have_room_per_variable() {
+    // 123456789 +/- 30: the labels read 1.23456789x10^8, about 0.84 in wide at 8 pt.
+    let y: Vec<f64> = (0..36).map(|i| 123_456_789.0 + f64::from(i * i % 61) - 30.0).collect();
+    let g: Vec<String> = (0..36).map(|i| ["a", "b", "c"][i % 3].to_string()).collect();
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    let (_r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
+    let gr = p.graph(graphs[0]).unwrap();
+    for b in 0..3 {
+        for (col, width) in [(0, 3.8), (1, 3.0), (2, 2.0)] {
+            assert_ticks_have_room(&p, gr, 3 * b + col, width, 0.84);
+        }
+    }
+}
+
+#[test]
+fn the_tick_labels_of_huge_numbers_with_a_small_spread_have_room_in_separate_graphs() {
+    let y: Vec<f64> = (0..36).map(|i| 123_456_789.0 + f64::from(i * i % 61) - 30.0).collect();
+    let g: Vec<String> = (0..36).map(|i| ["a", "b", "c"][i % 3].to_string()).collect();
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    let (_r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::SeparateGraphs);
+    assert_eq!(graphs.len(), 3);
+    for w in graphs {
+        let gr = p.graph(w).unwrap();
+        // Frames of the two linear panels: 0.42 of the page's 11 in; the labels at 11 pt are 0.84 * 11 / 8 wide.
+        for layer in 0..2 {
+            assert_ticks_have_room(&p, gr, layer, 0.42 * 11.0, 0.84 * 11.0 / 8.0);
+        }
+    }
+}
+
+#[test]
+fn the_units_stay_in_the_x_title_of_a_narrow_panel_when_the_name_is_long() {
+    let long = "Northern plant line number one measured in winter";
+    let y: Vec<f64> = (0..12).map(|i| 1e6 + f64::from(i) * 1234.5).collect();
+    let g: Vec<String> = (0..12).map(|i| format!("group {}", i / 4)).collect();
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    p.column_mut(yid).unwrap().long_name = long.into();
+    p.column_mut(yid).unwrap().units = "mg/L".into();
+    let (_r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
+    let gr = p.graph(graphs[0]).unwrap();
+    // The last row of the variable holds the X titles: its three panels, 3.8, 3.0 and 2.0 in wide.
+    let last = 3 * 2;
+    for (col, width) in [(0, 3.8), (1, 3.0), (2, 2.0)] {
+        let title = gr.layers[last + col].x_axis.title.clone().expect("an X title");
+        assert!(title.ends_with(" (mg/L)"), "{title:?} keeps its unit");
+        assert!(arial_bold(&title) * 9.0 / 72.0 <= width + 1e-9, "{title:?} is wider than {width} in");
+    }
+    let narrow = gr.layers[last + 2].x_axis.title.clone().unwrap();
+    assert!(narrow.contains("..."), "{narrow:?} is shortened");
+}
+
 #[test]
 fn small_numbers_keep_their_digits_in_the_table_under_the_panels() {
     let y = [3.269e-4, 3.232e-4, 3.312e-4, 2.95e-4, 3.0e-4, 0.0123, 0.0456, 0.0789, 0.0987, 0.0511];

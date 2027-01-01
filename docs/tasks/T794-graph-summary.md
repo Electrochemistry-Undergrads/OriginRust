@@ -35,6 +35,8 @@ command line and the tool. Now each makes its graphs and one table, laid out lik
   same name, long names fitting their space and staying different (one and two group columns), the headings and legend,
   the axes of constant groups, small numbers in the table, and the histogram counts and curve (scipy), also for narrow
   groups beside a distant one.
+- Tick labels and X titles: `the_tick_labels_of_huge_numbers_with_a_small_spread_have_room_*` (123456789 +/- 30, per
+  variable and in Separate Graphs) and `the_units_stay_in_the_x_title_of_a_narrow_panel_when_the_name_is_long`.
 - Cells: unit test in `crates/core/src/analysis/summary/arrange.rs` (readable numbers at any size, exponent form).
   Shortened names: unit tests in `summary/labels.rs`, against the font's own character widths.
 - Drawn texts: `crates/plot/tests/it/graph_summary.rs` measures Chinese names and rows of capitals with the machine's
@@ -72,5 +74,3 @@ command line and the tool. Now each makes its graphs and one table, laid out lik
 - Separate Graphs replaces `%(1)` in a column's name or a group's value by a plot's name on the graph (older than this
   task; the new arrangements do not).
 - A group with fewer than two numbers is not a subset and has no row (as in the report table; a note says so).
-- X tick labels of large numbers with a small spread (123456789 +/- 30) run into each other. Long axis titles are cut at the
-  end, so a unit can be lost.

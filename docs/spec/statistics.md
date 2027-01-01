@@ -2512,13 +2512,18 @@ the report are computed from the data (tests in `graph_summary_arrangements` in 
   ranges, the numbers beyond drawn as outliers, a square at the mean); the interval plot with the mean interval (blue,
   height 2) and the median interval (red, height 1), each estimate marked and named, with an end cap on each end.
 - **X linked**: the panels of one variable in a column share its X scale (the layer link to the variable's first row,
-  units "Page" so each panel keeps its place). Where the axis' own tick step would leave no room for the labels under a
-  box chart or an interval plot (more than about 6 and 4 labels), the step is a larger round one. Rows of different variables keep their own scales, even when their names
-  are the same: the variable's position decides, not its name.
+  units "Page" so each panel keeps its place). Where the axis' own tick step would leave no room for its labels, the step
+  is a larger round one: the labels of the step (about 0.84 in for "1.23456789x10^8" at 8 pt, estimated from the digits
+  and the exponent) take at most 1.15 times their width each of the panel, and a box chart or an interval plot has at
+  most 6 and 4 labels as before. The histogram has no count limit, only the room. Separate Graphs does the same for its
+  two linear panels (11 pt labels). Ordinary numbers keep the axis' own step. Rows of different variables keep their own
+  scales, even when their names are the same: the variable's position decides, not its name.
 - **Table numbers**: four decimals (A-squared and P five), no zeros that add nothing. Below 0.1 four decimals are too few
   for a small unit: six significant digits (0.000315233), ten significant digits from 10 million up, and exponent form below 0.0001 and from 1E10 up. P keeps
   its five decimals ("0.00143") and has the exponent form below 0.001, as the page prints it.
-- **Text fits**: titles, band labels, X titles and the table's first column are shortened with "..." to their space. The
+- **Text fits**: titles, band labels, X titles and the table's first column are shortened with "..." to their space. An
+  X title keeps its units in brackets: the name is cut first, and the units are shortened only when not even a stub of
+  the name fits beside them ("Northern plant ... (mg/L)"). The
   width is a sum over the characters, by kind, of at least their width in Arial Bold (one em for characters from U+2E80).
   The variable's name is cut first, then the group columns' names (left out when they do not even fit as a letter and
   "..."), a group's value only when it is too long alone. Texts of different rows stay different: where the start of a

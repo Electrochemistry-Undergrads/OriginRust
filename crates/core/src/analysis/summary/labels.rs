@@ -83,6 +83,22 @@ pub(super) fn fit(text: &str, width_in: f64, pt: f64) -> String {
     cut(text, width_in * 72.0 / pt, 0)
 }
 
+/// The text of a name with its units in brackets, shortened to `width_in` inches at `pt` points. The units stay: when the
+/// name does not fit beside them, the name is cut first, and the units only when not even a stub of the name fits.
+pub(super) fn fit_with_unit(name: &str, units: &str, width_in: f64, pt: f64) -> String {
+    let room = width_in * 72.0 / pt;
+    if units.is_empty() {
+        return cut(name, room, 0);
+    }
+    let tail = format!(" ({units})");
+    let tail_em = text_em(&tail);
+    if tail_em + STUB_EM <= room {
+        return format!("{}{tail}", cut(name, room - tail_em, 0));
+    }
+    let inside = cut(units, room - text_em(" ()"), 0);
+    format!("({inside})")
+}
+
 /// Shares `room` among parts that want these widths: none gets more than it wants, and what the short ones leave goes
 /// to the long ones.
 fn share(wanted: &[f64], room: f64) -> Vec<f64> {

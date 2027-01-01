@@ -168,7 +168,7 @@ Cross-cutting findings:
 
 | Feature | Origin | Argos | Status | Gap | Priority |
 |---|---|---|---|---|---|
-| Batch processing with analysis template | File > Batch Processing | File > Batch Processing with workbook and analysis templates (T163, T165), a summary sheet (T233) and a linked Notes report per file (T583); `argos batch` (T235); batch import of many files into books, sheets, columns or rows | ◐ | no Word report template; not compared with Origin's output | P0 |
+| Batch processing with analysis template | File > Batch Processing | File > Batch Processing with workbook and analysis templates (T163, T165), a summary sheet (T233) and a linked Notes report per file (T583; `argos batch --report`); `argos batch` (T235); batch import of many files into books, sheets, columns or rows | ◐ | no Word report template; not compared with Origin's output | P0 |
 | X-Function mechanism | X-Function Builder | analysis dialogs, `argos analyze` subcommands and the MCP server's tools (`mcp.md`), all over one shared `argos-ops` layer | ◐ | no user-written tools, no X-Function Builder, nothing callable by name from a script | P1 |
 | Command-line control | Origin automation | `info`, `import`, `plot`, `print`, `export`, `export-data`, `analyze` (108 tools), `fit`, `simulate`, `simulate-surface`, `fit-implicit`, `compare-datasets`, `merge-graphs`, `matrix` and `batch`; projects of either format (`.argos`, `.opj`) are read | ✓ | commands are independent; on Windows `print` only writes a PDF | P1 |
 | Batch plotting | Duplicate (Batch Plotting) | Window > Duplicate (Batch Plotting) with new sheets, whole books or new columns (T99) | ◐ | whole books are not compared with Origin; the CLI makes one figure per call | P1 |

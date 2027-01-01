@@ -7700,22 +7700,17 @@ impl ArgosApp {
             match project.notes_window(r.notes) {
                 None => report_problems.push("the report's Notes window is gone".to_string()),
                 Some(notes) => {
-                    let mut written = 0;
-                    if let Err(e) = std::fs::create_dir_all(&r.folder) {
-                        report_problems.push(format!("{}: {e}", r.folder.display()));
-                    }
-                    for (m, (title, _)) in made.iter().zip(&read) {
-                        let Some(book) = project.workbook(m.book) else { continue };
-                        let stem = std::path::Path::new(title)
-                            .file_stem()
-                            .map_or_else(|| title.clone(), |s| s.to_string_lossy().into_owned());
-                        let path = r.folder.join(format!("{stem}.{}", if r.markdown { "md" } else { "html" }));
-                        let text_for = argos_core::report::rebind_book(&notes.text, &r.book, &book.name);
-                        match crate::notes_view::export_report_text(project, title, &text_for, &path) {
-                            Ok(_) => written += 1,
-                            Err(e) => report_problems.push(format!("{}: {e}", path.display())),
-                        }
-                    }
+                    let made_books: Vec<(argos_core::WindowId, String)> =
+                        made.iter().zip(&read).map(|(m, (title, _))| (m.book, title.clone())).collect();
+                    let file_reports = argos_ops::report::FileReports {
+                        text: &notes.text,
+                        book: &r.book,
+                        folder: &r.folder,
+                        markdown: r.markdown,
+                    };
+                    let (written, problems) =
+                        argos_ops::report::write_file_reports(project, &file_reports, &made_books);
+                    report_problems.extend(problems);
                     text.push_str(&format!("; {written} report(s) in {}", r.folder.display()));
                 }
             }

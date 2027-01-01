@@ -152,3 +152,134 @@ fn batch_refuses_an_unknown_template_name_and_lists_the_saved_ones() {
     assert!(!ok && stderr.contains("unknown template 'Nope'") && stderr.contains("Assay"), "{stderr}");
     assert!(!out.exists(), "nothing is written");
 }
+
+/// A project with the Notes window Notes1 at `dir/runs.argos`; its report averages column B of the book Assay.
+fn project_with_report(dir: &Path) -> PathBuf {
+    let mut p = Project::made_now();
+    let id = p.add_notes();
+    let notes = p.notes_mut(id).unwrap();
+    notes.name = "Notes1".into();
+    notes.text = "# Run\nmean $(mean([Assay]Data!col(B)))".into();
+    let out = dir.join("runs.argos");
+    argos_io::project_file::save(&p, &out).unwrap();
+    out
+}
+
+#[test]
+fn batch_writes_a_linked_report_for_each_file() {
+    let dir = scratch("report");
+    let (template, run1, run2) = setup(&dir);
+    let out = project_with_report(&dir);
+    let before = std::fs::read(&out).unwrap();
+    let folder = dir.join("reports");
+    let args = [
+        "batch",
+        s(&run1),
+        s(&run2),
+        "-t",
+        s(&template),
+        "-o",
+        s(&out),
+        "--append",
+        "--report",
+        "Notes1",
+        "--report-folder",
+        s(&folder),
+    ];
+    let (ok, stdout, stderr) = argos(&args);
+    assert!(ok, "{stdout}{stderr}");
+    assert!(stdout.contains("2 report(s)"), "{stdout}");
+    let first = std::fs::read_to_string(folder.join("run1.html")).unwrap();
+    let second = std::fs::read_to_string(folder.join("run2.html")).unwrap();
+    assert!(first.contains("1.2"), "run1's mean: {first}");
+    assert!(second.contains(">1<") || second.contains(" 1<") || second.contains(">1 "), "run2's mean: {second}");
+    assert_ne!(first, second, "each report has its own book's figures");
+    let p = argos_io::project_file::load(&out).unwrap();
+    let notes = p.notes().next().unwrap();
+    assert_eq!(notes.text, "# Run\nmean $(mean([Assay]Data!col(B)))", "the window's report is unchanged");
+    assert_ne!(std::fs::read(&out).unwrap(), before, "the books were added to the project");
+}
+
+#[test]
+fn batch_report_format_md_writes_markdown() {
+    let dir = scratch("report-md");
+    let (template, run1, _) = setup(&dir);
+    let out = project_with_report(&dir);
+    let folder = dir.join("md");
+    let args = [
+        "batch",
+        s(&run1),
+        "-t",
+        s(&template),
+        "-o",
+        s(&out),
+        "--append",
+        "--report",
+        "Notes1",
+        "--report-folder",
+        s(&folder),
+        "--report-format",
+        "md",
+    ];
+    let (ok, stdout, stderr) = argos(&args);
+    assert!(ok, "{stdout}{stderr}");
+    assert!(folder.join("run1.md").exists(), "{stdout}");
+    assert!(!folder.join("run1.html").exists());
+}
+
+#[test]
+fn batch_report_refuses_an_unknown_window_and_writes_nothing() {
+    let dir = scratch("report-unknown");
+    let (template, run1, _) = setup(&dir);
+    let out = project_with_report(&dir);
+    let before = std::fs::read(&out).unwrap();
+    let folder = dir.join("reports");
+    let args = [
+        "batch",
+        s(&run1),
+        "-t",
+        s(&template),
+        "-o",
+        s(&out),
+        "--append",
+        "--report",
+        "Nope",
+        "--report-folder",
+        s(&folder),
+    ];
+    let (ok, _, stderr) = argos(&args);
+    assert!(!ok && stderr.contains("Notes1"), "{stderr}");
+    assert!(!folder.exists(), "no folder is made");
+    assert_eq!(std::fs::read(&out).unwrap(), before, "the project is not saved");
+}
+
+#[test]
+fn batch_report_needs_append_and_is_not_combined_with_delete_books() {
+    let dir = scratch("report-refused");
+    let (template, run1, _) = setup(&dir);
+    let out = project_with_report(&dir);
+    let folder = dir.join("reports");
+    let without_append =
+        ["batch", s(&run1), "-t", s(&template), "-o", s(&out), "--report", "Notes1", "--report-folder", s(&folder)];
+    let (ok, _, _) = argos(&without_append);
+    assert!(!ok, "a report needs --append, so that its window is in the project");
+    let with_delete = [
+        "batch",
+        s(&run1),
+        "-t",
+        s(&template),
+        "-o",
+        s(&out),
+        "--append",
+        "--summary",
+        "data",
+        "--delete-books",
+        "--report",
+        "Notes1",
+        "--report-folder",
+        s(&folder),
+    ];
+    let (ok, _, _) = argos(&with_delete);
+    assert!(!ok, "the report's books must stay");
+    assert!(!folder.exists());
+}

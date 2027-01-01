@@ -2326,13 +2326,20 @@ window is its own, **unmeasured**:
   the summary is made. All of it is the one undo step; the summary comes to the front and the status
   line names it.
 - Without a window (T235): `argos batch FILES... -t TEMPLATE.argosbooktemplate [-o project]
-  [--append] [--summary SHEET [--identifier NAME] [--delete-books] [--summary-csv FILE]]` does the same
+  [--append] [--summary SHEET [--identifier NAME] [--delete-books] [--summary-csv FILE]]
+  [--report NOTES --report-folder DIR [--report-book BOOK] [--report-format html|md]]` does the same
   run (`Project::batch_process`, shared with the window), reading the files with the usual read
   options; an unreadable file is skipped with a warning, a summary sheet the template lacks is an
   error before anything is written. `-t` takes a template file path, or a name: a file of that name in
   the current folder is used first, else the saved workbook template of that name in `--templates-dir`
   (else `$ARGOS_TEMPLATES_DIR`, else the settings folder), as `argos plot -t` looks up graph templates.
   An unknown name is refused with the saved names listed (not measured: Argos's choice).
+- `--report` (T583) is Report for Each File: the Notes window named NOTES (name or long name) of the project at
+  `--output` is re-pointed at each book made, as the window does, and written to DIR as `<file name>.html` or
+  `.md` (`--report-format`, html by default); `--report-book` defaults to the first book the links name. It needs
+  `--append` (the window must be in the project, so an unknown name is refused before anything is written) and
+  is refused with `--delete-books`. The report is written after the books are made and the project is saved;
+  the window is not changed (not measured: Argos's choice).
 - Not done: import filters saved in the template, the graph-window variant that runs a graph template,
   Origin's own summary layout and identifier choices, Minimize/Hide for intermediate books. MCP:
   `batch_process` (T238, mcp.md), with the read options of `import_files`; a template by name stays

@@ -6754,7 +6754,7 @@ impl ArgosApp {
     fn show_flash_fill(&mut self, ctx: &egui::Context) {
         use crate::dialogs::flash_fill::FlashOutcome;
         let Some(d) = &mut self.flash_fill else { return };
-        match d.show(ctx) {
+        match d.show(ctx, self.doc.project()) {
             FlashOutcome::Open => {}
             FlashOutcome::Closed => self.flash_fill = None,
             FlashOutcome::Fill { column, fill } => {

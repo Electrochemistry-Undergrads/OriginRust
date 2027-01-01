@@ -316,6 +316,48 @@ fn flash_fill_fills_values_or_keeps_the_formula() {
 }
 
 #[test]
+fn flash_fill_reads_only_the_ticked_columns() {
+    // T430: a tick for each source column says which of them Flash Fill reads.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut out = argos_core::ColumnId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| argos_core::ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        p.add_column(b, 0, argos_core::Designation::Y, text(&["x1", "x2"])).unwrap();
+        p.add_column(b, 0, argos_core::Designation::Y, text(&["x1", "y2"])).unwrap();
+        out = p.add_column(b, 0, argos_core::Designation::Y, text(&["x1", ""])).unwrap();
+    });
+    settle(&mut h);
+    let cell = |h: &Harness<'static, ArgosApp>, c, r| {
+        argos_core::indexed::level_text(project(h).column(c).unwrap(), r).unwrap_or_default()
+    };
+    let value = |h: &Harness<'static, ArgosApp>| h.state().flash_fill.as_ref().unwrap().fill.values[1].clone();
+    h.state_mut().apply(Action::FlashFill(out), &ctx);
+    settle(&mut h);
+    assert_eq!(value(&h), "x2", "both columns read: the first one gives the rule");
+    // Untick A: the rule reads B alone.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "A").click();
+    settle(&mut h);
+    assert_eq!(value(&h), "y2");
+    // Untick B too: the message appears and Fill Values changes nothing.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "B").click();
+    settle(&mut h);
+    let message = argos_core::project::ProjectError::FlashFillNoRule.to_string();
+    assert!(h.query_by_label(&message).is_some(), "the window says why");
+    h.get_by_label("Fill Values").click();
+    settle(&mut h);
+    assert!(h.state().flash_fill.is_some(), "the window stays open");
+    assert_eq!(cell(&h, out, 1), "");
+    // Tick B again: Fill Values writes its values.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "B").click();
+    settle(&mut h);
+    h.get_by_label("Fill Values").click();
+    settle(&mut h);
+    assert_eq!(cell(&h, out, 1), "y2");
+}
+
+#[test]
 fn flash_fill_finds_arithmetic_from_a_number_example() {
     // T521: 2 and 3 typed as 5 is their sum; Keep Formula writes it as a number formula.
     let mut h = start(Vec::new());

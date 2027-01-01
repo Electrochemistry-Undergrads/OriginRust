@@ -14,7 +14,7 @@ automatically), so the column follows its sources. Either is one undo step. Form
 - Numbers and dates as typed values: done (T493: number and date columns stay so, dates read as shown; arithmetic
   on them remains), substrings inside words other than their first or last
   four characters (T468), conditional
-  rules, filling as you type (Origin's suggestion while typing), and choosing the source columns.
+  rules, filling as you type (Origin's suggestion while typing). Choosing the source columns is done (a tick each, 13r).
 
 ## Tests
 

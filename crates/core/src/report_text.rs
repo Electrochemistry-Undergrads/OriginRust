@@ -17,8 +17,8 @@ pub struct Span {
 /// One block of a report's text.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Block {
-    /// `#`, `##` or `###` and its text (no emphasis inside a heading).
-    Heading(u8, String),
+    /// `#`, `##` or `###` and the spans of its text.
+    Heading(u8, Vec<Span>),
     /// Paragraph lines; each line is a list of spans.
     Paragraph(Vec<Vec<Span>>),
     /// Consecutive `- ` or `* ` items (unordered) or `N. ` items (ordered). `start` is the number typed on
@@ -38,7 +38,7 @@ pub fn blocks(text: &str, resolve: &dyn Fn(&str) -> String) -> Vec<Block> {
         if line.trim().is_empty() {
             i += 1;
         } else if let Some((level, rest)) = heading(line) {
-            out.push(Block::Heading(level, resolve(rest)));
+            out.push(Block::Heading(level, spans(rest, resolve)));
             i += 1;
         } else if let Some((first, _)) = list_item(line) {
             let ordered = first.is_some();
@@ -202,10 +202,16 @@ pub fn spans(line: &str, resolve: &dyn Fn(&str) -> String) -> Vec<Span> {
                     tokens.push(Token::Text(std::mem::take(&mut text)));
                 }
                 // A star inside a word or a formula (`a*x`, `x**2`, `run_*.csv`) is no mark: an opener does not
-                // follow a letter, digit, `_` or `)`, and a closer does not precede a letter, digit or `_`.
-                let open = after.is_some_and(|a| !a.is_whitespace())
+                // follow a letter, digit, `_` or `)`, and a closer does not follow `_` or precede a letter, digit
+                // or `_`. A single star before an extension (`*.csv`, `data/*.txt`, `*.*`) is always text.
+                let glob = run == 1
+                    && after == Some('.')
+                    && chars.get(i + 2).is_some_and(|&e| e.is_alphanumeric() || e == '*');
+                let open = !glob
+                    && after.is_some_and(|a| !a.is_whitespace())
                     && before.is_none_or(|b| !(b.is_alphanumeric() || matches!(b, '_' | ')')));
-                let close = before.is_some_and(|b| !b.is_whitespace())
+                let close = !glob
+                    && before.is_some_and(|b| !b.is_whitespace() && b != '_')
                     && after.is_none_or(|a| !(a.is_alphanumeric() || a == '_'));
                 tokens.push(Token::Mark { stars: run, open, close, matched: None });
             }
@@ -383,8 +389,21 @@ mod tests {
         assert_eq!(shown(&plain("x**2 + y**2")), "x**2 + y**2");
         assert_eq!(shown(&plain("L*W*H")), "L*W*H");
         assert_eq!(shown(&plain("run_*.csv and data_*.csv")), "run_*.csv and data_*.csv");
+        // One name can begin with the star: the two stars are no pair.
+        for names in ["Read *.csv and run_*.txt", "Read *.csv and data/*.txt", "all *.* or run_*", "*a and run_*"] {
+            assert_eq!(shown(&plain(names)), names);
+        }
         // Emphasis still works next to punctuation and at a line end.
         assert_eq!(shown(&plain("(*x*) and **y**.")), "(_x_) and **y**.");
+    }
+
+    #[test]
+    fn a_heading_is_read_for_marks() {
+        let b = blocks("## **Run** 3 with *n* = $(n)\n# 5 \\* 6", &|s| s.replace("$(n)", "*5*"));
+        let Block::Heading(2, text) = &b[0] else { panic!("{b:?}") };
+        assert_eq!(shown(text), "**Run** 3 with _n_ = *5*");
+        let Block::Heading(1, text) = &b[1] else { panic!("{b:?}") };
+        assert_eq!(shown(text), "5 * 6");
     }
 
     #[test]

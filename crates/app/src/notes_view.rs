@@ -119,15 +119,13 @@ pub fn export_report_text(
 /// tables with bold and italic spans. `salt` keeps the table grids apart.
 fn preview_block(ui: &mut egui::Ui, block: &Block, salt: (usize, usize)) {
     match block {
-        Block::Heading(1, text) => {
-            ui.heading(text);
-        }
-        Block::Heading(_, text) => {
-            ui.strong(text);
+        Block::Heading(level, spans) => {
+            let style = if *level == 1 { SpanStyle::Heading } else { SpanStyle::Strong };
+            preview_spans(ui, spans, style);
         }
         Block::Paragraph(lines) => {
             for line in lines {
-                preview_spans(ui, line);
+                preview_spans(ui, line, SpanStyle::Body);
             }
         }
         Block::List { ordered, start, items } => {
@@ -138,48 +136,72 @@ fn preview_block(ui: &mut egui::Ui, block: &Block, salt: (usize, usize)) {
                 // Wrapped, so a long item flows over lines inside the window instead of running past its edge.
                 ui.horizontal_wrapped(|ui| {
                     ui.label(marker);
-                    span_labels(ui, item, false);
+                    span_labels(ui, item, SpanStyle::Body);
                 });
             }
         }
         Block::Table { head, rows } => {
             // A grid cell is not wrapped: its column grows to the text, so a header is never broken mid-word.
-            egui::Grid::new(("report_table", salt)).striped(true).show(ui, |ui| {
-                for cell in head {
-                    ui.horizontal(|ui| span_labels(ui, cell, true));
-                }
-                ui.end_row();
-                for row in rows {
-                    for cell in row {
-                        ui.horizontal(|ui| span_labels(ui, cell, false));
+            // A table wider than the window scrolls sideways on its own.
+            egui::ScrollArea::horizontal().id_salt(("report_table_scroll", salt)).show(ui, |ui| {
+                egui::Grid::new(("report_table", salt)).striped(true).show(ui, |ui| {
+                    for cell in head {
+                        ui.horizontal(|ui| span_labels(ui, cell, SpanStyle::Strong));
                     }
                     ui.end_row();
-                }
+                    for row in rows {
+                        for cell in row {
+                            ui.horizontal(|ui| span_labels(ui, cell, SpanStyle::Body));
+                        }
+                        ui.end_row();
+                    }
+                });
             });
         }
     }
 }
 
-/// The spans of a paragraph line: one plain label when there is nothing to format, else the spans side by side
-/// with bold and italic, wrapped.
-fn preview_spans(ui: &mut egui::Ui, spans: &[Span]) {
+/// The look of a line before its own bold and italic.
+#[derive(Clone, Copy, PartialEq)]
+enum SpanStyle {
+    Body,
+    /// A table's header cells and the headings below the first level.
+    Strong,
+    /// A first-level heading.
+    Heading,
+}
+
+impl SpanStyle {
+    fn text(self, text: &str) -> egui::RichText {
+        let text = egui::RichText::new(text);
+        match self {
+            SpanStyle::Body => text,
+            SpanStyle::Strong => text.strong(),
+            SpanStyle::Heading => text.heading(),
+        }
+    }
+}
+
+/// The spans of a paragraph line or a heading: one plain label when there is nothing to format, else the spans
+/// side by side with bold and italic, wrapped.
+fn preview_spans(ui: &mut egui::Ui, spans: &[Span], style: SpanStyle) {
     if let [only] = spans
         && !only.bold
         && !only.italic
     {
-        ui.label(&only.text);
+        ui.label(style.text(&only.text));
         return;
     }
-    ui.horizontal_wrapped(|ui| span_labels(ui, spans, false));
+    ui.horizontal_wrapped(|ui| span_labels(ui, spans, style));
 }
 
-/// The spans as labels in the current row, with no space between them; `heading` makes them bold.
-fn span_labels(ui: &mut egui::Ui, spans: &[Span], heading: bool) {
+/// The spans as labels in the current row, with no space between them.
+fn span_labels(ui: &mut egui::Ui, spans: &[Span], style: SpanStyle) {
     let saved = ui.spacing().item_spacing.x;
     ui.spacing_mut().item_spacing.x = 0.0;
     for span in spans {
-        let mut text = egui::RichText::new(&span.text);
-        if span.bold || heading {
+        let mut text = style.text(&span.text);
+        if span.bold {
             text = text.strong();
         }
         if span.italic {

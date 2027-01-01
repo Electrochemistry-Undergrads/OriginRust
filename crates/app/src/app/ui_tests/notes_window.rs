@@ -510,6 +510,41 @@ fn a_report_preview_wraps_long_items_spaces_paragraphs_and_keeps_headers_whole()
 }
 
 #[test]
+fn a_report_preview_formats_headings_and_scrolls_a_wide_table_sideways() {
+    // T439 review: marks in headings are formatted, and a column past the window's edge can be reached.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let long = "word ".repeat(60).trim_end().to_string();
+    let mut notes = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        notes = p.add_notes();
+        p.notes_mut(notes).unwrap().text =
+            format!("# **Run** 3\n## *Run* 4\n\n| Sample | Comment | Last |\n|---|---|---|\n| one | {long} | end |");
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::Focus(notes), &ctx);
+    settle(&mut h);
+    h.get_by_label("Preview").click();
+    settle(&mut h);
+    let runs: Vec<egui::Rect> = h.query_all_by_label("Run").map(|n| n.rect()).collect();
+    let [run, second] = runs[..] else { panic!("{runs:?}") };
+    assert!(run.width() > second.width(), "the first level keeps the heading's size ({run:?}, {second:?})");
+    assert!(h.get_by_label(&long).rect().height() < 30.0, "a cell is not wrapped");
+    let edge = 1280.0;
+    assert!(h.get_by_label("end").rect().min.x > edge, "the last column starts past the window");
+    let over = h.get_by_label("one").rect().center();
+    h.event(egui::Event::PointerMoved(over));
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(-1e5, 0.0),
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_steps(60);
+    let end = h.get_by_label("end").rect();
+    assert!(end.max.x < edge && end.min.x > run.min.x, "the last column is scrolled into view ({end:?})");
+}
+
+#[test]
 fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     // T442: an imported CSV, File > Import > Auto Refresh... OK (60 s, only when changed).
     let path = data_file("auto-refresh");

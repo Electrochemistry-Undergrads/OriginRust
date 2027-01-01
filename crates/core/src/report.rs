@@ -225,7 +225,7 @@ pub fn to_html(title: &str, parts: &[ReportPart], picture: &dyn Fn(&str) -> Stri
 /// One block of a report as HTML. Every text is escaped, table cells and list items included.
 fn html_block(block: &Block, body: &mut String, has_table: &mut bool) {
     match block {
-        Block::Heading(level, text) => body.push_str(&format!("<h{level}>{}</h{level}>\n", escape(text))),
+        Block::Heading(level, text) => body.push_str(&format!("<h{level}>{}</h{level}>\n", html_spans(text))),
         Block::Paragraph(lines) => {
             let lines: Vec<String> = lines.iter().map(|line| html_spans(line)).collect();
             body.push_str(&format!("<p>{}</p>\n", lines.join("<br>\n")));
@@ -347,6 +347,9 @@ mod tests {
         assert!(html.contains("<td>2 <em>2</em></td>") && html.contains("<td>only</td><td></td>"), "{html}");
         assert!(html.contains("<style>"), "{html}");
         assert!(!html.contains("<b>"), "{html}");
+        // Marks in a heading are formatted too, its text escaped.
+        let heading = to_html("T", &p.report_parts("## **Run** 3 with *n* < 5"), &|n| n.to_string());
+        assert!(heading.contains("<h2><strong>Run</strong> 3 with <em>n</em> &lt; 5</h2>"), "{heading}");
         // A report without a table has no table style.
         assert!(!to_html("T", &p.report_parts("plain"), &|n| n.to_string()).contains("<style>"));
         // The Markdown export is the text as typed, with the values.

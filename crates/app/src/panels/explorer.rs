@@ -44,6 +44,9 @@ pub struct ExplorerState {
     /// The windows drawn in bold during the last frame (the active one), for the tests.
     #[cfg_attr(not(test), allow(dead_code))]
     pub bold: Vec<WindowId>,
+    /// The rows that carry an Auto Refresh mark during the last frame, with whether it is paused (T442).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub refresh_marks: Vec<(WindowId, bool)>,
 }
 
 impl Default for ExplorerState {
@@ -58,6 +61,7 @@ impl Default for ExplorerState {
             search_subfolders: false,
             favorites: false,
             bold: Vec::new(),
+            refresh_marks: Vec::new(),
         }
     }
 }
@@ -375,6 +379,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut ExplorerState, data: &PanelData, actions
         st.folder.clear();
     }
     st.bold.clear();
+    st.refresh_marks.clear();
     let (pressed, at) = ui.input(|i| (i.pointer.any_pressed(), i.pointer.interact_pos()));
     // A click in a menu that lies over the panel is not a click in the panel: it leaves the keyboard where it is.
     let in_menu = || at.and_then(|p| ui.ctx().layer_id_at(p)).is_some_and(|l| l.order == egui::Order::Foreground);
@@ -626,6 +631,15 @@ fn row(
         let line = format!("Note: {}", n.first_line());
         tip = if tip.is_empty() { line } else { format!("{tip}\n{line}") };
     }
+    // Auto Refresh (T442): a workbook that re-imports its file on a timer has a mark; the tooltip says it.
+    let refresh = match w {
+        Window::Workbook(b) if b.source.is_some() => b.refresh,
+        _ => None,
+    };
+    if let Some(r) = refresh {
+        let line = format!("Auto Refresh: {}", r.summary().replacen("Every", "every", 1));
+        tip = if tip.is_empty() { line } else { format!("{tip}\n{line}") };
+    }
     let response = if tip.is_empty() { response } else { response.on_hover_text(tip) };
     if selected {
         ui.painter().rect_filled(rect, 0.0, Color32::from_rgb(204, 228, 247));
@@ -654,6 +668,22 @@ fn row(
                     egui::Stroke::new(1.0_f32, Color32::from_gray(90)),
                     egui::StrokeKind::Inside,
                 );
+            }
+            if let Some(r) = refresh {
+                // Running: a green disc. Paused: an amber disc with two white bars, so the two differ
+                // without the colour.
+                let centre = icon.right_top() + Vec2::new(-1.0, 1.0);
+                let edge = egui::Stroke::new(1.0_f32, Color32::from_gray(90));
+                let fill =
+                    if r.paused { Color32::from_rgb(0xE0, 0x9A, 0x1A) } else { Color32::from_rgb(0x2E, 0x9E, 0x4F) };
+                ui.painter().circle(centre, 3.5, fill, edge);
+                if r.paused {
+                    for dx in [-1.2, 1.2] {
+                        let bar = Rect::from_center_size(centre + Vec2::new(dx, 0.0), Vec2::new(1.0, 4.0));
+                        ui.painter().rect_filled(bar, 0.0, Color32::WHITE);
+                    }
+                }
+                st.refresh_marks.push((id, r.paused));
             }
             x += 18.0;
         }

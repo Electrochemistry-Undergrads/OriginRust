@@ -463,8 +463,11 @@ fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     let path = data_file("auto-refresh");
     let mut h = start(vec![path.clone()]);
     let ctx = h.ctx.clone();
+    // T442: the Project Explorer marks a book that refreshes, and only that one.
+    h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     let book = project(&h).workbooks().next().expect("the imported book").id;
+    assert!(h.state().panels.explorer.refresh_marks.is_empty(), "no refresh, no mark");
     h.state_mut().apply(Action::AutoRefresh { book }, &ctx);
     settle(&mut h);
     // T534: keep the data out of the project file.
@@ -474,6 +477,7 @@ fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     settle(&mut h);
     assert!(project(&h).workbook(book).unwrap().refresh.is_some());
     assert!(project(&h).workbook(book).unwrap().skip_saving_data);
+    assert_eq!(h.state().panels.explorer.refresh_marks, [(book, false)], "running");
     let rows = |h: &Harness<'static, ArgosApp>| project(h).workbook(book).unwrap().sheets[0].row_count();
     assert_eq!(rows(&h), 4);
     // The clock started with the frames shown so far; nothing is due for about a minute.
@@ -492,6 +496,8 @@ fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     std::fs::remove_file(&path).unwrap();
     h.state_mut().run_auto_refresh(183.0);
     assert!(project(&h).workbook(book).unwrap().refresh.unwrap().paused);
+    settle(&mut h);
+    assert_eq!(h.state().panels.explorer.refresh_marks, [(book, true)], "paused");
     assert_eq!(h.state_mut().run_auto_refresh(244.0), None, "a paused book has no clock");
 }
 

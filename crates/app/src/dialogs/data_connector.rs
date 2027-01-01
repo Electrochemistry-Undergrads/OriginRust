@@ -58,8 +58,7 @@ impl DataConnectorDialog {
                     ui.label("Auto Refresh");
                     ui.label(match &book.refresh {
                         None => "Off".to_string(),
-                        Some(r) if r.paused => format!("Every {} s, paused", r.every_seconds),
-                        Some(r) => format!("Every {} s", r.every_seconds),
+                        Some(r) => r.summary(),
                     });
                     ui.end_row();
                     ui.label("Project file");

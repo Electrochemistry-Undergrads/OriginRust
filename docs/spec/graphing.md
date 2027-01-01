@@ -10441,8 +10441,8 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
     at `u = x cos a - y sin a`, `w = z cos e + (x sin a + y cos a) sin e`.
 - **Box:** the three far planes (the two back walls and the floor) have LT Gray grid lines at the
   major ticks and black outlines.
-  - Tick labels and the column names as titles sit on the near edges: X and Y along the floor, Z up the
-    near-left edge.
+  - Tick labels and the titles (the column names unless a title is set, T164) sit on the near edges: X and Y
+    along the floor, Z up the near-left edge.
   - Where two labelled edges meet, X leaves out its end label and Z its bottom one.
 - **Templates:** `3d-scatter` (symbols) and `3d-trajectory` (line and symbols).
 - **3D Scatter + Error Bar (T156, `3d-scatter-error`):** the numeric column after the Z column holds
@@ -10482,6 +10482,17 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
   Z Axis... is greyed on other layers.
   - X Axis, Y Axis and Z Axis buttons choose the axis; From, To and Increment are each Auto until
     set (`Space3dCoords::scales`). OK and Apply set all three axes as one undo step ("3D Axis").
+  - **Titles (T164):** a Title row per axis with an Auto box, ticked by default: Auto shows the column
+    name, as before (`Layer::z_title` for Z, `Layer::x_axis.title` and `y_axis.title` for X and Y). Untick
+    it to type a title; an empty title draws nothing. Without a camera the X and Y titles are drawn as
+    set; with an imported camera they are drawn as `label_camera_box` has always drawn them (not for the
+    X axis of an XYY layer). A ternary layer draws its X and Y titles at the X and Y corners and its Z title
+    as the height's title; Auto names the height with its colour column, the column the height is drawn from.
+    The third corner keeps its column name. A matrix's Auto name is the name the view draws: the matrix's own
+    axis name, or 'X Axis Title' and so on when it names none. The Y row of an XYY layer is not shown, its depth axis names the plots. A
+    project without a set title is saved as before (the field is left out). A layer added to a 3D layer
+    starts with an automatic Z title; only Inset With Data keeps the parent's, as its X and Y titles. Titles are not measured
+    against Origin's 3D dialog, which was not probed.
   - From must be less than To and the Increment more than 0, or the window says so and changes
     nothing. Auto shows what the box shows now.
   - A set From or To fixes that end of the box; with Auto Increment the box keeps its about five
@@ -10491,6 +10502,18 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
     seen from the side to 90 seen from above, default 25) turn the box about Z and tilt it towards
     the viewer, in the same undo step as the scales. The labelled edges and the back planes follow
     the turn. Tools > 3D OpenGL Settings... stays grey: Argos draws 3D without OpenGL.
+  - **Mouse turn (T172):** hold R and drag over a 3D layer (the layer under the pointer turns, the
+    others keep their gestures; a 3D layer that draws no box, such as a new one without plots, is passed
+    over). The turn has the whole drag: a legend, text or object under the press stays.
+    Right and left turn it, up and down tilt it, and a drag of one frame width is 180 degrees (Argos's
+    speed, not measured); the Turn and Tilt limits hold. While the button is down only the outline of the box follows the pointer (the picture is not drawn again); letting go
+    makes one undo step, "Rotate 3D view", to a tenth of a degree. No step when nothing changed, and
+    Escape during the drag gives it up. R over a 2D layer, or over an imported 3D graph with its own
+    camera, does nothing. R typed while a text field has the keyboard does nothing, and so does R while
+    another tool of the graph is on (Pan, Zoom In, Scale In or Out, drawing, text, data, reader, slope).
+    A secondary button let go during the drag ends the turn with no step (egui ends a drag on any
+    release). An open 3D Axis window follows a turn made this way, so OK keeps it. The 3D Axis window
+    says so under Tilt. Not measured against Origin.
 - **3D Surface from XYZ columns (T166, not measured):** Color Map Surface (`3d-colormap-surface`),
   Color Fill Surface (`3d-color-fill-surface`), Wire Frame (`3d-wire-frame`) and Wire Surface
   (`3d-wire-surface`) set `Space3dCoords::surface`. They read X, Y and Z columns as 3D Scatter does
@@ -10526,8 +10549,7 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
       name are up the leftmost upright edge.
     - The Color Map surface (T166) is drawn over the triangle.
 - **Not done:**
-  - rotating the view with the mouse or a 3D Rotation toolbar; axis titles, tick label and scale
-    type settings of the 3D axes;
+  - a 3D Rotation toolbar; tick label and scale type settings of the 3D axes;
   - hiding points behind each other (points are drawn in row order);
   - surfaces from matrices, a colour scale for colour map surfaces, and 3D OpenGL settings.
   - The Data Reader shows the view's coordinates, not X, Y and Z.

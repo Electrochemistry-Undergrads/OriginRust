@@ -4193,6 +4193,14 @@ impl ArgosApp {
                 }
             }
             Action::Axis3d { graph, layer, dim } => self.open_axis3d(graph, layer, dim),
+            Action::Rotate3d { graph, layer, azimuth, elevation } => {
+                if crate::dialogs::axis3d::set_view(&mut self.doc, graph, layer, (azimuth, elevation)).is_ok() {
+                    if let Some(d) = &mut self.axis3d {
+                        d.turned_to(graph, layer, (azimuth, elevation));
+                    }
+                    self.say("Rotate 3D view");
+                }
+            }
             // The X and Y Axis windows of a 3D layer are the 3D Axis window (T164): the layer's own
             // axes are the hidden frame of the view.
             Action::GraphProperties { graph, layer, tab: tab @ (PropsTab::XAxis | PropsTab::YAxis), plot: None }
@@ -4271,7 +4279,7 @@ impl ArgosApp {
                     GraphTool::Pan => self.say("Pan: drag the page to move the view; Esc ends"),
                     GraphTool::ScaleIn => self.say("Scale In: drag a rectangle to magnify the axes; Esc ends"),
                     GraphTool::ScaleOut => self.say("Scale Out: click to step back to the previous axes; Esc ends"),
-                    GraphTool::Pointer => {}
+                    GraphTool::Pointer | GraphTool::Rotate3d => {}
                 }
             }
             Action::ReadDataInfo { graph, point } => self.data_info.select(graph, point),

@@ -1327,6 +1327,7 @@ fn general(id: WindowId, name: &str, kind: PlotKind) -> Graph {
             frame: Frame { left: 0.1791, top: 0.1158, width: 0.6816, height: 0.7183 },
             x_axis: axis.clone(),
             y_axis: axis,
+            z_title: None,
             plots: Vec::new(),
             legend: Legend {
                 behind_data: false,
@@ -1934,6 +1935,8 @@ pub fn right_y_layer(parent: &Layer, parent_index: usize) -> Layer {
     l.x_axis.opposite_style = OppositeAxisStyle::default();
     l.x_axis.major_grid = None;
     l.x_axis.minor_grid = None;
+    // The Z title of a 3D parent names the parent's own column.
+    l.z_title = None;
     let y = &mut l.y_axis;
     y.side = AxisSide::Opposite;
     y.min = None;

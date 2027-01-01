@@ -6,6 +6,7 @@
 
 use crate::actions::Action;
 use crate::buttons::PushButton as _;
+use argos_core::report_text::{Block, Span};
 use argos_core::{Document, DrawnFrom, WindowId};
 use eframe::egui;
 
@@ -114,22 +115,82 @@ pub fn export_report_text(
     Ok(written)
 }
 
+/// One block of a linked report as the Preview shows it (T439): a heading as before, paragraphs, lists and
+/// tables with bold and italic spans. `salt` keeps the table grids apart.
+fn preview_block(ui: &mut egui::Ui, block: &Block, salt: (usize, usize)) {
+    match block {
+        Block::Heading(1, text) => {
+            ui.heading(text);
+        }
+        Block::Heading(_, text) => {
+            ui.strong(text);
+        }
+        Block::Paragraph(lines) => {
+            for line in lines {
+                preview_spans(ui, line, false);
+            }
+        }
+        Block::List { ordered, items } => {
+            for (n, item) in items.iter().enumerate() {
+                ui.horizontal_top(|ui| {
+                    ui.label(if *ordered { format!("{}.", n + 1) } else { "\u{2022}".to_string() });
+                    preview_spans(ui, item, false);
+                });
+            }
+        }
+        Block::Table { head, rows } => {
+            egui::Grid::new(("report_table", salt)).striped(true).show(ui, |ui| {
+                for cell in head {
+                    preview_spans(ui, cell, true);
+                }
+                ui.end_row();
+                for row in rows {
+                    for cell in row {
+                        preview_spans(ui, cell, false);
+                    }
+                    ui.end_row();
+                }
+            });
+        }
+    }
+}
+
+/// The spans of a line or a cell: one plain label when there is nothing to format, else the spans side
+/// by side with bold and italic.
+fn preview_spans(ui: &mut egui::Ui, spans: &[Span], heading: bool) {
+    if let [only] = spans
+        && !only.bold
+        && !only.italic
+        && !heading
+    {
+        ui.label(&only.text);
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for span in spans {
+            let mut text = egui::RichText::new(&span.text);
+            if span.bold || heading {
+                text = text.strong();
+            }
+            if span.italic {
+                text = text.italics();
+            }
+            ui.label(text);
+        }
+    });
+}
+
 /// The report, resolved, as it will read.
 fn preview(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut NotesUi) {
     use argos_core::report::ReportPart;
     let Some(notes) = doc.project().notes_window(id) else { return };
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        for part in doc.project().report_parts(&notes.text) {
+        for (part_no, part) in doc.project().report_parts(&notes.text).into_iter().enumerate() {
             match part {
-                ReportPart::Text(t) => {
-                    for line in t.lines() {
-                        if let Some(h) = line.strip_prefix("# ") {
-                            ui.heading(h);
-                        } else if let Some(h) = line.strip_prefix("## ").or_else(|| line.strip_prefix("### ")) {
-                            ui.strong(h);
-                        } else {
-                            ui.label(line);
-                        }
+                ReportPart::Text { blocks, .. } => {
+                    for (block_no, block) in blocks.iter().enumerate() {
+                        preview_block(ui, block, (part_no, block_no));
                     }
                 }
                 ReportPart::Figure { name, graph, caption } => {

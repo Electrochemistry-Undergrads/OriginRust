@@ -458,6 +458,30 @@ fn a_report_previews_its_links_and_exports_html_with_the_graph() {
 }
 
 #[test]
+fn a_report_preview_shows_bold_lists_and_tables_formatted() {
+    // T439: bold, a list and a table are formatted in the Preview, and their marks are not left in the text.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut notes = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        notes = p.add_notes();
+        p.notes_mut(notes).unwrap().text =
+            "**Bold** point\n- first\n- second\n\n| Name | Value |\n|---|---|\n| cell | **7** |".to_string();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::Focus(notes), &ctx);
+    settle(&mut h);
+    h.get_by_label("Preview").click();
+    settle(&mut h);
+    h.get_by_label("Bold");
+    h.get_by_label("first");
+    h.get_by_label("Value");
+    h.get_by_label("7");
+    assert!(h.query_by_label("**Bold** point").is_none(), "the mark is not shown as typed");
+    assert!(h.query_by_label("- first").is_none(), "the list marker is not shown as typed");
+}
+
+#[test]
 fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     // T442: an imported CSV, File > Import > Auto Refresh... OK (60 s, only when changed).
     let path = data_file("auto-refresh");

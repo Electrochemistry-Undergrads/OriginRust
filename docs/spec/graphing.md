@@ -5637,7 +5637,9 @@ Origin's current [drawing-object guide](https://docs.originlab.com/origin-help/c
 - `argos plot ... --slope A,B` (also `argos export`): worksheet rows from 1, repeatable; every `--slope` applies to the first plot of the first layer. A value that is not two different whole numbers from 1, a row beyond the first plot's data, a first plot without one point per row, or a row that is masked, filtered out or not a number, is an error that quotes the value and writes nothing. The annotations are saved with `--save`. MCP: `style.slope`, a list of `"A,B"` strings or `{row_a, row_b}` objects.
 - `.opj`: not written; the save warns ("layer 1 has 2 slope annotations that an Origin project file written here cannot hold ...") and the `.opj.argos` companion keeps them.
 
-**Not done.** Dragging the label, a unit-less "per decade" switch, attaching an annotation to a plot by position instead of by column, annotations across plots, slope annotations in the Graph Slicer or copied with the layer's other objects.
+**Dragging the label (T52, 2026-11-20; Argos's choice, not measured).** With the Pointer, a press on the label's text box and a drag moves only the label: the offset from its default place is stored in `label_offset_pt` and is one undo step ("Move objects"). On release the offset is snapped with the label's corner on the grid when Snap Objects to Grid is on. The segment and its legs stay tied to the data, and Escape cancels the drag. A press on the segment away from its label selects the annotation and moves nothing. The label sits at the middle of the segment, so a press there takes the label.
+
+**Not done.** A unit-less "per decade" switch, attaching an annotation to a plot by position instead of by column, annotations across plots, slope annotations in the Graph Slicer or copied with the layer's other objects.
 
 **Object Edit Bring to Front / Send to Back (T63 G).** In Argos the two Object Edit toolbar buttons
 dispatch the same `OrderShape` operation as the shape context menu (one undo step, selection follows

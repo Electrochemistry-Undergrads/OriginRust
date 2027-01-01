@@ -79,6 +79,9 @@ pub enum Change {
     Move { layer: usize, target: Target, dx: f64, dy: f64 },
     /// Give a drawn object this width or height (fractions of its frame), keeping its left/top edge.
     Resize { layer: usize, shape: usize, width: Option<f64>, height: Option<f64> },
+    /// Move a slope annotation's label (T52) only while the slope still matches the snapshot; the
+    /// segment and its legs stay tied to the data.
+    MoveSlopeLabel { layer: usize, slope: usize, before: argos_core::graph::SlopeAnnotation, offset: (f64, f64) },
     /// Move the equation/R-squared label only while its plot and trendline still match the snapshot.
     MoveTrendlineLabel {
         layer: usize,
@@ -175,6 +178,16 @@ pub fn apply(p: &mut argos_core::Project, graph: argos_core::WindowId, changes: 
                 }
                 if let Some(h) = height {
                     set_height(s, h);
+                }
+            }
+            Change::MoveSlopeLabel { layer, slope, ref before, offset } => {
+                if !(offset.0.is_finite() && offset.1.is_finite()) {
+                    continue;
+                }
+                if let Some(s) = g.layers.get_mut(layer).and_then(|l| l.slopes.get_mut(slope))
+                    && *s == *before
+                {
+                    s.label_offset_pt = offset;
                 }
             }
             Change::MoveTrendlineLabel { layer, plot, trendline, source, ref before, offset } => {

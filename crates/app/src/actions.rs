@@ -620,6 +620,14 @@ pub enum Action {
         book: WindowId,
         name: String,
     },
+    /// Renames the name `old` to `name` and makes it refer to `reference`, one undo step (T434, the Name Manager's
+    /// Edit). A refused change keeps the manager open with the reason.
+    ChangeName {
+        book: WindowId,
+        old: String,
+        name: String,
+        reference: String,
+    },
     /// A data cell's Define Name...: its window (T396).
     DefineName {
         column: ColumnId,

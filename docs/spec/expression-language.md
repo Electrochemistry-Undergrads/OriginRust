@@ -943,7 +943,15 @@ Worksheet > Name Manager... (T434) lists the active workbook's names in the orde
 stands for (`Sheet1!B2`, `Sheet1!B2:B4`, `Sheet1!A1:C3`: short names and 1-based rows; "(its column is gone)" when
 deleted), and Delete removes one, one undo step ("Delete Name Rate"); formulas that used it then fail as with any
 unknown name.
-Not done: project-wide names, renaming in the manager, the `.opj` and Excel round trip.
+Edit in the manager (T434) changes a name's spelling and what it stands for, as one undo step ("Change Name Top").
+The new name must be allowed and not taken by another name of the workbook (letter case ignored; a change of case
+alone is allowed); every formula of the workbook that reads the old name is rewritten to the new one (a word equal
+to it outside quotes and `[Book]` prefixes, not a function, sheet or column name in `col(...)`; other workbooks are
+not touched). The reference is typed as the manager shows it (`Sheet1!B2`, `Sheet1!B2:B4`, `Sheet1!A1:C3`); a
+reference to a missing sheet or cell, or into a column whose formula reads the name, is refused with the reason and
+nothing changes. A name keeps its place in the list. Columns that read a name whose cells moved are calculated again
+at once (not measured: Argos's choice for the rename and the reference change).
+Not done: project-wide names, the `.opj` and Excel round trip.
 
 Measured in Origin on 2026-12-23 and **not** supported by Argos (source book `Src`, sheet 1 column A
 starting 1.5, sheet 2 active with A starting 7; raw outputs in `re-workspace/scratch/expr/pc/`, local

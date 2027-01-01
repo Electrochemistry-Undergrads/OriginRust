@@ -1038,6 +1038,26 @@ impl Project {
                 );
             }
         }
+        // T434: a name that now refers to other cells, is new or is gone changes what the formulas reading it give,
+        // though no data changed: those columns are calculated again.
+        for b in self.workbooks() {
+            let old_names = before.workbook(b.id).map(|o| o.names.as_slice()).unwrap_or_default();
+            let moved: Vec<&str> = old_names
+                .iter()
+                .filter(|o| !b.names.contains(o))
+                .chain(b.names.iter().filter(|n| !old_names.contains(n)))
+                .map(|n| n.name.as_str())
+                .collect();
+            if moved.is_empty() {
+                continue;
+            }
+            for c in b.sheets.iter().flat_map(|s| s.columns.iter()).filter(|c| c.is_locked()) {
+                let reads = column_expr(c).map(|e| e.variables()).unwrap_or_default();
+                if reads.iter().any(|r| moved.iter().any(|m| m.eq_ignore_ascii_case(r))) {
+                    bindings_changed.insert(c.id);
+                }
+            }
+        }
         recalc_project(self, &changed, &HashSet::new(), &parameter_rows_changed, &bindings_changed)
     }
 }

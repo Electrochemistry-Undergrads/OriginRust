@@ -3,6 +3,9 @@
 **Status:** done 2026-11-24 (Claude Windows "claude:1", expression-language "Named cells"), not measured (Origin 2022
 feature). Worksheet > Name Manager... lists the active workbook's names with what each stands for (`Sheet1!B2`,
 `Sheet1!B2:B4`, `Sheet1!A1:C3`) and deletes one with Delete, one undo step. `Workbook::name_reference`.
+Edit (T434, rest) renames a name, rewriting the formulas of its workbook that read it, and changes its reference
+(`Workbook::parse_name_reference`, `Project::rename_name`, `redefine_name`, `change_name`), one undo step
+"Change Name NAME"; a column that reads a moved name is calculated again at once (`recalculate_since`).
 **Size:** S. **Source:** HANDOFF C, the rest of T396, T400 and T432.
 
 ## Tests
@@ -10,7 +13,12 @@ feature). Worksheet > Name Manager... lists the active workbook's names with wha
 - `crates/core/src/named.rs`: `a_name_says_what_it_stands_for`.
 - `crates/app/src/app/ui_tests.rs`: `define_name_on_selected_cells_of_a_column_names_the_range` (the manager lists the
   range and the block, Delete, undo label, Close).
+- `crates/core/src/named.rs`: `a_read_of_the_name_is_renamed_and_nothing_else`,
+  `a_name_is_renamed_in_its_formulas_and_keeps_its_place`, `a_reference_is_read_back_as_the_name_stands_for`,
+  `a_name_moved_to_other_cells_recalculates_the_formulas_that_read_it`,
+  `a_change_of_name_and_reference_is_checked_before_anything_changes`.
+- `crates/app/src/app/ui_tests.rs`: `name_manager_edit_renames_a_name_and_changes_what_it_refers_to`.
 
 ## Left
 
-- Renaming and redefining in the manager, project-wide names.
+- Project-wide names.

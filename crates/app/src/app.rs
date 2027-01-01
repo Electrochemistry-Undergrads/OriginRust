@@ -6681,7 +6681,7 @@ impl ArgosApp {
     fn show_project_browser(&mut self, ctx: &egui::Context) {
         use crate::dialogs::project_browser::BrowserOutcome;
         let Some(d) = &mut self.project_browser else { return };
-        match d.show(ctx, self.doc.project()) {
+        match d.show(ctx, &self.doc) {
             BrowserOutcome::Open => {}
             BrowserOutcome::Closed => self.project_browser = None,
             // The browser stays open, as Find in Project does.

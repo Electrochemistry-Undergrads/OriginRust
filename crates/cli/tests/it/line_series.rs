@@ -5,7 +5,7 @@ use std::process::Command;
 
 fn csv(dir: &std::path::Path) -> std::path::PathBuf {
     let csv = dir.join("d.csv");
-    std::fs::write(&csv, "x,a,b\n1,2,3\n2,4,1\n3,3,4\n4,5,2\n").unwrap();
+    std::fs::write(&csv, "x,a,b,n\n1,2,3,p\n2,4,1,q\n3,3,4,p\n4,5,2,q\n").unwrap();
     csv
 }
 
@@ -35,40 +35,33 @@ fn the_line_series_template_makes_the_helper_sheet_and_one_plot() {
 
 #[test]
 fn a_line_series_of_one_column_is_refused_and_saves_nothing() {
-    let dir = std::env::temp_dir().join(format!("argos-cli-line-series-one-{}", std::process::id()));
+    refused("one", &["-y", "a"], "two or more Y columns");
+    // a text column does not count
+    refused("text", &["-y", "a", "-y", "n"], "two or more Y columns");
+}
+
+#[test]
+fn a_line_series_with_a_right_axis_a_group_or_panels_is_refused_and_saves_nothing() {
+    refused("y2", &["-y", "a", "--y2", "b"], "Line Series cannot");
+    refused("group", &["-y", "a", "-y", "b", "--group", "n"], "--group");
+    refused("panels", &["-y", "a", "-y", "b", "--panels", "2x1"], "Line Series cannot");
+}
+
+/// Runs the template with these options: it must fail with `message` and save no project.
+fn refused(name: &str, form: &[&str], message: &str) {
+    let dir = std::env::temp_dir().join(format!("argos-cli-line-series-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let saved = dir.join("p.argos");
     let out = Command::new(env!("CARGO_BIN_EXE_argos"))
-        .args(["plot", csv(&dir).to_str().unwrap(), "-t", "line-series", "-y", "a"])
+        .args(["plot", csv(&dir).to_str().unwrap(), "-t", "line-series"])
+        .args(form)
         .args(["-o", dir.join("o.svg").to_str().unwrap(), "--save"])
         .arg(&saved)
         .output()
         .unwrap();
-    assert!(!out.status.success());
+    assert!(!out.status.success(), "{form:?}");
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("two or more Y columns"), "{err}");
-    assert!(!saved.exists());
-}
-
-#[test]
-fn a_line_series_with_a_right_axis_or_panels_is_refused_and_saves_nothing() {
-    let forms = [vec!["-y", "a", "--y2", "b"], vec!["-y", "a", "-y", "b", "--panels", "2x1"]];
-    for (n, form) in forms.into_iter().enumerate() {
-        let dir = std::env::temp_dir().join(format!("argos-cli-line-series-refused-{}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let saved = dir.join("p.argos");
-        let out = Command::new(env!("CARGO_BIN_EXE_argos"))
-            .args(["plot", csv(&dir).to_str().unwrap(), "-t", "line-series"])
-            .args(&form)
-            .args(["-o", dir.join("o.svg").to_str().unwrap(), "--save"])
-            .arg(&saved)
-            .output()
-            .unwrap();
-        assert!(!out.status.success(), "{form:?}");
-        let err = String::from_utf8_lossy(&out.stderr);
-        assert!(err.contains("Line Series cannot"), "{form:?}: {err}");
-        assert!(!saved.exists(), "{form:?}");
-    }
+    assert!(err.contains(message), "{form:?}: {err}");
+    assert!(!saved.exists(), "{form:?}");
 }

@@ -29,9 +29,10 @@ blocks that together hold more than the variable's records are refused with the 
 indexes, before anything is unpacked), never read past their bounds; a file that announces more than 400 MB of values is
 refused too. Multi-file sets and VAX encodings are refused with the reason. A whole file compressed
 by cdflib 1.3.17 (GZIP, 300 records of two double columns) reads to the same values as its plain twin, exported by
-argos as CSV and compared with cdflib's reading (equal to 15 significant digits). Per-variable GZIP and run-length
-are checked only against the encoders of the tests, not against an independent writer (cdflib writes only
-whole-file compression; not measured).
+argos as CSV and compared with cdflib's reading (equal to 15 significant digits). Files with GZIP per variable
+(cdflib's default) in both byte orders, with several blocks and sparse records, import to the same CSV as their
+uncompressed twins and to the values given to cdflib (the records left out are missing in both). Only zero run-length is
+checked solely against the encoder of the tests, because cdflib does not write it.
 
 ## 2. Workbook (as Origin 2016)
 

@@ -6935,7 +6935,8 @@ Command line and AI assistants (T82 follow-up): template `line-series` (`Templat
 `Template::ALL` beside Line + Symbol, label "Line Series") goes through `Project::plot_columns` to the
 same `plot_line_series` as the menu, so `argos plot FILE -t line-series -y A -y B` and the MCP plot tool
 save the same graph (a core test compares the two graphs); the menu calls the same function. One Y
-column is refused with "a Line Series needs two or more Y columns" and nothing is saved. A right Y axis (`--y2`), panels
+column is refused with "a Line Series needs two or more Y columns" and nothing is saved; text columns are
+left out before counting, as the menu leaves them out. A right Y axis (`--y2`), a group column (`--group`), panels
 (`--panels`) or an overlay is refused by the command line and the MCP tool, and `Project::plot_columns_double_y` refuses
 a right Y axis too, so the saved graph is always the menu's Line Series. The CLI and MCP names are Argos's choice
 (not measured in Origin).

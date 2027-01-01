@@ -359,6 +359,10 @@ impl PlotSpec {
             if !self.y2.is_empty() {
                 bail!("a Line Series cannot have a right Y axis; leave out --y2 or choose another template");
             }
+            // Grouping packs each group's rows to the top, which would join cells of different rows into one line.
+            if self.group.is_some() {
+                bail!("a Line Series cannot be split by a group column; leave out --group or choose another template");
+            }
             if self.panels.is_some() || self.graph.is_some() || self.overlay {
                 bail!(
                     "a Line Series cannot be made in panels, as an overlay or by styling a graph; leave those options out"

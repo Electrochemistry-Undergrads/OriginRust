@@ -683,10 +683,163 @@ const SPREADSHEET_NAMES: [(&str, &str); 9] = [
     ("mod", "rmod2"),
 ];
 
+/// Excel's AND, OR, NOT and COUNT (T464, T499) in Argos's spelling: `AND(a, b)` is `((a)&&(b))`, `OR` the same with
+/// `||`, `NOT(a)` is `(!(a))`, and `COUNT` of a range is `count(range,1)`, the numbers of the range (several ranges
+/// are added). The other text stays as it is, quoted text too. `None` when one of these calls has an argument
+/// Argos cannot read the same way: no argument, an empty one, a range or a bare cell reference among the arguments
+/// of AND or OR (Excel skips blank and text cells there), and for COUNT anything but ranges of two rows.
+pub fn spreadsheet_calls(formula: &str) -> Option<String> {
+    let chars: Vec<char> = formula.chars().collect();
+    let word = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.');
+    let mut out = String::new();
+    let mut i = 0;
+    let mut quoted = false;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '"' {
+            quoted = !quoted;
+        }
+        if quoted || c == '"' || !word(c) {
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        let mut k = i;
+        while k < chars.len() && word(chars[k]) {
+            k += 1;
+        }
+        let name: String = chars[i..k].iter().collect::<String>().to_ascii_uppercase();
+        let open = (k..chars.len()).find(|&j| !chars[j].is_whitespace());
+        match open {
+            Some(open) if chars[open] == '(' && matches!(name.as_str(), "AND" | "OR" | "NOT" | "COUNT") => {
+                let (args, end) = call_args(&chars, open)?;
+                out.push_str(&rewrite_call(&name, &args)?);
+                i = end;
+            }
+            _ => {
+                out.extend(&chars[i..k]);
+                i = k;
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The arguments of the call whose `(` is at `open`, as text (split at commas outside quotes and parentheses), and
+/// the index after its `)`. No argument for `()`. `None` when the parentheses do not close.
+pub fn call_args(chars: &[char], open: usize) -> Option<(Vec<String>, usize)> {
+    let (mut args, mut cur) = (Vec::new(), String::new());
+    let (mut depth, mut quoted) = (0usize, false);
+    let mut i = open + 1;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '"' {
+            quoted = !quoted;
+        } else if !quoted {
+            match c {
+                '(' => depth += 1,
+                ')' if depth == 0 => {
+                    if !(args.is_empty() && cur.trim().is_empty()) {
+                        args.push(cur);
+                    }
+                    return Some((args, i + 1));
+                }
+                ')' => depth -= 1,
+                ',' if depth == 0 => {
+                    args.push(std::mem::take(&mut cur));
+                    i += 1;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        cur.push(c);
+        i += 1;
+    }
+    None
+}
+
+/// Whether the text has a `:` outside quotes and parentheses (a range).
+fn has_top_colon(text: &str) -> bool {
+    let (mut depth, mut quoted) = (0usize, false);
+    for c in text.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            _ if quoted => {}
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ':' if depth == 0 => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// A bare cell reference or range (`A1`, `$A$1:B2`): only capitals, digits, `$` and `:`, with a letter. Functions and
+/// names are written in lower case by Argos, so they do not count here.
+fn is_bare_reference(text: &str) -> bool {
+    let t = text.trim();
+    t.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || matches!(c, '$' | ':'))
+        && t.chars().any(|c| c.is_ascii_uppercase())
+}
+
+/// `$?LETTERS$?ROW` (an Excel cell reference): its letters in capitals and its row, or `None`.
+fn plain_reference(text: &str) -> Option<(String, usize)> {
+    let t = text.trim().trim_start_matches('$');
+    let letters: String = t.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+    let rest = t[letters.len()..].trim_start_matches('$');
+    if letters.is_empty() || rest.is_empty() || !rest.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some((letters.to_ascii_uppercase(), rest.parse().ok()?))
+}
+
+/// The call of AND, OR, NOT or COUNT (upper case `name`) with these arguments in Argos's spelling (see
+/// [`spreadsheet_calls`]).
+fn rewrite_call(name: &str, args: &[String]) -> Option<String> {
+    if args.is_empty() {
+        return None;
+    }
+    match name {
+        "NOT" => {
+            let [arg] = args else { return None };
+            if arg.trim().is_empty() || has_top_colon(arg) {
+                return None;
+            }
+            Some(format!("(!({}))", spreadsheet_calls(arg)?))
+        }
+        "AND" | "OR" => {
+            let op = if name == "AND" { "&&" } else { "||" };
+            let parts = args
+                .iter()
+                .map(|arg| {
+                    if arg.trim().is_empty() || has_top_colon(arg) || is_bare_reference(arg) {
+                        return None;
+                    }
+                    Some(format!("({})", spreadsheet_calls(arg)?))
+                })
+                .collect::<Option<Vec<String>>>()?;
+            Some(format!("({})", parts.join(op)))
+        }
+        _ => {
+            let counts = args
+                .iter()
+                .map(|arg| {
+                    let (first, last) = arg.trim().split_once(':')?;
+                    let ((c1, r1), (c2, r2)) = (plain_reference(first)?, plain_reference(last)?);
+                    (c1 == c2 && r1 != r2).then(|| format!("count({}:{},1)", first.trim(), last.trim()))
+                })
+                .collect::<Option<Vec<String>>>()?;
+            Some(if let [one] = counts.as_slice() { one.clone() } else { format!("({})", counts.join("+")) })
+        }
+    }
+}
+
 /// A spreadsheet formula in the spelling of Argos's cell formulas (T492, T499): the function names of
 /// [`SPREADSHEET_NAMES`] replaced, `PI()` written `pi`, the comparisons `=` and `<>` written `==` and `!=`; other
 /// names are the same in both (any case: IF, MEDIAN, VAR, SQRT ...), text in quotes stays.
 pub fn spreadsheet_names(formula: &str) -> String {
+    let formula = spreadsheet_calls(formula).unwrap_or_else(|| formula.to_string());
     let chars: Vec<char> = formula.chars().collect();
     let word = |c: char| c.is_alphanumeric() || c == '_';
     let mut out = String::new();
@@ -1460,6 +1613,36 @@ mod tests {
         p.paste_text(b, 0, 0, 0, "4\t=A1+1").unwrap();
         assert_eq!(texts(&p, c)[0], "5");
         assert_eq!(p.column(a).unwrap().numeric().unwrap()[0], 4.0);
+    }
+
+    #[test]
+    fn excel_and_or_not_and_count_paste_as_cell_formulas() {
+        // T464, T499: the calls in Argos's spelling; quoted text and Argos's own count(range, 1) stay as they are.
+        assert_eq!(spreadsheet_names("AND(A1=2,B1<>3)"), "((A1==2)&&(B1!=3))");
+        assert_eq!(spreadsheet_names("OR(A1=1,NOT(B1<>2))"), "((A1==1)||((!(B1!=2))))");
+        assert_eq!(
+            spreadsheet_names("COUNT(A1:A3)+COUNT($A$1:A2,B1:B3)"),
+            "count(A1:A3,1)+(count($A$1:A2,1)+count(B1:B3,1))"
+        );
+        assert_eq!(spreadsheet_names("\"AND(1,2)\" + count(A1:A3, 1)"), "\"AND(1,2)\" + count(A1:A3, 1)");
+        // Unreadable calls stay as typed (COUNT of one cell, a bare cell reference in AND).
+        assert_eq!(spreadsheet_names("COUNT(A1) + AND(A1,B1)"), "COUNT(A1) + AND(A1,B1)");
+        assert_eq!(spreadsheet_calls("AND(A1:A3)"), None);
+        assert_eq!(spreadsheet_calls("NOT()"), None);
+        assert_eq!(spreadsheet_calls("COUNTIF(A1:A3,1)").as_deref(), Some("COUNTIF(A1:A3,1)"));
+        assert_eq!(spreadsheet_calls("COUNT( A1 : A3 )").as_deref(), Some("count(A1:A3,1)"));
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![1.0, f64::NAN, 3.0])).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![9.0; 3])).unwrap();
+        // COUNT ignores the missing cell; AND and NOT give 1 or 0 as Excel does.
+        let r = p.paste_text(b, 0, 1, 0, "=COUNT(A1:A3)\n=AND(A1>0,A3>5)\n=NOT(A1>5)").unwrap();
+        assert_eq!(r.formulas, 3);
+        assert_eq!(p.numeric(c).unwrap(), [2.0, 0.0, 1.0]);
+        // The formulas follow an edited input.
+        p.column_mut(a).unwrap().set_cell_text(2, "10");
+        p.refresh_cell_formulas();
+        assert_eq!(p.numeric(c).unwrap(), [2.0, 1.0, 1.0]);
     }
 
     #[test]

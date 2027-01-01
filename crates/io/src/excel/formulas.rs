@@ -33,8 +33,10 @@ const AGGREGATES: [(&str, &str); 4] = [("SUM", "sum"), ("AVERAGE", "mean"), ("MI
 
 /// More Excel functions a cell formula reads (T499) and their Argos names: `IF`, the other range statistics (sample
 /// STDEV and VAR, population STDEVP), and `INT` (rounds down: Argos's `floor`), `MOD` (the divisor's sign: `rmod2`),
-/// `TRUNC` (`int`), `POWER`, `SIGN`.
-const CELL_FUNCTIONS: [(&str, &str); 13] = [
+/// `TRUNC` (`int`), `POWER`, `SIGN`, and `COUNT` of ranges (T499: `count(range,1)`, the numbers only; AND, OR and NOT
+/// are rewritten by `spreadsheet_calls` before this table is used).
+const CELL_FUNCTIONS: [(&str, &str); 14] = [
+    ("COUNT", "count"),
     ("IF", "if"),
     ("MEDIAN", "median"),
     ("STDEV", "sd"),
@@ -50,6 +52,59 @@ const CELL_FUNCTIONS: [(&str, &str); 13] = [
     ("MOD", "rmod2"),
 ];
 
+/// Excel's distribution functions (T786) and GAMMALN, read by [`distribution`]. Their cumulative or density flag must
+/// be literally TRUE, FALSE, 1 or 0.
+const DISTRIBUTIONS: &[&str] = &[
+    "NORM.S.DIST",
+    "NORMSDIST",
+    "NORM.DIST",
+    "NORMDIST",
+    "NORM.S.INV",
+    "NORMSINV",
+    "NORM.INV",
+    "NORMINV",
+    "T.DIST",
+    "T.DIST.RT",
+    "T.DIST.2T",
+    "TDIST",
+    "T.INV",
+    "T.INV.2T",
+    "TINV",
+    "CHISQ.DIST",
+    "CHISQ.DIST.RT",
+    "CHIDIST",
+    "CHISQ.INV",
+    "CHISQ.INV.RT",
+    "CHIINV",
+    "F.DIST",
+    "F.DIST.RT",
+    "FDIST",
+    "F.INV",
+    "F.INV.RT",
+    "FINV",
+    "BETA.DIST",
+    "BETA.INV",
+    "BETAINV",
+    "GAMMA.DIST",
+    "GAMMADIST",
+    "GAMMA.INV",
+    "GAMMAINV",
+    "EXPON.DIST",
+    "EXPONDIST",
+    "WEIBULL.DIST",
+    "WEIBULL",
+    "LOGNORM.DIST",
+    "LOGNORMDIST",
+    "LOGNORM.INV",
+    "LOGINV",
+    "BINOM.DIST",
+    "BINOMDIST",
+    "POISSON.DIST",
+    "POISSON",
+    "GAMMALN",
+    "GAMMALN.PRECISE",
+];
+
 /// The Argos cell formula (T448 syntax, without `=`) for the Excel formula `text` of a cell (T464): references name
 /// the imported columns (`column` gives the short name of a 0-based sheet column; it must be capital letters) and
 /// the data rows (`data_row` gives the 0-based data row of a 0-based sheet row); `$` markers are kept; ranges in one
@@ -60,11 +115,20 @@ pub(crate) fn translate_cell(
     text: &str,
     data_row: &dyn Fn(usize) -> Option<usize>,
     column: &dyn Fn(usize) -> Option<String>,
+    logical: &dyn Fn(usize) -> bool,
 ) -> Option<String> {
-    translate_inner(&without_prefix(text.trim().trim_start_matches('=')), data_row, column)
+    let text = without_prefix(text.trim().trim_start_matches('='));
+    // AND, OR, NOT and COUNT become Argos's operators and count (T464, T499), or the formula is refused.
+    let text = argos_core::cell_formula::spreadsheet_calls(&text)?;
+    // COUNT counts the numbers of a range, but Argos keeps Excel's TRUE and FALSE as 1 and 0: refused then.
+    if text.contains("count(") && columns_of(&text).into_iter().any(logical) {
+        return None;
+    }
+    translate_inner(&text, data_row, column)
 }
 
-/// The Argos cell formula of an Excel formula without its `=` (see [`translate_cell`]).
+/// The Argos cell formula of an Excel formula without its `=` (see [`translate_cell`]); the calls of Excel's
+/// functions have been rewritten already, so the text of the arguments of a distribution function comes here too.
 fn translate_inner(
     text: &str,
     data_row: &dyn Fn(usize) -> Option<usize>,
@@ -144,7 +208,7 @@ fn translate_inner(
                 }
                 if DISTRIBUTIONS.contains(&word.as_str()) {
                     let open = (k..chars.len()).find(|&j| !chars[j].is_whitespace())?;
-                    let (raw, end) = call_args(&chars, open)?;
+                    let (raw, end) = argos_core::cell_formula::call_args(&chars, open)?;
                     let text = distribution(&word, &raw, &|a: &str| translate_inner(a, data_row, column))?;
                     out.push_str(&as_operand(text));
                     i = end;
@@ -176,6 +240,14 @@ fn translate_inner(
         } else if matches!(c, '+' | '-' | '*' | '/' | '^' | '(' | ')' | ',') {
             out.push(c);
             i += 1;
+        } else if (c == '&' || c == '|') && chars.get(i + 1) == Some(&c) {
+            // The `&&` and `||` of AND and OR (T464), written by `spreadsheet_calls`.
+            out.push_str(if c == '&' { "&&" } else { "||" });
+            i += 2;
+        } else if c == '!' && chars[i + 1..].iter().find(|c| !c.is_whitespace()) == Some(&'(') {
+            // The `!` of NOT (T464).
+            out.push('!');
+            i += 1;
         } else if matches!(c, '<' | '>' | '=') {
             // T499: Excel's comparisons in Argos's spelling.
             let two: String = chars[i..(i + 2).min(chars.len())].iter().collect();
@@ -193,59 +265,6 @@ fn translate_inner(
     }
     (!out.trim().is_empty()).then_some(out)
 }
-
-/// Excel's distribution functions (T786) and GAMMALN, read by [`distribution`]. Their cumulative or density flag must
-/// be literally TRUE, FALSE, 1 or 0.
-const DISTRIBUTIONS: &[&str] = &[
-    "NORM.S.DIST",
-    "NORMSDIST",
-    "NORM.DIST",
-    "NORMDIST",
-    "NORM.S.INV",
-    "NORMSINV",
-    "NORM.INV",
-    "NORMINV",
-    "T.DIST",
-    "T.DIST.RT",
-    "T.DIST.2T",
-    "TDIST",
-    "T.INV",
-    "T.INV.2T",
-    "TINV",
-    "CHISQ.DIST",
-    "CHISQ.DIST.RT",
-    "CHIDIST",
-    "CHISQ.INV",
-    "CHISQ.INV.RT",
-    "CHIINV",
-    "F.DIST",
-    "F.DIST.RT",
-    "FDIST",
-    "F.INV",
-    "F.INV.RT",
-    "FINV",
-    "BETA.DIST",
-    "BETA.INV",
-    "BETAINV",
-    "GAMMA.DIST",
-    "GAMMADIST",
-    "GAMMA.INV",
-    "GAMMAINV",
-    "EXPON.DIST",
-    "EXPONDIST",
-    "WEIBULL.DIST",
-    "WEIBULL",
-    "LOGNORM.DIST",
-    "LOGNORMDIST",
-    "LOGNORM.INV",
-    "LOGINV",
-    "BINOM.DIST",
-    "BINOMDIST",
-    "POISSON.DIST",
-    "POISSON",
-    "GAMMALN",
-    "GAMMALN.PRECISE",
-];
 
 /// The text with the prefixes `_xlfn._xlws.` and `_xlfn.` that Excel's file stores before newer function names
 /// removed, outside quotes (T786): `_xlfn.NORM.S.DIST(` is `NORM.S.DIST(`.
@@ -272,6 +291,20 @@ fn without_prefix(text: &str) -> String {
         i += 1;
     }
     out
+}
+
+/// The 0-based sheet columns of the references in `text` (`A1`, `$B$2`).
+fn columns_of(text: &str) -> Vec<usize> {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '$'))
+        .filter_map(|token| {
+            let token = token.replace('$', "");
+            let letters: String = token.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+            let digits = &token[letters.len()..];
+            (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
+                .then(|| column_index(&letters.to_ascii_uppercase()))
+                .flatten()
+        })
+        .collect()
 }
 
 /// Whether `text` is one call `name(...)`, so that it needs no parentheses as an operand.
@@ -414,40 +447,6 @@ fn distribution(name: &str, raw: &[String], tr: &dyn Fn(&str) -> Option<String>)
     Some(text)
 }
 
-/// The arguments of the call whose `(` is at `open`, as text (split at commas outside quotes and parentheses), and
-/// the index after its `)`. No argument for `()`. `None` when the parentheses do not close.
-fn call_args(chars: &[char], open: usize) -> Option<(Vec<String>, usize)> {
-    let (mut args, mut cur) = (Vec::new(), String::new());
-    let (mut depth, mut quoted) = (0usize, false);
-    let mut i = open + 1;
-    while i < chars.len() {
-        let c = chars[i];
-        if c == '"' {
-            quoted = !quoted;
-        } else if !quoted {
-            match c {
-                '(' => depth += 1,
-                ')' if depth == 0 => {
-                    if !(args.is_empty() && cur.trim().is_empty()) {
-                        args.push(cur);
-                    }
-                    return Some((args, i + 1));
-                }
-                ')' => depth -= 1,
-                ',' if depth == 0 => {
-                    args.push(std::mem::take(&mut cur));
-                    i += 1;
-                    continue;
-                }
-                _ => {}
-            }
-        }
-        cur.push(c);
-        i += 1;
-    }
-    None
-}
-
 /// The 0-based column of Excel column letters (`A` 0, `Z` 25, `AA` 26).
 fn column_index(letters: &str) -> Option<usize> {
     if letters.is_empty() || letters.len() > 3 {
@@ -521,7 +520,7 @@ pub(crate) fn translate(text: &str, row: usize, column: &dyn Fn(usize) -> Option
                 }
                 if DISTRIBUTIONS.contains(&upper.as_str()) {
                     let open = (i..chars.len()).find(|&j| !chars[j].is_whitespace())?;
-                    let (raw, end) = call_args(&chars, open)?;
+                    let (raw, end) = argos_core::cell_formula::call_args(&chars, open)?;
                     let text = distribution(&upper, &raw, &|a: &str| translate(a, row, column))?;
                     out.push_str(&as_operand(text));
                     operand = true;
@@ -601,7 +600,7 @@ mod tests {
     #[test]
     fn cell_formulas_read_comparisons_and_more_functions() {
         // T499: a cell formula of rows 1.. as data rows 0.. (no header).
-        let cell = |text: &str| translate_cell(text, &|r| Some(r), &names);
+        let cell = |text: &str| translate_cell(text, &|r| Some(r), &names, &|_| false);
         assert_eq!(cell("=IF(A2>3, B2, 0)").as_deref(), Some("if(A2>3, B2, 0)"));
         assert_eq!(cell("=IF(A1<>B1,1,2)").as_deref(), Some("if(A1!=B1,1,2)"));
         assert_eq!(cell("=IF(A1=B1,1,2)+(C1<=D1)+(C1>=2)").as_deref(), Some("if(A1==B1,1,2)+(C1<=D1)+(C1>=2)"));
@@ -614,9 +613,66 @@ mod tests {
             cell("=INT(A1)+MOD(A1,3)+TRUNC(B1)+SIGN(C1)").as_deref(),
             Some("floor(A1)+rmod2(A1,3)+int(B1)+sign(C1)")
         );
-        for text in ["=COUNT(A1:A3)", "=A1&\"x\"", "=VLOOKUP(A1,B1:C3,2)", "=TRUE"] {
+        for text in ["=A1&\"x\"", "=VLOOKUP(A1,B1:C3,2)", "=TRUE"] {
             assert_eq!(cell(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn and_or_not_and_count_become_operators_and_count() {
+        // T464, T499: Excel's AND, OR, NOT and COUNT as Argos's &&, ||, ! and count(range,1).
+        let cell = |text: &str| translate_cell(text, &|r| Some(r), &names, &|_| false);
+        assert_eq!(cell("=IF(AND(A1>1,B1<=2),1,0)").as_deref(), Some("if(((A1>1)&&(B1<=2)),1,0)"));
+        assert_eq!(cell("=OR(A1=1,NOT(B1<>2))").as_deref(), Some("((A1==1)||((!(B1!=2))))"));
+        assert_eq!(cell("=NOT(A1>2)").as_deref(), Some("(!(A1>2))"));
+        assert_eq!(cell("=COUNT(A1:A3)").as_deref(), Some("count(A1:A3,1)"));
+        assert_eq!(cell("=count ( $A$1:A2 , B1:B3 )").as_deref(), Some("(count($A$1:A2,1)+count(B1:B3,1))"));
+        assert_eq!(cell("=AND(ROUND(A1,2)>1,B1<2)").as_deref(), Some("((round(A1,2)>1)&&(B1<2))"));
+        assert_eq!(cell("=AND(A1>1,OR(B1>2,C1>3))").as_deref(), Some("((A1>1)&&(((B1>2)||(C1>3))))"));
+        // The values: Excel's AND, OR and NOT of literals give 5 here.
+        let host = argos_expr::SimpleHost::new();
+        let value = |text: &str| argos_expr::Expr::parse(&cell(text).unwrap()).unwrap().eval(&host).unwrap();
+        assert_eq!(value("=IF(AND(2>1,NOT(3>4)),5,6)"), 5.0);
+        assert_eq!(value("=IF(OR(1>2,AND(1=1,2<>3)),5,6)"), 5.0);
+        assert_eq!(value("=IF(AND(1>2,1=1),5,6)"), 6.0);
+        for text in [
+            "=AND(A1:A3)",
+            "=AND(A1,B1>2)",
+            "=AND()",
+            "=AND(A1,)",
+            "=NOT(A1>1,B1>1)",
+            "=NOT()",
+            "=NOT(A1:A3)",
+            "=COUNT(A1)",
+            "=COUNT(A1:A1)",
+            "=COUNT(A1:A3,1)",
+            "=COUNTIF(A1:A3,1)",
+            "=Sheet1!A1",
+            "=AND(A1>1,Sheet1!A1)",
+        ] {
+            assert_eq!(cell(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn count_of_a_column_with_logical_cells_keeps_its_value() {
+        // A TRUE or FALSE cell is 1 or 0 in Argos, but Excel's COUNT does not count it: such a range is refused.
+        let a_logical = |c: usize| c == 0;
+        let b_logical = |c: usize| c == 1;
+        assert_eq!(translate_cell("=COUNT(A1:A3)", &|r| Some(r), &names, &a_logical), None);
+        assert_eq!(
+            translate_cell("=COUNT(B1:B3)", &|r| Some(r), &names, &a_logical).as_deref(),
+            Some("count(B1:B3,1)")
+        );
+        assert_eq!(
+            translate_cell("=COUNT(A1:A3)", &|r| Some(r), &names, &b_logical).as_deref(),
+            Some("count(A1:A3,1)")
+        );
+        assert_eq!(
+            translate_cell("=AND(A1>1,A2<2)", &|r| Some(r), &names, &a_logical).as_deref(),
+            Some("((A1>1)&&(A2<2))"),
+            "AND of comparisons reads the values as before"
+        );
     }
 
     /// The value of a distribution formula with literal arguments, as Argos computes the translated text.
@@ -642,7 +698,7 @@ mod tests {
         assert_eq!(t("=1-_xlfn.NORM.S.DIST(A2/2,TRUE)", 1).as_deref(), Some("1-normcdf(col(A)/2)"));
         assert_eq!(t("=-_xlfn.T.INV.2T(0.05,A2)", 1).as_deref(), Some("-(-tinv((0.05)/2,int(col(A))))"));
         // The cell translator: the same, and a nested function of a range statistic keeps its range.
-        let cell = |text: &str| translate_cell(text, &|r| Some(r), &names);
+        let cell = |text: &str| translate_cell(text, &|r| Some(r), &names, &|_| false);
         assert_eq!(cell("=_xlfn.STDEV.S(A1:A9)/2").as_deref(), Some("sd(A1:A9)/2"));
         assert_eq!(cell("=_xlfn.NORM.S.INV(_xlfn.NORM.S.DIST(A2,TRUE))").as_deref(), Some("norminv(normcdf(A2))"));
         assert_eq!(cell("=CHISQ.DIST.RT(B1,C1)").as_deref(), Some("chi2cdf(B1,int(C1),1)"));
@@ -707,7 +763,7 @@ mod tests {
         ] {
             assert_eq!(t(text, 1), None, "{text}");
         }
-        assert_eq!(translate_cell("=_xlfn.NORM.S.DIST(A2,B1)", &|r| Some(r), &names), None);
+        assert_eq!(translate_cell("=_xlfn.NORM.S.DIST(A2,B1)", &|r| Some(r), &names, &|_| false), None);
     }
 
     #[test]

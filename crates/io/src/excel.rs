@@ -1078,10 +1078,21 @@ fn keep_formulas(
             None => {
                 // T464: each cell keeps its own formula as a cell formula where Argos can read it.
                 let data_row = |r: usize| a.row_lines.iter().position(|&x| x == r);
+                // Columns with a TRUE or FALSE cell (Argos keeps it as 1 or 0): COUNT of them is refused (T499).
+                let logical_cols: Vec<bool> = if with.iter().any(|&(_, t)| t.to_ascii_uppercase().contains("COUNT")) {
+                    places
+                        .iter()
+                        .map(|&c| a.row_lines.iter().any(|&r| matches!(view.cell(r, c), Data::Bool(_))))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                let logical =
+                    |c: usize| places.iter().position(|&p| p == c).is_some_and(|j| logical_cols.get(j) == Some(&true));
                 let column_id = sheet.columns[j].id;
                 let mut missed = None;
                 for &(r, t) in &with {
-                    match (formulas::translate_cell(t, &data_row, &name_of), data_row(r)) {
+                    match (formulas::translate_cell(t, &data_row, &name_of, &logical), data_row(r)) {
                         (Some(formula), Some(row)) => sheet
                             .cell_formulas
                             .push(argos_core::cell_formula::CellFormula::new(column_id, row, formula)),

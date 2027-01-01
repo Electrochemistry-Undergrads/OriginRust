@@ -10,9 +10,9 @@ project, and a one-row range (`A1:A1`) stays a range.
 
 ## Left
 
-- Pasted spreadsheet formulas: done (T492); IF, comparisons and the statistics functions: done (T499); other
-  Excel functions (COUNT, VLOOKUP, AND ...), the rest: (IF, VLOOKUP, COUNT ...), references to other sheets, text
-  formulas.
+- Pasted spreadsheet formulas: done (T492); IF, comparisons and the statistics functions: done (T499); AND, OR,
+  NOT and COUNT of ranges: done (T499, with the distribution functions of T786 on import); other Excel functions
+  (VLOOKUP and the other lookups, text functions), references to other sheets, text formulas.
 
 ## Tests
 

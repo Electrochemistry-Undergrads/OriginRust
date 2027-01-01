@@ -539,6 +539,27 @@ fn a_single_title_cell_is_not_a_label_row_but_two_adjacent_label_rows_are() {
 }
 
 #[test]
+fn and_or_count_formulas_become_cell_formulas_without_a_warning() {
+    // T464, T499: AND in a cell formula and COUNT of a range are cell formulas of their cells (data rows from 1), with
+    // Excel's values; no warning.
+    let r = read("logic.xlsx");
+    let sheet = &r.workbook.sheets[0];
+    let cols = &sheet.columns;
+    let cell = |c: usize, row: usize| {
+        sheet.cell_formulas.iter().find(|f| f.column == cols[c].id && f.row == row).map(|f| f.formula.as_str())
+    };
+    assert_eq!(cell(1, 0), Some("if(((A1>1)&&(A1<3)),1,0)"));
+    assert_eq!(cell(1, 1), Some("if(((A2>1)&&(A2<3)),1,0)"));
+    assert_eq!(cell(2, 0), Some("count(A1:A3,1)"));
+    assert!(!warned(&r, "column B") && !warned(&r, "column C"), "{:?}", r.warnings);
+    let mut p = argos_core::Project::new();
+    let book = p.adopt_workbook(r.workbook.clone());
+    p.refresh_cell_formulas();
+    let flag = p.workbook(book).unwrap().sheets[0].columns[1].id;
+    assert_eq!(p.numeric(flag).unwrap(), [0.0, 1.0, 0.0]);
+}
+
+#[test]
 fn a_file_is_read_by_its_bytes_not_its_name() {
     let dir = temp("bytes");
     // An xlsx saved with the extension of the old format, and an old file with the new extension.

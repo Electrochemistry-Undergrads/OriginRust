@@ -8,7 +8,10 @@ workbook-model 13u "Pasted formulas"). Left item of T464 (claude:work's, paused)
 
 Excel cell formulas imported from `.xlsx` and spreadsheet formulas pasted as text read the comparisons `= <> < > <=
 >=` and IF, MEDIAN, STDEV(.S/.P), STDEVP, VAR(.S), POWER, TRUNC and SIGN (import also INT and MOD with Excel's
-meaning). A pasted formula's commas inside parentheses no longer split the pasted text.
+meaning). A pasted formula's commas inside parentheses no longer split the pasted text. COUNT of a range of two or
+more rows, AND, OR and NOT (T464's Left) are read in the same change: `count(range,1)`, `&&`, `||` and `!`, in
+the Excel import and in pasted formulas (`spreadsheet_calls` in `crates/core/src/cell_formula.rs`). A COUNT over a
+column with TRUE or FALSE cells is refused, because Argos keeps those as 1 and 0 and Excel's COUNT skips them.
 
 ## Tests
 
@@ -18,4 +21,4 @@ meaning). A pasted formula's commas inside parentheses no longer split the paste
 
 ## Left
 
-- COUNT (numbers only), AND/OR/NOT, text functions and `&`, VLOOKUP and the other lookups, TRUE/FALSE.
+- Text functions and `&`, VLOOKUP and the other lookups, TRUE/FALSE.

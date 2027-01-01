@@ -183,9 +183,13 @@ letters) and the data rows counted from 1 below the name rows (`$A$2` in a sheet
 `$A$1`); `$` markers are kept; a range must stay in one column; the functions above plus SUM (the total),
 AVERAGE (`mean`), MIN and MAX, and (T499) the comparisons `= <> < > <= >=` (written `== != < > <= >=`), IF,
 MEDIAN, STDEV and STDEV.S (`sd`), STDEVP and STDEV.P (`stddevp`), VAR and VAR.S (`var`), POWER (`pow`), TRUNC
-(`int`), SIGN, INT (`floor`: Excel's INT rounds down) and MOD (`rmod2`: the divisor's sign, T785). The stored values stay
+(`int`), SIGN, INT (`floor`: Excel's INT rounds down) and MOD (`rmod2`: the divisor's sign, T785), AND, OR and NOT
+(`&&`, `||`, `!`: a range or a bare cell reference among the arguments of AND or OR is refused, because Excel skips
+blank and text cells there and Argos does not; T464), COUNT of ranges of two or more rows (`count(range,1)`, the
+numbers of the range, T499; not measured: Argos keeps TRUE and FALSE cells as 1 and 0, so a COUNT over a column with
+such a cell is refused), and the distribution functions of the next paragraph (T786). The stored values stay
 until the next edit recalculates the cell formulas. A formula that cannot be read (a cell in a name row or outside
-the imported columns, another sheet, text, other functions such as COUNT, VLOOKUP, AND) keeps only its stored value, with a warning that names the column and its
+the imported columns, another sheet, text, other functions such as VLOOKUP or COUNTIF, a COUNT of one cell) keeps only its stored value, with a warning that names the column and its
 first such formula (`column D: some of its Excel formulas (the first is D2: =A2*$G$1) cannot be read as
 Argos formulas; those cells keep only their stored values`). `argos_io::excel::formulas`.
 

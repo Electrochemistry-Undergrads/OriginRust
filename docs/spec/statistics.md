@@ -3899,7 +3899,7 @@ identity: the intercept's score equation makes the Cox-Snell residuals add up to
 The probability plot of the Cox-Snell residuals (T532, "Probability plot of the Cox-Snell residuals" in the dialog, `--residual-plot`;
 off by default) plots the modified Kaplan-Meier plotting positions of the residuals (censored cases count, no point) against
 their percent on a Weibull probability axis with a log residual axis, and the exponential (mean 1) line `100 (1 - exp(-x))`
-from half the smallest residual to 1.1 times the largest. Without --residuals it writes only the plot's columns. It is drawn
+from half the smallest residual to 1.1 times the largest (Argos's choice, not measured in Origin). Without --residuals it writes only the plot's columns. It is drawn
 after the percentile graph when both are asked for, else it is the graph; with failure windows a note says no plot is made.
 Checked by hand: residuals 0.5, 1, 2 with no censoring give 16.7, 50, 83.3 %; with a censored case at 1 among 0.5, 1, 2, 3
 they give 12.5, 43.75, 81.25 %.

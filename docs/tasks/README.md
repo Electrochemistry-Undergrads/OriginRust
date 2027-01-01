@@ -100,7 +100,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T108](T108-stock-plots.md) | Plot > Stock: High-Low-Close, Japanese Candlestick, OHLC Bar Chart | M | done 2026-11-16 (graphing 31); left: Plot Details price tabs, date X axis |
 | [T109](T109-stock-volume-line.md) | Plot > Stock: OHLC-Volume, Line | M | done 2026-11-16 (graphing 31); left: exact X range, volume label format |
 | [T110](T110-marginal-plots.md) | Plot > Statistics: Marginal Histograms, Marginal Box Charts | M | done 2026-11-16 (graphing 32); left: Min-Max whiskers, count-axis rounding |
-| [T111](T111-qc-chart.md) | Plot > Statistics: QC (X bar R) Chart | M | done 2026-11-16 (graphing 33); left: hatched band, statistics table, Num Sigma |
+| [T111](T111-qc-chart.md) | Plot > Statistics: QC (X bar R) Chart | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: Num Sigma). done 2026-11-16 (graphing 33); left: hatched band, statistics table, Num Sigma |
 | [T112](T112-zoom-plot.md) | Plot > Specialized > Zoom | M | done 2026-11-16 (graphing 34); curve drawn over the region 2026-12-31 |
 | [T113](T113-wind-rose.md) | Plot > Specialized > Wind Rose (Binned Data, Raw Data) | M | done 2026-11-16 (graphing 36), not measured (Origin COM unregistered); left: measure and match |
 | [T114](T114-scatter-matrix.md) | Plot > Statistics > Scatter Matrix (B4 slice) | M | done 2026-11-16 (`scatter-matrix`, graphing 35, measured by T313); left: Mixed display, box/distribution diagonals, tick modes, ellipse, grouping, listwise missing |
@@ -126,7 +126,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T138](T138-rise-time-gadget.md) | Gadgets > Rise Time (B9 slice) | S | done 2026-11-18, measured 2026-12-07 (graphing "Rise Time gadget"); left: settings dialog, output sheet, Fall/Histogram methods |
 | [T139](T139-intersect-gadget.md) | Gadgets > Intersect (B9 slice) | S | done 2026-11-18, measured in part 2026-12-07 (graphing "Intersect gadget"): dialog, defaults and ROI rectangle matched; left: crossing values and result sheet (Origin's COM failed), settings dialog, result sheet |
 | [T140](T140-quick-peaks-gadget.md) | Gadgets > Quick Peaks (B9 slice) | S | done 2026-12-07 (graphing "Quick Peaks gadget"), measured against Origin; left: Preferences window, the other menu items |
-| [T141](T141-sigmoid-gadget.md) | Gadgets > Quick Sigmoidal Fit (B9 slice) | S | done 2026-11-18; measured 2026-12-08 (graphing "Quick Sigmoidal Fit gadget"): 20 to 70 % range, function list, labels, New Output curve and report; left: Preferences window, graph text box and legend entry |
+| [T141](T141-sigmoid-gadget.md) | Gadgets > Quick Sigmoidal Fit (B9 slice) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: Show Asymptote). done 2026-11-18; measured 2026-12-08 (graphing "Quick Sigmoidal Fit gadget"): 20 to 70 % range, function list, labels, New Output curve and report; left: Preferences window, graph text box and legend entry |
 | [T142](T142-fft-gadget.md) | Gadgets > FFT (B9 slice) | S | done 2026-11-18, measured and matched 2026-12-08 (graphing "FFT gadget"); left: QkFFT sheet, themes; Change Data, Fix ROI and Expand on all range gadgets 2026-12-31 |
 | [T143](T143-statistics-quick-fit-gadgets.md) | Gadgets > Statistics, Quick Fit (B9 slice) | S | done 2026-11-18, measured 2026-12-08 (graphing "Statistics and Quick Fit gadgets"); left: other fit functions, settings dialogs, New Output of Quick Fit; Statistics New Output, Change Data, Quick Fit polynomials 2026-12-31 |
 | [T144](T144-vertical-cursor.md) | Gadgets > Vertical Cursor (B9 slice) | S | done 2026-11-18, measured 2026-12-11 (graphing "Vertical Cursor gadget"); left: Output Report, Preferences, Add Tag and Label, Link/Unlink |
@@ -327,9 +327,9 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T312](T312-import-nonnum.md) | Text import: text in a numeric column read as text, stop, new sheet or new columns (NonNum), as Origin 2016 | S | done 2026-11-21, measured |
 | [T313](T313-scatter-matrix-measure.md) | Measure Scatter Matrix against Origin (page, grid, tick labels, titles, symbols, tick step) | S | done 2026-11-21 (graphing 35); fit lines, r and Adj. R-Square in the cells 2026-12-31 |
 | [T315](T315-import-two-digit-years.md) | Text import: two-digit years (M/d/yy, dd.MM.yy, dd-MMM-yy) with Origin 2016's 00-44 window | S | done 2026-11-21, measured |
-| [T316](T316-interval-pareto-measure.md) | Copy Origin 2016's measured Pareto chart and interval plot title | S | done 2026-11-21 (graphing 14.29) |
+| [T316](T316-interval-pareto-measure.md) | Copy Origin 2016's measured Pareto chart and interval plot title | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: digits of the Pareto labels). done 2026-11-21 (graphing 14.29) |
 | [T318](T318-baseline-als-dataset.md) | Peak Analyzer baselines Use Existing Dataset and Asymmetric Least Squares Smoothing (window, CLI) | M | done 2026-11-21; ALS not measured (Pro) |
-| [T319](T319-pareto-binned.md) | Pareto Chart - Binned Data as Origin 2016 (ParetoBin sheet, sort, same chart) | S | done 2026-11-21 (graphing 14.29) |
+| [T319](T319-pareto-binned.md) | Pareto Chart - Binned Data as Origin 2016 (ParetoBin sheet, sort, same chart) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: menu item). done 2026-11-21 (graphing 14.29) |
 | [T398](T398-ec50-marks.md) | Opt-in EC50 marks on dose-response fit graphs (Origin 2027) | S | done 2026-11-23 (fitting "EC50 marks"); marks of several data sets 2026-12-31 |
 | [T397](T397-qpcr.md) | qPCR relative quantification (ddCt, Pfaffl) and standard-curve efficiency (Origin 2027 assay apps) | S | done 2026-11-23 (statistics 50) |
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
@@ -697,12 +697,12 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T662](T662-mdf-import.md) | Import ETAS INCA / ASAM MDF 3 measurement files (Origin's layout) | M | done 2026-12-08 (import-mdf.md) |
 | [T661](T661-kgraph-import.md) | Import KaleidaGraph data files (Origin's layout) | S | done 2026-12-08 (import-kgraph.md) |
 | [T660](T660-famos-import.md) | Import imc FAMOS files (Origin's layout) | S | done 2026-12-08 (import-famos.md) |
-| [T659](T659-spss-import.md) | Import SPSS system files (Origin's layout) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: compressed files and long strings). done 2026-12-08 (import-spss.md) |
+| [T659](T659-spss-import.md) | Import SPSS system files (Origin's layout) | S | done 2026-12-08 (import-spss.md); compressed files and long strings 2027-01-01 |
 | [T657](T657-opus-import.md) | Import Bruker OPUS spectra (Origin's layout) | S | done 2026-12-07 (import-opus.md) |
 | [T656](T656-tdms-import.md) | Import National Instruments TDMS files (Origin's layout) | S | done 2026-12-07 (import-tdms.md); time stamp channels, and channels after an unread type, 2026-12-31 |
 | [T655](T655-mzxml-import.md) | Import mzXML, mzML and mzData mass spectra (Origin's layout) | S | done 2026-12-07 (import-mzxml.md) |
 | [T654](T654-spe-import.md) | Import Princeton Instruments / WinView SPE files (Origin's layout) | S | done 2026-12-07 (import-spe.md) |
-| [T653](T653-matlab-import.md) | Import MATLAB MAT-files (level 5, plain or compressed; Origin's layout) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: level 4 files). done 2026-12-04 (import-matlab.md) |
+| [T653](T653-matlab-import.md) | Import MATLAB MAT-files (level 5, plain or compressed; Origin's layout) | S | done 2026-12-04 (import-matlab.md); level 4 files 2027-01-01 |
 | [T652](T652-igor-import.md) | Import Igor Pro binary waves and packed experiments (Origin's layout) | S | done 2026-12-04 (import-igor.md) |
 | [T651](T651-isf-import.md) | Import Tektronix ISF waveforms (Origin's layout, the preamble's values) | S | done 2026-12-04 (import-isf.md) |
 | [T650](T650-edf-import.md) | Import EDF and BDF recordings (Origin's layout and scaling) | S | done 2026-12-04 (import-edf.md); EDF+ and BDF+ annotations and gaps 2026-12-31 |

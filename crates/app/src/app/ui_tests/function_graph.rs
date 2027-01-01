@@ -435,6 +435,29 @@ fn flash_fill_reads_only_the_ticked_columns() {
 }
 
 #[test]
+fn flash_fill_keeps_its_buttons_on_screen_with_many_sources() {
+    // T430: a tick for every column to the left. On a sheet with very many of them the list scrolls, so the
+    // buttons stay on the screen.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut out = argos_core::ColumnId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        for k in 0..1500 {
+            let cells = vec![format!("v{k}"), format!("w{k}")];
+            p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::text(cells)).unwrap();
+        }
+        out = p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::text(vec!["v7".into()])).unwrap();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::FlashFill(out), &ctx);
+    settle(&mut h);
+    let screen = ctx.content_rect();
+    assert!(h.get_by_label("Fill Values").rect().max.y <= screen.max.y, "Fill Values is on the screen");
+    assert!(h.get_by_label("Keep Formula").rect().max.y <= screen.max.y, "Keep Formula is on the screen");
+}
+
+#[test]
 fn flash_fill_finds_arithmetic_from_a_number_example() {
     // T521: 2 and 3 typed as 5 is their sum; Keep Formula writes it as a number formula.
     let mut h = start(Vec::new());

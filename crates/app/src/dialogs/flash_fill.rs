@@ -86,11 +86,14 @@ impl FlashFillDialog {
             .show(ctx, |ui| {
                 if self.sources.len() >= 2 {
                     let mut changed = false;
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label("Read from");
-                        for (_, name, on) in self.sources.iter_mut() {
-                            changed |= ui.checkbox(on, name.as_str()).changed();
-                        }
+                    // Many sources scroll in a short list, so the buttons below stay on the screen (T430).
+                    egui::ScrollArea::vertical().id_salt("flash_fill_sources").max_height(120.0).show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Read from");
+                            for (_, name, on) in self.sources.iter_mut() {
+                                changed |= ui.checkbox(on, name.as_str()).changed();
+                            }
+                        });
                     });
                     if changed {
                         self.research(project);

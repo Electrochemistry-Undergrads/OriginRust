@@ -74,9 +74,10 @@ fn a_saved_theme_loads_back_into_a_new_peak_analyzer() {
     let book = project(&h).workbooks().next().unwrap().id;
     let a = project(&h).workbook(book).unwrap().sheets[0].columns[1].id;
 
-    // The window's settings are saved under a name, and the window is closed.
+    // The window's settings are changed from the defaults, saved under a name, and the window is closed.
     h.state_mut().apply(Action::Analyze { book, columns: vec![a], kind: AnalysisKind::PeakChain }, &ctx);
     settle(&mut h);
+    h.state_mut().analysis.as_mut().unwrap().set_peak_search(argos_core::analysis::PeakDirection::Negative, 5);
     h.get_by_label("Theme").click();
     h.query_all_by_role(egui::accesskit::Role::TextInput).last().expect("the theme name box").focus();
     settle(&mut h);
@@ -87,9 +88,12 @@ fn a_saved_theme_loads_back_into_a_new_peak_analyzer() {
     h.state_mut().analysis = None;
     settle(&mut h);
 
-    // A new Peak Analyzer loads the theme from Load Theme: its settings are the saved ones.
+    // A new Peak Analyzer loads the theme from Load Theme: its settings are the saved ones, and they were not the
+    // defaults of a new window.
     h.state_mut().apply(Action::Analyze { book, columns: vec![a], kind: AnalysisKind::PeakChain }, &ctx);
     settle(&mut h);
+    let fresh = h.state().analysis.as_ref().expect("the Peak Analyzer is open").tool();
+    assert_ne!(fresh, Ok(argos_core::analysis::Tool::PeakChain(saved.clone())), "the window starts elsewhere");
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Load Theme")).click();
     settle(&mut h);
     h.get_by_label("Two peaks").click();

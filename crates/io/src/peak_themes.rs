@@ -57,6 +57,28 @@ pub fn names(path: &Path) -> Vec<String> {
     list(path).into_iter().map(|t| t.name).collect()
 }
 
+/// What the Load Theme list says when the file holds something this version cannot read (T169): `None`
+/// when the file is missing or empty, or when every theme in it reads. A damaged file gives the first
+/// message; themes that do not parse (written by another version) give the second, with their count.
+pub fn problem(path: &Path) -> Option<String> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(_) => return Some(UNREADABLE_FILE.to_string()),
+    };
+    if text.trim().is_empty() {
+        return None;
+    }
+    let Ok(store) = serde_json::from_str::<Store>(&text) else {
+        return Some(UNREADABLE_FILE.to_string());
+    };
+    let left = store.themes.into_iter().filter(|v| serde_json::from_value::<PeakTheme>(v.clone()).is_err()).count();
+    (left > 0).then(|| format!("{left} saved theme(s) cannot be read (another version wrote them)"))
+}
+
+/// The message for a store file that is not a theme list at all.
+const UNREADABLE_FILE: &str = "The theme file cannot be read";
+
 /// The theme of this name (letter case does not matter).
 pub fn load(path: &Path, name: &str) -> Option<PeakTheme> {
     let key = clean_name(name)?.to_lowercase();
@@ -166,6 +188,29 @@ mod tests {
         assert!(std::fs::read_to_string(&path).unwrap().contains("Future"), "the unknown theme is kept");
         std::fs::write(&path, "not json").unwrap();
         assert!(list(&path).is_empty());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap().parent().unwrap());
+    }
+
+    #[test]
+    fn the_list_says_what_cannot_be_read() {
+        let path = scratch("problem");
+        assert_eq!(problem(&path), None, "no file: nothing is wrong");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "  \n").unwrap();
+        assert_eq!(problem(&path), None, "an empty file: nothing is wrong");
+        std::fs::write(&path, "not json").unwrap();
+        assert_eq!(problem(&path).as_deref(), Some(UNREADABLE_FILE), "a damaged file");
+        std::fs::write(&path, r#"{"themes":[{"name":"Future","spec":{"new":1}}]}"#).unwrap();
+        assert_eq!(
+            problem(&path).as_deref(),
+            Some("1 saved theme(s) cannot be read (another version wrote them)"),
+            "a foreign theme is counted"
+        );
+        save(&path, "Mine", &spec(2)).unwrap();
+        assert!(
+            problem(&path).unwrap().starts_with("1 saved theme(s)"),
+            "a readable theme next to it does not hide it"
+        );
         let _ = std::fs::remove_dir_all(path.parent().unwrap().parent().unwrap());
     }
 }

@@ -1962,18 +1962,14 @@ impl AnalysisDialog {
                         chosen = Some(name);
                     }
                 }
+                // A damaged file or a theme of another version says so here, not only by its absence (T169).
+                if let Some(problem) = argos_io::peak_themes::problem(&path) {
+                    ui.weak(problem);
+                }
             });
         });
         if let Some(name) = chosen {
-            // Loading changes only the window's settings; a file that cannot be read changes nothing.
-            self.theme_note = Some(match argos_io::peak_themes::load(&path, &name) {
-                Some(theme) => {
-                    self.load_peak_chain(&theme.spec);
-                    self.theme_name = theme.name.clone();
-                    format!("Loaded the theme {}", theme.name)
-                }
-                None => format!("The theme {name} cannot be read"),
-            });
+            self.choose_theme(&path, &name);
         }
         if let Some(note) = &self.theme_note {
             ui.weak(note.as_str());
@@ -2393,6 +2389,20 @@ impl AnalysisDialog {
         }
     }
 
+    /// Loads the theme `name` of the store at `path` into the window (T169) and says so in the note. A theme that
+    /// cannot be read changes nothing and the note says that.
+    fn choose_theme(&mut self, path: &std::path::Path, name: &str) {
+        // Loading changes only the window's settings; a file that cannot be read changes nothing.
+        self.theme_note = Some(match argos_io::peak_themes::load(path, name) {
+            Some(theme) => {
+                self.load_peak_chain(&theme.spec);
+                self.theme_name = theme.name.clone();
+                format!("Loaded the theme {}", theme.name)
+            }
+            None => format!("The theme {name} cannot be read"),
+        });
+    }
+
     /// Shows a saved theme's settings in the window (T169): the inverse of the PeakChain arm of
     /// [`AnalysisDialog::tool`], so that the window's tool gives the theme's spec again. The data selection and the
     /// graph are not touched. A centre list of the theme is not shown (the window never saves one).
@@ -2405,6 +2415,9 @@ impl AnalysisDialog {
             ChainGoal::Find
         };
         self.chain_page = 0;
+        // A theme is a peak goal, whatever goal the window showed before: the Goal page's reset for
+        // the peak goals (the baseline under the data is on). An XPS baseline sets it again below.
+        self.chain_more.snap = true;
         let chain = &spec.chain;
         self.chain_baseline = match &chain.baseline {
             ChainBaseline::None => ChainBaselineKind::None,
@@ -2516,6 +2529,13 @@ impl AnalysisDialog {
     #[cfg(test)]
     pub fn picked_anchors(&self) -> &[(f64, f64)] {
         &self.chain_picked
+    }
+
+    /// Sets the search's direction and neighbours as the Find Peaks controls would (for tests).
+    #[cfg(test)]
+    pub fn set_peak_search(&mut self, direction: PeakDirection, npts: usize) {
+        self.peaks.direction = direction;
+        self.peaks.npts = npts;
     }
 
     /// Chooses the Peak Analyzer's "Pick on the graph" anchors (for tests).
@@ -5886,6 +5906,39 @@ mod peak_theme_load_tests {
         fit.fit.as_mut().unwrap().shapes = Vec::new();
         fit.fit.as_mut().unwrap().bounds = None;
         specs.push(fit);
+        // The search's method, direction and neighbours.
+        let mut search = spec(ChainBaseline::None, PeakFilter::Height(2.5));
+        search.chain.find.method = FindMethod::SecondDerivative;
+        search.chain.find.direction = PeakDirection::Negative;
+        search.chain.find.npts = 7;
+        specs.push(search);
+        // Integrate Peaks with the limits between the anchor points of the baseline.
+        let mut anchors =
+            spec(ChainBaseline::Anchors(vec![(0.0, 1.0), (20.0, 2.0)], InterpMethod::Linear), PeakFilter::None);
+        anchors.integrate = true;
+        anchors.chain.limits = LimitMode::AnchorPoints;
+        specs.push(anchors);
+        // A fit with bounds by difference and the areas above and up to a distance.
+        let mut difference = spec(ChainBaseline::EndPoints, PeakFilter::Number(2));
+        difference.fit = Some(PeakFitSpec {
+            shape: PeakShape::Gauss,
+            baseline: FitBaseline::Linear,
+            shapes: Vec::new(),
+            peak_curves: false,
+            bounds: Some(Box::new(PeakBounds {
+                percent: false,
+                center: Some((1.0, 2.0)),
+                width: None,
+                amplitude: Some((0.5, 3.0)),
+            })),
+            properties: Box::new(PeakProperties {
+                area_above: Some(30.0),
+                area_to: Some(5.0),
+                ..PeakProperties::default()
+            }),
+            parameters: false,
+        });
+        specs.push(difference);
         specs
     }
 
@@ -5918,5 +5971,54 @@ mod peak_theme_load_tests {
         let mut d = AnalysisDialog::new(&p, AnalysisKind::PeakChain, vec![y]).unwrap();
         d.load_peak_chain(&spec(ChainBaseline::None, PeakFilter::None));
         assert_eq!(d.columns, vec![y]);
+    }
+
+    /// A theme loaded over a baseline goal's window starts its baseline under the data, as the peak goals do; an
+    /// XPS theme gives its own setting (T169).
+    #[test]
+    fn a_loaded_theme_sets_the_baseline_under_the_data() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..5).map(f64::from).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(x)).unwrap();
+        let mut d = AnalysisDialog::new(&p, AnalysisKind::PeakChain, vec![y]).unwrap();
+        d.chain_goal = ChainGoal::CreateBaseline;
+        d.chain_more.snap = false;
+        d.load_peak_chain(&spec(ChainBaseline::Constant(2.5), PeakFilter::None));
+        assert_eq!(d.chain_goal, ChainGoal::Find);
+        assert!(d.chain_more.snap, "the peak goal's default");
+        let xps = XpsOptions {
+            method: XpsMethod::TougaardParameter { parameter: Some(2.0) },
+            range: XpsRange::Energy(Some(1.0), Some(9.0)),
+            start: XpsStart::Auto,
+            snap: false,
+        };
+        d.chain_goal = ChainGoal::CreateBaseline;
+        d.load_peak_chain(&spec(ChainBaseline::Xps(xps), PeakFilter::None));
+        assert!(!d.chain_more.snap, "the theme's XPS setting");
+    }
+
+    /// A damaged or foreign theme file gives a message and changes nothing in the window (T169).
+    #[test]
+    fn a_damaged_theme_file_gives_a_message_and_changes_nothing() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..5).map(f64::from).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(x)).unwrap();
+        let dir = std::env::temp_dir().join(format!("argos-app-theme-damaged-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(argos_io::peak_themes::FILE_NAME);
+        let mut d = AnalysisDialog::new(&p, AnalysisKind::PeakChain, vec![y]).unwrap();
+        d.load_peak_chain(&spec(ChainBaseline::Constant(2.5), PeakFilter::Height(2.5)));
+        let before = d.tool();
+        for text in ["not json", r#"{"themes":[{"name":"Future","spec":{"new":1}}]}"#] {
+            std::fs::write(&path, text).unwrap();
+            d.choose_theme(&path, "Future");
+            assert_eq!(d.theme_note.as_deref(), Some("The theme Future cannot be read"), "for {text}");
+            assert_eq!(d.tool(), before, "the window is unchanged for {text}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

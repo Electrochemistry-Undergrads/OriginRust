@@ -948,7 +948,10 @@ Analysis Using Theme... (11.1). Neither window was measured; Argos's are its own
   is none): the theme's settings fill the window, the inverse of Save as Theme, so that they can be seen,
   changed and run. The data selection and the graph stay. A theme is loaded without its peak centres (the
   window never saves any). The anchors of a saved baseline come back as picked points, in X order, which are
-  the same anchors. A file that cannot be read gives a message and changes nothing. Not saved in the file
+  the same anchors. A file that cannot be read says `The theme file cannot be read` in the list, and a theme
+  this version cannot read is counted there (`N saved theme(s) cannot be read`); choosing a theme that
+  cannot be read says so and changes nothing. A theme is a peak goal, so the baseline under the data is on
+  unless the theme's XPS setting says otherwise. Not saved in the file
   and no undo: these are window settings. A batch run with a theme equals a run from the window after
   loading it.
 - **Batch Peak Analysis Using Theme...** (Analysis > Peaks and Baseline): a window with the saved themes

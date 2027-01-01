@@ -569,6 +569,12 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         if let Tool::IirApply(spec) = &tool {
             found.retain(|c| !spec.data.contains(c));
         }
+        // A numeric label column holds the names of the points, not a variable: it stays out of the PCA.
+        if let Tool::Pca(analysis::PcaSpec { labels: analysis::ObservationLabels::Column(label), .. }) = &tool
+            && found.iter().any(|c| c != label)
+        {
+            found.retain(|c| c != label);
+        }
         found
     } else {
         named_columns(project, book, sheet, &target.y)?

@@ -8,8 +8,8 @@
 //! is clipped to, inside an axis break or in a layer that is hidden or shows no data. Offsets of stacked plots are not
 //! applied.
 
-use crate::{PlotError, Rect, layout_geometry};
-use argos_core::graph::{Layer, Plot, TickLabelSource};
+use crate::{LayerGeometry, PlotError, Rect, layout_geometry};
+use argos_core::graph::{Graph, Layer, Plot, TickLabelSource};
 use argos_core::shape::ShapeKind;
 use argos_core::{Column, Project, WindowId};
 
@@ -45,6 +45,29 @@ fn inside(kind: ShapeKind, (x1, y1, x2, y2): (f64, f64, f64, f64), (u, v): (f64,
 fn in_clip(r: Rect, (x, y): (f64, f64)) -> bool {
     const EDGE: f64 = 1e-6;
     x >= r.x - EDGE && x <= r.x + r.w + EDGE && y >= r.y - EDGE && y <= r.y + r.h + EDGE
+}
+
+/// What a layer draws of its data, for the tools that find points by their place on the page.
+pub struct DrawnArea<'a> {
+    geom: &'a LayerGeometry,
+    clip: Rect,
+}
+
+impl<'a> DrawnArea<'a> {
+    /// The area of layer `layer` of `g`, whose geometry is `geom`. `None` when the layer draws no data point: it is
+    /// hidden, or its Show Elements: Data is off.
+    pub fn new(g: &Graph, layer: usize, geom: &'a LayerGeometry) -> Option<Self> {
+        let l = g.layers.get(layer).filter(|l| !l.display.hidden && l.display.show_data)?;
+        Some(DrawnArea { geom, clip: crate::layout::data_clip(l, &g.page, geom) })
+    }
+
+    /// Where the point `(x, y)` is drawn on the page, moved by `shift` (see [`crate::waterfall_shift`]). `None` when
+    /// it is not drawn: inside an axis break, a value the scale does not have (0 on a log axis), or outside the clip.
+    pub fn place(&self, (x, y): (f64, f64), shift: (f64, f64)) -> Option<(f64, f64)> {
+        let (px, py) = self.geom.checked_data_to_page(x, y)?;
+        let at = (px + shift.0, py + shift.1);
+        in_clip(self.clip, at).then_some(at)
+    }
 }
 
 /// The data points of every plot of layer `layer` inside drawn object `shape` of that layer (a rectangle or an
@@ -110,11 +133,7 @@ pub fn points_in_shapes(
         return Ok(Some(Vec::new()));
     }
 
-    // A hidden layer, or one with Show Elements: Data off, draws no point.
-    if l.display.hidden || !l.display.show_data {
-        return Ok(Some(Vec::new()));
-    }
-    let clip = crate::layout::data_clip(l, &g.page, geom);
+    let Some(area) = DrawnArea::new(g, layer, geom) else { return Ok(Some(Vec::new())) };
 
     let mut out = Vec::new();
     for (k, p) in l.plots.iter().enumerate() {
@@ -139,11 +158,7 @@ pub fn points_in_shapes(
             if !(x.is_finite() && y.is_finite()) {
                 continue;
             }
-            // No place: inside an axis break, or a value the scale does not have (0 on a log axis).
-            let Some((px, py)) = geom.checked_data_to_page(x, y) else { continue };
-            if !in_clip(clip, (px, py)) {
-                continue;
-            }
+            let Some((px, py)) = area.place((x, y), (0.0, 0.0)) else { continue };
             let at = ((px - f.x) / f.w, (py - f.y) / f.h);
             let within = |s: &&argos_core::shape::Shape| match s.kind {
                 ShapeKind::Region => s.outline_contains(at),
@@ -160,6 +175,14 @@ pub fn points_in_shapes(
         }
     }
     Ok(Some(out))
+}
+
+/// The X value at which each row of plot `plot` is drawn, before the offsets of a stacked layer: the numbers of the
+/// categories, the sampling interval of the Y column, the X column or the row numbers. `None` when the Y column holds
+/// no numbers. For tools that pick points by their place on the screen (the Cluster gadget, T146).
+pub fn plot_drawn_x(project: &Project, layer: &Layer, plot: &Plot) -> Option<Vec<f64>> {
+    let y = project.column(plot.y)?;
+    Some(drawn_x(project, layer, plot, y, y.numeric()?.len()))
 }
 
 #[cfg(test)]

@@ -291,6 +291,10 @@ pub enum DataEdit {
     RemoveBad { cells: Vec<argos_core::DataCell> },
     /// Moves a point: its Y cell and, when the plot has an X column, its X cell.
     Move { y: (argos_core::DataCell, f64), x: Option<(argos_core::DataCell, f64)> },
+    /// Cluster gadget's Clear Data: sets the Y cells of the points missing (the rows stay).
+    Clear { cells: Vec<argos_core::DataCell> },
+    /// Cluster gadget's Delete Worksheet Rows: deletes the whole rows that hold the points.
+    DeleteRows { cells: Vec<argos_core::DataCell> },
 }
 
 /// Which File > Import item opened the file chooser.

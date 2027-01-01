@@ -4,16 +4,18 @@
 //! The rules (graphing spec, "Data menu tools"): a mask is not a typed value, so it is allowed on
 //! any column, also one that a formula keeps up to date. Setting a cell missing or to a new number
 //! follows the worksheet's rule for typing: a column calculated by a formula that keeps running
-//! ([`Column::is_locked`]) is left alone and counted in [`DataEditReport::locked`]. Rows are never
-//! deleted. Recalculating columns and analysis links follow inside the same undo step, as for any
-//! other edit.
+//! ([`Column::is_locked`]) is left alone and counted in [`DataEditReport::locked`]. Rows are not
+//! deleted, with one exception: Delete Worksheet Rows of the Cluster gadget ([`Document::delete_point_rows`])
+//! removes whole rows of worksheets. Recalculating columns and analysis links follow inside the same undo
+//! step, as for any other edit.
 
 use crate::column::{Column, ColumnData};
 use crate::history::Document;
-use crate::ids::ColumnId;
+use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, Window};
 use crate::sheetops::MaskOp;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::ops::Range;
 
 /// One cell of a worksheet column: the point a plot draws at `row` of its Y (or X) column.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -183,6 +185,60 @@ fn columns_label(project: &Project, cells: &[DataCell]) -> String {
     }
 }
 
+/// The rows of each sheet that hold the cells: (book, sheet index) -> 0-based rows, each row once. A row beyond the
+/// data of its sheet is skipped. A column that does not exist is an error.
+fn rows_by_sheet(
+    project: &Project,
+    cells: &[DataCell],
+) -> Result<BTreeMap<(WindowId, usize), BTreeSet<usize>>, DataEditError> {
+    let mut out: BTreeMap<(WindowId, usize), BTreeSet<usize>> = BTreeMap::new();
+    for cell in cells {
+        let (book, sheet, _) = project.locate(cell.column).ok_or(DataEditError::NoSuchColumn(cell.column))?;
+        let index = book.sheets.iter().position(|s| s.column(cell.column).is_some()).unwrap_or(0);
+        if cell.row < sheet.row_count() {
+            out.entry((book.id, index)).or_default().insert(cell.row);
+        }
+    }
+    out.retain(|_, rows| !rows.is_empty());
+    Ok(out)
+}
+
+/// The rows as runs of consecutive rows, ascending.
+fn runs(rows: &BTreeSet<usize>) -> Vec<Range<usize>> {
+    let mut out: Vec<Range<usize>> = Vec::new();
+    for &row in rows {
+        match out.last_mut() {
+            Some(last) if last.end == row => last.end = row + 1,
+            _ => out.push(row..row + 1),
+        }
+    }
+    out
+}
+
+/// Deletes the rows of each sheet, from its last run to its first so that the row numbers of the runs still to
+/// delete stay right, and applies each sheet's row filter again. A sheet whose columns are all calculated by
+/// formulas keeps its rows and counts as one locked column.
+fn delete_rows_of(p: &mut Project, rows: &BTreeMap<(WindowId, usize), BTreeSet<usize>>) -> DataEditReport {
+    let mut report = DataEditReport::default();
+    for ((book, sheet), set) in rows {
+        let Some(s) = p.workbook(*book).and_then(|b| b.sheets.get(*sheet)) else { continue };
+        let columns: Vec<usize> = (0..s.columns.len()).collect();
+        if !s.columns.iter().any(|c| !c.is_locked()) {
+            report.locked += 1;
+            continue;
+        }
+        let mut locked = 0;
+        for run in runs(set).into_iter().rev() {
+            let len = run.len();
+            locked = p.delete_rows(*book, *sheet, &columns, run);
+            report.changed += len;
+        }
+        report.locked += locked;
+        let _ = p.reapply_row_filter(*book, *sheet);
+    }
+    report
+}
+
 impl Document {
     /// Data > Mask Data Points: masks (`masked`) or unmasks the cells, one undo step labelled
     /// "Set Mask Data" (Origin's text). Nothing is recorded when no cell
@@ -220,9 +276,9 @@ impl Document {
         self.clear_points("Remove Data Point", cells)
     }
 
-    /// The points of `cells` become missing values, rows kept, as [`Self::remove_bad_points`] does, with the undo
-    /// step named `label` (T422: Delete Data in Region uses "Delete data in region"). Nothing is recorded when no
-    /// cell would change, so cells only of formula columns make no step.
+    /// Sets the Y cells of the points missing (the rows stay), one undo step labelled `label`; the Cluster gadget's
+    /// Clear Data, Data > Remove Bad Data Points and Delete Data in Region (T422) use it. Columns calculated by a
+    /// formula are left alone; nothing is recorded when no cell would change.
     pub fn clear_points(&mut self, label: &str, cells: &[DataCell]) -> Result<DataEditReport, DataEditError> {
         let mut probe = self.project().clone();
         let would = probe.set_cells_missing(cells)?;
@@ -230,6 +286,20 @@ impl Document {
             return Ok(would);
         }
         self.edit(label, |p| p.set_cells_missing(cells))
+    }
+
+    /// Delete Worksheet Rows of the Cluster gadget: deletes the whole worksheet rows that hold these points, in
+    /// every sheet they come from, as one undo step labelled `label`. Rows shift up as Delete Rows does (masks,
+    /// notes, formats and row heights follow). A calculated column keeps its cells and is calculated again, and
+    /// counts in [`DataEditReport::locked`]. Nothing is recorded when no row would go.
+    pub fn delete_point_rows(&mut self, label: &str, cells: &[DataCell]) -> Result<DataEditReport, DataEditError> {
+        let rows = rows_by_sheet(self.project(), cells)?;
+        let mut probe = self.project().clone();
+        let would = delete_rows_of(&mut probe, &rows);
+        if would.changed == 0 {
+            return Ok(would);
+        }
+        self.edit(label, |p| Ok::<_, DataEditError>(delete_rows_of(p, &rows)))
     }
 
     /// Data > Move Data Points: sets the Y cell of a point, and its X cell when the plot has an X
@@ -256,7 +326,7 @@ impl Document {
 mod tests {
     use super::*;
     use crate::analysis::{OutputTarget, Request, RowRange, SmoothOptions, Tool};
-    use crate::{ColumnData, Designation, RecalcMode, WindowId};
+    use crate::{ColumnData, Designation, RecalcMode};
 
     /// A workbook with X = 1..=5 (A), Y = 10, 20, 30, 40, 50 (B) and an empty column C.
     fn setup() -> (Document, WindowId, [ColumnId; 3]) {
@@ -547,5 +617,59 @@ mod tests {
         d.undo();
         d.undo();
         assert_eq!(values(&d, out), plain);
+    }
+
+    #[test]
+    fn deleting_point_rows_removes_the_rows_of_every_point_in_one_step() {
+        let (mut d, _, [a, b, _]) = setup();
+        // Rows 1, 2 and 4 (0-based), row 1 given twice and also through column A: three rows go.
+        let cells = [DataCell::new(b, 1), DataCell::new(b, 2), DataCell::new(b, 4), DataCell::new(a, 1)];
+        let report = d.delete_point_rows("Delete Worksheet Rows", &cells).unwrap();
+        assert_eq!(report, DataEditReport { changed: 3, locked: 0 });
+        assert_eq!(values(&d, a), vec![1.0, 4.0]);
+        assert_eq!(values(&d, b), vec![10.0, 40.0]);
+        assert_eq!(d.undo_label(), Some("Delete Worksheet Rows"));
+        d.undo();
+        assert_eq!(values(&d, a), vec![1.0, 2.0, 3.0, 4.0, 5.0]);
+        assert_eq!(values(&d, b), vec![10.0, 20.0, 30.0, 40.0, 50.0]);
+        assert!(d.undo_label().is_none(), "one undo step brings everything back");
+    }
+
+    #[test]
+    fn a_mask_on_a_row_that_stays_moves_up_with_it() {
+        let (mut d, _, [_, b, _]) = setup();
+        d.mask_points(&[DataCell::new(b, 3)], true).unwrap();
+        d.delete_point_rows("Delete Worksheet Rows", &[DataCell::new(b, 1), DataCell::new(b, 2), DataCell::new(b, 4)])
+            .unwrap();
+        assert_eq!(mask(&d, b), vec![1], "row 3 is now row 1");
+    }
+
+    #[test]
+    fn a_calculated_column_keeps_its_formula_and_is_calculated_again() {
+        let (mut d, _, [a, _, c]) = setup();
+        d.edit("f", |p| p.set_column_values_with(c, "col(A)*2", None, RecalcMode::Auto)).unwrap();
+        let cells = [DataCell::new(a, 1), DataCell::new(a, 2), DataCell::new(a, 4)];
+        let report = d.delete_point_rows("Delete Worksheet Rows", &cells).unwrap();
+        assert_eq!(report, DataEditReport { changed: 3, locked: 1 });
+        assert_eq!(values(&d, c), vec![2.0, 8.0], "the two rows left, calculated again");
+        assert!(d.project().column(c).unwrap().is_locked(), "the formula is still there");
+    }
+
+    #[test]
+    fn no_point_or_a_row_beyond_the_data_makes_no_step() {
+        let (mut d, _, [_, b, _]) = setup();
+        assert_eq!(d.delete_point_rows("Delete Worksheet Rows", &[]).unwrap(), DataEditReport::default());
+        let report = d.delete_point_rows("Delete Worksheet Rows", &[DataCell::new(b, 9)]).unwrap();
+        assert_eq!(report.changed, 0);
+        assert!(d.undo_label().is_none());
+    }
+
+    #[test]
+    fn clearing_points_makes_one_step_under_the_given_name() {
+        let (mut d, _, [_, b, _]) = setup();
+        let report = d.clear_points("Clear Data", &[DataCell::new(b, 0), DataCell::new(b, 3)]).unwrap();
+        assert_eq!(report, DataEditReport { changed: 2, locked: 0 });
+        assert_eq!(d.undo_label(), Some("Clear Data"));
+        assert!(values(&d, b)[0].is_nan() && values(&d, b)[3].is_nan() && values(&d, b)[1] == 20.0);
     }
 }

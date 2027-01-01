@@ -47,6 +47,7 @@ mod format_clip_ui;
 mod formula_bar;
 mod gadget;
 mod gadget_cluster;
+mod gadget_cursor;
 mod gadget_rise;
 mod graph_rotate;
 mod graph_scale;

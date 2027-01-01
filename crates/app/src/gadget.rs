@@ -38,6 +38,7 @@
 //! over the rows used and shows intercept, slope and X intercept.
 
 use crate::actions::Action;
+use crate::buttons::{PushButton as _, push};
 use crate::menus::{self, MenuContext};
 use argos_calc::integrate::{AreaType, IntegrateOptions, IntegrateResult, integrate};
 use argos_core::{Project, WindowId};
@@ -694,6 +695,9 @@ pub struct Integrator {
     pub di: DiffInterp,
     /// Vertical Cursor only (T144, measured): "Snap Cursor to Nearest X", on by default.
     pub snap: bool,
+    /// Differentiate only (T145): Keep Derivative Graph when Close ROI is ticked; closing then keeps the preview as a
+    /// graph and its workbook. A setting of the gadget, not an undo step.
+    pub keep_graph: bool,
     /// Rise Time only (T788): its settings.
     pub rise: crate::gadget_rise::RiseSettings,
     /// Quick Sigmoidal Fit only (T141): Show Asymptote is off, so the asymptotes are not drawn.
@@ -848,6 +852,55 @@ pub fn plot_name(project: &Project, graph: WindowId, layer: usize, plot: usize) 
         .unwrap_or_default()
 }
 
+/// The workbook and the graph Keep Derivative Graph makes (T145): Origin's names for the preview's window.
+pub const DERIVATIVE_BOOK: &str = "wDerivative";
+pub const DERIVATIVE_GRAPH: &str = "gDerivative";
+
+/// Keep Derivative Graph (T145): the graph the Differentiate preview showed, kept. The workbook wDerivative, made
+/// every time, has one sheet with X, the curve (its column named `name`) and the derivative (named as its order's
+/// "Deriv" title), over the rows used. The graph gDerivative has the curve above and the derivative below, on one
+/// linked X axis, each with its title as the Y title and no legend. `date` is the format of the source's X when it is a
+/// date or a time. None with fewer than two rows (nothing to plot).
+pub fn keep_derivative(
+    p: &mut Project,
+    name: &str,
+    order: usize,
+    source: &[(f64, f64)],
+    derivative: &[(f64, f64)],
+    date: Option<argos_core::format::NumberFormat>,
+) -> Option<WindowId> {
+    use argos_core::panels::{PanelLayout, PanelPage};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation};
+    if source.len() < 2 || derivative.len() != source.len() {
+        return None;
+    }
+    let book = p.add_workbook(DERIVATIVE_BOOK);
+    let xs: Vec<f64> = source.iter().map(|v| v.0).collect();
+    let curve: Vec<f64> = source.iter().map(|v| v.1).collect();
+    let deriv: Vec<f64> = derivative.iter().map(|v| v.1).collect();
+    let x = p.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).ok()?;
+    if let (Some(format), Some(c)) = (date, p.column_mut(x)) {
+        // A date or time X keeps its format, as the Vertical Cursor report and the Rise Time report do.
+        (c.format, c.width) = (format, Some(24));
+    }
+    let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(curve)).ok()?;
+    let d = p.add_column(book, 0, Designation::Y, ColumnData::numeric(deriv)).ok()?;
+    p.column_mut(c)?.long_name = name.to_string();
+    p.column_mut(d)?.long_name = deriv_title(order);
+    // The groups are dealt bottom up: the derivative is the lower panel, the curve the upper one.
+    let layout = PanelLayout { page: PanelPage::Keep, ..PanelLayout::stack(2) };
+    let graph = p.plot_panels(Template::Line, &[vec![d], vec![c]], &layout).ok()?;
+    let g = p.graph_mut(graph)?;
+    g.long_name = DERIVATIVE_GRAPH.to_string();
+    for layer in &mut g.layers {
+        let is_deriv = layer.plots.first().is_some_and(|pl| pl.y == d);
+        layer.y_axis.title = Some(if is_deriv { deriv_title(order) } else { name.to_string() });
+        layer.legend.visible = false;
+    }
+    Some(graph)
+}
+
 /// The Y axis title of the Differentiate preview's second layer (measured: "1st Deriv").
 pub fn deriv_title(order: usize) -> String {
     let suffix = match order % 100 {
@@ -866,10 +919,7 @@ pub fn deriv_title(order: usize) -> String {
 /// with a shared X axis over the rows used, the curve above and its derivative below, titled "1st Deriv".
 fn deriv_preview(ctx: &egui::Context, graph: WindowId, g: &Integrator, x: &[f64], y: &[f64], name: String) {
     let d = g.derivative(x, y);
-    let src: Vec<(f64, f64)> = match rows_strictly_in(x, g.x0, g.x1) {
-        Some((a, b)) => x[a - 1..b].iter().copied().zip(y[a - 1..b].iter().copied()).collect(),
-        None => Vec::new(),
-    };
+    let src = g.derivative_source(x, y);
     egui::Window::new("gDerivative")
         .id(egui::Id::new(("deriv_preview", graph.0)))
         .default_size([520.0, 330.0])
@@ -982,6 +1032,8 @@ pub enum GadgetOp {
     ExpandRange,
     /// Differentiate only (T145): Show 1st Derivative or Show 2nd Derivative.
     DerivOrder(usize),
+    /// Differentiate only (T145): Keep Derivative Graph when Close ROI on and off.
+    ToggleKeepGraph,
     Close,
 }
 
@@ -1141,6 +1193,15 @@ impl Integrator {
             adj_r_squared: report.stats.adj_r_squared,
             func,
         })
+    }
+
+    /// The curve the Differentiate gadget differentiates: the rows strictly inside the range (the preview's upper
+    /// layer and the rows Keep Derivative Graph keeps). Empty with no such row.
+    pub fn derivative_source(&self, x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
+        match rows_strictly_in(x, self.x0, self.x1) {
+            Some((a, b)) => x[a - 1..b].iter().copied().zip(y[a - 1..b].iter().copied()).collect(),
+            None => Vec::new(),
+        }
     }
 
     /// Differentiate gadget (T145, measured): the derivative of the rows strictly inside the range, as (x, dy/dx),
@@ -1876,7 +1937,9 @@ SD = {}",
                     menus::sigmoid_gadget_menu(self.sigmoid_function(), &plots, self.plot, fixed, !self.hide_asymptotes)
                 }
                 GadgetKind::Fft => menus::fft_gadget_menu(&plots, self.plot, fixed),
-                GadgetKind::Differentiate => menus::differentiate_gadget_menu(self.di.order, &plots, self.plot, fixed),
+                GadgetKind::Differentiate => {
+                    menus::differentiate_gadget_menu(self.di.order, &plots, self.plot, fixed, self.keep_graph)
+                }
                 GadgetKind::Interpolate => menus::interpolate_gadget_menu(&plots, self.plot, fixed),
                 GadgetKind::RiseTime => {
                     let report = crate::gadget_rise::report_book(project, graph).is_some();
@@ -2013,6 +2076,8 @@ impl Integrator {
         // The window.
         let title = format!("Vertical Cursor - X Based on Layer{}", self.layer + 1);
         let gname = project.graph(graph).map(|g| g.name.clone()).unwrap_or_default();
+        let has_report = crate::gadget_cursor::report_place(project, graph).is_some();
+        let (mut output, mut go_to_report) = (false, false);
         egui::Window::new(title).id(state_id.with("window")).collapsible(true).resizable(false).show(ui.ctx(), |w| {
             w.horizontal(|w| {
                 w.label("X =");
@@ -2034,6 +2099,10 @@ impl Integrator {
                     ui_state.editing = false;
                 }
                 w.checkbox(&mut ui_state.hide_labels, "Hide Label");
+            });
+            w.horizontal(|w| {
+                output |= w.push_button("Output Report").clicked();
+                go_to_report |= w.add_enabled(has_report, push(egui::Button::new("Go to Report Worksheet"))).clicked();
             });
             if ui_state.error {
                 w.colored_label(Color32::from_rgb(200, 0, 0), "Input X value is out of range.");
@@ -2063,6 +2132,12 @@ impl Integrator {
             });
         });
         ui.ctx().data_mut(|d| d.insert_temp(state_id, ui_state));
+        if output {
+            actions.push(Action::Gadget { graph, op: GadgetOp::NewOutput });
+        }
+        if go_to_report {
+            actions.push(Action::Gadget { graph, op: GadgetOp::GoToReport });
+        }
         body.context_menu(|ui| {
             let menu = menus::plain_gadget_menu();
             menus::show_context(ui, &menu, c, actions)
@@ -2099,6 +2174,7 @@ mod tests {
             circle: false,
             absolute: false,
             snap: false,
+            keep_graph: false,
             di: DiffInterp::default(),
             rise: Default::default(),
             hide_asymptotes: false,

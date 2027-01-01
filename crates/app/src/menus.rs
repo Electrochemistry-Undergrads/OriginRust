@@ -2838,14 +2838,27 @@ pub fn fft_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bool) -> V
 }
 
 /// The Differentiate gadget's menu (T145, measured): Origin's list; Show 1st and 2nd Derivative, Change Data, Fix ROI
-/// Position, Expand and Preferences work (the shown order is grey), the rest is not done yet.
-/// `plots` and `plot` are the visible plots of the layer and the one measured; `fixed` is Fix ROI Position.
-pub fn differentiate_gadget_menu(order: usize, plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
+/// Position, Keep Derivative Graph when Close ROI, Expand and Preferences work (the shown order is grey), the rest is
+/// not done yet.
+/// `plots` and `plot` are the visible plots of the layer and the one measured; `fixed` is Fix ROI Position and
+/// `keep` Keep Derivative Graph when Close ROI (T145).
+pub fn differentiate_gadget_menu(
+    order: usize,
+    plots: &[(usize, String)],
+    plot: usize,
+    fixed: bool,
+    keep: bool,
+) -> Vec<Entry> {
     let show = |n: usize, label: &str| {
         if order == n { grey(label) } else { item(label, Cmd::Gadget(GadgetOp::DerivOrder(n))) }
     };
+    let keep_label = if keep {
+        "\u{2713} Keep Derivative Graph when Close ROI".to_string()
+    } else {
+        "Keep Derivative Graph when Close ROI".to_string()
+    };
     vec![
-        grey("Keep Derivative Graph when Close ROI"),
+        item(&keep_label, Cmd::Gadget(GadgetOp::ToggleKeepGraph)),
         sep(),
         change_data_with_greys(plots, plot),
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),

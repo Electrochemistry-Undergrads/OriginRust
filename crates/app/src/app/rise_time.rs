@@ -62,6 +62,23 @@ impl ArgosApp {
         });
     }
 
+    /// Go to Report Worksheet (T144, T788): brings the workbook forward, and makes its report sheet the shown one
+    /// unless it is shown already (the selection is cleared then).
+    pub(super) fn go_to_report_sheet(&mut self, book: WindowId, sheet: Option<usize>) {
+        self.focus(book);
+        let shown = self.doc.project().workbook(book).map(|b| b.active_sheet);
+        if let Some(sheet) = sheet.filter(|s| Some(*s) != shown) {
+            if let Some(state) = self.books.get_mut(&book) {
+                state.clear_selection();
+            }
+            self.doc.adjust_view(|p| {
+                if let Some(b) = p.workbook_mut(book) {
+                    b.active_sheet = sheet;
+                }
+            });
+        }
+    }
+
     /// Runs a command of the gadget; `false` leaves it to the commands that all gadgets share.
     pub(super) fn rise_command(&mut self, graph: WindowId, op: GadgetOp) -> bool {
         let Some(g) = self.rise_gadget(graph) else { return false };
@@ -77,19 +94,8 @@ impl ArgosApp {
             }
             GadgetOp::GoToReport => match report_book(self.doc.project(), graph) {
                 Some(book) => {
-                    self.focus(book);
-                    let project = self.doc.project();
-                    let shown = project.workbook(book).map(|b| b.active_sheet);
-                    if let Some(sheet) = report_sheet(project, book).filter(|s| Some(*s) != shown) {
-                        if let Some(state) = self.books.get_mut(&book) {
-                            state.clear_selection();
-                        }
-                        self.doc.adjust_view(|p| {
-                            if let Some(b) = p.workbook_mut(book) {
-                                b.active_sheet = sheet;
-                            }
-                        });
-                    }
+                    let sheet = report_sheet(self.doc.project(), book);
+                    self.go_to_report_sheet(book, sheet);
                 }
                 None => self.warn("Rise Time: there is no report worksheet yet; use New Output first"),
             },

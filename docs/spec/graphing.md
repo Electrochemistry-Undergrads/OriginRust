@@ -10178,7 +10178,18 @@ floating window.
   window with the title, the X box (Enter applies; out of range shows "Input X value is out of range." in red), "Hide Label",
   "Snap Cursor to Nearest X" and the table X, Y, Name, Graph, Status with working Status ticks. Dragging the line, snapping
   and the rows across layers work as above. Right-click menu: Delete (Esc) closes the gadget.
-- **Not done / not measured:** Output Report and Go to Report Worksheet, Preferences and its three tabs, Add Tag and Label, the
+- **Output Report and Go to Report Worksheet** (`gadget_cursor.rs`; the two buttons under the X box, the second grey until
+  there is a report): each click appends one row as measured above, as one undo step "Vertical Cursor" (Argos's text). The
+  workbook "Cursor" is made the first time, with the sheet named as the graph. A plot's column is found again by its name
+  and by the comment `[Book1]Sheet1!B, Layer 1, X [Book1]Sheet1!A` (Argos's choice: the Y and X columns by their short
+  names, so that two plots with the same name, or one Y against two X columns, stay apart; a plot of a row range adds
+  `, rows 51-100`, so that two branches of one curve stay apart too; a text cell of a Text & Numeric column is kept, and
+  a column turned into Text is left alone, the reading goes to a new column), and a column with the date format of the plot's X is written with it; a plot with no value at the cursor leaves its cell
+  empty, and a reading with no value at all warns and changes nothing. Every row is written, also a plot whose Status is
+  off (Argos's choice: Status only removes the label). The report is an ordinary sheet and is not recalculated; the
+  cursor exists only on screen, so there is no command line or MCP part. Go to Report Worksheet brings the workbook
+  forward at that sheet.
+- **Not done / not measured:** Preferences and its three tabs, Add Tag and Label, the
   font size buttons, Move Cursor to X as a separate button, Link/Unlink, Hide Details, keyboard arrows (not tried), the
   start X rule above, the label font size.
 
@@ -10247,8 +10258,15 @@ instead); OK starts the gadget.
   the number of points between the two edges with the end segments continued, an orange line and the two-line label. At
   least two rows (three for the splines). New Output writes the sheet above (one undo step "Interpolate"; a second output
   adds a numbered pair of columns).
+- **Keep Derivative Graph when Close ROI** (Argos's choice, not measured): the tick is a setting of the gadget, off by
+  default, kept by Preferences' OK and not saved with the project. Closing the gadget with it on (the menu's Delete or Esc) makes the preview an ordinary graph "gDerivative" and a workbook "wDerivative", one undo step
+  "Keep Derivative Graph". The workbook has one sheet with X, the curve (its plot's name, over the rows used, so that it
+  stays as it was seen) and the derivative (titled "1st Deriv" or "2nd Deriv"); the graph has the curve above and the
+  derivative below, X axes linked, the Y titles of the two panels and no legend. Each kept graph has its own workbook.
+  An X column of dates or times keeps its date format (the X column is 24 wide, as in the Vertical Cursor report). With
+  fewer than two rows nothing is kept and a warning says so. Closing with the item off is as before.
 - **Not done:** the plot added to the graph by New Output, Fit Limits To, Y at Specified X, line colour and width,
-  Keep Derivative Graph, the wDerivative workbook, All Plots and Select..., themes.
+  All Plots and Select..., themes.
 
 **Range gadgets (T142, 2026-12-31; not measured in Origin):** on every range gadget whose menu offers them (FFT,
 Differentiate, Interpolate, Quick Sigmoidal Fit and Quick Peaks; Rise Time, Statistics and Quick Fit have them too;
@@ -10303,7 +10321,7 @@ clipboard and the report sheet read; raw outputs local only).**
   columns as lines) and appends it to the sheet `RegionStats` of the workbook `Cluster`: the columns Region, Data, N, Sum
   (Y), Mean (Y), Median (Y), SD (Y), Minimum (Y), Maximum (Y) (long names), and two rows each time ("Inner Points", "Y",
   ...; "Inner Points", "All Plots", ...); three outputs gave six rows.
-- **Not measured:** Create Categories, Clear Data, Delete Worksheet Rows, a plot of several columns, the circular ROI,
+- **Not measured:** Create Categories, Clear Data, Delete Worksheet Rows (what they do exactly), a plot of several columns, the circular ROI,
   the Expand items, the output of the Outer Points tab (the sheet said "Inner Points" after the toolbar's switch button).
 
 **Argos** follows this. Each item below is pinned by a test in `crates/app/src/app/ui_tests/cluster_gadget.rs`.
@@ -10311,7 +10329,7 @@ clipboard and the report sheet read; raw outputs local only).**
 - **Region:** the rectangle opens over 20 % to 80 % of both axes; its edges and body drag as before. It has no label and no
   right-click menu; Esc and the window's close button close the gadget.
 - **Window (`gadget_cluster.rs`):** "Cluster Gadget: Editing Inner Points - All Plots" (Outer Points) with the menus Edit
-  (Copy Data, Mask Data Points, Unmask Data Points work, the rest is grey), Data (Inner Points, Outer Points) and Settings
+  (Copy Data, Clear Data, Delete Worksheet Rows, Mask Data Points, Unmask Data Points work, the rest is grey), Data (Inner Points, Outer Points) and Settings
   (Reset ROI Position; Preferences... grey), the buttons Output Statistics Report, Copy Data, Mask and Unmask, and the
   tabs. The table (N, Sum, Mean, Median, SD with n - 1, Minimum, Maximum of Y, per plot of the layer and for All Plots,
   "--" for nothing) appears once the rectangle has moved from where it opened. The points counted are marked with blue
@@ -10319,8 +10337,25 @@ clipboard and the report sheet read; raw outputs local only).**
 - **Copy Data** (the row and Y, tab separated), **Mask / Unmask Data Points** (one undo step, the Y cells of the points;
   Unmask takes the masked ones inside) and **Output Statistics Report** (the `[Cluster]RegionStats` sheet and the Results
   Log) are as measured.
-- **Not done:** the Preferences box, Create Categories, Clear Data, Delete Worksheet Rows, the circular ROI, the Expand
-  items, the toolbar icons, Real-time Calculation off.
+- **Clear Data / Delete Worksheet Rows** (Argos's choice, not measured): both work on the points the table counts, and
+  only when there are some (else the entries are grey). Clear Data sets the Y cells of those points missing, the rows
+  stay. Delete Worksheet Rows deletes the whole worksheet rows that hold them, in every sheet they come from, with the
+  rows below moving up as Delete Rows does; a column calculated by a formula keeps its formula and is calculated again,
+  and the status bar says how many such columns were left alone. Each is one undo step. Points that the table does not
+  see are never changed: masked points, points of a hidden plot, points filtered out (by the worksheet or by the graph's
+  slicer), points outside the Set As Begin / End range and points the layer does not draw: all points of a hidden layer
+  or of one with Show Elements: Data off, and points beyond a fixed axis limit (with Clip Data to Frame off: beyond the
+  page), with a value a log axis rejects, inside an axis break, beyond the radius range of a polar graph or outside the
+  frame of a linked panel, where the layer's resolved geometry decides; a reversed axis draws every point. Delete Data in
+  Region uses the same rule (`argos_plot::region::DrawnArea`). This rule also
+  decides what the table counts, which is Argos's choice too. X is the value a point is drawn at: the sampling interval
+  of the Y column, or the number of its category with the tick labels Categories, before the X column. In a stacked
+  layer a point is seen where it is drawn, offset and waterfall shift included, while the rectangle is compared with the
+  values before the offset; so both entries are grey there, as they are on layers that are not Cartesian and when the
+  rectangle takes points of a statistic or of a plot that is not a line, scatter or line-and-symbol plot (the rules of
+  Delete Data in Region). A hint on the grey entry says why.
+- **Not done:** the Preferences box, Create Categories, the circular ROI, the Expand items, the toolbar icons,
+  Real-time Calculation off.
 
 ## 2D Integrate gadget: Gadgets > 2D Integrate... (T189, 2026-11-20, **not measured**)
 

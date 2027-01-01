@@ -1912,6 +1912,7 @@ impl ArgosApp {
                 circle: false,
                 absolute: false,
                 snap: false,
+                keep_graph: false,
                 di: Default::default(),
                 rise: Default::default(),
                 hide_asymptotes: false,
@@ -1980,6 +1981,7 @@ impl ArgosApp {
             circle: false,
             absolute: false,
             snap: kind == crate::gadget::GadgetKind::VerticalCursor,
+            keep_graph: false,
             di: Default::default(),
             rise: Default::default(),
             hide_asymptotes: false,
@@ -2080,6 +2082,8 @@ impl ArgosApp {
             // Fix ROI Position of the range gadgets (T142): the range stops following the mouse, for every kind that
             // shows the menu item; Rise Time, Statistics and Quick Fit share this field.
             GadgetOp::ToggleFixed => g.rise.fixed = !g.rise.fixed,
+            // Differentiate (T145): a setting of the gadget, read when it closes.
+            GadgetOp::ToggleKeepGraph => g.keep_graph = !g.keep_graph,
             // Change Data of the range gadgets: another visible plot of the gadget's layer, measured instead.
             GadgetOp::ChangeData(plot) => {
                 let layer = g.layer;
@@ -2095,8 +2099,52 @@ impl ArgosApp {
             }
             // Quick Fit: Change Function. Its order is kept in `y0` (see `Integrator::fit_order`).
             GadgetOp::FitOrder(n) => g.y0 = f64::from(n.clamp(1, 7)),
+            // Vertical Cursor (T144): one reading at the cursor, a row of the workbook Cursor; nothing is brought forward.
+            GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::VerticalCursor => {
+                let g = *g;
+                let rows = g.cursor_rows(self.doc.project(), graph);
+                if rows.is_empty() {
+                    self.warn("No plot has a value at the cursor".to_string());
+                    return;
+                }
+                let x = g.cursor_x();
+                self.doc.apply("Vertical Cursor", |p| {
+                    crate::gadget_cursor::write_cursor_report(p, graph, g.layer, g.plot, x, &rows)
+                });
+                self.say(format!("The reading was added to {}", crate::gadget_cursor::CURSOR_BOOK));
+            }
+            // Vertical Cursor (T144): the report's sheet for this graph comes forward.
+            GadgetOp::GoToReport if g.kind == crate::gadget::GadgetKind::VerticalCursor => {
+                match crate::gadget_cursor::report_place(self.doc.project(), graph) {
+                    Some((book, sheet)) => self.go_to_report_sheet(book, Some(sheet)),
+                    None => self
+                        .warn("Vertical Cursor: there is no report worksheet yet; use Output Report first".to_string()),
+                }
+            }
             // Rise Time only (`rise_command`).
             GadgetOp::NewOutputLayer | GadgetOp::NewOutputGraph | GadgetOp::GoToReport => {}
+            // Differentiate with Keep Derivative Graph ticked (T145): the preview becomes a graph and a workbook, one
+            // undo step, and the gadget goes.
+            GadgetOp::Close if g.kind == crate::gadget::GadgetKind::Differentiate && g.keep_graph => {
+                let g = *g;
+                state.gadget = None;
+                let project = self.doc.project();
+                let (x, y) = crate::gadget::gadget_xy(project, graph, g.layer, g.plot).unwrap_or_default();
+                let source = g.derivative_source(&x, &y);
+                let derivative = g.derivative(&x, &y);
+                let name = crate::gadget::plot_name(project, graph, g.layer, g.plot);
+                if source.len() < 2 {
+                    self.warn("Keep Derivative Graph: too few points in the range".to_string());
+                    return;
+                }
+                let date = crate::gadget_rise::date_format(project, graph, g.layer, g.plot);
+                let made = self.doc.apply("Keep Derivative Graph", |p| {
+                    crate::gadget::keep_derivative(p, &name, g.di.order, &source, &derivative, date)
+                });
+                if made.is_none() {
+                    self.warn("Keep Derivative Graph: the graph could not be made".to_string());
+                }
+            }
             GadgetOp::Close => state.gadget = None,
             // Interpolate (T145, measured): the curve goes to the Result sheet of the workbook Interpolate.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Interpolate => {
@@ -2566,12 +2614,23 @@ impl ArgosApp {
     /// A change from a graph's Data menu tools. A column that a formula keeps up to date refuses it, as the
     /// worksheet refuses a typed value.
     fn data_edit(&mut self, edit: DataEdit) {
+        let deleting = matches!(edit, DataEdit::DeleteRows { .. });
         let result = match edit {
             DataEdit::Mask { cells, masked } => self.doc.mask_points(&cells, masked),
             DataEdit::RemoveBad { cells } => self.doc.remove_bad_points(&cells),
             DataEdit::Move { y, x } => self.doc.move_point(y, x),
+            DataEdit::Clear { cells } => self.doc.clear_points("Clear Data", &cells),
+            DataEdit::DeleteRows { cells } => self.doc.delete_point_rows("Delete Worksheet Rows", &cells),
         };
         match result {
+            Ok(report) if deleting && report.locked > 0 => {
+                self.warn(format!("{} column(s) calculated from a formula were left alone", report.locked));
+            }
+            Ok(report) if deleting => {
+                if report.changed > 0 {
+                    self.say(format!("Deleted {} row(s)", report.changed));
+                }
+            }
             Ok(report) if report.locked > 0 => {
                 self.warn("That column is calculated from a formula; change the formula in Set Column Values");
             }

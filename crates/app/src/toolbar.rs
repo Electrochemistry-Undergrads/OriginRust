@@ -258,6 +258,7 @@ pub enum Icon {
     PlotStackedArea,
     PlotHlc,
     PlotBox,
+    PlotViolinBox,
     PlotHistogram,
     PlotBubble,
     PlotPolar,
@@ -485,6 +486,7 @@ fn build(bar: Bar) -> Vec<Item> {
             b(PlotStackedArea, "Stacked Area", Cmd::Plot(Template::StackedArea), "Stacked Area"),
             b(PlotHlc, "High-Low-Close", Cmd::Plot(Template::HighLowClose), "High-Low-Close"),
             b(PlotBox, "Box Chart", Cmd::Plot(Template::BoxChart), "Box Chart"),
+            b(PlotViolinBox, "Violin with Box", Cmd::Plot(Template::ViolinBox), "Violin with Box"),
             b(PlotHistogram, "Histogram", Cmd::Plot(Template::Histogram), "Histogram"),
             b(PlotBubble, "Bubble", Cmd::Plot(Template::Bubble), "Bubble"),
             b(PlotPolar, "Polar theta(X) r(Y)", Cmd::Plot(Template::Polar), "Polar theta(X) r(Y)"),
@@ -1313,6 +1315,25 @@ impl Pen<'_> {
                 self.line(&[(8.0, 1.5), (8.0, 5.0)], false);
                 self.line(&[(8.0, 11.0), (8.0, 14.5)], false);
             }
+            PlotViolinBox => {
+                // Our own drawing: a violin outline, mirrored at x = 8, with a box inside.
+                self.closed(
+                    &[
+                        (8.0, 1.5),
+                        (9.5, 4.0),
+                        (12.5, 7.5),
+                        (10.5, 10.5),
+                        (9.0, 12.5),
+                        (8.0, 14.5),
+                        (7.0, 12.5),
+                        (5.5, 10.5),
+                        (3.5, 7.5),
+                        (6.5, 4.0),
+                    ],
+                    false,
+                );
+                self.fill_rect(7.0, 6.0, 9.0, 10.0, true);
+            }
             PlotHistogram => {
                 self.axes();
                 self.fill_rect(3.0, 10.0, 6.0, 14.0, true);
@@ -1573,6 +1594,9 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(&tips(Bar::Graphs2D)[..5], ["Line", "Scatter", "Line + Symbol", "Column", "Bar"]);
+        let graphs = tips(Bar::Graphs2D);
+        let box_chart = graphs.iter().position(|t| *t == "Box Chart").expect("Box Chart");
+        assert_eq!(graphs[box_chart + 1], "Violin with Box", "beside Box Chart (T37)");
         assert_eq!(&tips(Bar::Tools)[..4], ["Pointer", "Scale In", "Scale Out", "Rescale"]);
         assert_eq!(
             &tips(Bar::Tools)[4..],

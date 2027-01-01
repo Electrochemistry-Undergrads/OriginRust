@@ -1960,13 +1960,17 @@ fn plot_menu() -> Vec<Entry> {
                     item("P&areto", Cmd::Plot(Template::Pareto)),
                     item("Pareto C&hart - Binned Data", Cmd::ParetoBinned),
                 ],
-                vec![
-                    item("Marginal Histograms", Cmd::Plot(Template::MarginalHistograms)),
-                    item("Marginal Box Charts", Cmd::Plot(Template::MarginalBoxCharts)),
-                ],
+                // One submenu (Argos's choice): with all three here the labels would need more letters than there are.
+                vec![sub(
+                    "Marginal Plots",
+                    vec![
+                        item("Marginal &Histograms", Cmd::Plot(Template::MarginalHistograms)),
+                        item("Marginal &Box Charts", Cmd::Plot(Template::MarginalBoxCharts)),
+                        item("Marginal &Density Curves", Cmd::Plot(Template::MarginalDensityCurves)),
+                    ],
+                )],
                 vec![item("2D Kernel Density...", Cmd::Plot(Template::Kde2d))],
                 vec![item("&QC (X bar R) Chart", Cmd::Plot(Template::QcXbarR)), item("&Run Chart...", Cmd::RunChart)],
-                // Every letter of the label was taken; C moves Marginal Box Charts to n.
                 vec![item("S&catter Matrix", Cmd::Plot(Template::ScatterMatrix))],
                 // T151: the same windows as Statistics > Descriptive Statistics.
                 vec![
@@ -2809,7 +2813,7 @@ pub fn quick_fit_gadget_menu(plots: &[(usize, String)], current: usize, order: u
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
         fix_roi_item(fixed),
         sep(),
-        grey("Find X/Y..."),
+        item("Find X/Y...", Cmd::Gadget(GadgetOp::FindXY)),
         grey("Save Theme..."),
         grey("Save as <default>"),
         sub("Load Theme", vec![grey("Factory defaults")]),
@@ -3000,7 +3004,7 @@ pub fn sigmoid_gadget_menu(
         ),
         sep(),
         grey("Switch to NLFit..."),
-        grey("Find X/Y..."),
+        item("Find X/Y...", Cmd::Gadget(GadgetOp::FindXY)),
         sep(),
         grey("Save Theme..."),
         grey("Save as <default>"),

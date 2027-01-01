@@ -9141,9 +9141,12 @@ Probed with X = 1..5 (and 1..8) and Open, High, Low, Close columns.
   ends where Origin ran exactly from the first to the last X. The .opj writer saves the first
   price column as a scatter plot and warns.
 
-## 32. Marginal plots: Plot > Statistics > Marginal Histograms, Marginal Box Charts (T110, measured 2026-11-16, Origin 2016)
+## 32. Marginal plots: Plot > Statistics > Marginal Plots > Marginal Histograms, Marginal Box Charts, Marginal Density Curves (T110, measured 2026-11-16, Origin 2016)
 
 Probed with twelve (X, Y) points selected as A(X), B(Y).
+
+Origin has the entries in the Statistics menu itself; the submenu Marginal Plots is Argos's choice, because the
+menu would otherwise need more Alt letters than there are.
 
 - Both make a three-layer graph:
   - Layer 1 is the scatter of B against A, at left 15 %, top 25.01 %, width 60 %, height 60 % of the page.
@@ -9180,10 +9183,22 @@ Probed with twelve (X, Y) points selected as A(X), B(Y).
   every group's histogram settings as bin size, begin and end; before T508 each group was binned on its own),
   or a box per group side by side at positions 1, 2, ... (`PlotDecor::marginal_slot`; the box margins then span
   0.5 to k + 0.5). The Y axis title is the Y column's name (and units), not the first group's value; this
-  applies to every `--group` plot with one Y column. Plot > Statistics > Marginal ... makes the same grouped plot
+  applies to every `--group` plot with one Y column. Plot > Statistics > Marginal Plots makes the same grouped plot
   when one numeric Y column and one group column are selected (a text column, or a column designated Group):
   `Project::plot_marginal_by_group` makes the `Grouped` sheet and the plot as one undo step (Argos's choice, not
   measured in Origin). Selecting two group columns warns; several Y columns are not grouped by the menu.
+- **Marginal Density Curves (T373 design, T508 bins not used; Argos's layout, not measured):** Plot >
+  Statistics > Marginal Plots > Marginal Density Curves, `argos plot -t marginal-density-curves -y Y [--group G]`, plot kind
+  `marginal_density`. Each margin holds the kernel density of its values (`argos_calc::kde::kernel_density`,
+  Origin's Scott rule `0.9 A n^(-1/5)` with A the smaller of the SD and IQR / 1.349, the reach of 200 % of the
+  bandwidth, as the violin's and the histogram's Kernel Smooth curve). One group: black outline 1 pt, grey
+  fill as the histograms. Several groups: the group's colour outline 1 pt and fill at alpha 128 (as the grouped
+  histograms). Each curve has area 1 (a little under where the reach cuts tails) also when the
+  groups differ in size (Argos's choice). The curve runs from the first to the last grid point and is filled down
+  to density 0 on the margin's base line. Fewer than two values, or no spread, draw no curve for that group. Not
+  in this version: a choice of bandwidth or reach in the window, a rug, a curve in each margin of a different kind.
+  The .opj writer saves the curves as scatter plots of their values, with a warning.
+
 
 ## 33. QC (X bar R) chart: Plot > Statistics > QC (X bar R) Chart (T111, measured 2026-11-16, Origin 2016)
 
@@ -10013,7 +10028,8 @@ curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
   Full Plot(s) Range and Fix ROI Position work (T142, below), and Show Asymptote (T141, Argos's choice, not
   measured): on when the gadget opens, a tick mark and the red asymptote lines (A1, A2 and Vmax where the function
   has them, as drawn); choosing it again hides them and choosing it once more shows them. The fit, the label and
-  the output do not change, and the switch is a view setting of the gadget, not an undo step. The rest is grey.
+  the output do not change, and the switch is a view setting of the gadget, not an undo step. Find X/Y... (T779, Argos's
+  window, not measured in Origin; see fitting-find-xy.md) works. The rest is grey.
   New Output adds the two fit curve columns to the plot's sheet and the report to the Results Log (one undo step
   "Quick Sigmoidal Fit"). Delete (Esc) closes the gadget.
 - **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, the
@@ -10137,7 +10153,9 @@ Integrate gadget's range, drawn in yellow over the full height of the layer, and
   started new is the straight line.
   **Menus:** Statistics has New Output (O), Change Data, Expand to Full Plot(s) Range and Fix ROI Position working; Go to
   Report Worksheet, Tag Lines, the themes and Preferences are grey. Quick Fit has Change Data, Change Function, Expand to
-  Full Plot(s) Range and Fix ROI Position working; its New Output items, Find X/Y, the themes and Preferences are grey.
+  Full Plot(s) Range and Fix ROI Position working; its New Output items, the themes and Preferences are grey. Find X/Y...
+  opens a window with the two tables of the fit of the range (T779; the window is Argos's choice, not measured in Origin;
+  see fitting-find-xy.md).
   Delete (Esc) closes either gadget.
 - **Not done / not measured:** the settings dialogs, the nonlinear Quick Fit functions (Nonlinear Curve Fit), Quick Fit's
   New Output and Results Log text (not measured: the run that was to read it hung and was stopped), Quick Fit's end-row rule,

@@ -14,5 +14,6 @@ group's colour; `Project::plot_marginal_groups`, `PlotDecor::marginal_slot`. Wit
 
 ## Left
 
-- A group column in the Plot > Statistics windows; kernel density margins. (Shared bins across groups: T508; network
+- The bandwidth choice and a rug for the kernel density margins, which are done (Marginal Density Curves, graphing 32,
+  not measured). (A group column from the menu: done by T110 through the column selection, graphing 32; shared bins across groups: T508; network
   plots: T383.)

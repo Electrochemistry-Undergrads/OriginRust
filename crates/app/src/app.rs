@@ -350,6 +350,8 @@ pub struct ArgosApp {
     pub(crate) column_across: Option<ColumnAcross>,
     /// The Integrate gadget's Preferences window (T357).
     pub(crate) gadget_prefs: Option<GadgetPrefs>,
+    /// The Find X/Y window of the Quick Fit and Quick Sigmoidal Fit gadgets (T779).
+    pub(crate) gadget_find: Option<crate::dialogs::gadget_find_xy::GadgetFind>,
     /// The Preferences window of the Rise Time gadget (T788).
     pub(crate) rise_prefs: Option<crate::gadget_rise::RisePrefs>,
     range_pick: Option<RangePickDialog>,
@@ -630,6 +632,7 @@ impl ArgosApp {
             last_analysis: None,
             column_across: None,
             gadget_prefs: None,
+            gadget_find: None,
             rise_prefs: None,
             range_pick: None,
             anchor_graph: None,
@@ -1410,6 +1413,7 @@ impl ArgosApp {
         self.filter = None;
         self.column_across = None;
         self.gadget_prefs = None;
+        self.gadget_find = None;
         self.anchor_graph = None;
         self.template_prompt = None;
         self.batch = None;
@@ -2026,6 +2030,10 @@ impl ArgosApp {
         if self.rise_command(graph, op) {
             return;
         }
+        if op == GadgetOp::FindXY {
+            self.open_gadget_find(graph);
+            return;
+        }
         let Some(state) = self.graphs.get_mut(&graph) else { return };
         let Some(g) = &mut state.gadget else { return };
         match op {
@@ -2123,6 +2131,8 @@ impl ArgosApp {
             }
             // Rise Time only (`rise_command`).
             GadgetOp::NewOutputLayer | GadgetOp::NewOutputGraph | GadgetOp::GoToReport => {}
+            // Find X/Y opens its window before this match (`open_gadget_find`).
+            GadgetOp::FindXY => {}
             // Differentiate with Keep Derivative Graph ticked (T145): the preview becomes a graph and a workbook, one
             // undo step, and the gadget goes.
             GadgetOp::Close if g.kind == crate::gadget::GadgetKind::Differentiate && g.keep_graph => {
@@ -6216,7 +6226,7 @@ impl ArgosApp {
         }
         // A marginal plot (T110): a selected text column, or one designated Group, splits the one selected numeric Y
         // column into groups, as `--group` on the command line does.
-        if matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts) {
+        if template.is_marginal() {
             let project = self.doc.project();
             let groups: Vec<ColumnId> = columns
                 .iter()
@@ -8655,6 +8665,143 @@ impl ArgosApp {
         }
     }
 
+    /// The curve the Find X/Y window of a Quick Fit or Quick Sigmoidal Fit gadget is made from: the fit of the
+    /// gadget's range, with the Y column of its plot. `None` where the gadget shows no fit.
+    fn gadget_fit_source(
+        &self,
+        graph: WindowId,
+    ) -> Option<(
+        argos_core::fitting::FitModel,
+        argos_core::fitting::find_xy::SavedCurve,
+        argos_fit::find_xy::DataRange,
+        argos_core::ColumnId,
+    )> {
+        let g = self.graphs.get(&graph)?.gadget?;
+        let project = self.doc.project();
+        let (x, y) = crate::gadget::gadget_xy(project, graph, g.layer, g.plot)?;
+        let column = project.graph(graph)?.layers.get(g.layer)?.plots.get(g.plot)?.y;
+        let (model, curve, range) = g.find_curve(&x, &y)?;
+        Some((model, curve, range, column))
+    }
+
+    /// Find X/Y... of a Quick Fit or Quick Sigmoidal Fit gadget: opens the window for the fit of the rows in the range.
+    /// Without a fit (too few rows, or one the gadget refuses) it says so and opens nothing.
+    fn open_gadget_find(&mut self, graph: WindowId) {
+        let Some(g) = self.graphs.get(&graph).and_then(|s| s.gadget) else { return };
+        match self.gadget_fit_source(graph) {
+            Some((model, _, _, _)) => {
+                let (name, line) = Self::find_name_and_line(&model);
+                self.gadget_find = Some(crate::dialogs::gadget_find_xy::GadgetFind::new(graph, name, line));
+            }
+            None => {
+                let what = match g.kind {
+                    crate::gadget::GadgetKind::Sigmoid => "Quick Sigmoidal Fit",
+                    _ => "Quick Fit",
+                };
+                self.warn(format!("{what}: no fit in the range, so there is nothing to find"));
+            }
+        }
+    }
+
+    /// The name the Find X/Y window shows for a fitted function, and whether it is a straight line.
+    fn find_name_and_line(model: &argos_core::fitting::FitModel) -> (String, bool) {
+        let line = matches!(model, argos_core::fitting::FitModel::Linear);
+        let name = match model {
+            argos_core::fitting::FitModel::Linear => "Linear".to_string(),
+            argos_core::fitting::FitModel::Polynomial { order } => format!("Polynomial, order {order}"),
+            argos_core::fitting::FitModel::BuiltIn(name) => name.clone(),
+            _ => "fit".to_string(),
+        };
+        (name, line)
+    }
+
+    /// The function a Quick Fit or Quick Sigmoidal Fit gadget of `graph` fits, read from its settings alone: the
+    /// sigmoid fit is too slow to repeat every frame. `None` for any other gadget.
+    fn gadget_model(&self, graph: WindowId) -> Option<argos_core::fitting::FitModel> {
+        let g = self.graphs.get(&graph)?.gadget?;
+        match g.kind {
+            crate::gadget::GadgetKind::QuickFit => Some(match g.fit_order() {
+                1 => argos_core::fitting::FitModel::Linear,
+                order => argos_core::fitting::FitModel::Polynomial { order: usize::from(order) },
+            }),
+            crate::gadget::GadgetKind::Sigmoid => {
+                Some(argos_core::fitting::FitModel::BuiltIn(g.sigmoid_function().to_string()))
+            }
+            _ => None,
+        }
+    }
+
+    /// The OK of the Find X/Y window: the two tables for the fit of the range as it is now, as one undo step.
+    fn find_xy_gadget_ok(&mut self) {
+        let Some(find) = self.gadget_find.as_mut() else { return };
+        let graph = find.graph;
+        let options = (find.find_x.options(true), find.find_y.options(true));
+        let (find_x, find_y) = match options {
+            (Ok(a), Ok(b)) => (a, b),
+            (Err(e), _) | (_, Err(e)) => {
+                find.problem = Some(e);
+                return;
+            }
+        };
+        if find_x.is_none() && find_y.is_none() {
+            find.problem = Some("Tick Find X from Y or Find Y from X.".to_string());
+            return;
+        }
+        let Some((model, curve, range, y)) = self.gadget_fit_source(graph) else {
+            if let Some(f) = self.gadget_find.as_mut() {
+                f.problem = Some("There is no fit in the range.".to_string());
+            }
+            return;
+        };
+        let name = self.doc.project().column(y).map(|c| c.short_name.clone()).unwrap_or_default();
+        let request = argos_core::fitting::find_xy::FindRequest {
+            y,
+            model,
+            curve,
+            range,
+            comment: format!("Quick fit of {name}"),
+            find_x,
+            find_y,
+        };
+        match self.doc.edit("Find X/Y", |p| p.add_find_xy(&request)) {
+            Ok((book, x, yy)) => {
+                self.gadget_find = None;
+                let names: Vec<String> = [x, yy]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|i| self.doc.project().workbook(book)?.sheets.get(i).map(|s| s.name.clone()))
+                    .collect();
+                self.say(format!("Find X/Y: added {}", names.join(", ")));
+            }
+            Err(e) => {
+                if let Some(f) = self.gadget_find.as_mut() {
+                    f.problem = Some(e.to_string());
+                }
+            }
+        }
+    }
+
+    /// The Find X/Y window of a gadget (T779). It closes with its gadget, and when the gadget becomes another kind.
+    /// With no fit in the range it stays open and OK says so; the name it shows follows the gadget's function.
+    fn gadget_find_frame(&mut self, ctx: &egui::Context) {
+        let Some(graph) = self.gadget_find.as_ref().map(|f| f.graph) else { return };
+        let Some(model) = self.gadget_model(graph) else {
+            self.gadget_find = None;
+            return;
+        };
+        let (name, line) = Self::find_name_and_line(&model);
+        let Some(find) = &mut self.gadget_find else { return };
+        find.name = name;
+        find.line = line;
+        let (done, open) = crate::dialogs::gadget_find_xy::show(ctx, find);
+        match done {
+            Some(crate::dialogs::frame::DialogButton::Ok) => self.find_xy_gadget_ok(),
+            Some(crate::dialogs::frame::DialogButton::Cancel) => self.gadget_find = None,
+            _ if !open => self.gadget_find = None,
+            _ => {}
+        }
+    }
+
     /// The Integrate gadget's Preferences window (T357): X From and To, the baseline and the area type; OK applies
     /// them to the gadget (a view setting, not an undo step).
     fn gadget_prefs_frame(&mut self, ctx: &egui::Context) {
@@ -10009,6 +10156,7 @@ impl ArgosApp {
             || self.find_files.is_some()
             || self.column_across.is_some()
             || self.gadget_prefs.is_some()
+            || self.gadget_find.is_some()
             || self.batch.is_some()
             || self.graph_sheet_picker.is_some()
             || self.send_ppt.is_some()
@@ -10767,6 +10915,7 @@ impl ArgosApp {
         self.find_files_frame(ctx);
         self.column_across_frame(ctx);
         self.gadget_prefs_frame(ctx);
+        self.gadget_find_frame(ctx);
         self.rise_prefs_frame(ctx);
         self.range_pick_frame(ctx);
         self.anchor_pick_frame(ctx);

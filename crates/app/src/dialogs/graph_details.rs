@@ -283,6 +283,7 @@ fn kind_name(k: PlotKind) -> &'static str {
         PlotKind::OhlcBar => "OHLC Bar",
         PlotKind::MarginalHistogram => "Marginal Histogram",
         PlotKind::MarginalBox => "Marginal Box",
+        PlotKind::MarginalDensity => "Marginal Density",
         PlotKind::QcMeans => "X bar",
         PlotKind::QcRanges => "Range",
         PlotKind::WindRose => "Wind Rose",

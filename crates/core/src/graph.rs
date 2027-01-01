@@ -2585,6 +2585,10 @@ pub enum PlotKind {
     /// A marginal box chart (T110): the box of the plot's Y column, lying in the top margin or standing in the
     /// right one.
     MarginalBox,
+    /// A marginal density curve (T373, T508): a kernel density estimate of the plot's Y column drawn as a filled
+    /// curve along the margin of [`PlotDecor::marginal`] (its base on the scatter's frame side, its height the
+    /// density). One curve per group, each of area 1.
+    MarginalDensity,
     /// The subgroup means of an X bar R chart (T111): squares with a line to the centre line
     /// [`PlotDecor::qc_center`].
     QcMeans,
@@ -2666,7 +2670,7 @@ impl PlotKind {
     }
 
     pub fn is_marginal(&self) -> bool {
-        matches!(self, PlotKind::MarginalHistogram | PlotKind::MarginalBox)
+        matches!(self, PlotKind::MarginalHistogram | PlotKind::MarginalBox | PlotKind::MarginalDensity)
     }
 
     pub fn is_stock(&self) -> bool {

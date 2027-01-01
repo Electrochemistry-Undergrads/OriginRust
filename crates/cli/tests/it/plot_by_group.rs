@@ -76,7 +76,7 @@ fn grouped_marginal_box_charts_have_a_box_per_group_in_each_margin() {
     }
     std::fs::write(&csv, text).unwrap();
     let (png, saved) = (dir.join("o.png"), dir.join("p.argos"));
-    for template in ["marginal-box-charts", "marginal-histograms"] {
+    for template in ["marginal-box-charts", "marginal-histograms", "marginal-density-curves"] {
         let args = [
             "plot",
             csv.to_str().unwrap(),

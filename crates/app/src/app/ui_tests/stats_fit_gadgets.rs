@@ -428,3 +428,141 @@ fn statistics_menu_offers_new_output_expand_and_fix_roi() {
     assert!(item("Expand to Full Plot(s) Range").is_some_and(|c| c.is_some()));
     assert_eq!(item("Fix ROI Position"), Some(Some(crate::menus::Cmd::Gadget(crate::gadget::GadgetOp::ToggleFixed))));
 }
+
+/// The Find X/Y window of a gadget: the two tables of the fit of its range, written as sheets (T779).
+fn find_values(h: &Harness<'static, ArgosApp>, name: &str) -> Vec<Vec<f64>> {
+    let sheet = project(h).workbooks().next().unwrap().sheets.iter().find(|s| s.name == name).expect("the sheet");
+    sheet.columns.iter().map(|c| c.numeric().unwrap_or(&[]).to_vec()).collect()
+}
+
+#[test]
+fn find_xy_of_quick_fit_writes_the_two_tables_of_the_range_fit() {
+    // up = 2 t + 0.5 on t = 1 to 4: Y 5.5 gives X 2.5, and X 10 gives Y 20.5.
+    let mut h = start(vec![data_file("quick-find-xy")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    let find = h.state().gadget_find.as_ref().expect("the Find X/Y window opens");
+    assert_eq!(find.name, "Linear");
+    assert!(find.line && find.find_x.on && find.find_y.on, "both tables are ticked");
+    let before = project(&h).workbooks().next().unwrap().sheets.len();
+    h.state_mut().gadget_find.as_mut().unwrap().find_x.values = "5.5".into();
+    h.state_mut().gadget_find.as_mut().unwrap().find_y.values = "10".into();
+    h.state_mut().find_xy_gadget_ok();
+    settle(&mut h);
+    assert!(h.state().gadget_find.is_none(), "OK closes the window");
+    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), before + 2);
+    let x = find_values(&h, "FitLinearFindXfromY1");
+    assert!((x[1][0] - 2.5).abs() < 1e-9, "{x:?}");
+    let y = find_values(&h, "FitLinearFindYfromX1");
+    assert!((y[1][0] - 20.5).abs() < 1e-9, "{y:?}");
+    assert_eq!(h.state().doc.undo_label(), Some("Find X/Y"));
+}
+
+#[test]
+fn find_xy_of_quick_fit_follows_the_order_and_keeps_its_sheets_when_the_range_moves() {
+    let mut h = start(vec![data_file("quick-find-xy-order")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    // A quadratic through a line: the square term is 0, so the same X.
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FitOrder(2) }, &ctx);
+    settle(&mut h);
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().gadget_find.as_ref().unwrap().name, "Polynomial, order 2");
+    h.state_mut().gadget_find.as_mut().unwrap().find_x.values = "5.5".into();
+    h.state_mut().gadget_find.as_mut().unwrap().find_y.on = false;
+    h.state_mut().find_xy_gadget_ok();
+    settle(&mut h);
+    let x = find_values(&h, "FitPolynomialFindXfromY1");
+    assert!((x[1][0] - 2.5).abs() < 1e-6, "{x:?}");
+    // The range moves afterwards: the sheet keeps its curve and its numbers.
+    let g = h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap();
+    (g.x0, g.x1) = (0.5, 2.5);
+    settle(&mut h);
+    assert_eq!(find_values(&h, "FitPolynomialFindXfromY1")[1][0], x[1][0]);
+}
+
+#[test]
+fn find_xy_without_a_fit_in_the_range_opens_nothing() {
+    let mut h = start(vec![data_file("quick-find-xy-empty")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (100.0, 200.0));
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    assert!(h.state().gadget_find.is_none());
+    assert!(h.state().status.contains("no fit in the range"), "{}", h.state().status);
+}
+
+#[test]
+fn find_xy_is_a_live_entry_of_the_quick_fit_and_sigmoid_menus() {
+    use crate::gadget::GadgetOp;
+    let has = |entries: Vec<crate::menus::Entry>| {
+        entries.iter().any(|e| {
+            matches!(e, crate::menus::Entry::Item(i) if i.label == "Find X/Y..." && i.cmd == Some(menus::Cmd::Gadget(GadgetOp::FindXY)))
+        })
+    };
+    let plots = [(0usize, "up".to_string())];
+    assert!(has(crate::menus::quick_fit_gadget_menu(&plots, 0, 1, false)));
+    assert!(has(crate::menus::sigmoid_gadget_menu("Boltzmann", &plots, 0, false, true)));
+}
+
+#[test]
+fn find_xy_window_follows_the_order_and_closes_with_its_fit() {
+    let mut h = start(vec![data_file("quick-find-xy-live")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().gadget_find.as_ref().unwrap().name, "Linear");
+    // The window is not modal: the order changes while it is open, and its label follows.
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FitOrder(2) }, &ctx);
+    settle(&mut h);
+    let find = h.state().gadget_find.as_ref().expect("the window stays open");
+    assert_eq!((find.name.as_str(), find.line), ("Polynomial, order 2", false));
+    // Another kind of gadget on the same graph has no Find X/Y: the window closes.
+    h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap().kind = GadgetKind::Integrate;
+    settle(&mut h);
+    assert!(h.state().gadget_find.is_none());
+}
+
+#[test]
+fn find_xy_window_stays_open_when_the_range_loses_its_fit() {
+    let mut h = start(vec![data_file("quick-find-xy-lost")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    let g = h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap();
+    (g.x0, g.x1) = (100.0, 200.0);
+    settle(&mut h);
+    let find = h.state_mut().gadget_find.as_mut().expect("the window stays open");
+    find.find_x.values = "5.5".into();
+    find.find_y.on = false;
+    let sheets = |h: &Harness<'static, ArgosApp>| project(h).workbooks().map(|b| b.sheets.len()).sum::<usize>();
+    let before = sheets(&h);
+    h.state_mut().find_xy_gadget_ok();
+    settle(&mut h);
+    let find = h.state().gadget_find.as_ref().expect("OK without a fit leaves the window open");
+    assert_eq!(find.problem.as_deref(), Some("There is no fit in the range."));
+    assert_eq!(sheets(&h), before, "nothing is written");
+}
+
+#[test]
+fn find_xy_ok_names_the_sheets_it_added() {
+    let mut h = start(vec![data_file("quick-find-xy-names")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    h.state_mut().find_xy_gadget_ok();
+    settle(&mut h);
+    assert_eq!(h.state().status, "Find X/Y: added FitLinearFindXfromY1, FitLinearFindYfromX1");
+}

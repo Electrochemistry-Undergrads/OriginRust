@@ -1,4 +1,4 @@
-//! Plot > Statistics > Marginal Histograms and Marginal Box Charts with a group column selected (T110).
+//! Plot > Statistics > Marginal Plots > Marginal Histograms and Marginal Box Charts with a group column selected (T110).
 
 use super::*;
 
@@ -74,4 +74,26 @@ fn an_x_column_is_no_data_of_the_marginal_plot_by_group() {
     settle(&mut h);
     assert_eq!(project(&h).graphs().count(), graphs, "x is not plotted against itself");
     assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), sheets);
+}
+
+#[test]
+fn a_group_column_makes_the_density_curves_by_group_in_one_undo_step() {
+    let mut h = start(vec![marginal_file("marginal-density")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let (y, g) = (column_id(&h, "B"), column_id(&h, "C"));
+    let book = project(&h).workbooks().next().unwrap().id;
+    let graphs = project(&h).graphs().count();
+    let ctx = h.ctx.clone();
+
+    h.state_mut()
+        .apply(Action::PlotColumns { book, columns: vec![y, g], template: Template::MarginalDensityCurves }, &ctx);
+    settle(&mut h);
+    let graph = project(&h).graphs().last().unwrap();
+    assert_eq!(graph.layers.iter().map(|l| l.plots.len()).collect::<Vec<_>>(), [2, 2, 2]);
+    assert!(graph.layers[1].plots.iter().all(|q| q.kind == argos_core::graph::PlotKind::MarginalDensity));
+    assert_eq!(h.state().doc.undo_label(), Some("Plot columns"));
+
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs);
 }

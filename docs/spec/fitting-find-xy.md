@@ -32,6 +32,15 @@ beside them.
 
 `argos_fit::find_xy` (search and closed forms), `argos_core::fitting::find_xy` (sheets), `FitRequest::find_x` and `find_y`.
 
+- **Gadgets (T779):** the Quick Fit and Quick Sigmoidal Fit gadgets' menus have Find X/Y...: a window with the two tables
+  (the same controls as the Fit window's Find X/Y page, both ticked) for the curve the gadget shows for the rows of its range.
+  Quick Fit's straight line and polynomials are fitted with the Fit window's default options; the sigmoid function is the
+  gadget's own fit, whose covariance is scaled as the Fit window's. The sheets are those of a fit, written on OK as one undo
+  step, and keep their curve, so moving the range later changes nothing. The window is Argos's choice, not measured in Origin.
+  With no fit in the range the gadget says so and opens nothing. The window's name follows the gadget's function (a change of
+  order or function is seen at once), and it closes when the gadget closes or becomes another kind. When the
+  range is moved to where there is no fit, the window stays open and OK says so, writing nothing.
+
 - **Sheets**: `<prefix>FindXfromY<n>` and `<prefix>FindYfromX<n>` at the end of the book, with the prefix of the parameter
   sheet (`FitLinear`, `FitPolynomial`, `FitNL`), and the column names and designations above. With more than one X column
   the names are `X Value 1`, `X Value 2`, each followed by its own limits. The units are those of the fitted columns.
@@ -92,4 +101,4 @@ has none). Command line: `argos fit FILE --find-x Y1,Y2 --find-y X1,X2 [--find-x
 - "Number of Y Columns" (for functions with several Y at one X; Argos's fit functions have one).
 - Find Z from XY of a surface fit.
 - The tables for a line fitted by a transformed axis (Apparent Fit).
-- The destination of the sheets, and Find X/Y of the Quick Fit gadget's menu.
+- The destination of the sheets (they go to the book of the Y column; Argos has no choice of sheet).

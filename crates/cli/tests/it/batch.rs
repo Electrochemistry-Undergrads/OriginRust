@@ -428,3 +428,58 @@ fn batch_report_reads_the_calculated_columns_and_cell_formulas_of_the_new_data()
     let columns = &saved.workbooks().next().unwrap().sheets[0].columns;
     assert_eq!(columns[2].numeric().unwrap(), [0.0, 6.0, 0.0, 6.0, 0.0]);
 }
+
+/// An analysis template: sheet Data with A (X) and B for data, C = B*2 (Auto), D1 = mean(B1:B5) and the linked
+/// integral of C. Also the short name of the integral.
+fn integral_template(dir: &Path) -> (PathBuf, String) {
+    let mut p = Project::new();
+    let b = p.add_workbook("Assay");
+    let mut add = |d, v: Vec<f64>| p.add_column(b, 0, d, ColumnData::numeric(v)).unwrap();
+    let _ = (add(Designation::X, vec![1.0, 2.0]), add(Designation::Y, vec![100.0, 100.0]));
+    let (c, d) = (add(Designation::Y, vec![]), add(Designation::Y, vec![]));
+    p.workbook_mut(b).unwrap().sheets[0].name = "Data".into();
+    p.set_column_values_with(c, "col(B)*2", None, RecalcMode::Auto).unwrap();
+    p.set_cell_formula(d, 0, "mean(B1:B5)").unwrap();
+    let request = Request { columns: vec![c], rows: RowRange::All, tool: Tool::Integrate(Default::default()) };
+    p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+    let integral = p.column(p.analysis_links[0].outputs[0]).unwrap().short_name.clone();
+    let t = BookTemplate::analysis_from_workbook("Integral", &p, b).unwrap();
+    (argos_io::user_templates::save_book(dir, &t).unwrap().path, integral)
+}
+
+#[test]
+fn batch_report_reads_a_linked_analysis_of_a_calculated_column() {
+    let dir = scratch("report-analysis");
+    let (_, run1, _) = setup(&dir);
+    let (template, integral) = integral_template(&dir);
+    let mut p = Project::made_now();
+    let id = p.add_notes();
+    let notes = p.notes_mut(id).unwrap();
+    notes.name = "Notes1".into();
+    notes.text = format!("area $(max([Assay]Data!col({integral})))");
+    let out = dir.join("runs.argos");
+    argos_io::project_file::save(&p, &out).unwrap();
+    let folder = dir.join("reports");
+    let mut args = vec!["batch", s(&run1), "-t", s(&template), "-o", s(&out), "--append"];
+    args.extend(["--report", "Notes1", "--report-folder", s(&folder)]);
+    let (ok, stdout, stderr) = argos(&args);
+    assert!(ok && !stderr.contains("warning"), "{stdout}{stderr}");
+    // C is 0, 6, 0, 6, 0 over A = 1 to 5.
+    let report = std::fs::read_to_string(folder.join("run1.html")).unwrap();
+    assert!(report.contains("area 12<"), "{report}");
+}
+
+#[test]
+fn batch_summary_has_the_results_of_cell_formulas() {
+    let dir = scratch("summary-formulas");
+    let (_, run1, run2) = setup(&dir);
+    let (template, _) = integral_template(&dir);
+    let csv = dir.join("summary.csv");
+    let args = ["batch", s(&run1), s(&run2), "-t", s(&template), "--summary", "Data", "--summary-csv", s(&csv)];
+    let (ok, stdout, stderr) = argos(&args);
+    assert!(ok, "{stdout}{stderr}");
+    let text = std::fs::read_to_string(&csv).unwrap();
+    for row in ["run1.csv,1,0,0,0,1.2", "run2.csv,1,1,2,0,1"] {
+        assert!(text.lines().any(|line| line == row), "{text}");
+    }
+}

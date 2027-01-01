@@ -2309,15 +2309,17 @@ window is its own, **unmeasured**:
   a free `Book<n>` name, the long name the file's name, the file's first sheet filling, in order, the
   data columns of the book's first sheet (columns that are neither an analysis run's results nor
   formula columns), each taking the file's values and the long name, units and comments the file gives
-  while the template's designation and format stay; file columns beyond them are left out. Then the
-  book's analysis runs run on the new data (Auto and Manual alike) and formula columns recalculate.
+  while the template's designation and format stay; file columns beyond them are left out. Then
+  what is calculated follows the new data, each after what it reads: the Auto formula columns, the cell formulas and
+  the book's analysis runs (Auto and Manual alike; the tools that can be linked, so not Statistics on Columns). A
+  Manual formula column stays pending, and an analysis of it is a problem of that book.
 - All books are one undo step ("Batch processing"); the last book comes to the front. Files that cannot
   be read are skipped and named in the status line with any analysis problem; when no file can be read,
   the window stays open with the error.
 - Summary (T233, **unmeasured**): Summary Sheet lists "(none)" and the sheets of the chosen template
   (it goes back to none when another template does not have the sheet); Dataset Identifier (default
   "Dataset"; empty is "Dataset") and Delete Intermediate Books are enabled with a sheet. With a sheet,
-  after the books are made (formula columns brought up to date) a new workbook, long name "Batch
+  after the books are made and calculated (cell formulas and analyses too) a new workbook, long name "Batch
   Summary", one sheet "Summary", holds for each book in file order every row of its sheet of that
   name (as many rows as its longest column), each row led by the file name in a first text column
   (designation X) named by the identifier. The other columns follow the template sheet: long name
@@ -2334,8 +2336,8 @@ window is its own, **unmeasured**:
   the current folder is used first, else the saved workbook template of that name in `--templates-dir`
   (else `$ARGOS_TEMPLATES_DIR`, else the settings folder), as `argos plot -t` looks up graph templates.
   An unknown name is refused with the saved names listed (not measured: Argos's choice).
-  Calculated columns, cell formulas and linked analyses follow the new data before anything is written, as in the
-  window.
+  Calculated columns, cell formulas and linked analyses follow the new data before the summary is collected and before
+  anything is written: the window, the command line and MCP share this (`Project::batch_process`).
 - `--report` (T583) is Report for Each File: the Notes window named NOTES (name or long name) of the project at
   `--output` is re-pointed at each book made, as the window does, and written to DIR as `<file name>.html` or
   `.md` (`--report-format`, html by default); `--report-book` defaults to the first book the links name. It needs

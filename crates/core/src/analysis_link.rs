@@ -766,17 +766,32 @@ impl Project {
         }
     }
 
+    /// The links whose results are in the workbook.
+    fn links_of_book(&self, book: crate::WindowId) -> Vec<usize> {
+        let first = |i: usize| self.analysis_links[i].outputs.first().and_then(|c| self.locate(*c));
+        (0..self.analysis_links.len()).filter(|&i| first(i).is_some_and(|(b, _, _)| b.id == book)).collect()
+    }
+
+    /// Marks every link of the workbook as waiting.
+    pub(crate) fn mark_analyses_pending(&mut self, book: crate::WindowId) {
+        for i in self.links_of_book(book) {
+            self.mark_link(i, FormulaState::Pending);
+        }
+    }
+
+    /// The links of the workbook that wait to be run or failed.
+    pub(crate) fn waiting_links(&self, book: crate::WindowId) -> Vec<usize> {
+        let waits = |i: &usize| {
+            let first = self.analysis_links[*i].outputs.first().and_then(|c| self.column(*c));
+            first.and_then(|c| c.analysis).is_some_and(|m| m.state != FormulaState::Current)
+        };
+        self.links_of_book(book).into_iter().filter(waits).collect()
+    }
+
     /// Runs every link of the workbook that is waiting. Returns what could not run.
     pub fn recalculate_pending_analyses(&mut self, book: crate::WindowId) -> Vec<String> {
-        let pending: Vec<usize> = (0..self.analysis_links.len())
-            .filter(|&i| {
-                self.analysis_links[i].outputs.first().and_then(|c| self.locate(*c)).is_some_and(|(b, _, c)| {
-                    b.id == book && c.analysis.is_some_and(|m| m.state != FormulaState::Current)
-                })
-            })
-            .collect();
         let mut problems = Vec::new();
-        for i in pending {
+        for i in self.waiting_links(book) {
             if let Err(e) = self.recalculate_analysis(i) {
                 problems.push(e.to_string());
             }

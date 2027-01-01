@@ -156,8 +156,7 @@ impl Project {
         data: &[(String, Workbook)],
         summary: Option<&BatchSummaryRequest>,
     ) -> BatchRun {
-        let books: Vec<BatchBook> =
-            data.iter().map(|(name, book)| self.new_workbook_from_template_with_data(template, book, name)).collect();
+        let books = self.new_workbooks_with_data(template, data.iter().map(|(name, book)| (name.as_str(), book)));
         let mut run = BatchRun { books, summary: None, deleted: false };
         let Some(s) = summary else { return run };
         let named: Vec<(WindowId, String)> =
@@ -183,15 +182,34 @@ impl Project {
     /// book's first sheet: its columns that are neither the result of an analysis run nor computed
     /// by a formula. Each takes the file's values and the long name, units and comments the file
     /// gives (the template's designation and format stay); file columns beyond them are left out.
-    /// Then the book's analysis runs (Auto and Manual) run on the new data; formula columns follow
-    /// when the edit ends (as for any new column).
+    /// Then everything that is calculated follows the new data, in the order in which it is read: the Auto
+    /// formula columns, the cell formulas and the book's analysis runs (Auto and Manual).
     pub fn new_workbook_from_template_with_data(
         &mut self,
         template: &BookTemplate,
         data: &Workbook,
         title: &str,
     ) -> BatchBook {
-        let book = self.new_workbook_from_template(template);
+        self.new_workbooks_with_data(template, std::iter::once((title, data))).remove(0)
+    }
+
+    /// [`Project::new_workbook_from_template_with_data`] for several `(title, data)`, calculated together.
+    fn new_workbooks_with_data<'a>(
+        &mut self,
+        template: &BookTemplate,
+        data: impl Iterator<Item = (&'a str, &'a Workbook)>,
+    ) -> Vec<BatchBook> {
+        let empty: Vec<_> = data.map(|d| (self.new_workbook_from_template(template), d)).collect();
+        // The books are there before their data, so that what is calculated finds the data changed.
+        let before = self.clone();
+        let mut made: Vec<BatchBook> =
+            empty.into_iter().map(|(book, (title, data))| self.fill_book(book, data, title)).collect();
+        self.calculate_new_books(&before, &mut made);
+        made
+    }
+
+    /// Puts the first sheet of `data` into the data columns of `book`.
+    fn fill_book(&mut self, book: WindowId, data: &Workbook, title: &str) -> BatchBook {
         let outputs: std::collections::HashSet<ColumnId> =
             self.analysis_links.iter().flat_map(|l| l.outputs.iter().copied()).collect();
         let mut report = BatchBook { book, filled: 0, ignored: 0, problems: Vec::new() };
@@ -216,20 +234,35 @@ impl Project {
                 }
                 report.filled += 1;
             }
-        }
-        let ids: std::collections::HashSet<ColumnId> = self
-            .workbook(book)
-            .map(|b| b.sheets.iter().flat_map(|s| s.columns.iter().map(|c| c.id)).collect())
-            .unwrap_or_default();
-        let runs: Vec<usize> = (0..self.analysis_links.len())
-            .filter(|&i| self.analysis_links[i].outputs.first().is_some_and(|c| ids.contains(c)))
-            .collect();
-        for i in runs {
-            if let Err(e) = self.recalculate_analysis(i) {
-                report.problems.push(e.to_string());
-            }
+            // A value of the file under a cell formula of the template does not end the formula.
+            b.sheets.iter_mut().for_each(Worksheet::note_shown_values);
         }
         report
+    }
+
+    /// Brings everything calculated up to date after `made` were filled; `before` has them empty (T583). A run that
+    /// fails is a problem of its book.
+    fn calculate_new_books(&mut self, before: &Project, made: &mut [BatchBook]) {
+        for b in made.iter() {
+            self.mark_analyses_pending(b.book);
+        }
+        self.follow_edit(before);
+        // What still waits are Manual runs, and those without new data or that failed, which say why. Their results
+        // can be read by formulas and by further Manual runs; the limit ends a circle.
+        for _ in 0..=self.analysis_links.len() {
+            if made.iter().all(|b| self.waiting_links(b.book).is_empty()) {
+                made.iter_mut().for_each(|b| b.problems.clear());
+                break;
+            }
+            let before = self.clone();
+            for b in made.iter_mut() {
+                b.problems = self.recalculate_pending_analyses(b.book);
+            }
+            self.follow_edit(&before);
+            if *self == before {
+                break;
+            }
+        }
     }
 
     /// File > Batch Processing...'s summary (T233): a new workbook (long name "Batch Summary", one
@@ -238,15 +271,9 @@ impl Project {
     /// column named `identifier` (designation X). The other columns follow that sheet in the first
     /// book that has it: long name (the short name when it has none), units, comments and
     /// designation; the books' columns are matched by position and cells keep numbers and text. A
-    /// sheet's rows are as many as its longest column. Formula columns of the books are brought up to
-    /// date first. `None` (and nothing added) when no book has the sheet.
+    /// sheet's rows are as many as its longest column. The sheets are read as they are: a batch has
+    /// calculated them before. `None` (and nothing added) when no book has the sheet.
     pub fn batch_summary(&mut self, books: &[(WindowId, String)], sheet: &str, identifier: &str) -> Option<WindowId> {
-        let columns: Vec<ColumnId> = books
-            .iter()
-            .filter_map(|(b, _)| self.workbook(*b))
-            .flat_map(|b| b.sheets.iter().flat_map(|s| s.columns.iter().map(|c| c.id)))
-            .collect();
-        self.refresh_formulas(&columns);
         let sheets: Vec<(&str, &Worksheet)> = books
             .iter()
             .filter_map(|(b, id)| {
@@ -555,6 +582,91 @@ mod tests {
         assert_eq!(cols[1].long_name, "file 1");
         assert_eq!(cols[1].numeric().unwrap(), [0.0, 3.0, 0.0, 3.0]);
         assert_eq!(cols[2].len(), 4, "the smoothing ran on the new data");
+    }
+
+    /// A data file of one sheet with these columns.
+    fn file(columns: &[&[f64]]) -> Workbook {
+        let mut sheet = Worksheet::new("f");
+        for (k, v) in columns.iter().enumerate() {
+            let data = ColumnData::numeric(v.to_vec());
+            let name = crate::column::default_short_name(k);
+            sheet.columns.push(Column::new(ColumnId(k as u64 + 1), name, Designation::Y, data));
+        }
+        let mut book = Workbook::new(WindowId(0), "f");
+        book.sheets = vec![sheet];
+        book
+    }
+
+    /// Sheet Data of an analysis template: A (X) and B for data, C = B*2 (Auto), the linked integral of C, and the
+    /// cell formulas D1 = the mean of B and D2 = the end of the integral.
+    fn integral_template(mode: crate::column::RecalcMode) -> BookTemplate {
+        use crate::analysis::{Request, RowRange, Tool};
+        let mut p = Project::new();
+        let book = p.add_workbook("Assay");
+        let mut add = |d, v: &[f64]| p.add_column(book, 0, d, ColumnData::numeric(v.to_vec())).unwrap();
+        let _ = (add(Designation::X, &[1.0, 2.0]), add(Designation::Y, &[100.0, 100.0]));
+        let (c, d) = (add(Designation::Y, &[]), add(Designation::Y, &[]));
+        p.workbook_mut(book).unwrap().sheets[0].name = "Data".into();
+        p.set_column_values_with(c, "col(B)*2", None, crate::column::RecalcMode::Auto).unwrap();
+        let request = Request { columns: vec![c], rows: RowRange::All, tool: Tool::Integrate(Default::default()) };
+        p.analyze_linked(&request, &OutputTarget::NextToInput, mode).unwrap();
+        let integral = p.column(p.analysis_links[0].outputs[0]).unwrap().short_name.clone();
+        p.set_cell_formula(d, 0, "mean(B1:B5)").unwrap();
+        p.set_cell_formula(d, 1, &format!("max(col({integral}))")).unwrap();
+        BookTemplate::analysis_from_workbook("Assay", &p, book).unwrap()
+    }
+
+    /// The numbers of column D of the first sheet of `book`.
+    fn column_d(p: &Project, book: WindowId) -> Vec<f64> {
+        let columns = &p.workbook(book).unwrap().sheets[0].columns;
+        columns.iter().find(|c| c.short_name == "D").unwrap().numeric().unwrap().to_vec()
+    }
+
+    #[test]
+    fn batch_analyses_of_a_calculated_column_and_formulas_that_read_them_follow_the_data() {
+        use crate::column::RecalcMode;
+        // C is 2, 4, 12 and 8, 12: the integrals end at 3 + 8 and at 10.
+        let one = file(&[&[1.0, 2.0, 3.0], &[1.0, 2.0, 6.0]]);
+        let data = [("one".to_string(), one), ("two".to_string(), file(&[&[1.0, 2.0], &[4.0, 6.0]]))];
+        let summary = BatchSummaryRequest { sheet: "Data".into(), identifier: "File".into(), delete_books: false };
+        for mode in [RecalcMode::Auto, RecalcMode::Manual] {
+            let mut d = crate::Document::new(Project::new());
+            let run = d.apply("batch", |p| p.batch_process(&integral_template(mode), &data, Some(&summary)));
+            let p = d.project();
+            assert!(run.books.iter().all(|b| b.problems.is_empty()), "{:?}", run.books);
+            assert_eq!(column_d(p, run.books[0].book)[..2], [3.0, 11.0], "{mode:?}");
+            assert_eq!(column_d(p, run.books[1].book), [5.0, 10.0], "{mode:?}");
+            for link in &p.analysis_links {
+                let mark = p.column(link.outputs[0]).unwrap().analysis.unwrap();
+                assert_eq!(mark.state, FormulaState::Current, "{mode:?}");
+            }
+            // The summary has a column in front, and three rows of the first book before those of the second.
+            let rows = &p.workbook(run.summary.unwrap()).unwrap().sheets[0].columns;
+            let at = p.workbook(run.books[0].book).unwrap().sheets[0].columns.iter().position(|c| c.short_name == "D");
+            let results = rows[at.unwrap() + 1].numeric().unwrap();
+            assert_eq!([results[0], results[1], results[3], results[4]], [3.0, 11.0, 5.0, 10.0], "{mode:?}");
+            d.undo();
+            assert_eq!(d.project().workbooks().count(), 0, "one undo step");
+        }
+    }
+
+    #[test]
+    fn a_batch_run_without_values_is_a_problem_of_its_book() {
+        let mut p = Project::new();
+        let t = integral_template(crate::column::RecalcMode::Auto);
+        let data = [("empty".to_string(), file(&[&[1.0]])), ("full".into(), file(&[&[1.0, 2.0], &[2.0, 2.0]]))];
+        let run = p.batch_process(&t, &data, None);
+        assert_eq!([run.books[0].problems.len(), run.books[1].problems.len()], [1, 0], "{:?}", run.books);
+    }
+
+    #[test]
+    fn a_cell_formula_of_the_template_stays_when_the_file_has_a_value_there() {
+        let mut p = Project::new();
+        let t = integral_template(crate::column::RecalcMode::Auto);
+        let r = p.new_workbook_from_template_with_data(&t, &file(&[&[1.0, 2.0], &[4.0, 6.0], &[7.0; 3]]), "f");
+        assert_eq!(r.filled, 3, "C is calculated, so the third column of the file goes to D");
+        assert_eq!(column_d(&p, r.book), [5.0, 10.0, 7.0]);
+        assert_eq!(p.workbook(r.book).unwrap().sheets[0].cell_formulas.len(), 2);
     }
 
     #[test]

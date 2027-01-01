@@ -12,11 +12,21 @@ has no linked reports).
 
 - A figure line's graph is not re-pointed (the batch makes books, not graphs; a graph template in the analysis
   template would need its own graph per file).
+- A Manual calculated column of the template stays pending in the books made, so its analyses, cell formulas and report
+  values have no data until Recalculate.
+- A calculated column with random numbers (`rnd()`) is calculated once more when the edit ends, and its linked analyses
+  are not: they keep the results of the numbers before (`input_changed` sees no change in a column that is new).
 
 ## Tests
 
 - `crates/core/src/report.rs`: `a_report_is_re_pointed_at_another_book` (first book, rebinding, values follow).
 - `crates/cli/tests/it/batch.rs`: `batch_writes_a_linked_report_for_each_file`, `batch_report_format_md_writes_markdown`,
   `batch_report_refuses_an_unknown_window_and_writes_nothing`, `batch_report_needs_append_and_is_not_combined_with_delete_books`,
-  `batch_report_reads_the_calculated_columns_and_cell_formulas_of_the_new_data`.
+  `batch_report_reads_the_calculated_columns_and_cell_formulas_of_the_new_data`,
+  `batch_report_reads_a_linked_analysis_of_a_calculated_column`, `batch_summary_has_the_results_of_cell_formulas`.
+- `crates/core/src/book_template.rs`:
+  `batch_analyses_of_a_calculated_column_and_formulas_that_read_them_follow_the_data`,
+  `a_batch_run_without_values_is_a_problem_of_its_book`,
+  `a_cell_formula_of_the_template_stays_when_the_file_has_a_value_there`.
+- `crates/mcp/tests/it/batch.rs`: `batch_leaves_a_calculated_column_and_its_analysis_up_to_date`.
 - `crates/app/src/app/ui_tests/user_templates.rs`: `batch_processing_writes_a_linked_report_for_each_file`.

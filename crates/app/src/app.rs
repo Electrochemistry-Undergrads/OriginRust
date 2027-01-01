@@ -6136,6 +6136,32 @@ impl ArgosApp {
             }
             return;
         }
+        // A marginal plot (T110): a selected text column, or one designated Group, splits the one selected numeric Y
+        // column into groups, as `--group` on the command line does.
+        if matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts) {
+            let project = self.doc.project();
+            let groups: Vec<ColumnId> = columns
+                .iter()
+                .copied()
+                .filter(|id| {
+                    project.column(*id).is_some_and(|c| !c.data.is_numeric() || c.designation == Designation::Group)
+                })
+                .collect();
+            let ys: Vec<ColumnId> =
+                columns.iter().copied().filter(|id| !groups.contains(id) && project.numeric(*id).is_some()).collect();
+            if groups.len() > 1 {
+                self.warn("Select one group column for a grouped marginal plot".to_string());
+                return;
+            }
+            if let ([y], [group]) = (ys.as_slice(), groups.as_slice()) {
+                let (y, group) = (*y, *group);
+                match self.doc.edit("Plot columns", |p| p.plot_marginal_by_group(template, y, group)) {
+                    Ok(_) => self.say("Plotted 1 column by group".to_string()),
+                    Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+                }
+                return;
+            }
+        }
         // Grouped columns / grouped box charts of indexed data: the one numeric Y column is the data, the other
         // selected columns (one or two) are the groups, in selection order.
         if matches!(template, Template::GroupedColumns | Template::GroupedBox) {

@@ -80,6 +80,7 @@ mod legend_title;
 mod licences;
 mod live;
 mod lollipop;
+mod marginal_groups;
 mod matrix_columns;
 mod matrix_expand;
 mod matrix_special_filter;

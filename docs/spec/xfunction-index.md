@@ -346,7 +346,7 @@ How to read the table: Origin groups the folders as Data Exploration, Data Manip
 | cnormalize | Mathematics | Normalize several curves one by one (adds reference-plot and picked-point options) | P1 |
 | csetvalue | Mathematics | Fill a column from a formula (Set Column Values) | P0 |
 | differentiate | Mathematics | Numerical derivative of a curve, orders 1-9, optional Savitzky-Golay smoothing | P0 |
-| filter2 | Mathematics | Matrix operation | P2 |
+| filter2 | Mathematics | Custom Filter of a matrix (T755, matrices 7q): a kernel typed in or taken from another matrix; the divisor, paddings and names are Argos's choices, not measured | P2 |
 | integ1 | Mathematics | Integrate a curve by the trapezoid rule; reports area, height, peak X, width, and optional cumulative curve | P0 |
 | integ2 | Mathematics | Matrix operation | P2 |
 | interp1 | Mathematics | Evaluate an interpolant of an XY curve at a supplied X list | P1 |

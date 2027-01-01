@@ -3250,6 +3250,9 @@ pub enum MatrixAction {
     Transform(TransformArgs),
     /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
     Filter(MatrixFilterArgs),
+    /// Apply a custom filter (Origin's Custom Filter, T755) to a matrix: a kernel of odd size typed in, or the
+    /// active sheet of another matrix.
+    CustomFilter(MatrixCustomFilterArgs),
     /// One level of a 2D wavelet transform (Origin's Wavelet > 2D Decompose, or 2D Reconstruction from the sheets ca, ch, cv, cd).
     Wavelet2d(Wavelet2dArgs),
     /// Volume between the plane Z = 0 and the matrix surface (2D Volume Integrate, T835).
@@ -3551,6 +3554,35 @@ pub struct MatrixFilterArgs {
     pub filter: SpecialFilterArg,
     #[command(flatten)]
     pub target: MatrixTarget,
+    /// What stands outside the matrix where the filter reaches over its border.
+    #[arg(long, value_enum, default_value_t = FilterPaddingArg::Zero)]
+    pub padding: FilterPaddingArg,
+    /// Replace the values of the matrix instead of adding a new matrix window.
+    #[arg(long)]
+    pub in_place: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+/// `argos matrix custom-filter`: the filter is given by `--kernel` or by `--kernel-matrix`, not both.
+#[derive(Args, Debug)]
+#[command(group(clap::ArgGroup::new("kernel_source").required(true).args(["kernel", "kernel_matrix"])))]
+pub struct MatrixCustomFilterArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// The filter's elements, one row per line or per semicolon, numbers separated by spaces or commas, for example
+    /// "1 2 1; 2 4 2; 1 2 1". Odd numbers of rows and columns, at most 99 each.
+    #[arg(long, allow_hyphen_values = true)]
+    pub kernel: Option<String>,
+    /// The filter is the active sheet of this matrix window, for example MBook2.
+    #[arg(long)]
+    pub kernel_matrix: Option<String>,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// Do not divide by the sum of the filter's elements (Origin's default divides).
+    #[arg(long)]
+    pub no_divide: bool,
     /// What stands outside the matrix where the filter reaches over its border.
     #[arg(long, value_enum, default_value_t = FilterPaddingArg::Zero)]
     pub padding: FilterPaddingArg,

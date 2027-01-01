@@ -1,6 +1,6 @@
 # T844: Letters in open menus: the underlined letter runs the entry or opens the submenu
 
-**Status:** done 2026-12-27, not measured (tests in `crates/app/src/app/ui_tests/menu_letters.rs`).
+**Status:** done 2026-12-27, not measured (tests in `crates/app/src/app/ui_tests/menu_letters.rs`); arrow keys and Enter in the menus of the bar are done too (`crates/app/src/app/ui_tests/menu_arrows.rs`), not measured. Escape closes the whole menu, submenus included (egui's rule); Left closes one level.
 
 Size: S
 
@@ -58,7 +58,7 @@ The letters and their underlines, all shortcuts, clicking, the order of the entr
 
 ## Left out
 
-Arrow keys, Enter, F10 and a tap of Alt alone; right-click menus; letters of buttons in dialogs.
+F10 and a tap of Alt alone; right-click menus; letters of buttons in dialogs. Arrow keys and Enter in open menus of the bar were added after the letters (second part of T844, tests in `ui_tests/menu_arrows.rs`; `gui-look.md` 2, the paragraph on arrow keys).
 
 ## Files, and what it must not run beside
 

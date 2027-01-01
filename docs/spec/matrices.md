@@ -481,6 +481,7 @@ the workbook that Extract Contour Lines writes.
 | `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
 | `matrix transform P transpose|flip-horizontal|flip-vertical|rotate-cw|rotate-ccw|rotate-180|expand|shrink [--cols f --rows f] [--coordinates]` | structure operations |
 | `matrix filter P average|horizontal-prewitt|vertical-prewitt|horizontal-sobel|vertical-sobel [--padding zero|map|repeat] [--in-place]` | Special Filter (section 7m), into a new matrix window or over the values |
+| `matrix custom-filter P (--kernel "1 2 1; 2 4 2; 1 2 1" \| --kernel-matrix MBook2) [--no-divide] [--padding zero\|map\|repeat] [--matrix MBookN] [--in-place]` | Custom Filter (section 7q): a kernel typed in or the active sheet of another matrix, into a new matrix window or over the values |
 | `matrix integrate P [--matrix --sheet]` | 2D Volume Integrate (section 7o): `volume` and `cells left out` |
 | `matrix replace P --condition eq\|lt\|le\|gt\|ge\|ne --find N\|-- --replace N\|-- [--tolerance 0.01] [--absolute] [--keep-sign] [--else-missing] [-o FILE]` | Replace (section 7o) in place, one undo step; reports the cells found |
 | `matrix interpolate P [--method nearest\|bilinear\|spline] [--cols N] [--rows N] [--x-range A:B] [--y-range A:B] [-o FILE]` | 2D Interpolate/Extrapolate (section 7o), into a new matrix book |
@@ -1003,3 +1004,38 @@ spline details, and the exported file's XY layout. Which tolerance `<=` and `>=`
 - Stage 3 (`.opj`): done for name, long name, sheets, size, numbers and X/Y range, read (T471) and written (T472), measured in
   Origin 2016 (`opj-format.md` 13.16), and the Z labels (T473); the X and Y labels and the palettes are neither read nor
   written.
+
+## 7q. Analysis > Mathematics > Custom Filter (T755, 2027-01-01, not measured)
+
+Origin's `filter2`, documented beside Special Filter (7m): the same convolution with a kernel that the user gives. The
+documented facts are those of 7m: the filter is centred on each cell and not turned round first, and `filter2`
+divides by the weight (the sum of the elements) by default and pads with zeros by default. Map (reflection) and
+Repeat are as in 7m.
+
+**Argos's choices**
+
+- **Kernel:** typed in, one row per line or per semicolon, numbers separated by spaces, tabs or commas; or the
+  active sheet of another matrix book, copied when OK is pressed. Both sides must be odd, so that one element is
+  over the cell, and at most 99; an even side, a row of another length, a text that is not a number or a missing
+  number is refused with what to change. The window stays open with the reason.
+- **Mapping for a wide kernel:** the padding is applied per row and per column. Repeat: the border cell repeats
+  outward. Map: the cells mirror at the border (... c b a | a b c d | d c b ...), so a kernel wider than the matrix
+  reads the mirror again and again. The documented fact of 7m (the immediate neighbours repeat and cells further in
+  reflect) is taken as the rule; it is inferred, not measured.
+- **Divisor:** the sum of the elements, when `Divide by the sum of the filter` is on (the default). A sum of 0, or
+  one that is only rounding (no more than 1e-12 of the elements' absolute sum), is not divided by.
+- **Limit:** the elements times the cells of the matrix may not exceed 1 000 million multiplications; a larger filter
+  over a larger matrix is refused with a message, so that one press cannot hang the program. Argos's choice, not
+  measured in Origin. The number is an estimate: one debug-build run took about 4 s for 89 million multiplications
+  (loading and saving included), so the limit would take about three quarters of a minute there (scaled from that
+  run); a release build is expected to take some seconds (not measured here).
+  Ordinary filters are far below it: an 11 x 11 filter over 1000 x 1100 cells is 133 million.
+- **Missing cells:** as in 7m: a missing cell under any element, also under an element of 0, gives a missing cell.
+- **Output:** a new matrix book "Custom Filter of MBookN" whose sheet is named "Custom Filter", or the input matrix
+  itself. The size, ranges and labels are the input's. One undo step ("Custom Filter"). The result is ordinary
+  numbers, so saving needs nothing new.
+- **Menu:** Analysis > Mathematics > Custom Filter... (letter C) in the matrix window, below Special Filter. Not in
+  the workbook and graph menus, where it would only be grey. The command line, the window and the menu give the same
+  numbers (tests `matrix_filter::custom_tests`, `matrix_custom_filter`, `custom_filter_takes_a_typed_kernel_or_the_sheet_of_another_matrix`).
+- **Reference of the test table:** the 3 x 4 input and the 3 x 5 kernel of `custom_filter_matches_the_reference_table`
+  were checked with a naive loop in Python, not with Origin. Not measured in Origin.

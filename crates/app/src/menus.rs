@@ -12,8 +12,10 @@
 //! selected, wrong window type) is greyed too, with a tooltip that says what is missing.
 //!
 //! Alt letters: every label marks its letter with `&` (Origin's notation). The letters are drawn
-//! underlined, and Alt plus the letter of a top-level menu opens that menu. Letters inside the
-//! open menus are not handled (egui has no way to pick an item by letter).
+//! underlined, and Alt plus the letter of a top-level menu opens that menu. In an open menu of the
+//! bar a letter chooses its entry, Down and Up move a highlight, Enter runs the highlighted entry,
+//! Right and Left open and close submenus or go to the next and previous menu (T844). The right-click
+//! menus do not react to these keys.
 
 use crate::actions::{
     Action, CellOp, CopyKind, DataTool, GraphOp, GraphTool, ImportPick, MarkerOp, SafetyFolder, SheetOp, ViewOp,
@@ -129,6 +131,8 @@ pub enum MatrixCmd {
     Inverse,
     /// Analysis > Mathematics > Special Filter (T755).
     SpecialFilter,
+    /// Analysis > Mathematics > Custom Filter (T755): a kernel typed in or taken from another matrix.
+    CustomFilter,
     /// Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196).
     Fft2,
     Ifft2,
@@ -1318,6 +1322,7 @@ fn base(kind: WindowKind) -> Vec<Menu> {
                         "&Mathematics",
                         vec![
                             item("&Special Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
+                            item("&Custom Filter...", Cmd::Matrix(MatrixCmd::CustomFilter)),
                             item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse)),
                             item("2D &Volume Integrate", Cmd::Matrix(MatrixCmd::Integrate)),
                             item("2D Inter&polate/Extrapolate...", Cmd::Matrix(MatrixCmd::Interpolate)),
@@ -4056,7 +4061,7 @@ pub fn show_context(ui: &mut egui::Ui, entries: &[Entry], c: &MenuContext, actio
             // Close-set rows: the long lists of Origin's menus are about 17 px per item there too.
             ui.spacing_mut().interact_size.y = 16.0;
             ui.spacing_mut().item_spacing.y = 1.0;
-            show_entries(ui, entries, c, actions, None, false);
+            show_entries(ui, entries, c, actions, None, false, false);
         },
     );
 }
@@ -5312,11 +5317,18 @@ pub fn is_menu_key_text(text: &str, letter: char, macos: bool) -> bool {
 /// Draws the bar of the active window's kind and pushes the actions of clicked items.
 pub fn show_bar(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>) {
     egui::MenuBar::new().ui(ui, |ui| {
-        for menu in bar(c.kind) {
+        // The popup of each menu, and the menu that Right or Left moves on to (T844).
+        let mut popups = Vec::new();
+        let mut turn = None;
+        for (n, menu) in bar(c.kind).iter().enumerate() {
             let response = ui.menu_button(label_job(ui, &menu.label, false), |ui| {
                 ui.set_min_width(180.0);
-                show_entries(ui, &menu.entries, c, actions, MruMenu::from_name(&menu.name()), true);
+                show_entries(ui, &menu.entries, c, actions, MruMenu::from_name(&menu.name()), true, true)
             });
+            popups.push(response.response.id.with("popup"));
+            if let Some(leave @ (Leave::Next | Leave::Previous)) = response.inner {
+                turn = Some((n, leave));
+            }
             // The lists of the menus that show recent entries are read again each time one opens.
             if menu.name() == "File" || MruMenu::from_name(&menu.name()).is_some() {
                 // The recent files are read again each time File opens, not every frame.
@@ -5338,6 +5350,12 @@ pub fn show_bar(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>) {
             {
                 egui::Popup::open_id(ui.ctx(), response.response.id.with("popup"));
             }
+        }
+        // Opening another popup closes the one that is open: the neighbour of the menu, round the bar.
+        if let Some((n, leave)) = turn {
+            let count = popups.len();
+            let to = if leave == Leave::Next { (n + 1) % count } else { (n + count - 1) % count };
+            egui::Popup::open_id(ui.ctx(), popups[to]);
         }
     });
 }
@@ -5379,17 +5397,79 @@ fn import_entries(entries: &[Entry], menu: &ImportMenu) -> Vec<Entry> {
     out
 }
 
-/// The letter or digit of the key that was pressed in an open menu, lower case. The key press and
-/// the text it typed are taken out of the frame, so that no cell or text box gets them. Returns
-/// None while a submenu of this menu is open (that submenu gets the letter), and for a repeated
-/// press (it is taken, but chooses nothing). Argos's choice: the letter goes to the deepest open
-/// submenu only, and a press with Alt, Ctrl or Command is not a letter here.
-fn menu_letter(ui: &mut egui::Ui) -> Option<char> {
+/// The keys of an open menu of the bar (T844), read once before its entries are drawn. `letter`
+/// chooses the entry that has it. The arrows move a highlight over the enabled entries (`row`);
+/// Enter runs the highlighted entry; Left and Right leave the menu when no entry takes them.
+/// Argos's choice: the keys go to the deepest open menu only, and a press with Alt, Ctrl or
+/// Command is not a menu key here. A taken key is removed from the frame, so the worksheet or
+/// graph behind the menu does not get it; a repeated Enter is taken and chooses nothing.
+#[derive(Default)]
+struct MenuKeys {
+    letter: Option<char>,
+    /// The highlight moved this frame: the highlighted entry is scrolled to.
+    moved: bool,
+    enter: bool,
+    left: bool,
+    right: bool,
+    /// The highlighted entry, as its index among the enabled entries.
+    row: Option<usize>,
+    /// The enabled entries drawn so far in this frame.
+    seen: usize,
+}
+
+/// The highlight of a menu at the end of a frame: its entry, the enabled entries it had, and the
+/// pass and pointer position, so that the mouse takes the highlight back when it moves.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct MenuRow {
+    row: Option<usize>,
+    count: usize,
+    pass: u64,
+    pointer: Option<egui::Pos2>,
+}
+
+/// Where Left or Right sends a menu when no entry takes the key (T844).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leave {
+    Stay,
+    /// Left in a submenu: the submenu closes and its entry in the parent stays highlighted.
+    Close,
+    /// Right on an entry that opens nothing, or with no entry highlighted: the next menu of the bar.
+    Next,
+    /// Left in a top menu: the menu before it.
+    Previous,
+}
+
+fn menu_row_key(ui: &egui::Ui) -> egui::Id {
+    ui.id().with("menu row")
+}
+
+/// The highlight the menu had last frame, if it is still valid: drawn last frame, and the mouse
+/// has not moved or been pressed since (then the mouse has the highlight).
+fn stored_row(ui: &egui::Ui) -> Option<MenuRow> {
+    let pass = ui.ctx().cumulative_pass_nr();
+    let (pos, pressed) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.any_pressed()));
+    let row = ui.data(|d| d.get_temp::<MenuRow>(menu_row_key(ui)))?;
+    (row.pass + 1 >= pass && row.pointer == pos && !pressed).then_some(row)
+}
+
+/// Keeps the highlight of the menu for the next frame.
+fn save_row(ui: &egui::Ui, row: Option<usize>, count: usize) {
+    let pass = ui.ctx().cumulative_pass_nr();
+    let pointer = ui.input(|i| i.pointer.latest_pos());
+    ui.data_mut(|d| d.insert_temp(menu_row_key(ui), MenuRow { row, count, pass, pointer }));
+}
+
+/// Reads the keys of the open menu (see `MenuKeys`). Nothing is read while a submenu of this menu
+/// is open: that submenu gets them.
+fn read_keys(ui: &mut egui::Ui) -> MenuKeys {
+    let state = stored_row(ui);
+    let count = state.map_or(0, |s| s.count);
+    let mut keys = MenuKeys { row: state.and_then(|s| s.row), ..MenuKeys::default() };
     if submenu_open(ui) {
-        return None;
+        return keys;
     }
+    let mut net: i64 = 0;
     ui.input_mut(|i| {
-        let mut letter = None;
         let mut at = 0;
         while at < i.events.len() {
             let egui::Event::Key { key, pressed: true, repeat, modifiers, .. } = &i.events[at] else {
@@ -5397,11 +5477,39 @@ fn menu_letter(ui: &mut egui::Ui) -> Option<char> {
                 continue;
             };
             let (key, repeat, modifiers) = (*key, *repeat, *modifiers);
+            let plain = !(modifiers.alt || modifiers.ctrl || modifiers.command || modifiers.mac_cmd);
+            let taken = match key {
+                egui::Key::ArrowDown if plain => {
+                    net += 1;
+                    true
+                }
+                egui::Key::ArrowUp if plain => {
+                    net -= 1;
+                    true
+                }
+                egui::Key::ArrowLeft if plain => {
+                    keys.left = true;
+                    true
+                }
+                egui::Key::ArrowRight if plain => {
+                    keys.right = true;
+                    true
+                }
+                egui::Key::Enter if plain => {
+                    keys.enter |= !repeat;
+                    true
+                }
+                _ => false,
+            };
+            if taken {
+                i.events.remove(at);
+                continue;
+            }
             let Some(typed) = key_letter(key) else {
                 at += 1;
                 continue;
             };
-            if modifiers.alt || modifiers.ctrl || modifiers.command || modifiers.mac_cmd {
+            if !plain {
                 at += 1;
                 continue;
             }
@@ -5415,12 +5523,29 @@ fn menu_letter(ui: &mut egui::Ui) -> Option<char> {
                 }
                 next += 1;
             }
-            if !repeat && letter.is_none() {
-                letter = Some(typed);
+            if !repeat && keys.letter.is_none() {
+                keys.letter = Some(typed);
             }
         }
-        letter
-    })
+    });
+    if net != 0 || keys.left || keys.right {
+        // egui reads the arrows for its own focus; they must not move a focused widget too.
+        ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+    }
+    if net != 0 {
+        keys.moved = true;
+        if count > 0 {
+            let n = count as i64;
+            // Down from no highlight is the first entry, Up the last one.
+            let from = match keys.row {
+                Some(r) => r as i64,
+                None if net > 0 => -1,
+                None => n,
+            };
+            keys.row = Some((from + net).rem_euclid(n) as usize);
+        }
+    }
+    keys
 }
 
 /// The letter or digit of a key, lower case, for a key that is A to Z or 0 to 9.
@@ -5433,10 +5558,12 @@ fn key_letter(key: Key) -> Option<char> {
     }
 }
 
-/// Whether a submenu of this menu is open (read before the entries are drawn).
+/// Whether a submenu of this menu is open (read before the entries are drawn). The menu's hold
+/// (`hold_closed`) stands for no submenu, so the menu itself still gets the keys then.
 fn submenu_open(ui: &egui::Ui) -> bool {
     use egui::containers::menu::MenuState;
-    MenuState::from_ui(ui, |state, _| state.open_item.is_some())
+    let hold = closed_hold(ui);
+    MenuState::from_ui(ui, |state, _| state.open_item.is_some_and(|open| open != hold))
 }
 
 /// Holds a submenu open, as `--show menu:...` does; the menu forgets an open item that was not
@@ -5446,6 +5573,52 @@ fn open_submenu(ui: &egui::Ui, button: egui::Id) {
     let id = SubMenu::id_from_widget_id(button);
     MenuState::from_ui(ui, |state, _| state.open_item = Some(id));
     MenuState::mark_shown(ui.ctx(), id);
+}
+
+/// The open item of a menu whose submenu was closed by Left: one for the whole menu.
+fn closed_hold(ui: &egui::Ui) -> egui::Id {
+    ui.id().with("submenu closed by key")
+}
+
+/// Closes a submenu of the menu (Left in it): a letter or key that opened it is forgotten, so that
+/// the next opening of the menu does not show it, and no submenu opens on hover until the pointer
+/// moves (`hold_closed`). The pointer may rest on this entry or on the entry of another submenu.
+fn close_submenu(ui: &egui::Ui, button: egui::Id) {
+    use egui::containers::menu::MenuState;
+    ui.data_mut(|d| d.remove::<(u64, Option<egui::Pos2>)>(button.with("opened by letter")));
+    let hold = closed_hold(ui);
+    let pass = ui.ctx().cumulative_pass_nr();
+    let pos = ui.input(|i| i.pointer.latest_pos());
+    ui.data_mut(|d| d.insert_temp(hold, (pass, pos)));
+    MenuState::from_ui(ui, |state, _| state.open_item = Some(hold));
+    MenuState::mark_shown(ui.ctx(), hold);
+}
+
+/// Left closed a submenu of this menu (T844). egui opens a submenu when the pointer is on its button
+/// and no submenu of the menu is open, so a resting pointer would open one again in the next frame.
+/// Until the pointer moves or is pressed, or a key opens a submenu, the menu's open item is the hold
+/// instead. Called once in each frame, before the entries are drawn.
+fn hold_closed(ui: &egui::Ui) {
+    use egui::containers::menu::MenuState;
+    let hold = closed_hold(ui);
+    let pass = ui.ctx().cumulative_pass_nr();
+    let (pos, pressed) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.any_pressed()));
+    let held = ui
+        .data(|d| d.get_temp::<(u64, Option<egui::Pos2>)>(hold))
+        .is_some_and(|(last, at)| last + 1 >= pass && at == pos && !pressed);
+    if held {
+        ui.data_mut(|d| d.insert_temp(hold, (pass, pos)));
+        // The open item must be a state that was shown this frame, or the menu forgets it.
+        MenuState::from_ui(ui, |state, _| state.open_item = Some(hold));
+        MenuState::mark_shown(ui.ctx(), hold);
+    } else {
+        ui.data_mut(|d| d.remove::<(u64, Option<egui::Pos2>)>(hold));
+        MenuState::from_ui(ui, |state, _| {
+            if state.open_item == Some(hold) {
+                state.open_item = None;
+            }
+        });
+    }
 }
 
 /// True from the letter that opened a submenu until the pointer moves or is pressed. egui closes a
@@ -5469,29 +5642,57 @@ fn held_by_letter(ui: &egui::Ui, button: egui::Id, by_letter: bool) -> bool {
     held
 }
 
+/// Counts an enabled entry in the order of its menu. True when the highlight is on it; the
+/// highlight is drawn next frame (egui's rule), and the entry scrolls into view after a step.
+fn counted(response: &egui::Response, keys: &mut MenuKeys) -> bool {
+    if !response.enabled() {
+        return false;
+    }
+    let on = keys.row == Some(keys.seen);
+    keys.seen += 1;
+    if on {
+        response.clone().highlight();
+        if keys.moved {
+            response.scroll_to_me(None);
+        }
+    }
+    on
+}
+
 /// True when the letter of the open menu is the letter of this entry and the entry is enabled.
 /// The letter is taken, so that no other entry of the menu gets it.
-fn took(response: &egui::Response, label: &str, letter: &mut Option<char>) -> bool {
-    if response.enabled() && letter.is_some() && *letter == mnemonic(label) {
-        *letter = None;
+fn letter_taken(response: &egui::Response, label: &str, keys: &mut MenuKeys) -> bool {
+    if response.enabled() && keys.letter.is_some() && keys.letter == mnemonic(label) {
+        keys.letter = None;
         return true;
     }
     false
 }
 
-/// True when the entry is clicked or chosen by its letter (see `took`). A click takes the letter
-/// too, so that one press runs one entry.
-fn chosen(response: &egui::Response, label: &str, letter: &mut Option<char>) -> bool {
-    if response.clicked() {
-        *letter = None;
-        return true;
+/// True when the letter of this entry is typed, or Enter runs it while it is highlighted.
+fn took(response: &egui::Response, label: &str, keys: &mut MenuKeys) -> bool {
+    let on = counted(response, keys);
+    let enter = on && std::mem::take(&mut keys.enter);
+    let letter = letter_taken(response, label, keys);
+    enter || letter
+}
+
+/// True when the entry is clicked, or chosen by its letter or by Enter (see `took`). A click takes
+/// the letter too, so that one press runs one entry.
+fn chosen(response: &egui::Response, label: &str, keys: &mut MenuKeys) -> bool {
+    let clicked = response.clicked();
+    let chose = took(response, label, keys);
+    if clicked {
+        keys.letter = None;
     }
-    took(response, label, letter)
+    clicked || chose
 }
 
 /// `used` is the menu the entries belong to when it keeps a Most Recently Used list: a command run
 /// from it is recorded there. `letters` is true for the menus of the menu bar: a letter or digit
-/// chooses an entry in them; the right-click menus do not react to letters.
+/// chooses an entry in them, and the arrows and Enter work (see `MenuKeys`); the right-click menus
+/// do not react to these keys. `top` is true for a menu of the bar itself. Returns where Left or
+/// Right sends the menu (`Leave`).
 fn show_entries(
     ui: &mut egui::Ui,
     entries: &[Entry],
@@ -5499,10 +5700,13 @@ fn show_entries(
     actions: &mut Vec<Action>,
     used: Option<MruMenu>,
     letters: bool,
-) {
+    top: bool,
+) -> Leave {
     // Read once, before anything in this menu is drawn: the letter goes to the first entry (in
     // the menu's order) that has it, and is taken then.
-    let mut letter = if letters { menu_letter(ui) } else { None };
+    let mut keys = if letters { read_keys(ui) } else { MenuKeys::default() };
+    hold_closed(ui);
+    let mut leaving = Leave::Stay;
     for entry in entries {
         match entry {
             Entry::Separator => {
@@ -5511,28 +5715,52 @@ fn show_entries(
             Entry::Submenu(s) => {
                 // File > Import shows the file types the user chose (Import Menu Customization).
                 let custom = c.import_menu.filter(|_| s.label == "&Import").map(|m| import_entries(&s.entries, m));
+                // Set when Enter or Right opens the submenu: its first entry is then highlighted.
+                let opened_by_key = ui.id().with(("submenu opened by key", s.label.as_str()));
                 let response = ui.menu_button(label_job(ui, &s.label, true), |ui| {
                     ui.set_min_width(160.0);
-                    show_entries(ui, custom.as_deref().unwrap_or(&s.entries), c, actions, used, letters);
+                    if ui.data_mut(|d| d.remove_temp::<bool>(opened_by_key)).is_some() {
+                        save_row(ui, Some(0), 0);
+                    }
+                    show_entries(ui, custom.as_deref().unwrap_or(&s.entries), c, actions, used, letters, false)
                 });
-                // Its letter opens it; from the next frame its entries take the letters.
-                let by_letter = took(&response.response, &s.label, &mut letter);
+                let leave = response.inner.unwrap_or(Leave::Stay);
+                if matches!(leave, Leave::Next | Leave::Previous) {
+                    leaving = leave;
+                }
+                // Enter or Right on the highlighted submenu opens it; its letter opens it too. From
+                // the next frame its entries take the keys.
+                let on = counted(&response.response, &mut keys);
+                let by_key = on && (std::mem::take(&mut keys.enter) | std::mem::take(&mut keys.right));
+                let by_letter = letter_taken(&response.response, &s.label, &mut keys);
                 // `--show menu:File>Recent Projects` holds the submenu open for a picture.
                 let shown = c.open.is_some_and(|o| o.split('>').skip(1).any(|sub| sub == plain(&s.label)));
-                let held = held_by_letter(ui, response.response.id, by_letter);
-                if held || shown {
+                let held = held_by_letter(ui, response.response.id, by_key || by_letter);
+                if by_key {
+                    ui.data_mut(|d| d.insert_temp(opened_by_key, true));
+                }
+                if by_key || by_letter {
+                    // A key opens this submenu: the hold of a Left that closed one before ends.
+                    let hold = closed_hold(ui);
+                    ui.data_mut(|d| d.remove::<(u64, Option<egui::Pos2>)>(hold));
+                }
+                if leave == Leave::Close {
+                    close_submenu(ui, response.response.id);
+                    // Its entry is highlighted, also when the mouse had opened it.
+                    keys.row = keys.seen.checked_sub(1);
+                } else if held || shown {
                     open_submenu(ui, response.response.id);
                 }
             }
-            Entry::Recent(kind) => show_recent(ui, *kind, c, actions, &mut letter),
-            Entry::UserTemplates => show_user_templates(ui, c, actions, &mut letter),
+            Entry::Recent(kind) => show_recent(ui, *kind, c, actions, &mut keys),
+            Entry::UserTemplates => show_user_templates(ui, c, actions, &mut keys),
             Entry::NewFromTemplates => {
                 if c.user_templates.is_empty() && c.user_book_templates.is_empty() {
                     ui.add_enabled(false, egui::Button::new(label_job(ui, "(no saved templates)", true)));
                 }
                 for name in c.user_templates {
                     let response = ui.add(egui::Button::new(label_job(ui, name, true)));
-                    if chosen(&response, name, &mut letter) {
+                    if chosen(&response, name, &mut keys) {
                         actions.push(Action::NewFromTemplate(Some(name.clone())));
                         ui.close();
                     }
@@ -5543,14 +5771,14 @@ fn show_entries(
                 }
                 for name in c.user_book_templates {
                     let response = ui.add(egui::Button::new(label_job(ui, name, true)));
-                    if chosen(&response, name, &mut letter) {
+                    if chosen(&response, name, &mut keys) {
                         actions.push(Action::NewBookFromTemplate(name.clone()));
                         ui.close();
                     }
                 }
             }
-            Entry::Mru(menu) => show_mru(ui, *menu, c, actions, &mut letter),
-            Entry::Exports => show_exports(ui, c, actions, &mut letter),
+            Entry::Mru(menu) => show_mru(ui, *menu, c, actions, &mut keys),
+            Entry::Exports => show_exports(ui, c, actions, &mut keys),
             Entry::Folders => {
                 for (n, (path, name)) in c.folders.iter().enumerate() {
                     let label = format!("&{} {name}", n + 1);
@@ -5558,7 +5786,7 @@ fn show_entries(
                     if *path == c.folder {
                         tick(ui, &response);
                     }
-                    if chosen(&response, &label, &mut letter) {
+                    if chosen(&response, &label, &mut keys) {
                         actions.push(Action::GoToFolder(path.clone()));
                         ui.close();
                     }
@@ -5572,7 +5800,7 @@ fn show_entries(
                     if active {
                         tick(ui, &response);
                     }
-                    if chosen(&response, &label, &mut letter) {
+                    if chosen(&response, &label, &mut keys) {
                         actions.push(Action::Focus(*id));
                         ui.close();
                     }
@@ -5704,7 +5932,7 @@ fn show_entries(
                 }
                 match resolved {
                     Some(Ok(action)) => {
-                        if chosen(&response, &key, &mut letter) {
+                        if chosen(&response, &key, &mut keys) {
                             if let (Some(menu), Some(cmd)) = (used, &it.cmd)
                                 && mru::recordable(cmd)
                             {
@@ -5725,18 +5953,26 @@ fn show_entries(
             }
         }
     }
+    if letters {
+        save_row(ui, keys.row, keys.seen);
+    }
+    // A submenu that sent Next or Previous decides; otherwise a Left or Right that no entry took.
+    if leaving != Leave::Stay {
+        return leaving;
+    }
+    if keys.left {
+        return if top { Leave::Previous } else { Leave::Close };
+    }
+    if keys.right {
+        return Leave::Next;
+    }
+    Leave::Stay
 }
 
 /// The entries of a recent list as Origin 2016 shows them: numbered 1 to 9 and A to F, the path
 /// without its extension shortened to 80 characters, the full path as the tooltip. An empty list
 /// shows a greyed "(none)".
-fn show_recent(
-    ui: &mut egui::Ui,
-    kind: RecentKind,
-    c: &MenuContext,
-    actions: &mut Vec<Action>,
-    letter: &mut Option<char>,
-) {
+fn show_recent(ui: &mut egui::Ui, kind: RecentKind, c: &MenuContext, actions: &mut Vec<Action>, keys: &mut MenuKeys) {
     let list = c.recent(kind);
     if list.is_empty() {
         ui.add_enabled(false, egui::Button::new(label_job(ui, "(none)", true)));
@@ -5749,7 +5985,7 @@ fn show_recent(
         if response.contains_pointer() {
             crate::panels::set_hint(ui.ctx(), &full);
         }
-        if chosen(&response, &label, letter) {
+        if chosen(&response, &label, keys) {
             actions.push(match kind {
                 RecentKind::Projects | RecentKind::Books | RecentKind::Graphs => Action::OpenRecent(path.clone(), kind),
                 RecentKind::Imports => Action::ImportRecent(path.clone()),
@@ -5762,10 +5998,10 @@ fn show_recent(
 /// The Most Recently Used commands of a menu: numbered, newest first, each looked up again in the
 /// bar and resolved against the current selection (greyed with the reason when it cannot run now).
 /// An empty list shows a greyed "(none)". Argos's choice, docs/spec/recent-lists.md 2.
-fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec<Action>, letter: &mut Option<char>) {
-    let keys = c.recent_commands.get(&menu.list_name()).map_or(&[][..], Vec::as_slice);
+fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec<Action>, keys: &mut MenuKeys) {
+    let listed = c.recent_commands.get(&menu.list_name()).map_or(&[][..], Vec::as_slice);
     let entries: Vec<(&String, &Item)> =
-        keys.iter().filter_map(|k| mru::find(bar(c.kind), menu, k).map(|i| (k, i))).collect();
+        listed.iter().filter_map(|k| mru::find(bar(c.kind), menu, k).map(|i| (k, i))).collect();
     if entries.is_empty() {
         ui.add_enabled(false, egui::Button::new(label_job(ui, "(none)", true)));
         return;
@@ -5781,7 +6017,7 @@ fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec
         match resolved {
             Ok(action) => {
                 let response = response.on_hover_text(key);
-                if chosen(&response, &label, letter) {
+                if chosen(&response, &label, keys) {
                     actions.push(Action::UsedCommand { menu, cmd: cmd.clone() });
                     actions.push(action);
                     ui.close();
@@ -5796,7 +6032,7 @@ fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec
 
 /// The entries of Recent Exports: the files exports wrote, numbered like the other recent lists,
 /// the full path as the tooltip; a click opens the export again on the same window (Argos's choice).
-fn show_exports(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>, letter: &mut Option<char>) {
+fn show_exports(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>, keys: &mut MenuKeys) {
     if c.recent_exports.is_empty() {
         ui.add_enabled(false, egui::Button::new(label_job(ui, "(none)", true)));
         return;
@@ -5811,7 +6047,7 @@ fn show_exports(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>, l
         if response.contains_pointer() {
             crate::panels::set_hint(ui.ctx(), &full);
         }
-        if chosen(&response, &label, letter) {
+        if chosen(&response, &label, keys) {
             actions.push(Action::OpenRecentExport(e.clone()));
             ui.close();
         }
@@ -5819,7 +6055,7 @@ fn show_exports(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>, l
 }
 
 /// The saved user templates: plotting the selected columns of the active workbook with one.
-fn show_user_templates(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>, letter: &mut Option<char>) {
+fn show_user_templates(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>, keys: &mut MenuKeys) {
     if c.user_templates.is_empty() {
         ui.add_enabled(false, egui::Button::new(label_job(ui, "(no saved templates)", true)));
         return;
@@ -5828,7 +6064,7 @@ fn show_user_templates(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Act
         let can = c.book.is_some() && !c.selected.is_empty();
         let response = ui.add_enabled(can, egui::Button::new(label_job(ui, name, true)));
         let response = if can { response } else { response.on_disabled_hover_text(NEED_COLUMNS) };
-        if chosen(&response, name, letter)
+        if chosen(&response, name, keys)
             && let Some(book) = c.book
         {
             actions.push(Action::PlotUserTemplate { book, columns: c.selected.to_vec(), name: name.clone() });

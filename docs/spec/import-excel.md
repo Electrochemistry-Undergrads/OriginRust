@@ -189,6 +189,20 @@ the imported columns, another sheet, text, other functions such as COUNT, VLOOKU
 first such formula (`column D: some of its Excel formulas (the first is D2: =A2*$G$1) cannot be read as
 Argos formulas; those cells keep only their stored values`). `argos_io::excel::formulas`.
 
+**Distribution functions (T786) [S].** Excel's distribution functions (NORM.S.DIST, NORM.DIST, NORM.S.INV, NORM.INV,
+the legacy NORMSDIST, NORMDIST, NORMSINV, NORMINV; T.DIST, T.DIST.RT, T.DIST.2T, T.INV, T.INV.2T and TDIST, TINV;
+CHISQ.DIST, CHISQ.DIST.RT, CHISQ.INV, CHISQ.INV.RT, CHIDIST, CHIINV; F.DIST, F.DIST.RT, F.INV, F.INV.RT, FDIST,
+FINV; BETA.DIST, BETA.INV, BETAINV; GAMMA.DIST, GAMMADIST, GAMMA.INV, GAMMAINV; EXPON.DIST, EXPONDIST; WEIBULL.DIST,
+WEIBULL; LOGNORM.DIST, LOGNORMDIST, LOGNORM.INV, LOGINV; BINOM.DIST, BINOMDIST; POISSON.DIST, POISSON; GAMMALN,
+GAMMALN.PRECISE) become Argos's functions with Excel's argument order and tails: the cumulative flag picks the cdf
+or the density, and the number of degrees of freedom of T, chi-square and F is cut to a whole number as Excel does
+(`int`, unless written as digits). The flag must be literally TRUE, FALSE, 1 or 0 (a cell is refused). Refused: a
+density of T or F (Argos has none), BETA.DIST with bounds, other argument counts, and TDIST with tails other than 1
+or 2. The `_xlfn.` prefix of newer names is read (also `_xlfn._xlws.`). Argos's choices, not measured against Excel:
+Excel's #NUM! for an argument outside its domain (such as a negative x in TDIST) is not copied, Argos gives the value
+of its own function; the values are those of the closed forms and the tables of Argos's expression language
+(`docs/spec/expression-language.md`, section 3.2).
+
 ## 5. Header rows and layout
 
 The importer builds, for each sheet, the same table of fields that a CSV file saved by Excel would

@@ -63,9 +63,14 @@ The list, the ranges and every choice of Argos's own are in `docs/spec/expressio
 - Whether `normpdf` and `landaupdf` refuse an `x` below 0, as their pages say (here they do not).
 - The parameters of `loglogisticpdf`, whose page has no formula.
 
+## Excel import
+
+Excel's distribution functions (NORM.S.DIST, NORM.DIST, T.DIST, CHISQ.DIST, WEIBULL.DIST and the legacy names, with
+the `_xlfn.` prefix) become these functions when an Excel file is read, with Excel's argument order, tails, flags and
+whole-number degrees of freedom. import-excel.md, section 4. The Excel values are not measured against Excel itself.
+
 ## What is left
 
 - Complex arguments, which Origin allows for `erfi` and the functions `besselj`, `bessely`, `besseli`, `besselk`.
 - `ksdensity`, `ks2density`, `ks2d` and the estimates `gamfit`, `wblfit`, which work on whole columns.
-- Excel's NORM.S.DIST, T.DIST and so on are not translated when an Excel file is read.
 - More than 200 groups in the studentized range, and a very large non-centrality.

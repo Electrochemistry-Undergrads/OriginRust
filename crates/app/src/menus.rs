@@ -50,7 +50,7 @@ use std::sync::OnceLock;
 pub const NOT_YET: &str = "Not available in Argos yet";
 const NEED_BOOK: &str = "Activate a workbook window first";
 const NO_PLOT_YET: &str = "No graph has been made from the Plot menu yet";
-pub const NO_COLOR_SCALE: &str = "New Color Scale needs a plot whose symbols take their colour from a Z column";
+pub const NO_COLOR_SCALE: &str = "New Color Scale needs a plot coloured by a Z column";
 pub const NO_CUMULATIVE: &str = "Cumulative needs a line, scatter or line + symbol plot in the layer";
 const NO_LEGEND: &str = "The active layer has no plots that a legend lists";
 const NEED_GRAPH: &str = "Activate a graph window first";

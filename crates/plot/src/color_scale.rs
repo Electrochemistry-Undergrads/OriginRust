@@ -3,7 +3,7 @@
 //! settings of the Color Scale Control (orientation, levels, labels, background, layout, title, lines).
 
 use crate::fonts::TextMeasurer;
-use crate::plots::{ABOVE_LEVELS, BELOW_LEVELS, SYMBOL_LEVELS};
+use crate::plots::{ABOVE_LEVELS, BELOW_LEVELS, SYMBOL_LEVELS, map_color};
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::{Rect, hit};
@@ -77,8 +77,32 @@ fn font(base: &Font, size: Option<f64>, color: Option<Color>, (bold, italic, und
     f
 }
 
-/// The blocks from the smallest value up, each with the value its lower edge stands for.
-fn blocks(settings: &ColorScaleSettings, (lo, hi): (f64, f64)) -> Vec<(Color, Option<f64>)> {
+/// Which colours a scale's blocks take. `Levels` are the eight symbol levels of a colour-mapped plot (graphing 27a).
+/// `Smooth` is the colour map's ramp of a 3D colour map surface (T166): the blocks sample the ramp over the surface's
+/// exact Z range, with no black or grey blocks outside it.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Ramp {
+    Levels,
+    Smooth,
+}
+
+/// Blocks of the smooth ramp: 64 joined (eight labels, at every eighth), 8 when separated.
+const SMOOTH_JOINED: usize = 64;
+const SMOOTH_SEPARATED: usize = 8;
+const SMOOTH_LABELS: usize = 8;
+
+/// The blocks from the smallest value up, each with the value its lower edge stands for. A flat smooth range (all Z
+/// equal) is one block in the middle colour of the ramp, at the value.
+fn blocks(settings: &ColorScaleSettings, (lo, hi): (f64, f64), ramp: Ramp) -> Vec<(Color, Option<f64>)> {
+    if ramp == Ramp::Smooth {
+        if hi <= lo {
+            return vec![(map_color(0.5), Some(lo))];
+        }
+        let n = if settings.separated { SMOOTH_SEPARATED } else { SMOOTH_JOINED };
+        return (0..n)
+            .map(|i| (map_color((i as f64 + 0.5) / n as f64), Some(lo + (hi - lo) * i as f64 / n as f64)))
+            .collect();
+    }
     let n = SYMBOL_LEVELS.len();
     let level = |k: usize| lo + (hi - lo) * k as f64 / n as f64;
     let mut all: Vec<(Color, Option<f64>)> =
@@ -90,7 +114,8 @@ fn blocks(settings: &ColorScaleSettings, (lo, hi): (f64, f64)) -> Vec<(Color, Op
     all
 }
 
-/// Draws the scale over the levels `lo..hi` with its title (`None` for none). `shift` moves all of it.
+/// Draws the scale over the range `lo..hi` with its title (`None` for none). `shift` moves all of it.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn draw(
     out: &mut Vec<Item>,
     layer: &Layer,
@@ -99,6 +124,7 @@ pub(crate) fn draw(
     settings: &ColorScaleSettings,
     title: Option<&str>,
     range: (f64, f64),
+    ramp: Ramp,
     place: &Place,
     shift: (f64, f64),
 ) {
@@ -140,7 +166,7 @@ pub(crate) fn draw(
         Rect { x: bx, y: by, w: thick, h: length }
     };
 
-    let blocks = blocks(settings, range);
+    let blocks = blocks(settings, range, ramp);
     let count = blocks.len();
     // Separated: the gap between blocks is Gap between Symbols percent of a block's length (measured at 80 and 200).
     let share = if settings.separated { settings.gap_percent.max(0.0) / 100.0 } else { 0.0 };
@@ -175,7 +201,9 @@ pub(crate) fn draw(
 
     // The positions along the bar of the labels, with their values. Joined: at the boundaries between the blocks (and
     // at both ends when head and tail are hidden). Separated: at the middle of each block, its lower bound.
-    let marks: Vec<(f64, Option<f64>)> = if settings.separated {
+    // A flat smooth range is one block, labelled once in its middle.
+    let flat = ramp == Ramp::Smooth && range.1 <= range.0;
+    let marks: Vec<(f64, Option<f64>)> = if settings.separated || flat {
         (0..count).map(|i| (offset(i) + step / 2.0, blocks[i].1)).collect()
     } else {
         let lowest_edge = |i: usize| {
@@ -183,11 +211,15 @@ pub(crate) fn draw(
             if settings.reverse { at + step } else { at }
         };
         let (lo, hi) = range;
-        let n = SYMBOL_LEVELS.len();
-        let first = usize::from(!settings.hide_head_tail);
+        // Levels: a label at each level, the first block (below the levels) skipped when head and tail are hidden.
+        // Smooth: eight labels, at every eighth of the joined blocks, from the smallest to the largest value.
+        let (first, stride, n) = match ramp {
+            Ramp::Levels => (usize::from(!settings.hide_head_tail), 1, SYMBOL_LEVELS.len()),
+            Ramp::Smooth => (0, SMOOTH_JOINED / SMOOTH_LABELS, SMOOTH_LABELS),
+        };
         (0..=n)
             .map(|k| {
-                let i = first + k;
+                let i = first + k * stride;
                 let at = if i < count {
                     lowest_edge(i)
                 } else if settings.reverse {

@@ -8735,6 +8735,15 @@ Argos (this slice):
   boundaries, the level bounds `lo + k (hi - lo) / 8` over the rounded range of 27c, with 4 significant digits.
   No title unless Title > Show is on or a title text is given; before T80 a 64-strip blue-to-red ramp titled with
   the Z column. The settings of Color Scale Control (27b) are kept in `LayerScale::settings`.
+- Colour scale of a 3D colour map surface (T166: Color Map Surface, Colormap Surface with Projection, 3D Ternary
+  Colormap Surface; `LayerScale::surface_z`, the Z column is the size column, or the height in a ternary): the same
+  object, settings and menu items as the colour scale above, with the colours of the surface. The blocks sample the
+  colour map's ramp (`plots::map_color`, blue at the bottom to red at the top) over the surface's exact Z range, not
+  the eight symbol levels over the rounded range: 64 joined blocks, 8 when Separated, eight labels `lo + k (hi - lo) / 8`
+  with 4 significant digits, and no black or grey blocks, so Hide Head and Tail Levels has no effect. A flat surface
+  (all Z equal) shows one block in the middle colour with one label. The ramp's look and the label steps are Argos's
+  choice, not measured in Origin. A surface without a colour map (Color Fill, Wire Frame, Wire Surface) gets no scale,
+  and a matrix surface keeps its own. Nothing is stored: a scale follows the data.
 - Bubble scale: four circles of the plot's symbol style, sized as the symbols are (`BUBBLE_MIN_PT` to
   `BUBBLE_MAX_PT`, linear in Z) at Z = lo + k * step, smallest at the top, labels with two decimals in the Y tick font,
   titled with the Z column; one circle when all values are equal. The step follows the measured 14.16 rule: `(hi -
@@ -10636,7 +10645,7 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
 - **Not done:**
   - a 3D Rotation toolbar; tick label and scale type settings of the 3D axes;
   - hiding points behind each other (points are drawn in row order);
-  - surfaces from matrices, a colour scale for colour map surfaces, and 3D OpenGL settings.
+  - surfaces from matrices, and 3D OpenGL settings. (A colour scale for colour map surfaces is in section 27, T166.)
   - The Data Reader shows the view's coordinates, not X, Y and Z.
 
 ## Graph Slicer: Graph > Graph Slicer... (T406, 2026-11-23; Origin 2025's Graph Slicer, base slice, Argos's own)

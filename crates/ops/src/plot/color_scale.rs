@@ -7,7 +7,9 @@ use argos_core::layer_scale::{LayerScale, LayerScaleKind};
 pub(super) fn ensure(graph: &mut Graph) -> Result<()> {
     let kind = LayerScaleKind::Color;
     if !graph.layers.iter().any(|layer| LayerScale::applies(layer, kind)) {
-        bail!("--color-scale needs a visible colour-mapped symbol plot; use a graph with a mapped Z column");
+        bail!(
+            "--color-scale needs a visible colour-mapped symbol plot or colour map surface; use a graph with a mapped Z column"
+        );
     }
     for layer in &mut graph.layers {
         if LayerScale::applies(layer, kind) && !layer.scales.iter().any(|scale| scale.kind == kind) {

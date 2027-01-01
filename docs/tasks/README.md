@@ -204,7 +204,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T224](T224-plot-by-group.md) | argos plot --group with XY templates: one curve per group value (plotgroup) | S | done 2026-11-20 (graphing 17.10), not measured; left: graph/layer grouping |
 | [T228](T228-sampling-interval-check.md) | Set Sampling Interval: From X Column checks even spacing (vinc) | S | done 2026-11-20 (workbook-model 13d), not measured |
 | [T231](T231-import-sparklines.md) | Import Options > Add Sparklines (No / Yes / if less than 50 columns), themes, argos import --sparklines | S | done 2026-11-20 (import-ascii 10), default No; left: auto width, write protection |
-| [T232](T232-send-graphs-to-powerpoint.md) | Send Graphs to PowerPoint... and argos export -o .pptx: one slide per graph | S | done 2026-11-20 (graphing 17.11), not measured; left: slide templates, Send to Word |
+| [T232](T232-send-graphs-to-powerpoint.md) | Send Graphs to PowerPoint... and argos export -o .pptx: one slide per graph | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: graphs of a folder to PowerPoint). done 2026-11-20 (graphing 17.11), not measured; left: slide templates, Send to Word |
 | [T236](T236-format-clipboard-race.md) | Format clipboard file: retry an open or rename Windows refuses during a replace (flaky concurrency test) | S | done 2026-11-20 |
 | [T239](T239-hour-minute-second.md) | Formula functions hour, minute, second of a date-time number | S | done 2026-11-20 (expression-language 7), not measured (Origin not installed) |
 | [T240](T240-mcp-link-test-flakes.md) | MCP link tests wait for a queued call or a logged job instead of sleeping (load flakes) | S | done 2026-11-20, tests only |
@@ -330,7 +330,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T316](T316-interval-pareto-measure.md) | Copy Origin 2016's measured Pareto chart and interval plot title | S | done 2026-11-21 (graphing 14.29); 7 digits in the Pareto labels 2027-01-01; two-entry legend 2027-01-01 |
 | [T318](T318-baseline-als-dataset.md) | Peak Analyzer baselines Use Existing Dataset and Asymmetric Least Squares Smoothing (window, CLI) | M | done 2026-11-21; ALS not measured (Pro) |
 | [T319](T319-pareto-binned.md) | Pareto Chart - Binned Data as Origin 2016 (ParetoBin sheet, sort, same chart) | S | done 2026-11-21 (graphing 14.29); menu item 2027-01-01 |
-| [T398](T398-ec50-marks.md) | Opt-in EC50 marks on dose-response fit graphs (Origin 2027) | S | done 2026-11-23 (fitting "EC50 marks"); marks of several data sets 2026-12-31 |
+| [T398](T398-ec50-marks.md) | Opt-in EC50 marks on dose-response fit graphs (Origin 2027) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: EC50 label). done 2026-11-23 (fitting "EC50 marks"); marks of several data sets 2026-12-31 |
 | [T397](T397-qpcr.md) | qPCR relative quantification (ddCt, Pfaffl) and standard-curve efficiency (Origin 2027 assay apps) | S | done 2026-11-23 (statistics 50) |
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
 | [T408](T408-cox.md) | Cox proportional hazards regression with Breslow ties, hazard ratios and tests (Origin 2026b) | S | done 2026-11-23 (statistics 52) |
@@ -417,7 +417,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | T814 | Window > Split and Remove Split: worksheet and matrix panels with movable dividers | M | claimed 2026-12-26 |
 | [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | done 2026-12-25 (fitting.md 3 to 5), Argos's own choice; left: side minima without a warning, slow previews of rare functions |
 | [T754](T754-sheet-text-print-export.md) | Rich Text, Float and Wrap Text in print and worksheet image export; text that is cut ends in "…" there too | M | done 2026-12-23, not measured (gui-look Set Data Style); a cut number used to print as another number |
-| [T755](T755-matrix-extract-special-filter.md) | Analysis > Mathematics > Special Filter of a matrix (B14) | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: custom filter of a matrix). done 2026-12-23, not measured (matrices 7m); Convert to Matrix is T818 |
+| [T755](T755-matrix-extract-special-filter.md) | Analysis > Mathematics > Special Filter of a matrix (B14) | M | done 2026-12-23, not measured (matrices 7m); Convert to Matrix is T818; custom filter 2027-01-01 |
 | [T756](T756-paste-special-select.md) | Edit > Select..., a graph's Paste Link and Paste Link Transpose (B5); links keep to their cells when rows move (T211, T439) | M | done, not measured (workbook-model 13e-1, 13j0; graphing 17.11b); left: Paste Special (in Origin's worksheet Edit menu, its window has not been seen) |
 | [T757](T757-goto-gadget.md) | Gadgets > Go To... (B9) | S | examined 2026-12-22, not built: no documentation found, it may not be in Origin's menu; stays grey |
 | [T818](T818-matrix-expand.md) | Worksheet > Convert to Matrix > Expand (the owner saw it in Origin's menu; Argos's grey "Extract" was a misreading) | S | done, measured 2026-12-24 (matrices 7n) |
@@ -447,7 +447,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T841](T841-peak-fit-control.md) | Multiple peak fit: shared widths and shapes, fixed parameters, start value and bounds of single parameters | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T842](T842-date-patterns.md) | Date and time patterns: typed patterns and a type per column in the ASCII import, Custom Display of date columns | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T843](T843-column-mask-bars.md) | Column and Mask toolbars, also masking on a graph | M | done 2026-12-27, not measured; hidden toolbars remembered 2026-12-31 |
-| [T844](T844-menu-letters.md) | Letters in open menus: the underlined letter runs the entry or opens the submenu | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: arrow keys and Enter in the menus). done 2026-12-27, not measured |
+| [T844](T844-menu-letters.md) | Letters in open menus: the underlined letter runs the entry or opens the submenu | S | done 2026-12-27, not measured; arrow keys and Enter 2027-01-01 |
 | [T845](T845-column-filters.md) | A data filter for each worksheet column: numbers, dates and texts, several at once | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T846](T846-append-sheets.md) | Append Worksheets: several sheets become one, side by side or one below the other | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T847](T847-join-sheets.md) | Join Two Sheets by Column: rows that agree in key columns come together | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
@@ -584,7 +584,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T389](T389-piper-measure.md) | Measure Piper diagram against Origin (grids, side labels, titles, sample symbols) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: sample legend of the Piper diagram). done 2026-11-23 (graphing 39) |
 | [T390](T390-markers-measure.md) | Measure graph Data > Mark Data Range against Origin (red lines across the layer) | S | done 2026-11-23 (graphing 40) |
 | [T395](T395-table-measure.md) | Measure Graph > New Table against Origin (5 x 8 default, up to 9) | S | done 2026-11-23 (graphing Tables) |
-| [T399](T399-polar-contour-measure.md) | Measure Polar Contour against Origin (north clockwise, no lines, reversed rainbow, closed circle) | S | done 2026-11-23 (matrices 7k) |
+| [T399](T399-polar-contour-measure.md) | Measure Polar Contour against Origin (north clockwise, no lines, reversed rainbow, closed circle) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: grid lines over polar contours). done 2026-11-23 (matrices 7k) |
 | [T401](T401-ternary-contour-measure.md) | Measure Ternary Contour against Origin (colour-fill look, gray top box) | S | done 2026-11-23 (matrices 7k); side titles and percent scale 2026-12-31 |
 | [T40](T40-graphical-summary.md) | Graphical Summary: statistics, CIs, Anderson-Darling and charts per variable/group | L | done 2026-11-15 (statistics.md 22); left: three other arrangements, Origin layout unmeasured |
 | [T406](T406-graph-slicer.md) | Graph > Graph Slicer (Origin 2025, page scope: tick the values of a category column) | S | done 2026-11-23 (graphing "Graph Slicer") |
@@ -789,7 +789,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T600](T600-chord-directed.md) | Chord Diagram arrow tips at the targets (`--directed`, Plot Details Ring tab) | S | done 2026-12-01 (graphing 14.34), not measured |
 | [T64](T64-significance-plot.md) | Multiple comparisons plot with significance brackets | M | done 2026-11-15 (statistics 23, `significance-plot`, macOS); left: two-way ANOVA, paired and one-sample, Origin measurements, editable brackets |
 | [T77](T77-new-graph-and-project-without-data.md) | File > New > Graph and Standard New Graph (empty graph from the default template), Save Project without Data... and Duplicate Project without Data (B12 slice) | M | done 2026-11-16 (`new-graph-nodata`, graphing.md 25, project-file-format.md); Origin behaviour of the two project items unmeasured |
-| [T125](T125-drawn-shape-clipboard.md) | Drawn-shape Cut/Copy/Paste (B2 slice) | M | done 2026-11-19 (graphing 17.8): right-click Cut/Copy and page Paste at the clicked point, not measured; left: Ctrl+drag copies; several objects at once 2027-01-01 |
+| [T125](T125-drawn-shape-clipboard.md) | Drawn-shape Cut/Copy/Paste (B2 slice) | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: Ctrl+drag copies). done 2026-11-19 (graphing 17.8): right-click Cut/Copy and page Paste at the clicked point, not measured; left: Ctrl+drag copies; several objects at once 2027-01-01 |
 | [T72](T72-copy-paste-format.md) | Graph, axis and legend Copy Format and Paste Format To (B2 slice 1) | M | Partly done. Paste Format To lists and fields of the legend, axis, plot and page menus measured and matched 2026-12-23 (graphing 26.20). Plot format done 2026-12-31 (26.22, not measured). Left: legend rotation and script. |
 | [T81](T81-partial-correlation-anova3-rmanova.md) | Partial Correlation Coefficient, Three-Way ANOVA, One-Way and Two-Way Repeated Measures ANOVA (B8 slice) | L | done 2026-11-16 (`partial-corr`, `anova3`, `rmanova`, statistics.md 24-26, Origin 2016 runs reproduced); left: Raw layout, missing values, two-way means comparisons, mean/plot graphs |
 

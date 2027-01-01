@@ -150,3 +150,89 @@ fn the_data_range_leaves_out_the_points_outside_it() {
     assert_eq!(inside, expected);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The rectangle of Origin's measurement: it holds rows 7 and 13 to 19.
+const HOLDS_8: [f64; 4] = [6.1297901459854, 19.9276916058394, 2.19852941176471, 17.8014705882353];
+
+/// Edit > entry of the Cluster Gadget window; the main menu bar has an Edit too, listed first.
+fn cluster_edit(h: &mut Harness<'static, ArgosApp>, entry: &str) {
+    h.get_all_by_label("Edit").last().unwrap().click();
+    settle(h);
+    menu_entry(h, entry).click();
+    settle(h);
+}
+
+/// The rows (1-based) whose Y cell is missing.
+fn missing_y(h: &Harness<'static, ArgosApp>) -> Vec<usize> {
+    column(h, "B").iter().enumerate().filter(|(_, v)| v.is_nan()).map(|(i, _)| i + 1).collect()
+}
+
+#[test]
+fn clear_data_empties_the_y_cells_of_the_points_inside_in_one_undo_step() {
+    let (mut h, graph, dir) = open_parabola("clear");
+    set_rect(&mut h, graph, HOLDS_8);
+    cluster_edit(&mut h, "Clear Data");
+    assert_eq!(missing_y(&h), [7, 13, 14, 15, 16, 17, 18, 19]);
+    assert_eq!(column(&h, "A"), (1..=20).map(f64::from).collect::<Vec<_>>(), "X is unchanged");
+    assert_eq!(h.state().doc.undo_label(), Some("Clear Data"));
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    assert_eq!(cl::table(&g.cluster_hits(project(&h), graph, false, false))[0].1.n, 0);
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert!(missing_y(&h).is_empty(), "one undo brings the values back");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn delete_worksheet_rows_removes_the_rows_of_the_points_inside() {
+    let (mut h, graph, dir) = open_parabola("delete");
+    set_rect(&mut h, graph, HOLDS_8);
+    cluster_edit(&mut h, "Delete Worksheet Rows");
+    assert_eq!(column(&h, "A"), [1., 2., 3., 4., 5., 6., 8., 9., 10., 11., 12., 20.]);
+    let y = column(&h, "B");
+    assert_eq!(y.len(), 12);
+    assert!((y[11] - 20.74511316047935).abs() < 1e-9, "{}", y[11]);
+    assert_eq!(h.state().doc.undo_label(), Some("Delete Worksheet Rows"));
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert_eq!(column(&h, "A").len(), 20);
+    assert_eq!(column(&h, "B").len(), 20);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn clear_data_on_the_outer_points_leaves_the_twelve_other_rows_empty() {
+    let (mut h, graph, dir) = open_parabola("outer");
+    set_rect(&mut h, graph, HOLDS_8);
+    h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap().absolute = true;
+    cluster_edit(&mut h, "Clear Data");
+    assert_eq!(missing_y(&h), [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 20]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn both_entries_are_disabled_when_the_rectangle_holds_no_point() {
+    let (mut h, graph, dir) = open_parabola("none");
+    set_rect(&mut h, graph, [0.5, 0.6, 50.0, 51.0]);
+    h.get_all_by_label("Edit").last().unwrap().click();
+    settle(&mut h);
+    assert!(menu_entry(&h, "Clear Data").accesskit_node().is_disabled());
+    assert!(menu_entry(&h, "Delete Worksheet Rows").accesskit_node().is_disabled());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_hidden_plot_and_a_point_beyond_a_fixed_axis_limit_are_not_seen() {
+    let (mut h, graph, dir) = open_parabola("unseen");
+    set_rect(&mut h, graph, HOLDS_8);
+    // Axis X up to 12: the points of X 13 to 19 are not drawn, so the rectangle holds only row 7.
+    edit_graph(&mut h, |g| g.layers[0].x_axis.max = Some(12.0));
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    let rows: Vec<usize> = g.cluster_hits(project(&h), graph, false, false)[0].hits.iter().map(|p| p.row + 1).collect();
+    assert_eq!(rows, [7]);
+    // A hidden plot is neither counted nor changed.
+    edit_graph(&mut h, |g| g.layers[0].plots[0].visible = false);
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    assert!(g.cluster_hits(project(&h), graph, false, false).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

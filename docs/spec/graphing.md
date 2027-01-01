@@ -10255,7 +10255,7 @@ clipboard and the report sheet read; raw outputs local only).**
   columns as lines) and appends it to the sheet `RegionStats` of the workbook `Cluster`: the columns Region, Data, N, Sum
   (Y), Mean (Y), Median (Y), SD (Y), Minimum (Y), Maximum (Y) (long names), and two rows each time ("Inner Points", "Y",
   ...; "Inner Points", "All Plots", ...); three outputs gave six rows.
-- **Not measured:** Create Categories, Clear Data, Delete Worksheet Rows, a plot of several columns, the circular ROI,
+- **Not measured:** Create Categories, Clear Data, Delete Worksheet Rows (what they do exactly), a plot of several columns, the circular ROI,
   the Expand items, the output of the Outer Points tab (the sheet said "Inner Points" after the toolbar's switch button).
 
 **Argos** follows this. Each item below is pinned by a test in `crates/app/src/app/ui_tests/cluster_gadget.rs`.
@@ -10263,7 +10263,7 @@ clipboard and the report sheet read; raw outputs local only).**
 - **Region:** the rectangle opens over 20 % to 80 % of both axes; its edges and body drag as before. It has no label and no
   right-click menu; Esc and the window's close button close the gadget.
 - **Window (`gadget_cluster.rs`):** "Cluster Gadget: Editing Inner Points - All Plots" (Outer Points) with the menus Edit
-  (Copy Data, Mask Data Points, Unmask Data Points work, the rest is grey), Data (Inner Points, Outer Points) and Settings
+  (Copy Data, Clear Data, Delete Worksheet Rows, Mask Data Points, Unmask Data Points work, the rest is grey), Data (Inner Points, Outer Points) and Settings
   (Reset ROI Position; Preferences... grey), the buttons Output Statistics Report, Copy Data, Mask and Unmask, and the
   tabs. The table (N, Sum, Mean, Median, SD with n - 1, Minimum, Maximum of Y, per plot of the layer and for All Plots,
   "--" for nothing) appears once the rectangle has moved from where it opened. The points counted are marked with blue
@@ -10271,8 +10271,16 @@ clipboard and the report sheet read; raw outputs local only).**
 - **Copy Data** (the row and Y, tab separated), **Mask / Unmask Data Points** (one undo step, the Y cells of the points;
   Unmask takes the masked ones inside) and **Output Statistics Report** (the `[Cluster]RegionStats` sheet and the Results
   Log) are as measured.
-- **Not done:** the Preferences box, Create Categories, Clear Data, Delete Worksheet Rows, the circular ROI, the Expand
-  items, the toolbar icons, Real-time Calculation off.
+- **Clear Data / Delete Worksheet Rows** (Argos's choice, not measured): both work on the points the table counts, and
+  only when there are some (else the entries are grey). Clear Data sets the Y cells of those points missing, the rows
+  stay. Delete Worksheet Rows deletes the whole worksheet rows that hold them, in every sheet they come from, with the
+  rows below moving up as Delete Rows does; a column calculated by a formula keeps its formula and is calculated again,
+  and the status bar says how many such columns were left alone. Each is one undo step. Points that the table does not
+  see are never changed: masked points, points of a hidden plot, points filtered out, points outside the Set As Begin /
+  End range and points beyond a fixed axis limit (an automatic limit takes every value). The last rule also decides what
+  the table counts, which is Argos's choice too.
+- **Not done:** the Preferences box, Create Categories, the circular ROI, the Expand items, the toolbar icons,
+  Real-time Calculation off.
 
 ## 2D Integrate gadget: Gadgets > 2D Integrate... (T189, 2026-11-20, **not measured**)
 

@@ -2,7 +2,8 @@
 
 **Status:** done 2026-11-19 (Claude Windows "t30-origin", graphing "Cluster gadget"); measured against Origin and
 matched 2026-12-11 (window with the statistics table, Copy Data, Mask and Unmask, the report sheet). Left: the
-Preferences box, Create Categories, Clear Data and Delete Worksheet Rows, the circular ROI, the toolbar.
+Preferences box, Create Categories, the circular ROI, the toolbar. Clear Data and Delete Worksheet Rows are done
+(Argos's choice, spec "Cluster gadget"; the points the table does not see are never changed).
 **Size:** S. **Source:** greyed inventory package B9 (Gadgets > Cluster...).
 **Spec:** `docs/spec/graphing.md` ("Cluster gadget").
 

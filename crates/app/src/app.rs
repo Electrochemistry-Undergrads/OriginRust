@@ -2566,12 +2566,23 @@ impl ArgosApp {
     /// A change from a graph's Data menu tools. A column that a formula keeps up to date refuses it, as the
     /// worksheet refuses a typed value.
     fn data_edit(&mut self, edit: DataEdit) {
+        let deleting = matches!(edit, DataEdit::DeleteRows { .. });
         let result = match edit {
             DataEdit::Mask { cells, masked } => self.doc.mask_points(&cells, masked),
             DataEdit::RemoveBad { cells } => self.doc.remove_bad_points(&cells),
             DataEdit::Move { y, x } => self.doc.move_point(y, x),
+            DataEdit::Clear { cells } => self.doc.clear_points("Clear Data", &cells),
+            DataEdit::DeleteRows { cells } => self.doc.delete_point_rows("Delete Worksheet Rows", &cells),
         };
         match result {
+            Ok(report) if deleting && report.locked > 0 => {
+                self.warn(format!("{} column(s) calculated from a formula were left alone", report.locked));
+            }
+            Ok(report) if deleting => {
+                if report.changed > 0 {
+                    self.say(format!("Deleted {} row(s)", report.changed));
+                }
+            }
             Ok(report) if report.locked > 0 => {
                 self.warn("That column is calculated from a formula; change the formula in Set Column Values");
             }

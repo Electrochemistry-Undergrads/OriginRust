@@ -88,6 +88,10 @@ impl Integrator {
         let (yl, yh) = (self.y0.min(self.y1), self.y0.max(self.y1));
         let mut out = Vec::new();
         for (i, p) in layer.plots.iter().enumerate() {
+            // A hidden plot is not seen: its points are neither counted nor changed.
+            if !p.visible {
+                continue;
+            }
             let Some((x, y)) = crate::gadget::plot_xy(project, graph, self.layer, i) else { continue };
             let Some(col) = project.column(p.y) else { continue };
             let filters = project.plot_row_filters(p);
@@ -104,6 +108,8 @@ impl Integrator {
                     m == masked
                 })
                 .filter(|&r| x[r].is_finite() && y[r].is_finite())
+                // Points beyond a fixed axis limit are not drawn, so they are not seen either.
+                .filter(|&r| within(&layer.x_axis, x[r]) && within(&layer.y_axis, y[r]))
                 .filter(|&r| {
                     let inside = x[r] >= xl && x[r] <= xh && y[r] >= yl && y[r] <= yh;
                     inside != outer
@@ -115,6 +121,11 @@ impl Integrator {
         }
         out
     }
+}
+
+/// Whether a value lies inside the fixed limits of an axis (an automatic limit takes every value).
+fn within(axis: &argos_core::graph::Axis, v: f64) -> bool {
+    axis.min.is_none_or(|m| v >= m) && axis.max.is_none_or(|m| v <= m)
 }
 
 /// What Copy Data puts on the clipboard: a line per point, its 1-based worksheet row and its Y value in full
@@ -226,8 +237,12 @@ pub fn window(ctx: &egui::Context, graph: WindowId, g: &mut Integrator, project:
     let mut mask = None;
     let mut output = false;
     let mut reset = false;
+    let mut clear = false;
+    let mut delete = false;
     let mut outer = g.absolute;
     let found_now = g.cluster_hits(project, graph, outer, false);
+    // Clear Data and Delete Worksheet Rows work on the points the table counts, and only when there are some.
+    let any = found_now.iter().any(|p| !p.hits.is_empty());
     egui::Window::new(title(g))
         .id(egui::Id::new(("cluster_window", graph.0)))
         .open(&mut open)
@@ -239,8 +254,8 @@ pub fn window(ctx: &egui::Context, graph: WindowId, g: &mut Integrator, project:
                 ui.menu_button("Edit", |ui| {
                     ui.add_enabled(false, push(egui::Button::new("Undo")));
                     copy |= ui.push_button("Copy Data").clicked();
-                    ui.add_enabled(false, push(egui::Button::new("Clear Data")));
-                    ui.add_enabled(false, push(egui::Button::new("Delete Worksheet Rows")));
+                    clear |= ui.add_enabled(any, push(egui::Button::new("Clear Data"))).clicked();
+                    delete |= ui.add_enabled(any, push(egui::Button::new("Delete Worksheet Rows"))).clicked();
                     if ui.push_button("Mask Data Points").clicked() {
                         mask = Some(true);
                     }
@@ -316,6 +331,13 @@ pub fn window(ctx: &egui::Context, graph: WindowId, g: &mut Integrator, project:
         let cells = cells(&found);
         if !cells.is_empty() {
             actions.push(Action::DataEdit(DataEdit::Mask { cells, masked }));
+        }
+    }
+    if clear || delete {
+        let cells = cells(&found_now);
+        if !cells.is_empty() {
+            let edit = if clear { DataEdit::Clear { cells } } else { DataEdit::DeleteRows { cells } };
+            actions.push(Action::DataEdit(edit));
         }
     }
     if output {

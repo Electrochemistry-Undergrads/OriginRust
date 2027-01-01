@@ -52,6 +52,6 @@ The import's header fact is the list of waves read.
 ## Tests
 
 - `crates/io/src/igor.rs`: a wave as Origin read it, integer types and big-endian, a version 2 wave, a packed
-  experiment with a 2-D wave left out, waves that are not read; text waves in both byte orders (the bytes of the
-  layout (checked with igor2), empty strings and a note, UTF-8 and Windows-1252, a text wave between numbers, damaged waves.
+  experiment with a 2-D wave left out, waves that are not read; text waves in both byte orders (the layout checked
+  with igor2), empty strings and a note, UTF-8 and Windows-1252, a text wave between numbers, damaged waves.
 - `crates/cli/tests/it/import_igor.rs`: `argos import` of a version 5 wave and of a text wave.

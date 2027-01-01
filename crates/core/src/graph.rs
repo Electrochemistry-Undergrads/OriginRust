@@ -111,6 +111,13 @@ impl Graph {
                 .chain(p.treemap.order_column)
                 .chain(p.sunburst.categories.iter().copied())
                 .chain(p.decor.violin.split_by)
+                .chain(
+                    p.decor
+                        .piper
+                        .iter()
+                        .flat_map(|q| [Some(q.mg), Some(q.na_k), Some(q.cl), Some(q.so4), Some(q.hco3), q.sample_id])
+                        .flatten(),
+                )
         });
         let slicer_columns =
             self.slicer.iter().flat_map(|s| std::iter::once(s.column).chain(s.more.iter().map(|m| m.column)));
@@ -177,6 +184,7 @@ impl Graph {
                     for c in [&mut q.mg, &mut q.na_k, &mut q.cl, &mut q.so4, &mut q.hco3] {
                         *c = f(*c);
                     }
+                    q.sample_id = q.sample_id.map(f);
                 }
                 for c in &mut p.treemap.categories {
                     *c = f(*c);

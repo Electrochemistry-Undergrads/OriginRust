@@ -130,7 +130,7 @@ fn appended_graphs_plot_their_own_columns_and_matrix() {
     );
     let down = plot.line.color;
     plot.decor.stock = Some(StockSpec { open: Some(i), high: j, low: k, close: l, down, width: 0.5 });
-    plot.decor.piper = Some(PiperSpec { mg: j, na_k: k, cl: l, so4: m, hco3: n });
+    plot.decor.piper = Some(PiperSpec { mg: j, na_k: k, cl: l, so4: m, hco3: n, sample_id: None });
 
     let mut open = Project::new();
     let taken = open.add_workbook("");

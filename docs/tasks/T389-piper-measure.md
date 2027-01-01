@@ -9,9 +9,14 @@ same grids, labels, titles and sample symbols, and drops its corner labels.
 
 ## Left
 
-- Sample ID and Total Dissolved Solids columns; a legend entry per sample; Origin's three separate layers.
+- Total Dissolved Solids column; Origin's three separate layers. Sample ID and a legend entry per sample are done
+  (graphing 39, not measured in Origin: the legend's size and place are Argos's own).
 
 ## Tests
+
+- `crates/plot/src/piper_plot.rs`: `the_legend_names_each_drawn_sample_right_of_the_frame`, `without_a_name_column_there_is_no_sample_legend`.
+- `crates/core/src/piper.rs`: `the_sample_names_column_is_saved_and_old_specs_load_without_it`, `a_named_plot_lists_its_samples_and_remapping_moves_the_name_column`.
+- `crates/cli/tests/it/plot_by_group.rs`: `a_piper_diagram_names_its_samples_by_the_group_text_column`.
 
 - `crates/plot/src/piper_plot.rs`: `each_sample_is_drawn_three_times_on_equal_x_and_y_units` (colours, labels, titles).
 - `crates/core/src/piper.rs`: `the_plot_takes_six_columns_in_order`.

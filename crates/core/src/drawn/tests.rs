@@ -157,7 +157,7 @@ fn every_column_a_graph_names_draws_again() {
         ("sunburst", |p, g, c| plot(p, g).sunburst.categories.push(c)),
         ("piper", |p, g, c| {
             let y = plot(p, g).y;
-            plot(p, g).decor.piper = Some(PiperSpec { mg: y, na_k: y, cl: y, so4: y, hco3: c });
+            plot(p, g).decor.piper = Some(PiperSpec { mg: y, na_k: y, cl: y, so4: y, hco3: c, sample_id: None });
         }),
         ("slicer", |p, g, c| {
             let filter = RowFilter { condition: String::new(), enabled: true, keep: Vec::new() };

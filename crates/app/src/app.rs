@@ -6286,6 +6286,13 @@ impl ArgosApp {
             }
             return;
         }
+        // The text columns of the selection: a Piper diagram's sample names (T389).
+        let text_names: Vec<ColumnId> = if template == Template::Piper {
+            let project = self.doc.project();
+            columns.iter().copied().filter(|id| project.column(*id).is_some_and(|c| !c.data.is_numeric())).collect()
+        } else {
+            Vec::new()
+        };
         let ys = self.plot_y_columns(book, columns, template);
         // Text columns only: a nested frequency treemap or sunburst counts the rows (T392).
         if ys.is_empty() && matches!(template, Template::Treemap | Template::Sunburst) && !categories.is_empty() {
@@ -6302,6 +6309,19 @@ impl ArgosApp {
                 "Nothing to plot: select one or more numeric Y columns"
             };
             self.warn(what.to_string());
+            return;
+        }
+        // A Piper diagram takes the selected text column as its sample names for the legend (T389).
+        if template == Template::Piper {
+            if text_names.len() > 1 {
+                self.warn("Select one text column of sample names for the Piper diagram".to_string());
+                return;
+            }
+            let sample = text_names.first().copied();
+            match self.doc.edit("Plot columns", |p| p.plot_piper_named(&ys, sample)) {
+                Ok(_) => self.say("Plotted a Piper diagram".to_string()),
+                Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+            }
             return;
         }
         let made = self.doc.edit("Plot columns", |p| match group {

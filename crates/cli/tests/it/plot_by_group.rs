@@ -100,3 +100,25 @@ fn grouped_marginal_box_charts_have_a_box_per_group_in_each_margin() {
         assert!(std::fs::metadata(&png).unwrap().len() > 1000);
     }
 }
+
+#[test]
+fn a_piper_diagram_names_its_samples_by_the_group_text_column() {
+    let dir = scratch("piper");
+    let csv = dir.join("d.csv");
+    // Columns A to F are the composition, G the sample names; the second sample has no cations and is left out.
+    std::fs::write(&csv, "3.1,1.0,0.5,2.0,1.0,3.0,Well1\n0,0,0,1,1,1,Spring\n1.2,0.5,0.2,1.0,1.0,1.0,River\n").unwrap();
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let mut args = vec!["plot", csv.to_str().unwrap(), "-t", "piper"];
+    for c in ["A", "B", "C", "D", "E", "F"] {
+        args.extend(["-y", c]);
+    }
+    args.extend(["--group", "G", "-o", svg.to_str().unwrap(), "--save", saved.to_str().unwrap()]);
+    let (ok, e) = argos(&args);
+    assert!(ok, "{e}");
+    let text = std::fs::read_to_string(&svg).unwrap();
+    assert!(text.contains(">Well1<") && text.contains(">River<"), "the samples are named in the legend");
+    assert!(!text.contains(">Spring<"), "a sample left out of the diagram is not named");
+    let project = argos_io::project_file::load(&saved).unwrap();
+    let plot = &project.graphs().next().unwrap().layers[0].plots[0];
+    assert!(plot.decor.piper.unwrap().sample_id.is_some());
+}

@@ -5,14 +5,21 @@
 //! with the next symbol and colour of Origin's increment list (black square, red circle, green triangle...).
 
 use crate::LayerGeometry;
+use crate::Rect;
 use crate::data::PlotData;
+use crate::fonts::TextMeasurer;
+use crate::layout::LabelEdges;
 use crate::scene::{self, Anchor, Item, Stroke, TextItem};
+use crate::text::{self, ASCENT, DESCENT};
+use argos_core::graph::{Font, Layer, LegendPosition};
 use argos_core::piper::{PiperSpec, outlines, place};
 use argos_core::{Color, Project};
 
 pub(crate) struct PiperData {
     /// Each sample's cation, anion and diamond points.
     pub points: Vec<[(f64, f64); 3]>,
+    /// The name of each drawn sample, as `points` (empty without a name column; T389).
+    pub samples: Vec<String>,
     /// The names of the six columns: Ca, Mg, Na+K, Cl, SO4, HCO3+CO3.
     pub names: [String; 6],
 }
@@ -22,13 +29,148 @@ impl PiperData {
         let col = |id| project.numeric(id).unwrap_or_default();
         let (mg, na_k, cl, so4, hco3) = (col(spec.mg), col(spec.na_k), col(spec.cl), col(spec.so4), col(spec.hco3));
         let at = |v: &[f64], r: usize| v.get(r).copied().unwrap_or(f64::NAN);
-        let points = pd
-            .rows()
-            .filter_map(|r| place(at(&pd.y, r), at(mg, r), at(na_k, r), at(cl, r), at(so4, r), at(hco3, r)))
-            .collect();
+        let name_column = spec.sample_id.and_then(|id| project.column(id));
+        let mut points = Vec::new();
+        let mut samples = Vec::new();
+        for r in pd.rows() {
+            let Some(p) = place(at(&pd.y, r), at(mg, r), at(na_k, r), at(cl, r), at(so4, r), at(hco3, r)) else {
+                continue;
+            };
+            points.push(p);
+            // Rows left out above do not shift the names: both lists grow together.
+            if let Some(c) = name_column {
+                let text = c.cell_text(r);
+                samples.push(if text.trim().is_empty() { format!("Row {}", r + 1) } else { text });
+            }
+        }
         let name = |id| project.column(id).map(|c| c.display_name().to_string()).unwrap_or_default();
         let names = [name(pd.plot.y), name(spec.mg), name(spec.na_k), name(spec.cl), name(spec.so4), name(spec.hco3)];
-        PiperData { points, names }
+        PiperData { points, samples, names }
+    }
+}
+
+/// The sample legend's font line height in em, and the row pitch, as the parallel legend's.
+const ROW_PITCH: f64 = 1.3;
+/// The smallest font the sample legend shrinks to before it lists fewer samples (as pie legends).
+const MIN_FONT_PT: f64 = 5.0;
+
+/// How the sample legend fits its frame: the font size, how many samples it lists and whether a last row
+/// says how many more there are.
+struct Fit {
+    fs: f64,
+    shown: usize,
+    more: bool,
+}
+
+fn needed_height(fs: f64, rows: usize) -> f64 {
+    0.8 * fs + ROW_PITCH * fs * rows as f64
+}
+
+/// Shrinks the font (not below 5 pt) and then cuts the list so that its rows fit `avail` pt high.
+fn fit(lg_size: f64, samples: usize, avail: f64) -> Fit {
+    let mut fs = lg_size;
+    while fs > MIN_FONT_PT && needed_height(fs, samples) > avail {
+        fs = (fs - 0.5).max(MIN_FONT_PT);
+    }
+    if needed_height(fs, samples) <= avail {
+        return Fit { fs, shown: samples, more: false };
+    }
+    // One row goes to "... N more".
+    let rows = ((avail - 0.8 * fs) / (ROW_PITCH * fs)).floor().max(0.0) as usize;
+    Fit { fs, shown: rows.saturating_sub(1).min(samples), more: true }
+}
+
+/// The sample legend's box `(x, y, w, h, fit)` at the anchor of its position, with `names` and `f`.
+fn legend_box(
+    lg: &argos_core::graph::Legend,
+    names: &[String],
+    f: Rect,
+    m: &dyn TextMeasurer,
+) -> (f64, f64, f64, f64, Fit) {
+    let fit = fit(lg.font.size_pt, names.len(), f.h);
+    let fs = fit.fs;
+    let pad = 0.4 * fs;
+    let shown = &names[..fit.shown];
+    let mut widest = shown.iter().map(|n| text::width(m, n, &lg.font, fs)).fold(0.0, f64::max);
+    if fit.more {
+        widest = widest.max(text::width(m, &more_text(names.len() - fit.shown), &lg.font, fs));
+    }
+    let rows = fit.shown + usize::from(fit.more);
+    let w = 2.0 * pad + SAMPLE_EM * fs + 0.5 * fs + widest;
+    let h = 2.0 * pad + ROW_PITCH * fs * rows as f64;
+    let edge = 0.8 * fs;
+    let (x, y) = match lg.position {
+        LegendPosition::Automatic => (f.x + f.w + crate::hexbin::BAR_GAP_PT, f.y),
+        LegendPosition::TopLeft => (f.x + edge, f.y + edge),
+        LegendPosition::TopRight => (f.x + f.w - edge - w, f.y + edge),
+        LegendPosition::BottomLeft => (f.x + edge, f.y + f.h - edge - h),
+        LegendPosition::BottomRight => (f.x + f.w - edge - w, f.y + f.h - edge - h),
+        LegendPosition::ManualTopLeft { x, y } => (f.x + x * f.w, f.y + y * f.h),
+        LegendPosition::Manual { x, y } => (f.x + x * f.w - w / 2.0, f.y + y * f.h - h / 2.0),
+    };
+    (x, y, w, h, fit)
+}
+
+/// Width of a sample's line sample cell in em, as the parallel legend's.
+const SAMPLE_EM: f64 = 2.2;
+
+fn more_text(n: usize) -> String {
+    format!("... {n} more")
+}
+
+/// The legend's extent in the label edges of the frame `f`: its width when it is right of the frame.
+pub(crate) fn label_edges(edges: &mut LabelEdges, layer: &Layer, pd: &PlotData, f: Rect, m: &dyn TextMeasurer) {
+    let Some(p) = &pd.piper else { return };
+    if p.samples.is_empty() || !layer.legend.visible || layer.legend.position != LegendPosition::Automatic {
+        return;
+    }
+    let (_, _, w, _, _) = legend_box(&layer.legend, &p.samples, f, m);
+    edges.right = edges.right.max(f.x + f.w + crate::hexbin::BAR_GAP_PT + w);
+}
+
+/// The legend of the samples (T389): a symbol in the sample's colour and shape, then its name. Automatic places
+/// it right of the frame, top aligned with it. Nothing is drawn without names.
+pub(crate) fn draw_legend(out: &mut Vec<Item>, layer: &Layer, pd: &PlotData, f: Rect, m: &dyn TextMeasurer) {
+    let lg = &layer.legend;
+    let Some(p) = &pd.piper else { return };
+    if !lg.visible || p.samples.is_empty() {
+        return;
+    }
+    if let LegendPosition::ManualTopLeft { x, y } = lg.position {
+        crate::legend_anchor::place(out, m, f, (x, y), |out, position| {
+            let mut layer = layer.clone();
+            layer.legend.position = position;
+            draw_legend(out, &layer, pd, f, m);
+        });
+        return;
+    }
+    let (x0, y0, w, h, fit) = legend_box(lg, &p.samples, f, m);
+    if lg.background.is_some() || lg.frame {
+        let stroke = lg.frame.then(|| Stroke::solid(lg.font.color, 0.75));
+        out.push(Item::Rect { rect: Rect { x: x0, y: y0, w, h }, fill: lg.background, stroke });
+    }
+    let fs = fit.fs;
+    let pad = 0.4 * fs;
+    let row_h = ROW_PITCH * fs;
+    let sample = SAMPLE_EM * fs;
+    // The symbol keeps the plot's symbol size, but no bigger than the text it stands by.
+    let r = (pd.plot.symbol.size_pt / 2.0).min(0.4 * fs);
+    let font = Font { size_pt: fs, ..lg.font.clone() };
+    for (k, name) in p.samples.iter().take(fit.shown).enumerate() {
+        let cy = y0 + pad + row_h * (k as f64 + 0.5);
+        out.push(Item::Path {
+            d: symbol(k, x0 + pad + sample / 2.0, cy, r),
+            fill: Some(SAMPLE_COLORS[k % SAMPLE_COLORS.len()]),
+            stroke: None,
+        });
+        let baseline = cy + (ASCENT - DESCENT) / 2.0 * fs;
+        text::place(out, m, name, &font, fs, (x0 + pad + sample + 0.5 * fs, baseline), Anchor::Start, 0.0);
+    }
+    if fit.more {
+        let k = p.samples.len() - fit.shown;
+        let cy = y0 + pad + row_h * (fit.shown as f64 + 0.5);
+        let baseline = cy + (ASCENT - DESCENT) / 2.0 * fs;
+        text::place(out, m, &more_text(k), &font, fs, (x0 + pad + sample + 0.5 * fs, baseline), Anchor::Start, 0.0);
     }
 }
 
@@ -212,5 +354,68 @@ mod tests {
         assert_eq!(texts.iter().filter(|t| **t == "100").count(), 8, "eight labelled sides");
         let name = |k: usize| p.column(ids[k]).unwrap().display_name().to_string();
         assert!(texts.contains(&name(0).as_str()) && texts.contains(&format!("{}+{}", name(3), name(4)).as_str()));
+    }
+
+    /// Six numeric columns and a name column for four samples: "Well 1", an empty name (row 2), "Spring" with
+    /// no cations (left out of the diagram) and "River".
+    fn named_samples(name_col: bool) -> (Project, argos_core::WindowId) {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let rows =
+            [[3.1, 1.0, 0.5, 2.0, 1.0, 3.0], [1.2, 0.5, 0.2, 1.0, 1.0, 1.0], [0.0; 6], [0.8, 4.2, 0.6, 1.0, 2.0, 1.0]];
+        let ids: Vec<ColumnId> = (0..6)
+            .map(|k| {
+                let v = rows.iter().map(|r| r[k]).collect();
+                p.add_column(b, 0, Designation::Y, ColumnData::numeric(v)).unwrap()
+            })
+            .collect();
+        let names = ["Well 1", "", "Spring", "River"].map(String::from).to_vec();
+        let sample_id = name_col.then(|| p.add_column(b, 0, Designation::Label, ColumnData::text(names)).unwrap());
+        let g = p.plot_piper_named(&ids, sample_id).unwrap();
+        (p, g)
+    }
+
+    fn overlay_texts(s: &scene::Scene) -> Vec<String> {
+        s.layers[0]
+            .overlay
+            .iter()
+            .filter_map(|it| if let scene::Item::Text(t) = it { Some(t.text.clone()) } else { None })
+            .collect()
+    }
+
+    #[test]
+    fn the_legend_names_each_drawn_sample_right_of_the_frame() {
+        let (p, g) = named_samples(true);
+        let geom = &layout_geometry(&p, g).unwrap()[0];
+        let s = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+        let texts = overlay_texts(&s);
+        // The left-out sample is not named; an empty name is the row's number, counted from 1.
+        assert!(texts.contains(&"Well 1".to_string()) && texts.contains(&"River".to_string()), "{texts:?}");
+        assert!(texts.contains(&"Row 2".to_string()), "{texts:?}");
+        assert!(!texts.contains(&"Spring".to_string()), "{texts:?}");
+        // Each name has its sample's symbol in its colour: the second sample is red, the third green.
+        let right = geom.frame.x + geom.frame.w;
+        let red = s.layers[0]
+            .overlay
+            .iter()
+            .filter(|it| matches!(it, scene::Item::Path { fill: Some(f), .. } if *f == argos_core::Color::RED));
+        assert_eq!(red.count(), 1, "one red symbol in the legend");
+        let left_of_frame = s.layers[0]
+            .overlay
+            .iter()
+            .filter(|it| matches!(it, scene::Item::Text(t) if t.x < right && t.text == "Row 2"));
+        assert_eq!(left_of_frame.count(), 0, "the legend is right of the frame");
+        assert!(
+            s.layers[0].overlay.iter().any(|it| matches!(it, scene::Item::Text(t) if t.text == "River" && t.x > right))
+        );
+    }
+
+    #[test]
+    fn without_a_name_column_there_is_no_sample_legend() {
+        let (p, g) = named_samples(false);
+        let s = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+        let texts = overlay_texts(&s);
+        assert!(!texts.iter().any(|t| t == "Well 1" || t == "Row 2"), "{texts:?}");
+        assert!(!p.graph(g).unwrap().layers[0].legend.visible);
     }
 }

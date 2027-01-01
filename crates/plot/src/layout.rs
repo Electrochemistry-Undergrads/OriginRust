@@ -673,6 +673,10 @@ fn group_geometry(
             continue;
         }
         label_edges(&mut edges, &g.layers[i], f, x, y, m, stack::waterfall(g, i).is_some(), &pds[i].plots);
+        // A Piper diagram's sample legend sits right of its frame (T389).
+        if let Some(pd) = pds[i].plots.iter().find(|pd| pd.piper.is_some()) {
+            crate::piper_plot::label_edges(&mut edges, &g.layers[i], pd, f, m);
+        }
     }
     // A linked X:Y ratio is not given up to keep the labels on the page.
     let fixed = linked_height.is_some() || g.page.style.keep_frames;
@@ -1459,6 +1463,13 @@ fn draw_legend_and_labels(
     };
     // The legend is under the free labels and drawn objects, or over them after Bring to the front (T152).
     let legend = |objects: &mut Vec<SceneObject>, out: &mut Vec<Item>| {
+        // A Piper diagram's legend lists its samples by name (T389), when it has a name column.
+        if let Some(pd) = pds.iter().find(|pd| pd.piper.as_ref().is_some_and(|p| !p.samples.is_empty())) {
+            let start = out.len();
+            crate::piper_plot::draw_legend(out, layer, pd, f, m);
+            rec(objects, out, start, ObjectKind::Legend, &[]);
+            return;
+        }
         if layer.legend.scope == LegendScope::Layer {
             let mut entries: Vec<&PlotData> = pds.iter().collect();
             let start = out.len();
@@ -2649,8 +2660,12 @@ fn draw_legend(
 ) {
     use legend::LineSampleStyle;
 
-    // A parallel plot's legend lists its groups, not its axes (`parallel::draw_legend`).
-    if !lg.visible || entries.is_empty() || entries.iter().any(|pd| pd.plot.kind.is_parallel()) {
+    // A parallel plot's legend lists its groups, not its axes (`parallel::draw_legend`); a Piper diagram's
+    // lists its samples (`piper_plot::draw_legend`).
+    if !lg.visible
+        || entries.is_empty()
+        || entries.iter().any(|pd| pd.plot.kind.is_parallel() || pd.plot.kind == PlotKind::Piper)
+    {
         return;
     }
     if let LegendPosition::ManualTopLeft { x, y } = lg.position {

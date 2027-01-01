@@ -5393,8 +5393,6 @@ fn import_entries(entries: &[Entry], menu: &ImportMenu) -> Vec<Entry> {
     out
 }
 
-/// The letter or digit of the key that was pressed in an open menu, lower case. The key press and
-/// the text it typed are taken out of the frame, so that no cell or text box gets them. Returns
 /// The keys of an open menu of the bar (T844), read once before its entries are drawn. `letter`
 /// chooses the entry that has it. The arrows move a highlight over the enabled entries (`row`);
 /// Enter runs the highlighted entry; Left and Right leave the menu when no entry takes them.
@@ -5526,10 +5524,12 @@ fn read_keys(ui: &mut egui::Ui) -> MenuKeys {
             }
         }
     });
-    if net != 0 {
-        keys.moved = true;
+    if net != 0 || keys.left || keys.right {
         // egui reads the arrows for its own focus; they must not move a focused widget too.
         ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+    }
+    if net != 0 {
+        keys.moved = true;
         if count > 0 {
             let n = count as i64;
             // Down from no highlight is the first entry, Up the last one.
@@ -5570,8 +5570,9 @@ fn open_submenu(ui: &egui::Ui, button: egui::Id) {
 }
 
 /// Closes a submenu of the menu (Left in it): it is no longer open, and a letter or key that opened
-/// it is forgotten, so that the next opening of the menu does not show it.
-fn close_submenu(ui: &egui::Ui, button: egui::Id) {
+/// it is forgotten, so that the next opening of the menu does not show it. When the pointer rests
+/// on the submenu's entry, the entry is held closed (`closed_by_key`) until the pointer moves.
+fn close_submenu(ui: &egui::Ui, button: egui::Id, hold: egui::Id, pointer_on_entry: bool) {
     use egui::containers::menu::{MenuState, SubMenu};
     let id = SubMenu::id_from_widget_id(button);
     MenuState::from_ui(ui, |state, _| {
@@ -5580,6 +5581,33 @@ fn close_submenu(ui: &egui::Ui, button: egui::Id) {
         }
     });
     ui.data_mut(|d| d.remove::<(u64, Option<egui::Pos2>)>(button.with("opened by letter")));
+    if pointer_on_entry {
+        let pass = ui.ctx().cumulative_pass_nr();
+        let pos = ui.input(|i| i.pointer.latest_pos());
+        ui.data_mut(|d| d.insert_temp(hold, (pass, pos)));
+    }
+}
+
+/// Left closed a submenu while the pointer rests on its entry (T844). egui opens a submenu when the
+/// pointer is on its button and no submenu of the menu is open, so the next frame would open it
+/// again. Until the pointer moves or is pressed, the menu's open item is `hold` instead: no submenu
+/// is open, and none opens on hover. Returns whether the hold is on this frame.
+fn closed_by_key(ui: &egui::Ui, hold: egui::Id) -> bool {
+    use egui::containers::menu::MenuState;
+    let pass = ui.ctx().cumulative_pass_nr();
+    let (pos, pressed) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.any_pressed()));
+    let held = ui
+        .data(|d| d.get_temp::<(u64, Option<egui::Pos2>)>(hold))
+        .is_some_and(|(last, at)| last + 1 >= pass && at == pos && !pressed);
+    if held {
+        ui.data_mut(|d| d.insert_temp(hold, (pass, pos)));
+        // The open item must be a state that was shown this frame, or the menu forgets it.
+        MenuState::from_ui(ui, |state, _| state.open_item = Some(hold));
+        MenuState::mark_shown(ui.ctx(), hold);
+    } else {
+        ui.data_mut(|d| d.remove::<(u64, Option<egui::Pos2>)>(hold));
+    }
+    held
 }
 
 /// True from the letter that opened a submenu until the pointer moves or is pressed. egui closes a
@@ -5677,6 +5705,8 @@ fn show_entries(
                 let custom = c.import_menu.filter(|_| s.label == "&Import").map(|m| import_entries(&s.entries, m));
                 // Set when Enter or Right opens the submenu: its first entry is then highlighted.
                 let opened_by_key = ui.id().with(("submenu opened by key", s.label.as_str()));
+                let hold = ui.id().with(("submenu closed by key", s.label.as_str()));
+                closed_by_key(ui, hold);
                 let response = ui.menu_button(label_job(ui, &s.label, true), |ui| {
                     ui.set_min_width(160.0);
                     if ui.data_mut(|d| d.remove_temp::<bool>(opened_by_key)).is_some() {
@@ -5699,8 +5729,12 @@ fn show_entries(
                 if by_key {
                     ui.data_mut(|d| d.insert_temp(opened_by_key, true));
                 }
+                if by_key || by_letter {
+                    // Opened again by a key: the hold of a Left that closed it ends.
+                    ui.data_mut(|d| d.remove::<(u64, Option<egui::Pos2>)>(hold));
+                }
                 if leave == Leave::Close {
-                    close_submenu(ui, response.response.id);
+                    close_submenu(ui, response.response.id, hold, response.response.contains_pointer());
                 } else if held || shown {
                     open_submenu(ui, response.response.id);
                 }

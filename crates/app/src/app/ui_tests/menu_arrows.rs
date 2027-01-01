@@ -193,3 +193,58 @@ fn a_right_click_menu_does_not_react_to_the_arrows_or_enter() {
     assert_eq!(designations(&h), before, "the arrows and Enter choose nothing in a right-click menu");
     assert!(has_label(&h, "Z"), "the right-click menu stays open");
 }
+
+/// Left while the pointer rests on the Set As entry closes its submenu, and the entry does not open
+/// it again by hover on the next frames. Moving the pointer gives the hover back (T844).
+#[test]
+fn left_with_the_pointer_on_the_submenu_entry_keeps_it_closed() {
+    let mut h = start(vec![data_file("arrow_left_hover")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "C(Y1)");
+    alt_letter(&mut h, letter_at(WindowKind::Workbook, &["Column"]));
+    menu_entry(&h, "Set As").hover();
+    settle(&mut h);
+    assert!(has_label(&h, "Z"), "the pointer on Set As opens its submenu");
+    arrow(&mut h, egui::Key::ArrowLeft);
+    settle(&mut h);
+    assert!(!has_label(&h, "Z"), "Left closes the submenu");
+    assert!(has_label(&h, "Set as Categorical"), "the Column menu stays open");
+    settle(&mut h);
+    assert!(!has_label(&h, "Z"), "the pointer resting on the entry does not reopen the submenu");
+    assert!(has_label(&h, "Set as Categorical"), "the Column menu is still open");
+}
+
+/// Escape closes the whole menu with its submenu open: egui's rule, which the specification names.
+/// Left closes one level only (T844).
+#[test]
+fn escape_with_a_submenu_open_closes_the_whole_menu() {
+    let mut h = start(vec![data_file("arrow_escape_sub")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "C(Y1)");
+    alt_letter(&mut h, letter_at(WindowKind::Workbook, &["Column"]));
+    for _ in 0..downs_from_none(&h, WindowKind::Workbook, &["Column"], "Set As") {
+        arrow(&mut h, egui::Key::ArrowDown);
+    }
+    arrow(&mut h, egui::Key::ArrowRight);
+    assert!(has_label(&h, "Z"), "the submenu is open");
+    press(&mut h, egui::Modifiers::NONE, egui::Key::Escape, None);
+    assert!(!has_label(&h, "Z"), "Escape closes the submenu");
+    assert!(!has_label(&h, "Set as Categorical"), "and the Column menu with it");
+    assert!(!egui::Popup::is_any_open(&h.ctx), "no menu is open");
+}
+
+/// A Right or Left that opens or closes a menu does not move the keyboard focus of a widget that does not
+/// take the horizontal arrows (a button reached with Tab): the arrows go to the menu (T844).
+#[test]
+fn right_and_left_in_an_open_menu_do_not_move_the_keyboard_focus() {
+    let mut h = start(vec![data_file("arrow_focus")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    h.key_press(egui::Key::Tab);
+    settle(&mut h);
+    let focused = h.ctx.memory(|m| m.focused()).expect("Tab gives the keyboard to a widget");
+    alt_letter(&mut h, letter_at(WindowKind::Workbook, &["File"]));
+    arrow(&mut h, egui::Key::ArrowRight);
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(focused), "Right moves the menu, not the focus");
+    arrow(&mut h, egui::Key::ArrowLeft);
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(focused), "Left moves the menu, not the focus");
+}

@@ -1,6 +1,6 @@
 # T844: Letters in open menus: the underlined letter runs the entry or opens the submenu
 
-**Status:** done 2026-12-27, not measured (tests in `crates/app/src/app/ui_tests/menu_letters.rs`); arrow keys and Enter in the menus of the bar are done too (`crates/app/src/app/ui_tests/menu_arrows.rs`), not measured.
+**Status:** done 2026-12-27, not measured (tests in `crates/app/src/app/ui_tests/menu_letters.rs`); arrow keys and Enter in the menus of the bar are done too (`crates/app/src/app/ui_tests/menu_arrows.rs`), not measured. Escape closes the whole menu, submenus included (egui's rule); Left closes one level.
 
 Size: S
 

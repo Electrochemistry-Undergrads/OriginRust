@@ -65,6 +65,7 @@ fn cumulative_shading(case: ShadeCase) -> (Paths, Paths) {
         snap: false,
         di: Default::default(),
         rise: Default::default(),
+        hide_asymptotes: false,
     };
     let (x, y) = gadget_xy(project(&h), id, 0, 1).unwrap();
     let expected_y = if masked {
@@ -210,6 +211,7 @@ fn gadgets_skip_filtered_and_masked_rows_and_the_reader_keeps_its_rows() {
         snap: false,
         di: Default::default(),
         rise: Default::default(),
+        hide_asymptotes: false,
     };
     assert_eq!(stats.stats(&gx, &gy).unwrap().n, all_x.len() - 2);
 }
@@ -262,6 +264,7 @@ fn integrate_areas(tag: &str, csv: &str, range: (usize, usize), (x0, x1): (f64, 
         snap: false,
         di: Default::default(),
         rise: Default::default(),
+        hide_asymptotes: false,
     };
     let (x, values) = gadget_xy(project(&h), id, 0, 0).unwrap();
     let screen = gadget.result(&x, &values).unwrap().area;

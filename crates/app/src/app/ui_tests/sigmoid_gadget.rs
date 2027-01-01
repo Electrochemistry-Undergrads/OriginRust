@@ -184,3 +184,42 @@ fn new_output_adds_the_fit_curve_to_the_source_sheet_and_the_report_to_the_resul
     assert_eq!(h.state().logs.results.len(), 1);
     assert!(h.state().logs.results[0].title.contains("Boltzmann"));
 }
+
+/// Right-clicks the gadget's range low in the graph and chooses `entry` (a label as the menu shows it).
+fn gadget_menu(h: &mut Harness<'static, ArgosApp>, graph: WindowId, entry: &str) {
+    h.state_mut().focus(graph);
+    settle(h);
+    pause(h);
+    let r = h.state().graphs[&graph].gadget_rect.expect("the gadget is drawn");
+    right_click_at(h, egui::pos2(r.center().x, r.bottom() - 10.0));
+    click(h, entry);
+}
+
+#[test]
+fn show_asymptote_hides_and_shows_the_asymptotes_and_changes_nothing_else() {
+    let (mut h, graph) = open(false);
+    let (x, y) = crate::gadget::plot_xy(project(&h), graph, 0, 0).unwrap();
+    let before = h.state().graphs[&graph].gadget.expect("the gadget is open");
+    // On when the gadget opens: the fit's A1 and A2 (about 0.998 and 7.996 on this curve).
+    assert!(!before.hide_asymptotes);
+    let fit = before.sigmoid(&x, &y).expect("the fit succeeds");
+    let shown = before.asymptotes(&fit);
+    assert_eq!(shown.len(), 2, "{shown:?}");
+    assert!(close(shown[0], fit.value("A1"), 1e-12) && close(shown[1], fit.value("A2"), 1e-12));
+    assert!(close(shown[0], 0.998, 0.01) && close(shown[1], 7.996, 0.01), "{shown:?}");
+    // Show Asymptote is ticked; choosing it hides the asymptotes, and the fit does not change.
+    gadget_menu(&mut h, graph, "\u{2713} Show Asymptote");
+    let off = h.state().graphs[&graph].gadget.expect("the gadget is still open");
+    assert!(off.hide_asymptotes);
+    assert!(off.asymptotes(&fit).is_empty());
+    let refit = off.sigmoid(&x, &y).expect("the fit succeeds");
+    assert_eq!(refit.params, fit.params);
+    assert_eq!(refit.derived, fit.derived);
+    assert_eq!((off.x0, off.x1, off.sigmoid_function()), (before.x0, before.x1, before.sigmoid_function()));
+    assert!(project(&h).graphs().count() >= 1, "no window was added or removed");
+    // Untick it again: the asymptotes are drawn again.
+    gadget_menu(&mut h, graph, "Show Asymptote");
+    let on = h.state().graphs[&graph].gadget.expect("the gadget is still open");
+    assert!(!on.hide_asymptotes);
+    assert_eq!(on.asymptotes(&fit), shown);
+}

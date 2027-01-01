@@ -696,6 +696,8 @@ pub struct Integrator {
     pub snap: bool,
     /// Rise Time only (T788): its settings.
     pub rise: crate::gadget_rise::RiseSettings,
+    /// Quick Sigmoidal Fit only (T141): Show Asymptote is off, so the asymptotes are not drawn.
+    pub hide_asymptotes: bool,
 }
 
 /// One row of the Vertical Cursor's table: the cursor's X in the plot's layer, the plot's Y there and the
@@ -966,6 +968,9 @@ pub enum GadgetOp {
     ChangeData(usize),
     /// Fix ROI Position of every range gadget (Rise Time T788; T142 for the others): the range stops following the mouse.
     ToggleFixed,
+    /// Quick Sigmoidal Fit (T141): Show Asymptote on and off; the red asymptote lines are drawn only when on. A view
+    /// setting of the gadget, not an undo step.
+    ToggleAsymptote,
     /// Quick Fit only: Change Function to the polynomial of this order (1 Linear to 7 7th Order).
     FitOrder(u8),
     /// Integrate only (T357): open the Preferences window (range, baseline, area type).
@@ -1095,6 +1100,15 @@ impl Integrator {
             .collect();
         out.sort_by(|a, b| a.x.total_cmp(&b.x));
         out
+    }
+
+    /// The asymptotes of the Quick Sigmoidal Fit that are drawn (T141): none when Show Asymptote is off, else the
+    /// finite values of A1, A2 and Vmax.
+    pub fn asymptotes(&self, fit: &SigmoidFit) -> Vec<f64> {
+        if self.hide_asymptotes {
+            return Vec::new();
+        }
+        ["A1", "A2", "Vmax"].into_iter().map(|n| fit.value(n)).filter(|v| v.is_finite()).collect()
     }
 
     /// The sigmoidal function this gadget fits (Quick Sigmoidal Fit): `y0` holds its 1-based index in
@@ -1519,7 +1533,7 @@ impl Integrator {
             // the range (1000 points; here 200 steps).
             let at = |xv: f64, yv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv)));
             let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
-            for level in ["A1", "A2", "Vmax"].into_iter().map(|n| s.value(n)).filter(|v| v.is_finite()) {
+            for level in self.asymptotes(s) {
                 painter.add(egui::Shape::line_segment(
                     [at(lo, level), at(hi, level)],
                     Stroke::new(1.0_f32, Color32::from_rgb(255, 0, 0)),
@@ -1858,7 +1872,9 @@ SD = {}",
             let menu = match self.kind {
                 GadgetKind::Integrate => menus::integrate_gadget_menu(self.end_point_baseline),
                 GadgetKind::QuickPeaks => menus::quick_peaks_gadget_menu(&plots, self.plot, fixed),
-                GadgetKind::Sigmoid => menus::sigmoid_gadget_menu(self.sigmoid_function(), &plots, self.plot, fixed),
+                GadgetKind::Sigmoid => {
+                    menus::sigmoid_gadget_menu(self.sigmoid_function(), &plots, self.plot, fixed, !self.hide_asymptotes)
+                }
                 GadgetKind::Fft => menus::fft_gadget_menu(&plots, self.plot, fixed),
                 GadgetKind::Differentiate => menus::differentiate_gadget_menu(self.di.order, &plots, self.plot, fixed),
                 GadgetKind::Interpolate => menus::interpolate_gadget_menu(&plots, self.plot, fixed),
@@ -2085,6 +2101,7 @@ mod tests {
             snap: false,
             di: DiffInterp::default(),
             rise: Default::default(),
+            hide_asymptotes: false,
         };
         assert!((g.result(&x, &y).unwrap().area - 8.0).abs() < 1e-12, "from 2 to 4 under x + 1");
         g.end_point_baseline = true;

@@ -1914,6 +1914,7 @@ impl ArgosApp {
                 snap: false,
                 di: Default::default(),
                 rise: Default::default(),
+                hide_asymptotes: false,
             });
             self.focus(graph);
             return;
@@ -1981,6 +1982,7 @@ impl ArgosApp {
             snap: kind == crate::gadget::GadgetKind::VerticalCursor,
             di: Default::default(),
             rise: Default::default(),
+            hide_asymptotes: false,
         });
         if kind == crate::gadget::GadgetKind::VerticalCursor
             && let Some(g) = state.gadget.as_mut()
@@ -2026,6 +2028,7 @@ impl ArgosApp {
         let Some(g) = &mut state.gadget else { return };
         match op {
             GadgetOp::ToggleBaseline => g.end_point_baseline = !g.end_point_baseline,
+            GadgetOp::ToggleAsymptote => g.hide_asymptotes = !g.hide_asymptotes,
             GadgetOp::Preferences => {
                 let (from, to) = (g.x0.min(g.x1), g.x0.max(g.x1));
                 self.gadget_prefs = Some(GadgetPrefs {

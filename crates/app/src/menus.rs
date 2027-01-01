@@ -2940,7 +2940,14 @@ pub fn quick_peaks_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bo
 /// The Quick Sigmoidal Fit gadget's menu (T141, measured): Origin's list; New Output, Change Function, Change Data,
 /// Fix ROI Position and Expand work, the rest is not done yet.
 /// `function` is the fit's function (ticked in Change Function); `plots` and `plot` are the visible plots of the layer and the one measured.
-pub fn sigmoid_gadget_menu(function: &str, plots: &[(usize, String)], plot: usize, fixed: bool) -> Vec<Entry> {
+/// `asymptotes` is Show Asymptote (T141), on by default; its entry toggles it.
+pub fn sigmoid_gadget_menu(
+    function: &str,
+    plots: &[(usize, String)],
+    plot: usize,
+    fixed: bool,
+    asymptotes: bool,
+) -> Vec<Entry> {
     let functions = crate::gadget::SIGMOID_FUNCTIONS
         .iter()
         .enumerate()
@@ -2961,7 +2968,10 @@ pub fn sigmoid_gadget_menu(function: &str, plots: &[(usize, String)], plot: usiz
         sub("Change Function", functions),
         item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
         fix_roi_item(fixed),
-        grey("\u{2713} Show Asymptote"),
+        item(
+            if asymptotes { "\u{2713} Show Asymptote" } else { "Show Asymptote" },
+            Cmd::Gadget(GadgetOp::ToggleAsymptote),
+        ),
         sep(),
         grey("Switch to NLFit..."),
         grey("Find X/Y..."),

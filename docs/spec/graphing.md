@@ -9874,7 +9874,8 @@ curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
   - The graph gains a text box with the same report and the legend entry "Boltzmann Fit of B".
 - **Not measured:** the other functions' labels beyond the four above, the label when the fit fails or with too few
   points, what New Output does the second time or for All Curves, Update Last Output, Switch to NLFit, Fix ROI,
-  Show Asymptote off, the Preferences pages' effect, the minimum number of points.
+  the Preferences pages' effect, the minimum number of points, and whether Origin hides the asymptotes when Show
+  Asymptote is unticked (Argos hides them; see below, Argos's choice).
 
 **Argos** follows this; each item is pinned by a test in `crates/app/src/app/ui_tests/sigmoid_gadget.rs`.
 
@@ -9886,11 +9887,14 @@ curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
 - **What it draws:** the blue fit curve, the red asymptote lines (A1, A2 or Vmax) and the label above, as measured.
   The label reads "Sigmoidal fit failed in the range" when there is no fit.
 - **Menu:** Origin's list; New Output (O), Change Function (the current function ticked), Change Data, Expand to
-  Full Plot(s) Range and Fix ROI Position work (T142, below), the rest is grey.
+  Full Plot(s) Range and Fix ROI Position work (T142, below), and Show Asymptote (T141, Argos's choice, not
+  measured): on when the gadget opens, a tick mark and the red asymptote lines (A1, A2 and Vmax where the function
+  has them, as drawn); choosing it again hides them and choosing it once more shows them. The fit, the label and
+  the output do not change, and the switch is a view setting of the gadget, not an undo step. The rest is grey.
   New Output adds the two fit curve columns to the plot's sheet and the report to the Results Log (one undo step
   "Quick Sigmoidal Fit"). Delete (Esc) closes the gadget.
-- **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, Show
-  Asymptote off, the Parameters, Fit Control and Fit Curve options.
+- **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, the
+  Parameters, Fit Control and Fit Curve options.
 
 ## FFT gadget: Gadgets > FFT... (T142, 2026-11-18; measured 2026-12-08)
 

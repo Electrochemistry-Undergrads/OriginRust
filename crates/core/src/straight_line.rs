@@ -36,6 +36,38 @@ impl StraightLineLabel {
     }
 }
 
+/// What the label's number is of the line's value (T398): the value itself, or 10 or e raised to it. An EC50 mark
+/// at log10 dose -1 is labelled `EC50 = 0.1` with `PowerOfTen`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LabelNumber {
+    #[default]
+    Value,
+    PowerOfTen,
+    PowerOfE,
+}
+
+impl LabelNumber {
+    pub const ALL: [LabelNumber; 3] = [LabelNumber::Value, LabelNumber::PowerOfTen, LabelNumber::PowerOfE];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            LabelNumber::Value => "Value",
+            LabelNumber::PowerOfTen => "10^Value",
+            LabelNumber::PowerOfE => "e^Value",
+        }
+    }
+
+    /// The number the label shows for a line at `value`.
+    pub fn of(self, value: f64) -> f64 {
+        match self {
+            LabelNumber::Value => value,
+            LabelNumber::PowerOfTen => 10f64.powf(value),
+            LabelNumber::PowerOfE => value.exp(),
+        }
+    }
+}
+
 /// A straight line of a layer, vertical at an X value or horizontal at a Y value.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StraightLine {
@@ -59,6 +91,12 @@ pub struct StraightLine {
     /// Label Display Format: `None` uses automatic precision, `Some(".2")` two fixed decimals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
+    /// Label Number: the label shows `label_number.of(value)` (T398); the default shows the value.
+    #[serde(default, skip_serializing_if = "is_default_label_number")]
+    pub label_number: LabelNumber,
+    /// Label Name: when not empty the label reads `NAME = number` (T398). Empty shows the number alone.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label_name: String,
     #[serde(default)]
     pub location: StraightLineLabel,
     /// `None` is the layer's new-label font ([`crate::graph::Layer::new_label_font`]) in the line's colour.
@@ -71,6 +109,10 @@ pub struct StraightLine {
     pub selectable: bool,
     #[serde(default = "yes")]
     pub movable: bool,
+}
+
+fn is_default_label_number(n: &LabelNumber) -> bool {
+    *n == LabelNumber::Value
 }
 
 fn black() -> Color {
@@ -95,6 +137,8 @@ impl StraightLine {
             dash: Dash::Solid,
             show_label: true,
             format: None,
+            label_number: LabelNumber::Value,
+            label_name: String::new(),
             location: StraightLineLabel::Top,
             font: None,
             name: String::new(),
@@ -176,6 +220,8 @@ mod tests {
         s.color = Color::rgb(1, 2, 3);
         s.dash = Dash::DashDot;
         s.format = Some(".2".into());
+        s.label_number = LabelNumber::PowerOfTen;
+        s.label_name = "EC50".into();
         s.location = StraightLineLabel::Right;
         s.font = Some(Font::new("Arial", 12.0));
         s.name = "hline".into();
@@ -184,6 +230,11 @@ mod tests {
         assert_eq!(back, s);
         let min: StraightLine = serde_json::from_str(r#"{"vertical":true,"value":1.5}"#).unwrap();
         assert_eq!(min, StraightLine::new(true, 1.5));
+        // A plain line is saved without the two new fields, as before T398.
+        let plain = serde_json::to_string(&StraightLine::new(true, 1.5)).unwrap();
+        assert!(!plain.contains("label_number") && !plain.contains("label_name"), "{plain}");
+        let old: StraightLine = serde_json::from_str(r#"{"vertical":false,"value":-1.0,"format":".2"}"#).unwrap();
+        assert_eq!((old.label_number, old.label_name.as_str()), (LabelNumber::Value, ""));
 
         let mut p = crate::Project::new();
         let g = p.add_graph(crate::template::Template::Scatter);

@@ -8,7 +8,9 @@ on the graph of a DoseResp, Logistic or Logistic5 fit: a Fit-window checkbox, `a
 
 ## Left
 
-- EC20/EC80 levels, a label that shows the EC50 itself rather than its log.
+- EC20/EC80 levels.
+
+The label shows the EC50 itself (`EC50 = 0.1`) since the T398 follow-up; the marks of older projects keep their log label.
 
 ## Tests
 
@@ -17,4 +19,8 @@ on the graph of a DoseResp, Logistic or Logistic5 fit: a Fit-window checkbox, `a
 - `crates/app/src/app/ui_tests.rs`: `the_fit_window_marks_the_ec50_of_a_dose_response_fit`.
 - Multiple and global fits (T398): `crates/core/src/fit_marks.rs`: `several_fits_on_one_graph_each_get_their_marks_in_their_own_colour`;
   `crates/app/src/app/ui_tests.rs`: `the_fit_window_marks_the_ec50_of_each_of_several_dose_response_fits`.
+- Label of the EC50 (T398 follow-up): `crates/core/src/straight_line.rs` (JSON of plain lines unchanged);
+  `crates/plot/src/straight_line_tests.rs`: `a_label_number_and_name_make_the_ec50_text`;
+  `crates/core/src/fit_marks.rs`: the rule of the mark and `a_logistic_fit_is_marked_with_its_ec50_as_the_value`;
+  `crates/app/src/app/ui_tests/straight_line.rs`: `an_ec50_style_line_keeps_its_label_number_and_name_through_ok`.
 - `crates/cli/tests/it/fit.rs`: `several_fits_mark_only_the_curves_on_the_figure` (a curve on another graph is not marked).

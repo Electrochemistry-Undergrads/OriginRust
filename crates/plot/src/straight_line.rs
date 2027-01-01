@@ -16,13 +16,30 @@ use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject, line_to, mov
 use crate::ticks::{ResolvedAxis, decimal, linear_labels};
 use argos_core::Project;
 use argos_core::graph::{Axis, Font, Layer, LineStyle, ScaleKind, TickFormat};
-use argos_core::straight_line::{StraightLine, StraightLineLabel};
+use argos_core::straight_line::{LabelNumber, StraightLine, StraightLineLabel};
 
 /// Distance from the line to the label's centre, as a fraction of the frame's width or height.
 const LABEL_GAP: f64 = 0.05;
 
-/// The line's explicit format takes precedence over the axis display type.
+/// The label's text (T398): the line's number, as the rule of Label Number gives it, and with the Label Name in
+/// front (`EC50 = 0.1`). The rule is kept with the line, so a dragged line keeps its label right.
 pub(crate) fn value_text(line: &StraightLine, axis: &Axis, resolved: &ResolvedAxis) -> String {
+    let number = match line.label_number {
+        LabelNumber::Value => number_text(line, axis, resolved),
+        rule => {
+            // The axis' divisor, dates and scientific display belong to the axis, not to this number.
+            let n = rule.of(line.value);
+            match line.fixed_decimals() {
+                Some(d) => decimal(n, d),
+                None => automatic_number(n, false),
+            }
+        }
+    };
+    if line.label_name.is_empty() { number } else { format!("{} = {number}", line.label_name) }
+}
+
+/// The line's value as the axis shows it. The line's explicit format takes precedence over the axis display type.
+fn number_text(line: &StraightLine, axis: &Axis, resolved: &ResolvedAxis) -> String {
     let value = line.value;
     if let Some(d) = line.fixed_decimals() {
         return decimal(value, d);

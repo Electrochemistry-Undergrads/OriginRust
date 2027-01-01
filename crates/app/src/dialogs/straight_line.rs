@@ -7,7 +7,7 @@
 use super::graph_props::color_button;
 use crate::buttons::PushButton as _;
 use argos_core::graph::Dash;
-use argos_core::straight_line::{StraightLine, StraightLineLabel};
+use argos_core::straight_line::{LabelNumber, StraightLine, StraightLineLabel};
 use argos_core::{Color, Document, WindowId};
 use eframe::egui;
 
@@ -32,6 +32,9 @@ pub struct StraightLineDialog {
     color: Color,
     dash: Dash,
     format: String,
+    /// Label Number and Label Name (T398): the EC50 marks use them.
+    label_number: LabelNumber,
+    label_name: String,
     location: StraightLineLabel,
     selectable: bool,
     movable: bool,
@@ -65,6 +68,8 @@ impl StraightLineDialog {
             color: d.color,
             dash: d.dash,
             format: String::new(),
+            label_number: d.label_number,
+            label_name: d.label_name.clone(),
             location: d.location,
             selectable: d.selectable,
             movable: d.movable,
@@ -87,6 +92,8 @@ impl StraightLineDialog {
             color: s.color,
             dash: s.dash,
             format: s.format.clone().unwrap_or_default(),
+            label_number: s.label_number,
+            label_name: s.label_name.clone(),
             location: s.location,
             selectable: s.selectable,
             movable: s.movable,
@@ -158,6 +165,22 @@ impl StraightLineDialog {
                             .hint_text("auto, or .2 for two decimals"),
                     );
                     ui.end_row();
+                    ui.label("Label Number");
+                    egui::ComboBox::from_id_salt("straight_line_label_number")
+                        .selected_text(self.label_number.name())
+                        .show_ui(ui, |ui| {
+                            for n in LabelNumber::ALL {
+                                ui.selectable_value(&mut self.label_number, n, n.name());
+                            }
+                        });
+                    ui.end_row();
+                    ui.label("Label Name");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.label_name)
+                            .desired_width(120.0)
+                            .hint_text("none: the number alone"),
+                    );
+                    ui.end_row();
                     ui.label("Label Location");
                     egui::ComboBox::from_id_salt("straight_line_location").selected_text(self.location.name()).show_ui(
                         ui,
@@ -214,6 +237,8 @@ impl StraightLineDialog {
             color: self.color,
             dash: self.dash,
             format: (!format.is_empty()).then(|| format.to_string()),
+            label_number: self.label_number,
+            label_name: self.label_name.trim().to_string(),
             location: self.location,
             selectable: self.selectable,
             movable: self.movable,

@@ -5702,7 +5702,9 @@ selection behaviour follows Origin's convention for Object Edit buttons.
 Origin 2016's Graph > Add Straight Line (`addline`; probes `tools/origin-ref/addline-*.lines.txt`):
 Type Vertical (default) or Horizontal, At Value (0), Color (black), Style (Solid, Dash, Dot, Dash
 Dot, Dash Dot Dot, Short Dash, Short Dot, Short Dash Dot), Label Display Format (automatic;
-".2" gives two decimals), Label Location Top (default), Bottom, Left or Right,
+".2" gives two decimals), Label Number (Value, the default; 10^Value or e^Value, which shows the number the
+value is the logarithm of: T398, Argos's own rows, not measured), Label Name (empty by default; `NAME = number`
+when set), Label Location Top (default), Bottom, Left or Right,
 Selectable and Moveable (on), Name. It makes the line (`vline`, `vline1`, ..., `hline`, ... or the
 name) and its label (`<name>Text`), 0.5 pt wide, attached to the layer's scales; a vertical line
 runs from the Y axis' from to its to at X = value, and these ends stay where they were after a

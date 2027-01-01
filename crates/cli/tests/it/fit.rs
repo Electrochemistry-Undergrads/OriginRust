@@ -50,6 +50,9 @@ fn a_dose_response_fit_marks_its_ec50_on_the_figure() {
     assert!(out.contains("EC50 marked at X = -0.99"), "{out}");
     let svg = std::fs::read_to_string(&figure).unwrap();
     assert!(svg.contains("<svg"), "a figure was written");
+    // The vertical mark is labelled with the dose (T398), about 0.1 here, not with its log.
+    let label = svg.split("EC50 = ").nth(1).and_then(|t| t.split('<').next()).unwrap_or("");
+    assert!(label.starts_with("0.1"), "the label reads the dose: {label:?}");
     let (ok, _, err) = argos(&["fit", d, "--y", "response", "--plot", figure.to_str().unwrap(), "--mark-ec50"]);
     assert!(!ok && err.contains("has no EC50"), "a straight line has none: {err}");
     let (ok, _, err) = argos(&["fit", d, "--y", "response", "--mark-ec50"]);

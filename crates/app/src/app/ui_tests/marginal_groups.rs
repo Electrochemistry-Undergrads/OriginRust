@@ -1,4 +1,4 @@
-//! Plot > Statistics > Marginal Histograms and Marginal Box Charts with a group column selected (T110).
+//! Plot > Statistics > Marginal Plots > Marginal Histograms and Marginal Box Charts with a group column selected (T110).
 
 use super::*;
 

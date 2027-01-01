@@ -9133,9 +9133,12 @@ Probed with X = 1..5 (and 1..8) and Open, High, Low, Close columns.
   ends where Origin ran exactly from the first to the last X. The .opj writer saves the first
   price column as a scatter plot and warns.
 
-## 32. Marginal plots: Plot > Statistics > Marginal Histograms, Marginal Box Charts, Marginal Density Curves (T110, measured 2026-11-16, Origin 2016)
+## 32. Marginal plots: Plot > Statistics > Marginal Plots > Marginal Histograms, Marginal Box Charts, Marginal Density Curves (T110, measured 2026-11-16, Origin 2016)
 
 Probed with twelve (X, Y) points selected as A(X), B(Y).
+
+Origin has the entries in the Statistics menu itself; the submenu Marginal Plots is Argos's choice, because the
+menu would otherwise need more Alt letters than there are.
 
 - Both make a three-layer graph:
   - Layer 1 is the scatter of B against A, at left 15 %, top 25.01 %, width 60 %, height 60 % of the page.
@@ -9172,12 +9175,12 @@ Probed with twelve (X, Y) points selected as A(X), B(Y).
   every group's histogram settings as bin size, begin and end; before T508 each group was binned on its own),
   or a box per group side by side at positions 1, 2, ... (`PlotDecor::marginal_slot`; the box margins then span
   0.5 to k + 0.5). The Y axis title is the Y column's name (and units), not the first group's value; this
-  applies to every `--group` plot with one Y column. Plot > Statistics > Marginal ... makes the same grouped plot
+  applies to every `--group` plot with one Y column. Plot > Statistics > Marginal Plots makes the same grouped plot
   when one numeric Y column and one group column are selected (a text column, or a column designated Group):
   `Project::plot_marginal_by_group` makes the `Grouped` sheet and the plot as one undo step (Argos's choice, not
   measured in Origin). Selecting two group columns warns; several Y columns are not grouped by the menu.
 - **Marginal Density Curves (T373 design, T508 bins not used; Argos's layout, not measured):** Plot >
-  Statistics > Marginal Density Curves, `argos plot -t marginal-density-curves -y Y [--group G]`, plot kind
+  Statistics > Marginal Plots > Marginal Density Curves, `argos plot -t marginal-density-curves -y Y [--group G]`, plot kind
   `marginal_density`. Each margin holds the kernel density of its values (`argos_calc::kde::kernel_density`,
   Origin's Scott rule `0.9 A n^(-1/5)` with A the smaller of the SD and IQR / 1.349, the reach of 200 % of the
   bandwidth, as the violin's and the histogram's Kernel Smooth curve). One group: black outline 1 pt, grey

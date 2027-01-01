@@ -1,4 +1,4 @@
-//! Plot > Statistics > Marginal Histograms and Marginal Box Charts (T110), as Origin 2016's, measured on
+//! Plot > Statistics > Marginal Plots > Marginal Histograms and Marginal Box Charts (T110), as Origin 2016's, measured on
 //! 2026-11-16 (`docs/spec/graphing.md`, "Marginal plots"):
 //!
 //! - Three layers. Layer 1 is the scatter of Y against X at left 15 %, top 25.01 %, 60 % x 60 % of the

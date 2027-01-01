@@ -68,10 +68,10 @@ pub enum Template {
     OhlcVolume,
     /// Plot > Stock > Line (T109): the line template with the theme colour list.
     StockLine,
-    /// Plot > Statistics > Marginal Histograms and Marginal Box Charts (T110).
+    /// Plot > Statistics > Marginal Plots > Marginal Histograms and Marginal Box Charts (T110).
     MarginalHistograms,
     MarginalBoxCharts,
-    /// Plot > Statistics > Marginal Density Curves (T373, T508): kernel density curves in the margins.
+    /// Plot > Statistics > Marginal Plots > Marginal Density Curves (T373, T508): kernel density curves in the margins.
     MarginalDensityCurves,
     /// Plot > Statistics > QC (X bar R) Chart (T111): the range chart and, linked above it, the mean chart.
     QcXbarR,

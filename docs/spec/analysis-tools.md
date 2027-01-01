@@ -911,9 +911,17 @@ Argos (`crates/app/src/dialogs/multipeak.rs`, the chain of 11 with given centres
   (repeating), then the fitted sum on top in the fit tools' red (220, 30, 30), width at least 1.5.
   One undo step ("Multiple peak fit"). The Peak Analyzer does not add the per-peak columns
   (`PeakFitSpec.peak_curves`, off there).
-- **Left out:** Open NLFit and Use Peak Marker (shown disabled), the results table on the graph,
-  arrow-key stepping specific to Get Points (the Data Reader's Left/Right
-  keys step the pinned point).
+- The results table on the graph (`results_table`, `put_results_table`; in the same undo step): a
+  header row Peak, Center, Height, FWHM, Area, then a row per peak with the numbers of the result
+  sheet's Fit center, Fit height, Fit FWHM and Fit area, to six significant digits (`--` for a value
+  that is not finite). Columns, wording and place are Argos's choice (**not measured**): the top of
+  the frame, at x 0.5 of the frame, or at x 0.03 when the legend is at the top right. The table is a
+  snapshot that does not follow later changes of the sheet; it is an ordinary table label, which can
+  be moved, edited or deleted. A second fit on the same layer gives the newest results table of the
+  layer the new numbers instead of a second table (an edited table with another header is left alone).
+  Only the curves pile up with repeated fits, as before.
+- **Left out:** Open NLFit and Use Peak Marker (shown disabled), arrow-key stepping specific to Get
+  Points (the Data Reader's Left/Right keys step the pinned point).
 
 ### 11.4 Peak Analyzer themes and batch peak analysis (T169, 2026-11-19, not measured)
 

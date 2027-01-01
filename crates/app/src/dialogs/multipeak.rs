@@ -2,7 +2,7 @@
 //! function for the active data plot, then pick the peak centres on the graph with the Data Reader
 //! (double-click or Enter, as Origin's Get Points dialog), then Fit: the peaks are fitted together
 //! with a constant offset `y0`, the results go to a sheet as the Peak Analyzer's do, and each fitted
-//! peak and their sum are drawn on the graph. One undo step.
+//! peak and their sum are drawn on the graph, with a table of the results beside them. One undo step.
 
 use super::frame::{DialogButton, button_row};
 use crate::buttons::{PushButton as _, push};
@@ -12,7 +12,8 @@ use argos_core::analysis::{
     RowRange, Tool,
 };
 use argos_core::color::Color;
-use argos_core::graph::{LineStyle, PlotKind};
+use argos_core::graph::{LegendPosition, LineStyle, PlotKind, TextLabel, table_text};
+use argos_core::worksheet::Worksheet;
 use eframe::egui;
 
 /// The colour of the fitted curve: the first curve colour of the fit tools (`fitting.rs`).
@@ -20,6 +21,52 @@ const FIT_RED: Color = Color::rgb(220, 30, 30);
 /// The colours of the single peaks: the other curve colours of the fit tools.
 const PEAK_COLORS: [Color; 3] = [Color::rgb(30, 80, 220), Color::rgb(0, 150, 70), Color::rgb(235, 140, 0)];
 use argos_core::{ColumnId, Document, Project, WindowId};
+
+/// The header row of the results table on the graph (T128).
+const TABLE_HEADER: [&str; 5] = ["Peak", "Center", "Height", "FWHM", "Area"];
+
+/// The results table of a multi-peak fit for the graph: a header row and one row per peak, with the
+/// centre, height, FWHM and area of the result sheet's `Fit center`, `Fit height`, `Fit FWHM` and
+/// `Fit area` columns. `None` when the sheet has no such column. Non-finite values show as `--`.
+fn results_table(sheet: &Worksheet) -> Option<Vec<Vec<String>>> {
+    fn numbers<'a>(sheet: &'a Worksheet, name: &str) -> Option<&'a [f64]> {
+        sheet.columns.iter().find(|c| c.long_name == name)?.numeric()
+    }
+    let columns = [
+        numbers(sheet, "Fit center")?,
+        numbers(sheet, "Fit height")?,
+        numbers(sheet, "Fit FWHM")?,
+        numbers(sheet, "Fit area")?,
+    ];
+    let rows = columns[0].len();
+    let shown = |v: f64| if v.is_finite() { argos_core::format::format_general(v, 6) } else { "--".to_string() };
+    let mut cells = vec![TABLE_HEADER.iter().map(|s| s.to_string()).collect::<Vec<_>>()];
+    for row in 0..rows {
+        let mut line = vec![(row + 1).to_string()];
+        line.extend(columns.iter().map(|c| c.get(row).map_or("--".to_string(), |v| shown(*v))));
+        cells.push(line);
+    }
+    Some(cells)
+}
+
+/// Whether a label is a results table of a multi-peak fit (its header row is [`TABLE_HEADER`]).
+fn is_results_table(label: &TextLabel) -> bool {
+    label.table && label.cells().first().is_some_and(|row| row.iter().map(String::as_str).eq(TABLE_HEADER))
+}
+
+/// Puts the results table on a layer: the newest results table of the layer gets the new cells (it
+/// keeps its place and its edits are lost only in its numbers), otherwise a new table goes at the top
+/// of the frame, on the right of a legend that is at the top left and on the left of one at the top
+/// right.
+fn put_results_table(l: &mut argos_core::graph::Layer, cells: &[Vec<String>]) {
+    let font = l.new_label_font();
+    let left = l.legend.visible && matches!(l.legend.position, LegendPosition::TopRight);
+    let x = if left { 0.03 } else { 0.5 };
+    match l.labels.iter_mut().rev().find(|t| is_results_table(t)) {
+        Some(t) => t.text = table_text(cells),
+        None => l.labels.push(TextLabel::table(cells, x, 0.03, font)),
+    }
+}
 
 /// What the window asks of the application after a frame.
 pub enum MultiPeakOutcome {
@@ -107,6 +154,7 @@ impl MultiPeakDialog {
         let (graph, layer, x) = (self.graph, self.layer, self.x);
         doc.edit("Multiple peak fit", |p| {
             let report = p.analyze(&request)?;
+            let cells = report.new_sheet.and_then(|i| p.workbook(report.book)?.sheets.get(i)).and_then(results_table);
             let named = |prefix: &str| -> Vec<ColumnId> {
                 report
                     .new_columns
@@ -134,6 +182,12 @@ impl MultiPeakDialog {
                         plot.auto_color = false;
                     }
                 }
+            }
+            // The results table goes beside the legend (the left corner when the legend is at the top
+            // right). A table of an earlier fit on this layer is given the new numbers instead of a
+            // second table, so that repeated fits do not pile tables up.
+            if let (Some(cells), Some(l)) = (cells, p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer))) {
+                put_results_table(l, &cells);
             }
             Ok::<_, AnalysisError>(report)
         })
@@ -236,5 +290,50 @@ impl MultiPeakDialog {
             }
         }
         if open { outcome } else { MultiPeakOutcome::Closed }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use argos_core::graph::Layer;
+    use argos_core::template::Template;
+
+    fn layer() -> Layer {
+        Template::Line.new_graph(WindowId(1), "G").layers.remove(0)
+    }
+
+    fn cells(centre: f64) -> Vec<Vec<String>> {
+        vec![
+            TABLE_HEADER.iter().map(|s| s.to_string()).collect(),
+            vec!["1".into(), format!("{centre}"), "2".into(), "0.5".into(), "1.3".into()],
+        ]
+    }
+
+    #[test]
+    fn a_sheet_without_the_fit_columns_gives_no_table() {
+        let mut sheet = Worksheet::new("Results");
+        sheet.columns.push(argos_core::Column::new(
+            ColumnId(1),
+            "A",
+            argos_core::Designation::Y,
+            argos_core::ColumnData::numeric(vec![3.0]),
+        ));
+        assert_eq!(results_table(&sheet), None);
+    }
+
+    #[test]
+    fn a_second_fit_replaces_the_table_and_a_handmade_table_stays() {
+        let mut l = layer();
+        put_results_table(&mut l, &cells(3.0));
+        put_results_table(&mut l, &cells(7.0));
+        let tables: Vec<_> = l.labels.iter().filter(|t| t.table).collect();
+        assert_eq!(tables.len(), 1);
+        assert_eq!(tables[0].cells()[1][1], "7");
+        let other = TextLabel::table(&[vec!["a".into(), "b".into()]], 0.1, 0.1, l.new_label_font());
+        l.labels.push(other);
+        put_results_table(&mut l, &cells(9.0));
+        assert_eq!(l.labels.iter().filter(|t| t.table).count(), 2);
+        assert_eq!(l.labels.iter().filter(|t| is_results_table(t)).count(), 1);
     }
 }

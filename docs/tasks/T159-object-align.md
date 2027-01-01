@@ -1,7 +1,7 @@
 # T159: Shift+click multi-selection, Object Edit Align and Make Same Width/Height (B2 slice)
 
 **Status:** done 2026-11-19 (Claude Windows "obj-align"). Built from Origin's Object Edit Toolbar
-help page, **not measured**. Distribute Horizontally and Distribute Vertically added (graphing
+help page, **not measured**. Distribute Horizontally and Distribute Vertically added 2027-01-01 (graphing
 "Aligning drawn objects and text", Argos's choice, not measured).
 **Size:** M. **Source:** greyed inventory package B2 (Object Edit toolbar).
 **Spec:** `docs/spec/graphing.md` ("Aligning drawn objects and text").

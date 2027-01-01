@@ -4911,11 +4911,13 @@ impl ArgosApp {
                 let copied =
                     self.doc.project().graph(graph).is_some_and(|g| crate::shape_clip::copy_all(g, &selection));
                 if copied && cut {
+                    let shapes = self.shape_dialog_shapes();
                     self.doc.apply("Cut objects", |p| {
                         if let Some(g) = p.graph_mut(graph) {
                             crate::shape_clip::remove_all(g, &selection);
                         }
                     });
+                    self.close_shape_dialog_if_changed(shapes);
                     if let Some(state) = self.graphs.get_mut(&graph) {
                         state.selected = None;
                         state.also.clear();

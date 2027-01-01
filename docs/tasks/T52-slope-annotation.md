@@ -1,6 +1,6 @@
 # T52: Slope annotation
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `slope-annotation`. Decimal-place setting ready 2026-12-01 (`codex:gmail`, branch `codex/t52-slope-decimals`); full gate and local merge pending. Spec: graphing.md 17.6. Label dragging done 2026-11-20 (graphing 17.6, not measured). Left: native look and interaction measurements.
+**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `slope-annotation`. Decimal-place setting ready 2026-12-01 (`codex:gmail`, branch `codex/t52-slope-decimals`); full gate and local merge pending. Spec: graphing.md 17.6. Label dragging done 2027-01-01 (graphing 17.6, not measured). Left: native look and interaction measurements.
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Graphing: Slope Annotation, Origin 2026b).
 
 ## Goal

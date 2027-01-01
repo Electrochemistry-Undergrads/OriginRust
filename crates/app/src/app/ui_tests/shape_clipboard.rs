@@ -341,3 +341,30 @@ fn several_selected_objects_are_copied_cut_and_pasted_together_in_one_step_each(
     assert_eq!((shapes(&h).len(), labels(&h).len()), (6, 3), "two pastes of three objects");
     assert_eq!(h.state().doc.undo_label(), Some("Paste objects"));
 }
+
+#[test]
+fn cutting_several_objects_closes_the_properties_window_of_their_layer() {
+    // T125: the window names its object by index; after the cut that index is the third rectangle.
+    use argos_plot::scene::ObjectKind;
+    crate::shape_clip::clear();
+    let mut h = start(vec![data_file("shape-clip-several-window")]);
+    let id = graph(&h).id;
+    let three: Vec<Shape> = [0.1, 0.4, 0.7]
+        .map(|x| {
+            let mut s = Shape::new(ShapeKind::Rectangle, (x, 0.3), (x + 0.2, 0.5));
+            s.fill = Some(argos_core::Color::rgba(220, 20, 20, 255));
+            s
+        })
+        .into();
+    h.state_mut().doc.apply("Shapes", |p| p.graph_mut(id).unwrap().layers[0].shapes = three.clone());
+    show_window(&mut h, "Graph1 - sample");
+    select(&mut h, &[ObjectKind::Shape(0)]);
+    menu_path(&mut h, &["Format", "Object Properties..."]);
+    assert!(h.state().shape_dialog.is_some(), "the first rectangle's window");
+    select(&mut h, &[ObjectKind::Shape(0), ObjectKind::Shape(1)]);
+    menu_path(&mut h, &["Edit", "Copy"]);
+    assert!(h.state().shape_dialog.is_some(), "Copy leaves the window open");
+    menu_path(&mut h, &["Edit", "Cut"]);
+    assert_eq!(shapes(&h), three[2..]);
+    assert!(h.state().shape_dialog.is_none(), "the window would now edit the third rectangle");
+}

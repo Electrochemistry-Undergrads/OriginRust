@@ -5637,7 +5637,7 @@ Origin's current [drawing-object guide](https://docs.originlab.com/origin-help/c
 - `argos plot ... --slope A,B` (also `argos export`): worksheet rows from 1, repeatable; every `--slope` applies to the first plot of the first layer. A value that is not two different whole numbers from 1, a row beyond the first plot's data, a first plot without one point per row, or a row that is masked, filtered out or not a number, is an error that quotes the value and writes nothing. The annotations are saved with `--save`. MCP: `style.slope`, a list of `"A,B"` strings or `{row_a, row_b}` objects.
 - `.opj`: not written; the save warns ("layer 1 has 2 slope annotations that an Origin project file written here cannot hold ...") and the `.opj.argos` companion keeps them.
 
-**Dragging the label (T52, 2026-11-20; Argos's choice, not measured).** With the Pointer, a press on the label's text box and a drag moves only the label: the offset from its default place is stored in `label_offset_pt` and is one undo step ("Move objects"). On release the offset is snapped with the label's corner on the grid when Snap Objects to Grid is on. The segment and its legs stay tied to the data, and Escape cancels the drag. A press on the segment away from its label selects the annotation and moves nothing. The label sits at the middle of the segment, so a press there takes the label.
+**Dragging the label (T52, 2027-01-01; Argos's choice, not measured).** With the Pointer, a press on the label's text box and a drag moves only the label: the offset from its default place is stored in `label_offset_pt` and is one undo step ("Move objects"). On release the offset is snapped with the label's corner on the grid when Snap Objects to Grid is on. The segment and its legs stay tied to the data, and Escape cancels the drag. A press on the segment away from its label selects the annotation and moves nothing. Only a press on the text itself (within 3 screen points of its box) takes the label, wherever it has been moved.
 
 **Not done.** A unit-less "per decade" switch, attaching an annotation to a plot by position instead of by column, annotations across plots, slope annotations in the Graph Slicer or copied with the layer's other objects.
 
@@ -5749,7 +5749,7 @@ copying are distinct routes outside this slice.
   - Paste goes to the active layer, at the page point clicked last with either button, or the
     middle of the layer before any click.
   - Each item is greyed while it has nothing to work on.
-- **Several objects (T125, 2026-11-20; Argos's choice, not measured):** with several drawn objects
+- **Several objects (T125, 2027-01-01; Argos's choice, not measured):** with several drawn objects
   and text labels selected (Shift+click, or a group), Edit > Cut and Copy, Ctrl+X and Ctrl+C, and the
   right-click Cut or Copy on any of them take all of them, in one clipboard.
   - Paste puts the set's top-left corner at the clicked point. Each object keeps its offset from that
@@ -10410,9 +10410,10 @@ older Origin removes such a line on Reconstruct. (Both read as search extracts, 
   (three or more for the two Distribute buttons). Each press is one undo step ("Align objects", "Make
   same width", "Make same height", "Distribute objects"). A press that changes nothing adds no step. The
   selection stays, so the next button acts on the same objects.
-- **Distribute (T159, Argos's choice, not measured):** with three or more selected objects, the first
-  and the last by their start stay, and the ones between move, in the order they start, so that the gap
-  between every two neighbours is the same. The gap is measured between the drawn bounds (not the
+- **Distribute (T159, 2027-01-01, Argos's choice, not measured):** with three or more selected objects,
+  the one that starts first stays, and of the rest the one that ends last (not the one that starts last:
+  a wide object may reach past it). The others move between them, in the order they start, so that the
+  gap between every two neighbours is the same. The gap is measured between the drawn bounds (not the
   centres), and it may be negative when objects overlap. Distribute Horizontally works along x and
   Distribute Vertically along y, each as one undo step. Two objects, or an even row, change nothing.
   The buttons have their own icons (two lines at the sides with three bars between them, turned for

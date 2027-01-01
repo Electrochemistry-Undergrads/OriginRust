@@ -141,8 +141,8 @@ pub fn plan(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
 }
 
 /// Distribute Horizontally or Vertically (T159) over the reference and the others, at least three in
-/// all (fewer make no change). The object that starts first and the one that starts last stay; the
-/// ones between move, in the order they start, so that every gap to the next object is the same.
+/// all (fewer make no change). The object that starts first stays, and of the rest the one that ends
+/// last; the ones between move, in the order they start, so that every gap to the next is the same.
 /// The gap is measured between the drawn bounds and may be negative when objects overlap. Argos's
 /// choice (gaps, not centres, are equal; not measured). Frames of no size make no change.
 fn distribute(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
@@ -159,6 +159,16 @@ fn distribute(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change>
         sa.total_cmp(&sb).then((sa + za).total_cmp(&(sb + zb)))
     });
     let n = all.len();
+    // The outer object at the far side is the one that ends last, not the one that starts last.
+    let end_of = |m: &Member| span(m).0 + span(m).1;
+    let mut last = n - 1;
+    for i in 1..n - 1 {
+        if end_of(&all[i]) > end_of(&all[last]) + EPS {
+            last = i;
+        }
+    }
+    let outer = all.remove(last);
+    all.push(outer);
     let (first_start, first_size) = span(&all[0]);
     let (last_start, _) = span(&all[n - 1]);
     let between: f64 = all[1..n - 1].iter().map(|m| span(m).1).sum();
@@ -471,6 +481,29 @@ mod tests {
             plan(Arrange::DistributeH, &reference, &others),
             [Change::Move { layer: 0, target: Target::Shape(1), dx: 5.0 / FRAME.2, dy: 0.0 }]
         );
+    }
+
+    #[test]
+    fn distribute_keeps_the_object_that_ends_last_even_when_another_starts_later() {
+        // (start, width) of the wide object, then of the small one that starts after it, and the small
+        // one's new start. First: 0..10, 20..120 and 50..60 have gap 0, so the small one starts at 10.
+        // Second: 0..10, 5..105 and 20..30 have gap (105 - 120) / 2 = -7.5, so it starts at 2.5.
+        for (wide, small, start) in [((20.0, 100.0), (50.0, 10.0), 10.0), ((5.0, 100.0), (20.0, 10.0), 2.5)] {
+            let across = |(at, size): (f64, f64)| (at, 100.0, size, 20.0);
+            let reference = shape(0, across((0.0, 10.0)));
+            let others = [shape(1, across(wide)), shape(2, across(small))];
+            assert_eq!(
+                plan(Arrange::DistributeH, &reference, &others),
+                [Change::Move { layer: 0, target: Target::Shape(2), dx: (start - small.0) / FRAME.2, dy: 0.0 }]
+            );
+            let down = |(at, size): (f64, f64)| (100.0, at, 20.0, size);
+            let reference = shape(0, down((0.0, 10.0)));
+            let others = [shape(1, down(wide)), shape(2, down(small))];
+            assert_eq!(
+                plan(Arrange::DistributeV, &reference, &others),
+                [Change::Move { layer: 0, target: Target::Shape(2), dx: 0.0, dy: (start - small.0) / FRAME.3 }]
+            );
+        }
     }
 
     #[test]

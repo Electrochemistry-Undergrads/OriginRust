@@ -87,6 +87,23 @@ fn without_an_ellipse_nothing_is_drawn_and_a_masked_row_changes_the_outline() {
     assert_ne!(before, after, "the masked point leaves the ellipse out");
 }
 
+/// The ellipse of (A, B) is that of (B, A) turned over, so a row masked in the X column is left out like one masked in
+/// the Y column, whether masked points are hidden or not.
+#[test]
+fn a_row_masked_in_the_x_column_is_left_out_like_one_masked_in_the_y_column() {
+    for hide_masked in [false, true] {
+        let drawn_with_mask_on = |x_column: bool| {
+            let (mut p, g) = project(Some(0.95));
+            p.hide_masked = hide_masked;
+            let plot = &p.graph(g).unwrap().layers[0].plots[0];
+            let column = if x_column { plot.x.unwrap() } else { plot.y };
+            p.mask_data_cells(&[argos_core::DataCell { column, row: 7 }], true).unwrap();
+            outline(&scene(&p, g)).unwrap()
+        };
+        assert!(drawn_with_mask_on(true) == drawn_with_mask_on(false), "hide masked points: {hide_masked}");
+    }
+}
+
 #[test]
 fn the_outline_keeps_its_width() {
     let (mut p, g) = project(Some(0.9));

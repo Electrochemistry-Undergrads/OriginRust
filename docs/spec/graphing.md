@@ -9317,7 +9317,8 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
     normal distribution falls in with the chosen probability, because it is the one that encloses the points. Its
     boundary is `(p - m)' S^-1 (p - m) = c^2` with the sample means m and covariance S (divisor n - 1), and
     `c^2 = (n+1)(n-1)/n (a^(-2/(n-2)) - 1)`, a = 1 - level (`argos_calc::ellipse`, checked against numpy).
-    Pairs count when both values are finite and unmasked, as the points do. Fewer than three pairs, a level
+    Pairs count when both values are finite and unmasked (a mask in the X column counts as one in the Y column) and
+    the row is shown by the filter and inside the Y column's data range (Set As Begin / Set As End). Fewer than three pairs, a level
     outside (0, 1), or a column without spread (constant, or equal up to rounding) draws no ellipse; a perfectly
     correlated pair draws a segment. Each variable's axis range takes in the reach of its ellipses in both roles,
     so no outline is cut; with Linear Fit the upper Y limit of a row takes in that reach too. The outline is drawn

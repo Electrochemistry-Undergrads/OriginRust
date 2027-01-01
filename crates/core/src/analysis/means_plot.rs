@@ -161,7 +161,8 @@ pub(super) fn add_comparison(
         .enumerate()
         .map(|(i, label)| SpecialTick {
             value: (i + 1) as f64,
-            label: if i % step == 0 { label } else { String::new() },
+            // A space, not an empty text: an empty label of a special tick stands for its number.
+            label: if i % step == 0 { label } else { " ".to_string() },
         })
         .collect();
     let pos = on_sheet.len();

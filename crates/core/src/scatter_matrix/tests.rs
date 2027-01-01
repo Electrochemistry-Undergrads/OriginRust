@@ -393,21 +393,20 @@ fn the_ellipse_level_must_be_above_0_and_below_100_percent() {
     assert!(p.plot_scatter_matrix(&cols, &ok).is_ok());
 }
 
-/// The outlines of a filtered sheet are drawn from the rows the filter shows, so the axes must take in their reach
-/// (not the reach of all 20 rows, which would cut them). The filter keeps the first three rows: X = 1, 2, 3 and
-/// Y = 1.5, 1.5, 3.5. With three pairs and 95 % the boundary is c = sqrt(8/3 (0.05^-2 - 1)) = 32.62 standard
-/// deviations from the mean (the sample deviations are 1 and 1.155), so X reaches 2 +- 32.6 and Y 2.17 +- 37.7.
-#[test]
-fn the_axes_of_a_filtered_matrix_take_in_the_ellipses_of_the_rows_shown() {
+/// X = 1, 2, ..., 20 with Y half above and half below X in turn, in one sheet.
+fn twenty_pairs() -> (Project, WindowId, ColumnId, ColumnId) {
     let mut p = Project::new();
     let b = p.add_workbook("");
     let x: Vec<f64> = (1..=20).map(f64::from).collect();
     let y: Vec<f64> = x.iter().enumerate().map(|(i, v)| v + if i % 2 == 0 { 0.5 } else { -0.5 }).collect();
     let cx = p.add_column(b, 0, Designation::X, ColumnData::numeric(x)).unwrap();
     let cy = p.add_column(b, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
-    p.set_row_filter(b, 0, "col(A) <= 3").unwrap();
-    let options = ScatterMatrixOptions { ellipse: Some(95.0), ..Default::default() };
-    let g = p.plot_scatter_matrix(&[cx, cy], &options).unwrap();
+    (p, b, cx, cy)
+}
+
+/// Plots the matrix of [`twenty_pairs`] and checks that the axes take in the outline of its first three pairs.
+fn axes_hold_the_ellipse_of_three_pairs(p: &mut Project, cx: ColumnId, cy: ColumnId, options: &ScatterMatrixOptions) {
+    let g = p.plot_scatter_matrix(&[cx, cy], options).unwrap();
     let c = (8.0 / 3.0 * (0.05f64.powi(-2) - 1.0)).sqrt();
     // The reach (low, high) of three values: the mean +- c times the sample standard deviation.
     let reach = |v: [f64; 3]| {
@@ -430,4 +429,31 @@ fn the_axes_of_a_filtered_matrix_take_in_the_ellipses_of_the_rows_shown() {
         assert!(ymin <= want_y.0 && ymax >= want_y.1, "Y {ymin} to {ymax}, outline {want_y:?}");
     }
     assert_eq!(cells, 2);
+}
+
+/// The outlines of a filtered sheet are drawn from the rows the filter shows, so the axes must take in their reach
+/// (not the reach of all 20 rows, which would cut them). The filter keeps the first three rows: X = 1, 2, 3 and
+/// Y = 1.5, 1.5, 3.5. With three pairs and 95 % the boundary is c = sqrt(8/3 (0.05^-2 - 1)) = 32.62 standard
+/// deviations from the mean (the sample deviations are 1 and 1.155), so X reaches 2 +- 32.6 and Y 2.17 +- 37.7.
+#[test]
+fn the_axes_of_a_filtered_matrix_take_in_the_ellipses_of_the_rows_shown() {
+    let (mut p, b, cx, cy) = twenty_pairs();
+    p.set_row_filter(b, 0, "col(A) <= 3").unwrap();
+    let options = ScatterMatrixOptions { ellipse: Some(95.0), ..Default::default() };
+    axes_hold_the_ellipse_of_three_pairs(&mut p, cx, cy, &options);
+}
+
+/// The same with Set As End at row 3 on both columns in place of the filter: a plot draws the rows of its Y column's
+/// data range only, and so does its ellipse. With the fit labels the upper Y limits are set a second time.
+#[test]
+fn the_axes_of_a_matrix_with_a_data_range_take_in_the_ellipses_of_that_range() {
+    for linear_fit in [false, true] {
+        let (mut p, _, cx, cy) = twenty_pairs();
+        for id in [cx, cy] {
+            p.column_mut(id).unwrap().data_range = Some(crate::data_range::DataRange { begin: 0, end: Some(2) });
+        }
+        let options =
+            ScatterMatrixOptions { ellipse: Some(95.0), linear_fit, pearson_r: linear_fit, ..Default::default() };
+        axes_hold_the_ellipse_of_three_pairs(&mut p, cx, cy, &options);
+    }
 }

@@ -12,7 +12,7 @@ matrix now does the same.
 ## Left
 
 - Origin's axis limits (examples recorded in graphing 35; the rule was not found).
-- Origin's triangular layouts, box charts on the diagonal, the other Show Tick and Label modes, the
+- Origin's triangular layouts, box charts on the diagonal, the other Show Tick and Label modes,
   and the listwise missing-value switch. (The confidence ellipse was built later, T114: the prediction ellipse, not measured.)
 - The layout of Linear Fit's Pearson's r and adjusted R-square labels: Argos's own (two lines at the top left
   of each cell, sized to fit it, room made above the data; graphing 35), not measured in Origin.

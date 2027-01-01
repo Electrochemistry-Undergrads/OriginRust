@@ -261,11 +261,12 @@ impl Project {
         let off_cells: Vec<(usize, usize)> = cells.iter().copied().filter(|(r, c)| r != c).collect();
         let mut reach: Vec<Vec<f64>> = vec![Vec::new(); n];
         if let Some(percent) = options.ellipse {
-            // The ellipses leave out masked cells and the rows the worksheet filter hides, as the points do (they are
-            // drawn from the numbers shown), so the reach is worked out from the same numbers.
-            let unmasked: Vec<Vec<f64>> = columns.iter().map(|&c| self.numbers_shown(c)).collect();
+            // The ellipses leave out masked cells, the rows the worksheet filter hides and those outside the Y
+            // column's data range, so the reach is worked out from the same numbers.
+            let as_x: Vec<Vec<f64>> = columns.iter().map(|&c| self.ellipse_x(c)).collect();
+            let as_y: Vec<Vec<f64>> = columns.iter().map(|&c| self.ellipse_y(c)).collect();
             for &(r, c) in &off_cells {
-                if let Some([x0, x1, y0, y1]) = ellipse_reach(&unmasked[c], &unmasked[r], percent) {
+                if let Some([x0, x1, y0, y1]) = ellipse_reach(&as_x[c], &as_y[r], percent) {
                     reach[c].extend([x0, x1]);
                     reach[r].extend([y0, y1]);
                 }
@@ -439,12 +440,19 @@ impl Project {
 }
 
 impl Project {
-    /// The numbers of a column as its plot shows them: masked cells and the rows that the worksheet filter hides are
-    /// missing, at their places (`Worksheet::values_of`, the numbers the plot's points and ellipses read). Empty for a
-    /// column without numbers.
-    fn numbers_shown(&self, id: ColumnId) -> Vec<f64> {
+    /// The numbers of a column that the ellipse of a cell reads from it as X: masked cells and the rows that the
+    /// worksheet filter hides are missing, at their places. The column's data range does not count: a plot takes its
+    /// rows from its Y column ([`Self::ellipse_y`]). Empty for a column without numbers.
+    fn ellipse_x(&self, id: ColumnId) -> Vec<f64> {
         let Some((_, sheet, column)) = self.locate(id) else { return Vec::new() };
         sheet.values_of(column).map_or(Vec::new(), std::borrow::Cow::into_owned)
+    }
+
+    /// As [`Self::ellipse_x`] for a column on Y: the rows outside its data range (Set As Begin / Set As End) are
+    /// missing too.
+    fn ellipse_y(&self, id: ColumnId) -> Vec<f64> {
+        let Some((_, sheet, column)) = self.locate(id) else { return Vec::new() };
+        sheet.values_in_range(column).map_or(Vec::new(), std::borrow::Cow::into_owned)
     }
 
     /// The reach of the ellipses of `graph`'s cells on column `id`, in either role: the values
@@ -457,7 +465,7 @@ impl Project {
             if x != id && y != id {
                 continue;
             }
-            let (xs, ys) = (self.numbers_shown(x), self.numbers_shown(y));
+            let (xs, ys) = (self.ellipse_x(x), self.ellipse_y(y));
             if let Some([x0, x1, y0, y1]) = ellipse_reach(&xs, &ys, line.level * 100.0) {
                 if x == id {
                     reach.extend([x0, x1]);

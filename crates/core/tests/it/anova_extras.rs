@@ -1315,7 +1315,8 @@ fn many_pairs_show_every_nth_label_and_keep_every_tick() {
     assert_eq!(axis.special_ticks[0].value, 1.0);
     assert_eq!(axis.special_ticks[90].value, 91.0);
     let labelled: Vec<usize> =
-        axis.special_ticks.iter().enumerate().filter(|(_, t)| !t.label.is_empty()).map(|(i, _)| i).collect();
+        axis.special_ticks.iter().enumerate().filter(|(_, t)| !t.label.trim().is_empty()).map(|(i, _)| i).collect();
+    assert!(axis.special_ticks.iter().all(|t| !t.label.is_empty()), "an empty label would be drawn as the number");
     assert_eq!(labelled.len(), 23, "the labels at 0, 4, 8, ... are shown");
     assert!(labelled.iter().all(|i| i % 4 == 0), "{labelled:?}");
     assert_eq!(axis.special_ticks[0].label, "g1 - g0");

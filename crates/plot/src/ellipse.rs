@@ -12,8 +12,9 @@ use argos_core::graph::LineStyle;
 /// Number of places around the outline.
 const SEGMENTS: usize = 200;
 
-/// Draws the outline of every plot of `drawn` that has an ellipse, over the points as drawn (masked, filtered and
-/// not finite ones left out, as for the trendlines). Nothing is drawn in polar or ternary layers, or for a plot that
+/// Draws the outline of every plot of `drawn` that has an ellipse, over the points as drawn: filtered and not
+/// finite ones left out, and the rows masked in the Y or the X column, so that a pair of columns gives the same ellipse
+/// either way round. Nothing is drawn in polar or ternary layers, or for a plot that
 /// does not draw its columns as pairs (a box, a pie, a column scatter, ...: see `trend::plots_data_pairs`), or with
 /// fewer than three points or without spread (see `prediction_ellipse`). The outline is closed only when every place
 /// of it is on the page: a part outside the frame leaves the line open there.
@@ -26,7 +27,7 @@ pub(crate) fn draw(out: &mut Vec<Item>, drawn: &[PlotData], geom: &LayerGeometry
         if !crate::trend::plots_data_pairs(pd) {
             continue;
         }
-        let (xs, ys) = crate::trend::points(pd);
+        let (xs, ys) = crate::trend::points_but(pd, pd.x_mask);
         let Some(e) = prediction_ellipse(&xs, &ys, line.level) else { continue };
         if line.width_pt <= 0.0 {
             continue;

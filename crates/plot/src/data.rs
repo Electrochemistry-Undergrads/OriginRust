@@ -48,6 +48,9 @@ pub(crate) struct PlotData<'a> {
     /// `mask_color`, red unless Column > Mask > Change Color chose another, as Origin does.
     pub mask: Option<&'a std::collections::BTreeSet<usize>>,
     pub mask_color: argos_core::Color,
+    /// Rows of the X column that are masked (none while masking is disabled, or when X is not read from a column).
+    /// The points are drawn all the same; the prediction ellipse leaves these rows out.
+    pub x_mask: Option<&'a std::collections::BTreeSet<usize>>,
     /// Active filters on the source worksheets. Indices remain original worksheet rows.
     pub filters: Vec<&'a argos_core::rowfilter::RowFilter>,
     pub err: Option<Cow<'a, [f64]>>,
@@ -789,6 +792,11 @@ pub(crate) fn collect_with<'a>(
             stacked_raw,
             mask,
             mask_color: project.mask_color_rgb(),
+            x_mask: plot
+                .x
+                .filter(|_| sampled.is_none())
+                .and_then(|id| project.column(id))
+                .and_then(|c| c.active_mask()),
             filters,
             err: err.map(Cow::Borrowed),
             xerr,

@@ -8641,7 +8641,7 @@ fn the_wizard_pages_drive_the_import_options_and_finish_imports() {
     settle(&mut h);
     // Header Lines page (Origin's): the header line count and the lines of the column labels.
     click(&mut h, "Next >>");
-    for label in ["Number of main header lines", "Long Names", "Units", "Comments", "Short Names"] {
+    for label in ["Number of main header lines", "Long Names", "Units", "Comments", "Comments To", "Short Names"] {
         h.get_by_label(label);
     }
     // Variable Extraction: shown grey.
@@ -8666,6 +8666,38 @@ fn the_wizard_pages_drive_the_import_options_and_finish_imports() {
     assert_eq!(book.sheet().name, "scan", "the File Name Options page named the sheet");
     assert_ne!(book.sheet().columns[0].designation, Designation::X, "the Data Columns option reached the importer");
     assert_eq!(book.sheet().columns[1].units, "mA", "the units line was found");
+}
+
+#[test]
+fn the_wizard_comments_to_joins_the_comment_lines_into_the_column_comments() {
+    let mut h = start(Vec::new());
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-wizard-comments-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("notes.csv");
+    std::fs::write(&file, "t,i\ns,mA\nnote1,n1\nnote2,n2\n1,2.5\n2,4.5\n").unwrap();
+    let mut wizard = ImportWizard::new(vec![file]);
+    wizard.edit_options(|kind, ascii, _| {
+        *kind = argos_io::ImportKind::Ascii;
+        ascii.header_lines = Some(4);
+        ascii.long_name_line = Some(1);
+        ascii.units_line = Some(2);
+        ascii.comments_line = Some(3);
+        ascii.comments_to = Some(4);
+    });
+    h.state_mut().import_wizard = Some(wizard);
+    settle(&mut h);
+    // Header Lines: the Comments To row is there and the options it holds reach the import.
+    h.state_mut().import_wizard.as_mut().unwrap().show_page(WizardPage::HeaderLines);
+    settle(&mut h);
+    assert!(has_label(&h, "Comments To"));
+    // Data Columns: the Miscellaneous options (Text in a numeric column) are still shown there.
+    h.state_mut().import_wizard.as_mut().unwrap().show_page(WizardPage::DataColumns);
+    settle(&mut h);
+    assert!(has_label(&h, "Text in a numeric column"));
+    click(&mut h, "Finish");
+    let book = project(&h).workbooks().next().expect("the file was imported");
+    assert_eq!(book.sheet().columns[0].comments, "note1\nnote2", "the comment lines 3 to 4 are joined");
 }
 
 #[test]

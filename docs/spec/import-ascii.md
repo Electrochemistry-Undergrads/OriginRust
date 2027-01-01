@@ -690,7 +690,8 @@ wizard remembers these settings for the next import. Argos's `ImportSelection` g
 (test `partial_import_matches_origins_data_selection`).
 
 Argos's wizard has these seven pages with these titles (`import_wizard.rs`): Header Lines holds the header
-line count and the Long Names, Units, Comments and Short Names lines; Variable Extraction and Save Filters
+line count and the Long Names, Units, Comments, Comments To (the last comments line, T299, the same option as
+the ASCII window's) and Short Names lines; Variable Extraction and Save Filters
 are shown greyed; Data Selection holds Argos's partial import (rows to skip and to read); Data Columns the
 delimiter, designations and number and date settings. The other controls listed above are not offered.
 

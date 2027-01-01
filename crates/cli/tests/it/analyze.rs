@@ -4166,6 +4166,55 @@ fn rmanova_two_way_has_an_error_term_per_effect() {
     assert!(out.contains("Bonferroni means comparison, b within a"), "{out}");
     let sheet = std::fs::read_to_string(&export).unwrap();
     assert!(sheet.contains("Multivariate Tests") && sheet.contains("a*b (Roy's Largest Root)"), "{sheet}");
+    // The descriptive statistics of the A*B cells: a row per cell with --cell-descriptive, which is the mean of the
+    // first column of `cells` (A1 and B1) over the six subjects, not without it.
+    let cells_export = dir.join("cells.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "rmanova",
+        file,
+        "--y",
+        "a,b,y,s",
+        "--two-way",
+        "--interaction",
+        "--cell-descriptive",
+        "--export",
+        cells_export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let sheet = std::fs::read_to_string(&cells_export).unwrap();
+    let want = cells.iter().map(|row| row[0]).sum::<f64>() / 6.0;
+    let cell_row = sheet.lines().find(|l| l.contains("A1 / B1")).unwrap_or_else(|| panic!("{sheet}"));
+    let listed = cell_row.split(',').filter_map(|f| f.trim().parse::<f64>().ok());
+    assert!(listed.clone().any(|v| (v - want).abs() < 1e-4), "{cell_row} against {want}");
+    let plain = dir.join("plain.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "rmanova",
+        file,
+        "--y",
+        "a,b,y,s",
+        "--two-way",
+        "--interaction",
+        "--export",
+        plain.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(!std::fs::read_to_string(&plain).unwrap().contains("A1 / B1"));
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--cell-descriptive"]);
+    assert!(!ok && err.contains("--cell-descriptive needs --two-way and --interaction"), "{err}");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "rmanova",
+        file,
+        "--y",
+        "a,b,y,s",
+        "--two-way",
+        "--interaction",
+        "--cell-descriptive",
+        "--no-descriptive",
+    ]);
+    assert!(!ok && err.contains("cannot be used with"), "{err}");
     // Dunnett's test of each factor against its control: --control for A and --control-b for B; the cells get none.
     let dunnett =
         ["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--interaction", "--comparison", "dunnett"];

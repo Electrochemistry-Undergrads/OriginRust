@@ -1529,6 +1529,9 @@ pub struct Rmanova {
     /// Leave the descriptive statistics out.
     #[arg(long)]
     pub no_descriptive: bool,
+    /// Also list the descriptive statistics of the A*B cells (with --two-way and --interaction).
+    #[arg(long, conflicts_with = "no_descriptive")]
+    pub cell_descriptive: bool,
     /// Significance level (confidence limits of the descriptive statistics and the verdicts).
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,

@@ -2847,7 +2847,8 @@ the alpha column 0 after the first failure. The result sheet `ANOVAOneWayRM1` / 
 Mauchly's Test of Sphericity with the epsilons, Within Subjects (effect and error rows under each of the four ways),
 Between Subjects, Descriptive Statistics, and the comparison blocks, in the order of the measured sheet (the two-way
 multivariate block and comparisons are below); each block is a column
-group with its own label column, as for the three-way ANOVA. Every number of both measured runs, all five single-step comparison
+group with its own label column, as for the three-way ANOVA. The command line's `--cell-descriptive` (with `--two-way` and
+`--interaction`, not with `--no-descriptive`) adds the descriptive statistics of the A*B cells, as the window's tab does. Every number of both measured runs, all five single-step comparison
 blocks (to the printed digits; Tukey limits to 3e-4 relative) and the Holm orders and thresholds are reproduced by
 `crates/calc/tests/it/origin_t81.rs`.
 

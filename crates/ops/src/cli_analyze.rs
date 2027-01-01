@@ -1442,6 +1442,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             comparison_alpha,
             cell_comparison,
             no_descriptive,
+            cell_descriptive,
             alpha,
             letters,
             means_plot,
@@ -1456,6 +1457,9 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             }
             if cell_comparison.is_some() && !(two_way && interaction) {
                 bail!("--cell-comparison needs --two-way and --interaction");
+            }
+            if cell_descriptive && !(two_way && interaction) {
+                bail!("--cell-descriptive needs --two-way and --interaction");
             }
             if control_b != 1 && !two_way {
                 bail!("--control-b belongs to the two-way design (--two-way)");
@@ -1491,7 +1495,9 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             if no_descriptive {
                 spec.descriptive = Vec::new();
             }
-            // As in the window, the A*B cells are not listed unless asked for: the CLI has no flag for them yet.
+            if cell_descriptive {
+                spec.descriptive.push(analysis::RmTerm::Ab);
+            }
             spec.control = control - 1;
             spec.control_b = control_b - 1;
             spec.comparison_alpha = comparison_alpha;

@@ -48,7 +48,6 @@ The rules, with the choices that are Argos's own, are in `docs/spec/statistics.m
 
 - Raw data layout, grouping letters table, plots.
 - Dunnett of the cells of the two-way design: not compared (Argos's choice, statistics.md 26).
-- The CLI lists no descriptive statistics of the A*B cells (the window does).
 - Not measured: the cell comparisons, Dunnett's control rule and the exclusion of the cells in the two-way design, Holm in
   the two-way design, Interactions off in the mixed design and in the F
   tests of the all-within design, standard errors with unequal groups, F approximations of the interaction with three or

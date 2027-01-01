@@ -16,4 +16,4 @@ T649 follows. Dense link storage (fractal heap and version 2 B-tree name index) 
 
 ## Tests
 
-- `crates/io/src/netcdf4/tests.rs` (3 tests), the classic tests in `crates/io/src/netcdf.rs`.
+- `crates/io/src/netcdf4/tests.rs`, `crates/core/src/reimport.rs` (pairs on Re-Import), the classic tests in `crates/io/src/netcdf.rs`.

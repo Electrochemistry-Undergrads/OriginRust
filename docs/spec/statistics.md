@@ -2362,7 +2362,9 @@ against 20 of 50. Each run gave one report sheet.
 
 ### 21.5 Argos
 
-`analyze` for the proportion tests reads no column (the first chosen column only names the workbook). The result
+`analyze proptest` with typed counts (`--successes`, `--size`) reads no column (the first chosen column only names the
+workbook). With `--success-value VALUE` the outcomes are counted in the `--y` columns: one column is one sample, two are
+two samples; with `--indexed` they are `--y GROUP,OUTCOME`, and the two groups are the samples (T26). The result
 sheet is named `VarTest1` or `PropTest1`. The proportion sheet is laid out as columns: the normal section (Sample,
 Success, N, Sample P, Difference, Estimate for difference, Z, P, LCL, UCL, level table), Fisher's section when
 ticked (the same summary, Exact P, LCL, UCL, level table), and the power table (Alpha, Sample Size, Power); the

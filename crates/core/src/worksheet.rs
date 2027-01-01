@@ -523,10 +523,11 @@ pub struct ImportedSheet {
     pub root: bool,
 }
 
-/// True for the root sheet of a NetCDF-4 import: its last column is a variable of the root, whose long name has no
-/// group path ("/a/T" names a variable of group "a"). Group sheets always end with a column of their own group.
-pub fn is_netcdf_root(sheet: &Worksheet) -> bool {
-    sheet.columns.last().is_some_and(|c| !c.long_name.starts_with('/'))
+/// True when `sheets`, the ones a NetCDF-4 import made, start with the root's sheet: the importer puts it first when the
+/// root has one. A long name without a group path ("/a/T" names a variable of group "a") is a variable of the root. A
+/// later sheet is never the root's: a group's sheet may be left with only the coordinate copied from the root.
+pub fn netcdf_root_is_first(sheets: &[Worksheet]) -> bool {
+    sheets.first().and_then(|s| s.columns.last()).is_some_and(|c| !c.long_name.starts_with('/'))
 }
 
 // JSON object keys are strings. Decode them explicitly because a Workbook inside the
@@ -575,15 +576,14 @@ impl Workbook {
     /// Notes in the source what an import filled, and marks the columns, when the source does not say yet.
     pub(crate) fn record_imported(&mut self) {
         let Some(source) = self.source.as_mut().filter(|s| s.imported.is_empty()) else { return };
-        let netcdf = source.importer == "netcdf";
+        let root_first = source.importer == "netcdf" && netcdf_root_is_first(&self.sheets);
         for (k, sheet) in self.sheets.iter_mut().enumerate() {
-            let root = netcdf && is_netcdf_root(sheet);
             source.imported.push(ImportedSheet {
                 name: sheet.name.clone(),
                 columns: sheet.columns.len(),
                 skipped: false,
                 registered: None,
-                root,
+                root: root_first && k == 0,
             });
             for col in &mut sheet.columns {
                 col.imported_sheet = Some(k);

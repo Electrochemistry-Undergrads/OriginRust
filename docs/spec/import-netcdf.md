@@ -71,13 +71,16 @@ same length, never to one of another group. A parent group's coordinate is copie
 two-dimensional one, such as a CF station name, is not). The global attributes are followed by each group's attributes as
 "/a: title" and, for each group sheet, "Sheet a_deep" = "/a/deep". Groups without a variable of their own or below
 them are named in one warning ("groups without variables that can be read: ..."). A group linked from two places is
-read once (a link back to an ancestor ends there); a dataset linked twice is read twice, each time counted. A damaged
+read once (a link back to an ancestor ends there); a dataset linked twice is a variable of each place, decoded once. A
+group whose own variables are all left out (compound ones) has no sheet. A damaged
 or huge file gives warnings, never a failure: a subgroup that cannot be read is named with its path and the import
-goes on, nesting deeper than 32 levels is not read, and so are links past 100,000 (groups and datasets, each link
-counted) and values past 20,000,000 (each dataset counted again for each link; Argos's choices, not measured). A
-dataset linked again is copied, not decoded again. A Re-Import of a book with more than one sheet pairs the root's
-sheet with the file's root sheet whatever its name, since the root's name is one of its variables, which the file
-may change; a group's sheet is paired only with a group sheet of the same name (a lost group's sheet stays empty,
+goes on; groups nested deeper than 32 levels or with a path of more than 2,000 characters are not read, and the walk ends
+at 100,000 links (groups and datasets, each link counted). The size of the file's own variables has no limit together
+(each has the HDF5 reader's, 100,000,000 values). Only copies are limited, to 20,000,000 values in the file: a dataset
+linked again counts in full, and a parent's coordinate counts what it is longer than the group's own variables on it; a
+copy past that is left out, with one warning (Argos's choices, not measured). A Re-Import of a book with more than one
+sheet pairs the root's sheet, which can only be the first, with the file's root sheet whatever its name, since the root's
+name is one of its variables, which the file may change; a group's sheet is paired only with a group sheet of the same name (a lost group's sheet stays empty,
 and no other sheet is given to it); a book of one sheet is read as before (Argos's choices, not measured).
 
 Measured on 2026-12-12 (T686, `re-workspace/scratch/t685-imports/netcdf4`): Origin 2016 **cannot import NetCDF-4
@@ -93,5 +96,10 @@ one.
   variable, unsigned bytes and fill values, the 64-bit forms with definition order, refused files.
 - `crates/cli/tests/it/import_netcdf.rs`: `argos import` of a two-variable file.
 - `crates/io/src/netcdf4/tests.rs`: NetCDF-4 files with compact creation-ordered links and with dense links in a
-  fractal heap (coordinate, a dimension without a variable, fill values, units and long names), groups and 2-D
+  fractal heap (coordinate, a dimension without a variable, fill values, units and long names), empty groups and 2-D
   variables left out, a broken file; two files written by the netCDF library itself (`tests/fixtures/netcdf4_lib_*.nc`).
+  Groups: sheet names, a parent group's coordinate as X, a group that links to itself, 40 groups in each other, the
+  limits of links, copied values and path length, large files without copies, a group of only compound variables, and
+  Re-Import with a group's only variable unticked. `tests/fixtures/netcdf4_groups.nc` was written by the Python package
+  netCDF4 1.7.6; the sheets, labels, attributes and values Argos reads are compared with those the package reads back.
+- `crates/core/src/reimport.rs`: the pairs of root and group sheets on Re-Import.

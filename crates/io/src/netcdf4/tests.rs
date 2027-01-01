@@ -633,18 +633,220 @@ fn a_dataset_linked_under_two_names_is_two_variables_with_those_names() {
     assert!(r.warnings.is_empty(), "{:?}", r.warnings);
 }
 
+/// A float64 dataset of the dataspace `space` whose values were never written (they read as 0), so that a small file
+/// has a large one.
+fn unwritten(w: &mut W, space: Vec<u8>, attrs: Vec<(u8, Vec<u8>)>) -> u64 {
+    let mut layout = vec![4, 1];
+    layout.extend(UNDEF.to_le_bytes());
+    layout.extend(0u64.to_le_bytes());
+    let mut msgs = vec![(1, space), (3, f64_type()), (8, layout)];
+    msgs.extend(attrs);
+    w.ohdr(&msgs)
+}
+
+/// A compound variable of two records, which is not imported, on the dimension `dim`.
+fn compound(w: &mut W, dim: u64) -> u64 {
+    let mut t = vec![(3 << 4) | 6, 1, 0, 0];
+    t.extend(4u32.to_le_bytes());
+    t.extend(b"ok\0\0");
+    t.extend([0x10, 0x08, 0, 0]);
+    t.extend(4u32.to_le_bytes());
+    t.extend([0, 0, 32, 0]);
+    let at = w.alloc(&[1u8, 0, 0, 0, 2, 0, 0, 0]);
+    let mut layout = vec![3, 1];
+    layout.extend(at.to_le_bytes());
+    layout.extend(8u64.to_le_bytes());
+    let dl = dimension_list(w, dim);
+    w.ohdr(&[(1, simple(2)), (3, t), (8, layout), dl])
+}
+
+fn long_names(s: &argos_core::Worksheet) -> Vec<&str> {
+    s.columns.iter().map(|c| c.long_name.as_str()).collect()
+}
+
+fn sheet_names(r: &crate::netcdf::NetcdfImport) -> Vec<&str> {
+    r.workbook.sheets.iter().map(|s| s.name.as_str()).collect()
+}
+
 #[test]
 fn a_large_dataset_linked_from_many_places_stops_at_the_value_budget() {
-    // Twenty-one links to a matrix of a million values: the twenty-first would read more values than the file may
-    // hold, so the walk stops there with a warning. The matrix is not imported.
+    // Twenty-three links to a variable of a million values: the first column and twenty copies are imported, the two
+    // further copies are not, with one warning.
     let mut w = W::new();
     let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
-    let big = variable_in(&mut w, simple2(1000, 1000), &vec![1.0; 1_000_000], vec![]);
-    let names: Vec<String> = (0..21).map(|i| format!("big{i}")).collect();
+    let dl = dimension_list(&mut w, time);
+    let big = unwritten(&mut w, simple(1_000_000), vec![dl]);
+    let names: Vec<String> = (0..23).map(|i| format!("big{i}")).collect();
     let mut links: Vec<(&str, u64)> = vec![("time", time)];
     links.extend(names.iter().map(|n| (n.as_str(), big)));
     let root = group(&mut w, &links, vec![]);
     let r = read_netcdf(&w.finish(root), "big.nc").unwrap();
-    assert_eq!(r.workbook.sheets[0].columns.len(), 1);
-    assert!(r.warnings.iter().any(|w| w.contains("the variables hold more than")), "{:?}", r.warnings);
+    assert_eq!(r.workbook.sheets[0].columns.len(), 1 + 21);
+    assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+    assert!(r.warnings[0].starts_with("big21: variables linked from several places hold more than"));
+}
+
+#[test]
+fn variables_after_a_large_grid_are_kept() {
+    // T(time, lat, lon) of 25 million values is not imported, and the variables after it are.
+    let mut w = W::new();
+    let grid = unwritten(&mut w, simple2(5000, 5000), vec![]);
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    let dl = dimension_list(&mut w, time);
+    let series = variable(&mut w, &[3.0, 4.0], vec![dl]);
+    let root = group(&mut w, &[("T", grid), ("time", time), ("series", series)], vec![]);
+    let r = read_netcdf(&w.finish(root), "climate.nc").unwrap();
+    assert_eq!(long_names(&r.workbook.sheets[0]), ["time", "series"]);
+    assert_eq!(r.skipped, ["T (2 dimensions)"]);
+    assert_eq!(r.warnings.len(), 1, "only the grid: {:?}", r.warnings);
+}
+
+#[test]
+fn distinct_variables_have_no_limit_together() {
+    // Three variables of eight million values each: 24 million in the file, all imported.
+    let mut w = W::new();
+    let scale = vec![text_attr("CLASS", "DIMENSION_SCALE"), int_attr("_Netcdf4Dimid", 0)];
+    let time = unwritten(&mut w, simple(8_000_000), scale);
+    let dl = dimension_list(&mut w, time);
+    let a = unwritten(&mut w, simple(8_000_000), vec![dl]);
+    let dl = dimension_list(&mut w, time);
+    let b = unwritten(&mut w, simple(8_000_000), vec![dl]);
+    let root = group(&mut w, &[("time", time), ("a", a), ("b", b)], vec![]);
+    let r = read_netcdf(&w.finish(root), "long.nc").unwrap();
+    assert_eq!(long_names(&r.workbook.sheets[0]), ["time", "a", "b"]);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+}
+
+#[test]
+fn copies_over_the_limit_in_several_groups_give_one_warning() {
+    // A variable of 11 million values linked from four groups: the first is its own column, one copy fits, the third
+    // and the fourth do not. A small variable of the last group is still imported.
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    let dl = dimension_list(&mut w, time);
+    let big = unwritten(&mut w, simple(11_000_000), vec![dl]);
+    let dl = dimension_list(&mut w, time);
+    let small = variable(&mut w, &[3.0, 4.0], vec![dl]);
+    let one = group(&mut w, &[("big", big)], vec![]);
+    let two = group(&mut w, &[("big", big)], vec![]);
+    let three = group(&mut w, &[("big", big)], vec![]);
+    let four = group(&mut w, &[("big", big), ("small", small)], vec![]);
+    let links = [("time", time), ("one", one), ("two", two), ("three", three), ("four", four)];
+    let root = group(&mut w, &links, vec![]);
+    let r = read_netcdf(&w.finish(root), "copies.nc").unwrap();
+    assert_eq!(sheet_names(&r), ["time", "one", "two", "four"]);
+    assert_eq!(long_names(&r.workbook.sheets[3]), ["time", "/four/small"]);
+    assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+    assert!(r.warnings[0].starts_with("/three/big:"), "{:?}", r.warnings);
+}
+
+#[test]
+fn a_long_coordinate_is_not_copied_into_group_after_group() {
+    // A damaged file: variables of two values on a dimension of 11 million. One copy of the coordinate fits.
+    let mut w = W::new();
+    let scale = vec![text_attr("CLASS", "DIMENSION_SCALE"), int_attr("_Netcdf4Dimid", 0)];
+    let time = unwritten(&mut w, simple(11_000_000), scale);
+    let mut links = vec![("time", time)];
+    for name in ["a", "b", "c"] {
+        let dl = dimension_list(&mut w, time);
+        let t = variable(&mut w, &[1.0, 2.0], vec![dl]);
+        links.push((name, group(&mut w, &[("T", t)], vec![])));
+    }
+    let root = group(&mut w, &links, vec![]);
+    let r = read_netcdf(&w.finish(root), "coordinate.nc").unwrap();
+    assert_eq!(long_names(&r.workbook.sheets[1]), ["time", "/a/T"]);
+    assert_eq!(long_names(&r.workbook.sheets[2]), ["/b/T"]);
+    assert_eq!(long_names(&r.workbook.sheets[3]), ["/c/T"]);
+    assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
+}
+
+#[test]
+fn the_object_limit_ends_the_walk_at_every_level() {
+    // The group "a" has more links than are read: the variable of the root after it is not read either, and there is
+    // one warning.
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    let matrix = variable_in(&mut w, simple2(2, 3), &[0.0; 6], vec![]);
+    let names: Vec<String> = (0..100_000).map(|i| format!("m{i}")).collect();
+    let many: Vec<(&str, u64)> = names.iter().map(|n| (n.as_str(), matrix)).collect();
+    let a = group(&mut w, &many, vec![]);
+    let b = group(&mut w, &[("matrix", matrix)], vec![]);
+    let root = group(&mut w, &[("time", time), ("a", a), ("b", b), ("late", time)], vec![]);
+    let r = read_netcdf(&w.finish(root), "many.nc").unwrap();
+    assert_eq!(long_names(&r.workbook.sheets[0]), ["time"]);
+    assert_eq!(r.warnings.iter().filter(|w| w.contains("objects")).count(), 1);
+}
+
+#[test]
+fn a_group_with_a_very_long_path_is_not_read() {
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    let c = coordinate(&mut w, "c", 1, &[1.0, 2.0]);
+    // A link name holds at most 255 bytes here: ten groups in each other.
+    let name = "n".repeat(250);
+    let mut at = group(&mut w, &[("c", c)], vec![]);
+    for _ in 0..10 {
+        at = group(&mut w, &[(name.as_str(), at)], vec![]);
+    }
+    let root = group(&mut w, &[("time", time), ("g", at)], vec![]);
+    let r = read_netcdf(&w.finish(root), "path.nc").unwrap();
+    assert_eq!(sheet_names(&r), ["time"]);
+    assert!(r.warnings.iter().any(|w| w.contains("longer than 2000 characters")), "{:?}", r.warnings);
+}
+
+#[test]
+fn a_group_of_only_compound_variables_has_no_sheet() {
+    // Its only column would be the root's time again.
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    let lat = coordinate(&mut w, "lat", 1, &[50.0, 60.0]);
+    let rec = compound(&mut w, time);
+    let g = group(&mut w, &[("rec", rec)], vec![]);
+    let root = group(&mut w, &[("time", time), ("lat", lat), ("g", g)], vec![]);
+    let r = read_netcdf(&w.finish(root), "compound.nc").unwrap();
+    assert_eq!(sheet_names(&r), ["time"]);
+    assert_eq!(long_names(&r.workbook.sheets[0]), ["lat", "time"]);
+    assert_eq!(r.warnings, ["/g/rec: compound variables are not imported"]);
+}
+
+#[test]
+fn unticking_the_only_variable_of_a_group_leaves_the_root_alone_on_re_import() {
+    use crate::{ImportKind, apply_import_column_selection, import_file, import_file_again};
+    // The root has time and T, the group "a" its own T on the root's time; /a/T is unticked, so the sheet "a" holds
+    // only the copied time.
+    let write = |add: f64| {
+        let mut w = W::new();
+        let time = coordinate(&mut w, "time", 0, &[0.0 + add, 1.0 + add]);
+        let dl = dimension_list(&mut w, time);
+        let t = variable(&mut w, &[20.0 + add, 21.0 + add], vec![dl]);
+        let dl = dimension_list(&mut w, time);
+        let inner = variable(&mut w, &[30.0 + add, 31.0 + add], vec![dl]);
+        let a = group(&mut w, &[("T", inner)], vec![]);
+        let root = group(&mut w, &[("time", time), ("T", t), ("a", a)], vec![]);
+        w.finish(root)
+    };
+    let dir = std::env::temp_dir().join(format!("argos-netcdf4-unticked-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("groups.nc");
+    std::fs::write(&path, write(0.0)).unwrap();
+    let mut first = import_file(&path, ImportKind::Auto, &Default::default(), &Default::default()).unwrap();
+    let unticked = std::collections::BTreeMap::from([(1, vec![1])]);
+    apply_import_column_selection(&mut first, &unticked).unwrap();
+    let mut p = argos_core::Project::new();
+    let book = p.adopt_workbook(first.workbook);
+    for add in [0.0, 1.0, 2.0] {
+        std::fs::write(&path, write(add)).unwrap();
+        let source = p.workbook(book).unwrap().source.clone().unwrap();
+        assert_eq!(source.excluded_columns, unticked, "before {add}");
+        let again = import_file_again(&path, ImportKind::Auto, &source).unwrap();
+        let report = p.replace_book_data(book, &again.workbook).unwrap();
+        assert_eq!((report.emptied, report.missing_sheets.len()), (0, 0));
+        let b = p.workbook(book).unwrap();
+        assert_eq!(long_names(&b.sheets[0]), ["time", "T"]);
+        assert_eq!(b.sheets[0].columns[1].numeric().unwrap(), [20.0 + add, 21.0 + add]);
+        assert_eq!(long_names(&b.sheets[1]), ["time"]);
+        assert_eq!(b.sheets[1].columns[0].numeric().unwrap(), [add, 1.0 + add]);
+    }
+    assert_eq!(p.workbook(book).unwrap().source.as_ref().unwrap().excluded_columns, unticked);
+    let _ = std::fs::remove_dir_all(&dir);
 }

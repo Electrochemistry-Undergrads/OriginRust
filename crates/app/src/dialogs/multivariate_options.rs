@@ -679,6 +679,12 @@ impl MultiOptions {
                         ui.radio_value(&mut s.ph_transform, PhTransform::Log, "log time");
                     });
                 });
+                // T503: one graph per covariate of the scaled Schoenfeld residuals against that time scale.
+                let s = &mut self.cox;
+                ui.add_enabled(
+                    s.ph_test,
+                    egui::Checkbox::new(&mut s.ph_graph, "Graphs of the scaled Schoenfeld residuals"),
+                );
                 ui.horizontal(|ui| {
                     ui.label("Also the survival at covariates");
                     ui.add(egui::TextEdit::singleline(&mut self.cox_at).hint_text("values").desired_width(120.0));
@@ -771,8 +777,17 @@ impl MultiOptions {
                         s.confidence = pct / 100.0;
                     }
                 });
-                // T509: the percentile lives against the first covariate.
-                ui.checkbox(&mut self.life_reg.graph, "Graph of the percentile lives against the first covariate");
+                // T509: the percentile lives against the first covariate, or the one named beside it.
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut self.life_reg.graph, "Graph of the percentile lives against");
+                    let s = &mut self.life_reg;
+                    ui.add_enabled(
+                        s.graph,
+                        egui::TextEdit::singleline(&mut s.graph_against)
+                            .hint_text("the first covariate")
+                            .desired_width(120.0),
+                    );
+                });
                 // T532.
                 ui.checkbox(&mut self.life_reg.residuals, "Standardized and Cox-Snell residuals");
                 // T532: the probability plot of the Cox-Snell residuals (time and censor data only).

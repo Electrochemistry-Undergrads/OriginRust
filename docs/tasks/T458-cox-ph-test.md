@@ -8,8 +8,8 @@ measured in Origin.
 
 ## Left
 
-- The exact score form of the test (R's cox.zph since 3.0), a plot of the scaled residuals against time. (The
-  Kaplan-Meier, identity and log time transforms: T503.)
+- The exact score form of the test (R's cox.zph since 3.0). (The Kaplan-Meier, identity and log time transforms, and the
+  plot of the scaled residuals against time: T503.)
 
 ## Tests
 

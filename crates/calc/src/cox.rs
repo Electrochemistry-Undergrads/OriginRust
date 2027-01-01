@@ -139,6 +139,25 @@ impl Cox {
         }
     }
 
+    /// The scaled Schoenfeld residuals (T503), one row per failure in the order of `schoenfeld`: for covariate `j`,
+    /// `b_j + d (V r)_j` with `d` the number of failures and `r` the failure's Schoenfeld residual. Their least-squares
+    /// slope on the time scale is the test's `d (V U)_j` divided by the sum of squares `S` of the time scale (see
+    /// [`Cox::ph_test_with`]), so the test's statistic is that slope squared times `S / (d V_jj)`; their mean is the
+    /// coefficient.
+    pub fn scaled_schoenfeld(&self) -> Vec<Vec<f64>> {
+        let p = self.coefficients.len();
+        let d = self.schoenfeld.len() as f64;
+        let vr: Vec<Vec<f64>> = match &self.orthogonal {
+            Some(o) => o.times_covariance(),
+            None => self
+                .schoenfeld
+                .iter()
+                .map(|(_, r)| (0..p).map(|j| (0..p).map(|i| self.cov[j][i] * r[i]).sum()).collect())
+                .collect(),
+        };
+        vr.iter().map(|v| (0..p).map(|j| self.coefficients[j] + d * v[j]).collect()).collect()
+    }
+
     /// [`Cox::ph_test`] on the time scale `transform` (T503).
     pub fn ph_test_with(&self, transform: PhTransform) -> PhTest {
         let p = self.coefficients.len();
@@ -159,7 +178,13 @@ impl Cox {
             (vu, uvu) = o.scores(&g, mean);
         }
         let df = d as f64;
-        let chi = |stat: f64, k: usize| ChiSquared::new(k as f64).map_or(f64::NAN, |c| c.sf(stat.max(0.0)));
+        // A statistic that is NaN (a time scale with -inf values) has no probability: not 1, as max(0) would give.
+        let chi = |stat: f64, k: usize| {
+            if stat.is_nan() {
+                return f64::NAN;
+            }
+            ChiSquared::new(k as f64).map_or(f64::NAN, |c| c.sf(stat.max(0.0)))
+        };
         let per_covariate = (0..p)
             .map(|j| {
                 let stat = df * vu[j] * vu[j] / (self.cov[j][j] * s);
@@ -177,6 +202,25 @@ impl Cox {
         let power = shift.exp();
         self.curves.iter().map(|(t, s)| (t.clone(), s.iter().map(|v| v.powf(power)).collect())).collect()
     }
+}
+
+/// The least-squares line `(slope, intercept)` of the values `s` on the time scale `g` (T503), or `None` with fewer than
+/// two failures, a time scale without spread, or a value that is not finite (a time of 0 or less on the log scale gives
+/// -inf or NaN, which has no line).
+pub fn least_squares_line(g: &[f64], s: &[f64]) -> Option<(f64, f64)> {
+    if g.len() < 2 || g.len() != s.len() || !g.iter().chain(s).all(|v| v.is_finite()) {
+        return None;
+    }
+    if crate::util::spread(g) == 0.0 {
+        return None;
+    }
+    let n = g.len() as f64;
+    let (mean_g, mean_s) = (g.iter().sum::<f64>() / n, s.iter().sum::<f64>() / n);
+    let sxx: f64 = g.iter().map(|v| (v - mean_g).powi(2)).sum();
+    let sxy: f64 = g.iter().zip(s).map(|(a, b)| (a - mean_g) * (b - mean_s)).sum();
+    let slope = sxy / sxx;
+    let intercept = mean_s - slope * mean_g;
+    (slope.is_finite() && intercept.is_finite()).then_some((slope, intercept))
 }
 
 /// Why the model could not be fitted.
@@ -1348,5 +1392,60 @@ mod tests {
         // Only the sum of two covariates orders the failures.
         let sum = [[9.0, 1.0], [2.0, 7.0], [6.0, 2.0], [1.0, 6.0], [4.0, 2.0], [0.0, 5.0], [3.0, 1.0], [1.0, 2.0]];
         refused(sum.iter().map(|r| r.to_vec()).collect(), order(8));
+    }
+
+    #[test]
+    fn scaled_schoenfeld_slope_is_the_test_and_its_mean_the_coefficient() {
+        // T503: ties, a censored case and two covariates. The sum of (g - mean g) times the scaled residuals, squared over
+        // d V_jj S, is the test's statistic (its least-squares slope squared, times S / (d V_jj)); their mean is the
+        // coefficient.
+        let x = vec![
+            vec![0.5, 1.0],
+            vec![1.2, 0.0],
+            vec![0.3, 1.0],
+            vec![2.0, 0.5],
+            vec![0.7, 0.2],
+            vec![1.5, 1.0],
+            vec![0.9, 0.4],
+            vec![1.1, 0.8],
+        ];
+        let t = [1.0, 2.0, 2.0, 3.0, 4.0, 5.0, 5.0, 6.0];
+        let failed = [true, true, false, true, false, true, true, true];
+        let m = cox(&x, &t, &failed, 0.95).unwrap();
+        let scaled = m.scaled_schoenfeld();
+        let d = scaled.len() as f64;
+        for transform in [PhTransform::Rank, PhTransform::Km, PhTransform::Identity, PhTransform::Log] {
+            let g = m.ph_times(transform);
+            let mean = g.iter().sum::<f64>() / d;
+            let s: f64 = g.iter().map(|v| (v - mean).powi(2)).sum();
+            let test = m.ph_test_with(transform);
+            for j in 0..2 {
+                let sum: f64 = g.iter().zip(&scaled).map(|(gk, row)| (gk - mean) * row[j]).sum();
+                let stat = sum * sum / (d * m.cov[j][j] * s);
+                assert!((stat - test.per_covariate[j].0).abs() <= 1e-9 * stat.max(1.0), "{transform:?} {j}: {stat}");
+                let mean_s = scaled.iter().map(|row| row[j]).sum::<f64>() / d;
+                assert!((mean_s - m.coefficients[j]).abs() <= 1e-6 * m.coefficients[j].abs().max(1.0), "{mean_s}");
+            }
+        }
+    }
+
+    #[test]
+    fn least_squares_line_is_the_line_or_none() {
+        let close = |got: Option<(f64, f64)>, want: (f64, f64)| {
+            let (a, b) = got.expect("a line");
+            assert!((a - want.0).abs() <= 1e-12 && (b - want.1).abs() <= 1e-12, "{got:?} vs {want:?}");
+        };
+        // The centred values (-1.5, -0.5, 0.5, 1.5) of g = 1..4 and s = 1, 0, 1, 0: slope -1 / 5, intercept 1.
+        close(least_squares_line(&[1.0, 2.0, 3.0, 4.0], &[1.0, 0.0, 1.0, 0.0]), (-0.2, 1.0));
+        // A flat s has slope 0 and its own value as intercept.
+        assert_eq!(least_squares_line(&[1.0, 2.0, 3.0], &[5.0, 5.0, 5.0]), Some((0.0, 5.0)));
+        // Fewer than two failures, a time scale without spread, lengths that differ: no line.
+        assert_eq!(least_squares_line(&[1.0], &[2.0]), None);
+        assert_eq!(least_squares_line(&[2.0, 2.0, 2.0], &[1.0, 2.0, 3.0]), None);
+        assert_eq!(least_squares_line(&[1.0, 2.0], &[1.0]), None);
+        // A time of 0 on the log scale is -inf, and a NaN is no number: neither has a line, and no NaN comes out.
+        assert_eq!(least_squares_line(&[f64::NEG_INFINITY, 0.7, 1.4], &[1.0, 2.0, 3.0]), None);
+        assert_eq!(least_squares_line(&[f64::NAN, 1.0, 2.0], &[1.0, 2.0, 3.0]), None);
+        assert_eq!(least_squares_line(&[1.0, 2.0, 3.0], &[1.0, f64::NAN, 3.0]), None);
     }
 }

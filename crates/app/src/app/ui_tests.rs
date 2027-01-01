@@ -1533,6 +1533,57 @@ fn multiple_regression_compare_models_and_rank_models_are_in_the_fitting_menu() 
     assert_eq!(sheet_names(&h).len(), n - 1);
 }
 
+/// Analysis > Fitting > Best Subset Selection... (T347): "In every model" for one candidate and the largest number of
+/// predictors give a sheet whose every subset has that candidate and at most two predictors; one undo step.
+#[test]
+fn best_subset_selection_forces_a_predictor_and_limits_the_size_from_its_window() {
+    let mut text = String::from("a,b,c,y\n");
+    for i in 0..30 {
+        let (a, b, c) = (f64::from(i) / 3.0, (f64::from(i) * 1.7).sin(), (f64::from(i) * 0.4).cos() * 2.0);
+        text.push_str(&format!("{a},{b},{c},{}\n", 3.0 + 1.5 * a + 0.8 * c + 0.02 * (f64::from(i) * 5.1).sin()));
+    }
+    let data = csv_file("bestsubsets", "bs", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - bs.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let ctx = h.ctx.clone();
+    let (y, a, b, c) = {
+        let sheet = &project(&h).workbooks().next().unwrap().sheets[0];
+        let id = |name: &str| sheet.column_by_name(name).unwrap().id;
+        (id("y"), id("a"), id("b"), id("c"))
+    };
+    h.state_mut().apply(Action::FitMore { book, column: Some(y), kind: FitMoreKind::BestSubset }, &ctx);
+    settle(&mut h);
+    assert!(has_label(&h, "Largest number of predictors") && has_label(&h, "In every model"));
+    h.state_mut().fit_more.as_mut().unwrap().choose_x_for_test(&[a, b, c]);
+    settle(&mut h);
+    // The boxes are drawn in the order of the candidates: the second one is b's.
+    h.query_all_by_label("In every model").nth(1).expect("the box of b").click();
+    settle(&mut h);
+    click(&mut h, "Largest number of predictors");
+    click(&mut h, "OK");
+    assert!(h.state().fit_more.is_none(), "{:?}", h.state().fit_more.as_ref().and_then(|w| w.problem_for_test()));
+    let sheet = project(&h)
+        .workbooks()
+        .next()
+        .unwrap()
+        .sheets
+        .iter()
+        .rev()
+        .find(|s| s.name.starts_with("BestSubsets"))
+        .expect("the best subsets sheet");
+    // The subsets with b and at most two predictors: {b}, {a, b} and {b, c}.
+    assert_eq!(sheet.row_count(), 3);
+    for r in 0..sheet.row_count() {
+        assert!(sheet.columns[0].cell_text(r).contains('b'), "row {r}");
+    }
+    assert!(sheet.columns[1].numeric().unwrap().iter().all(|k| *k <= 2.0));
+    assert_eq!(h.state().doc.undo_label(), Some("Best Subset Selection"));
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert!(!project(&h).workbooks().next().unwrap().sheets.iter().any(|s| s.name.starts_with("BestSubsets")));
+}
+
 #[test]
 fn the_quick_fits_open_nlfit_with_a_preset_function_and_a_locked_category() {
     let mut h = start(vec![decays_file("fitquick")]);
@@ -6871,6 +6922,37 @@ fn the_survival_menu_fits_a_cox_model() {
     assert_eq!(h.state().doc.undo_label(), Some("Cox proportional hazards"));
 }
 
+/// Statistics > Survival Analysis > Cox Proportional Hazards... (T503): "Graphs of the scaled Schoenfeld residuals" is
+/// enabled with the proportional-hazards test and draws one residual graph per covariate beside the survival graph;
+/// one undo step takes them back.
+#[test]
+fn the_cox_window_draws_the_scaled_schoenfeld_residuals() {
+    let mut text = String::from("id,group,months,cens\n");
+    for i in 0..30 {
+        let g = i % 2;
+        let t = (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(g));
+        text.push_str(&format!("{i},{g},{t},{}\n", i32::from(i % 9 == 4)));
+    }
+    let data = csv_file("coxph-graphs", "c", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - c.csv");
+    menu_path(&mut h, &["Statistics", "Survival Analysis", "Cox Proportional Hazards..."]);
+    assert!(is_disabled(&h, "Graphs of the scaled Schoenfeld residuals"), "off until the test is ticked");
+    let graphs_before = project(&h).graphs().count();
+    click(&mut h, "Test proportional hazards (Grambsch-Therneau) against");
+    assert!(!is_disabled(&h, "Graphs of the scaled Schoenfeld residuals"));
+    click(&mut h, "Graphs of the scaled Schoenfeld residuals");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    // The survival graph and one residual graph for the one covariate.
+    assert_eq!(project(&h).graphs().count(), graphs_before + 2);
+    assert_eq!(h.state().doc.undo_label(), Some("Cox proportional hazards"));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs_before);
+}
+
 /// Statistics > Survival Analysis > Life Data Regression... (T391): covariate, time and censor columns give the
 /// coefficients; one undo step.
 #[test]
@@ -6900,6 +6982,44 @@ fn the_survival_menu_runs_a_life_data_regression() {
     let (_, life) = result_column(&h, "Percentile life");
     assert_eq!(pct, [10.0, 50.0, 90.0]);
     assert!(life[0] < life[1] && life[1] < life[2], "{life:?}");
+}
+
+/// Statistics > Survival Analysis > Life Data Regression... (T509): "Graph of the percentile lives against" and the box
+/// beside it name the covariate the graph is drawn against; the graph's X title is that covariate.
+#[test]
+fn the_life_regression_window_graphs_against_the_covariate_named_in_its_box() {
+    let mut text = String::from("id,dose,temp,hours,cens\n");
+    for i in 0..20 {
+        let dose = f64::from(i % 2);
+        let temp = 10.0 + f64::from(i % 5) * 10.0;
+        let hours = (2.0 - 0.8 * dose + 0.02 * temp + 0.3 * (f64::from(i) * 1.3).sin()).exp();
+        text.push_str(&format!("{i},{dose},{temp},{hours},{}\n", i32::from(i % 7 == 3)));
+    }
+    let data = csv_file("lifereg-graph", "lrg", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - lrg.csv");
+    menu_path(&mut h, &["Statistics", "Survival Analysis", "Life Data Regression..."]);
+    let graphs_before = project(&h).graphs().count();
+    click(&mut h, "Graph of the percentile lives against");
+    // The box is the text box drawn in the same row as the checkbox (its hint is the first covariate).
+    let row = h.get_by_label("Graph of the percentile lives against").rect().center().y;
+    let n = h
+        .query_all_by_role(egui::accesskit::Role::TextInput)
+        .filter(|node| {
+            !node
+                .accesskit_node()
+                .label()
+                .is_some_and(|label| label.contains(" toolbar: ") || label == "Search windows")
+        })
+        .position(|node| (node.rect().center().y - row).abs() < 12.0)
+        .expect("the box beside the checkbox");
+    type_into_box(&mut h, n, "temp");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    assert!(project(&h).graphs().count() > graphs_before);
+    let graph = project(&h).graphs().last().expect("the percentile graph");
+    let title = graph.layers[0].x_axis.title.clone().unwrap_or_default();
+    assert!(title.contains("temp"), "{title:?}");
 }
 
 /// Statistics > Survival Analysis > Nonparametric Analysis (Arbitrary Censoring)... (T409): start and end columns

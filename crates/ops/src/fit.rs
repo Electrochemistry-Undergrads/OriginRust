@@ -83,6 +83,10 @@ pub struct FitSpec {
     pub regress: Vec<String>,
     /// With `regress`: best subset selection over those columns (T347).
     pub best_subsets: bool,
+    /// With `best_subsets`: predictors that must be in every model.
+    pub force: Vec<String>,
+    /// With `best_subsets`: the largest number of predictors in a model.
+    pub max_predictors: Option<usize>,
     /// Compare `model` with this model.
     pub compare: Option<String>,
     /// Rank these built-in functions.
@@ -149,6 +153,8 @@ impl Default for FitSpec {
             sd_y: None,
             regress: Vec::new(),
             best_subsets: false,
+            force: Vec::new(),
+            max_predictors: None,
             compare: None,
             rank: Vec::new(),
             no_scale_errors: false,
@@ -545,7 +551,19 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
     }
     if !a.regress.is_empty() && a.best_subsets {
         let x = named_columns(project, book, sheet, &a.regress)?;
-        let request = argos_core::fitting::BestSubsetRequest { y: columns[0], x, rows: prepared.rows };
+        let forced = named_columns(project, book, sheet, &a.force)?;
+        for (name, id) in a.force.iter().zip(&forced) {
+            if !x.contains(id) {
+                bail!("--force {} is not one of the --regress columns", name.trim());
+            }
+        }
+        let request = argos_core::fitting::BestSubsetRequest {
+            y: columns[0],
+            x,
+            forced,
+            max_size: a.max_predictors,
+            rows: prepared.rows,
+        };
         return Ok(FitResult { book, run: FitRun::BestSubsets(project.best_subsets(&request)?) });
     }
     if !a.regress.is_empty() {

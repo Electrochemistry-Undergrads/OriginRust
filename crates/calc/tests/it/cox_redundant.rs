@@ -1,7 +1,7 @@
 //! Cox regression with covariates close to redundant (T830). Each fit is compared with the same model written with
 //! covariates that are far from each other, which the plain iteration fits to the last digits.
 
-use argos_calc::cox::{Cox, CoxError, ORIGIN_TOLERANCE, Ties, cox_to_tolerance};
+use argos_calc::cox::{Cox, CoxError, ORIGIN_TOLERANCE, PhTransform, Ties, cox_to_tolerance};
 
 /// Uniform numbers in (0, 1) from a fixed seed.
 fn uniform(seed: u64) -> impl FnMut() -> f64 {
@@ -65,6 +65,34 @@ fn a_year_its_square_and_its_cube_reach_the_maximum() {
             close(a.se[2] / b.se[2], 1.0, "its standard error");
             for (u, v) in a.survival.iter().zip(&b.survival) {
                 close(*u, *v, "survival");
+            }
+        }
+    }
+}
+
+/// The scaled residuals (T503) keep the test on covariates close to redundant: `(sum (g - mean g) s_j)^2 / (d V_jj S)`,
+/// that is the least-squares slope squared times `S / (d V_jj)`, is the statistic the test reports, on every time scale. (Their mean is not compared with the coefficient:
+/// the raw years' residuals sum to the rounding of a cube of about 1e10, so that mean is only good to about 1e-5.)
+#[test]
+fn scaled_residuals_agree_with_the_test_on_years_and_their_powers() {
+    let mut unit = uniform(8301);
+    for _ in 0..5 {
+        let years: Vec<f64> = (0..100).map(|_| 2000.0 + (unit() * 25.0).floor()).collect();
+        let eta: Vec<f64> = years.iter().map(|y| (y - 2012.0) / 8.0).collect();
+        let c = cases(&eta, &mut unit);
+        let raw: Vec<Vec<f64>> = years.iter().map(|&y| vec![y, y * y, y * y * y]).collect();
+        let a = fit(&raw, &c, &[0; 100], ORIGIN_TOLERANCE);
+        let scaled = a.scaled_schoenfeld();
+        let d = scaled.len() as f64;
+        for transform in [PhTransform::Rank, PhTransform::Km, PhTransform::Identity, PhTransform::Log] {
+            let g = a.ph_times(transform);
+            let mean = g.iter().sum::<f64>() / d;
+            let s: f64 = g.iter().map(|v| (v - mean).powi(2)).sum();
+            let test = a.ph_test_with(transform);
+            for j in 0..3 {
+                let sum: f64 = g.iter().zip(&scaled).map(|(gk, row)| (gk - mean) * row[j]).sum();
+                let stat = sum * sum / (d * a.cov[j][j] * s);
+                close(stat, test.per_covariate[j].0, &format!("{transform:?}, covariate {j}"));
             }
         }
     }

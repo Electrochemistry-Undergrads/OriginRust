@@ -47,8 +47,23 @@ pub struct SubsetResult {
     pub best_bic: usize,
 }
 
+/// Limits on the subsets that [`best_subsets_with`] fits (T347). The default fits every subset.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubsetOptions {
+    /// Candidates that must be in every model (indices into the candidate list).
+    pub forced: Vec<usize>,
+    /// Largest number of predictors in a model; `None` for no limit.
+    pub max_size: Option<usize>,
+}
+
 /// Fits every non-empty subset of `xs` (one vector per candidate, as long as `y`).
 pub fn best_subsets(xs: &[Vec<f64>], y: &[f64]) -> Result<SubsetResult, FitError> {
+    best_subsets_with(xs, y, &SubsetOptions::default())
+}
+
+/// Fits the subsets of `xs` that `options` allows: those that contain every forced candidate and have at most
+/// `max_size` predictors. The full model is fitted anyway, for Cp, whether or not it is in the list.
+pub fn best_subsets_with(xs: &[Vec<f64>], y: &[f64], options: &SubsetOptions) -> Result<SubsetResult, FitError> {
     let p = xs.len();
     if p == 0 {
         return Err(FitError::Failed("best subset selection needs at least one candidate predictor".into()));
@@ -57,6 +72,27 @@ pub fn best_subsets(xs: &[Vec<f64>], y: &[f64]) -> Result<SubsetResult, FitError
         return Err(FitError::Failed(format!(
             "best subset selection takes at most {MAX_CANDIDATES} candidate predictors, not {p}"
         )));
+    }
+    let mut forced_mask = 0u32;
+    for &j in &options.forced {
+        if j >= p {
+            return Err(FitError::Failed(format!(
+                "forced predictor {} does not exist; there are {p} candidates",
+                j + 1
+            )));
+        }
+        forced_mask |= 1 << j;
+    }
+    if options.max_size == Some(0) {
+        return Err(FitError::Failed("the largest number of predictors must be at least 1".into()));
+    }
+    if let Some(max) = options.max_size {
+        let count = forced_mask.count_ones() as usize;
+        if count > max {
+            return Err(FitError::Failed(format!(
+                "{count} predictors must be in every model, which is more than the largest number of predictors, {max}"
+            )));
+        }
     }
     for x in xs {
         if x.len() != y.len() {
@@ -111,8 +147,14 @@ pub fn best_subsets(xs: &[Vec<f64>], y: &[f64]) -> Result<SubsetResult, FitError
     let s2 = full_rss / (n - p - 1) as f64;
     let mut models = Vec::with_capacity((1 << p) - 1);
     for mask in 1u32..(1u32 << p) {
+        if mask & forced_mask != forced_mask {
+            continue;
+        }
         let vars: Vec<usize> = (0..p).filter(|&j| mask & (1 << j) != 0).collect();
         let k = vars.len();
+        if options.max_size.is_some_and(|max| k > max) {
+            continue;
+        }
         let rss = if k == p { full_rss } else { rss_of(&vars)? };
         let nf = n as f64;
         // Minus infinity for predictors that explain y without error.
@@ -187,6 +229,39 @@ mod tests {
         let sxx: f64 = x1.iter().map(|a| (a - mx) * (a - mx)).sum();
         let syy: f64 = y.iter().map(|b| (b - my) * (b - my)).sum();
         assert!((m.r_squared - sxy * sxy / (sxx * syy)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn forced_predictors_and_a_largest_size_limit_the_fitted_subsets() {
+        let (xs, y) = data();
+        let plain = best_subsets(&xs, &y).unwrap();
+        let forced = SubsetOptions { forced: vec![1], max_size: None };
+        let r = best_subsets_with(&xs, &y, &forced).unwrap();
+        assert_eq!(r.models.len(), 8);
+        assert!(r.models.iter().all(|m| m.vars.contains(&1)));
+        let limited = SubsetOptions { forced: vec![], max_size: Some(2) };
+        let r = best_subsets_with(&xs, &y, &limited).unwrap();
+        assert_eq!(r.models.len(), 10);
+        assert!(r.models.iter().all(|m| m.vars.len() <= 2));
+        let both = SubsetOptions { forced: vec![1], max_size: Some(2) };
+        let r = best_subsets_with(&xs, &y, &both).unwrap();
+        assert_eq!(r.models.len(), 4);
+        // Each model that is listed is the one of the plain run, so the criteria compare.
+        for m in &r.models {
+            let same = plain.models.iter().find(|q| q.vars == m.vars).unwrap();
+            assert_eq!(m, same);
+        }
+        // The full model is still fitted for Cp when it is not listed: the best model's Cp is unchanged.
+        assert_eq!(r.n, plain.n);
+        // Without options the result is the plain one; a largest size above the candidates limits nothing.
+        assert_eq!(best_subsets_with(&xs, &y, &SubsetOptions::default()).unwrap(), plain);
+        let above = SubsetOptions { forced: vec![], max_size: Some(9) };
+        assert_eq!(best_subsets_with(&xs, &y, &above).unwrap(), plain);
+        assert!(best_subsets_with(&xs, &y, &SubsetOptions { forced: vec![4], max_size: None }).is_err());
+        assert!(best_subsets_with(&xs, &y, &SubsetOptions { forced: vec![], max_size: Some(0) }).is_err());
+        let clash = SubsetOptions { forced: vec![0, 2], max_size: Some(1) };
+        let err = best_subsets_with(&xs, &y, &clash).unwrap_err().to_string();
+        assert!(err.contains("2 predictors must be in every model"), "{err}");
     }
 
     #[test]

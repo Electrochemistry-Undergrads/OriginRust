@@ -105,6 +105,11 @@ pub struct FitMoreDialog {
     /// Implicit fit: the X column of the points and the function (0 Circle, 1 Ellipse).
     implicit_x: ColumnId,
     implicit_function: usize,
+    /// Best subset selection: the candidates that must be in every model, and the largest number of
+    /// predictors (when `limit_size` is ticked).
+    forced: Vec<ColumnId>,
+    limit_size: bool,
+    largest_size: usize,
 }
 
 impl FitMoreDialog {
@@ -171,6 +176,9 @@ impl FitMoreDialog {
             statistics: true,
             implicit_x,
             implicit_function: 0,
+            forced: Vec::new(),
+            limit_size: false,
+            largest_size: 2,
         })
     }
 
@@ -241,7 +249,10 @@ impl FitMoreDialog {
             }
             FitMoreKind::BestSubset => {
                 let x: Vec<ColumnId> = self.x_choices.iter().filter(|c| c.2 && c.0 != self.y).map(|c| c.0).collect();
-                let req = BestSubsetRequest { y: self.y, x, rows: RowRange::All };
+                // A candidate that is not ticked any more is not forced either.
+                let forced: Vec<ColumnId> = self.forced.iter().copied().filter(|f| x.contains(f)).collect();
+                let max_size = self.limit_size.then_some(self.largest_size);
+                let req = BestSubsetRequest { y: self.y, x, forced, max_size, rows: RowRange::All };
                 doc.edit("Best Subset Selection", |p| p.best_subsets(&req))
                     .map(|o| FitMoreOutcome::BestSubset(Box::new(o)))
             }
@@ -351,9 +362,26 @@ impl FitMoreDialog {
                         egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
                             for (id, text, on) in self.x_choices.iter_mut() {
                                 if *id != self.y {
-                                    ui.checkbox(on, text.as_str());
+                                    ui.horizontal(|ui| {
+                                        ui.checkbox(on, text.as_str());
+                                        let mut forced = self.forced.contains(&*id);
+                                        if ui.add_enabled(*on, egui::Checkbox::new(&mut forced, "In every model")).changed() {
+                                            if forced {
+                                                self.forced.push(*id);
+                                            } else {
+                                                self.forced.retain(|f| *f != *id);
+                                            }
+                                        }
+                                    });
                                 }
                             }
+                        });
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut self.limit_size, "Largest number of predictors");
+                            ui.add_enabled(
+                                self.limit_size,
+                                egui::DragValue::new(&mut self.largest_size).range(1..=15).speed(0.1),
+                            );
                         });
                         ui.weak(
                             "Every subset is fitted with an intercept and scored by R-square, adjusted \

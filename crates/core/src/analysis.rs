@@ -4259,6 +4259,7 @@ impl Project {
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
             }
             Tool::WeibullFit(spec) => {
                 let out = weibullfit::run(spec, sheet, &request.columns, request.rows)?;

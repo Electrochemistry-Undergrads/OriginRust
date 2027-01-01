@@ -2605,6 +2605,12 @@ fn cox_regression_runs_from_the_command_line() {
     let (ok, out, err) =
         argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--ph-transform", "km", "--no-graph"]);
     assert!(ok && out.contains("against 1 - the Kaplan-Meier estimate"), "{err} {out}");
+    // T503: the scaled Schoenfeld residual graphs, independent of --no-graph; only with --ph-test.
+    let (ok, out, err) =
+        argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--ph-graph", "--no-graph"]);
+    assert!(ok && out.contains("The residual graphs draw b + d V r"), "{err} {out}");
+    let (ok, _, err) = argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-graph"]);
+    assert!(!ok && err.contains("--ph-test"), "{err}");
     let (ok, _, err) = argos(&["analyze", "cox", file, "--y", "group,months,cens", "--at", "1,2"]);
     assert!(!ok && err.contains("one value per covariate"), "{err}");
     let (ok, _, err) = argos(&["analyze", "cox", file, "--y", "months,cens"]);
@@ -2660,6 +2666,25 @@ fn life_data_regression_runs_from_the_command_line() {
     // The percentile lives against the covariate (T509).
     let (ok, out, err) = argos(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--graph"]);
     assert!(ok && out.contains("against B: dose") && out.contains("dotted"), "{err} {out}");
+    // T509: a second covariate chosen by name; the others stay at their means.
+    let two = dir.join("lr2.csv");
+    let mut text = String::from("id,dose,temp,hours,cens\n");
+    for i in 0..20 {
+        let dose = f64::from(i % 2);
+        let temp = 10.0 + 5.0 * f64::from(i % 4);
+        let hours = (2.0 - 0.8 * dose + 0.02 * temp + 0.3 * (f64::from(i) * 1.3).sin()).exp();
+        text.push_str(&format!("{i},{dose},{temp},{hours},{}\n", i32::from(i % 7 == 3)));
+    }
+    std::fs::write(&two, text).unwrap();
+    let two = two.to_str().unwrap();
+    let (ok, out, err) =
+        argos(&["analyze", "lifereg", two, "--y", "dose,temp,hours,cens", "--graph", "--graph-against", "temp"]);
+    assert!(ok && out.contains("against C: temp") && out.contains("dotted"), "{err} {out}");
+    let (ok, _, err) =
+        argos(&["analyze", "lifereg", two, "--y", "dose,temp,hours,cens", "--graph", "--graph-against", "nope"]);
+    assert!(!ok && err.contains("not one of the chosen covariates"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "lifereg", two, "--y", "dose,temp,hours,cens", "--graph-against", "temp"]);
+    assert!(!ok && err.contains("--graph"), "{err}");
     // Failure windows (T515): the hours as exact windows give the same fit as uncensored times.
     let (ok, out, err) =
         argos(&["analyze", "lifereg", file, "--y", "dose,hours,hours", "--windows", "--percentiles", "50"]);

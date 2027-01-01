@@ -608,6 +608,25 @@ mod tests {
     }
 
     #[test]
+    fn the_graph_options_of_cox_and_life_regression_reach_clap() {
+        let cols = vec!["A".to_string(), "B".to_string(), "C".to_string(), "D".to_string()];
+        let sel = Selection { columns: &cols, ..Selection::default() };
+        let AnalyzeTool::Cox(cox) = analyze("cox", &sel, json!({"ph_test": true, "ph_graph": true})).unwrap() else {
+            panic!("cox");
+        };
+        assert!(cox.ph_graph);
+        // The Schoenfeld graphs need the test (T503), and the chosen covariate needs the graph (T509).
+        assert!(analyze("cox", &sel, json!({"ph_graph": true})).is_err());
+        let AnalyzeTool::Lifereg(life) =
+            analyze("lifereg", &sel, json!({"graph": true, "graph_against": "B"})).unwrap()
+        else {
+            panic!("lifereg");
+        };
+        assert_eq!(life.graph_against, "B");
+        assert!(analyze("lifereg", &sel, json!({"graph_against": "B"})).is_err());
+    }
+
+    #[test]
     fn power_takes_no_selection() {
         let cols = vec!["B".to_string()];
         let sel = Selection { columns: &cols, ..Selection::default() };

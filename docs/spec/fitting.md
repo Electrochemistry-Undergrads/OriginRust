@@ -328,6 +328,13 @@ MCP `fit` with the same options.
   of Predictors, R-Square, Adj. R-Square, Mallows Cp, AIC, BIC, Residual Sum of Squares and Best by
   (which of Adj. R-Square (largest), Cp, AIC, BIC (smallest) prefers the row); rows by size, then by
   R-square. One undo step. Needs at least p + 2 complete rows.
+- Limits (T347, the window's "In every model" boxes and "Largest number of predictors", CLI `--force A,B`
+  and `--max-predictors N`, both only with `--best-subsets`; MCP `options` keys `force` and
+  `max_predictors`): only the subsets that contain every forced predictor and have at most N predictors are
+  fitted and listed; the subsets left out are not fitted. The full model is still fitted for Cp, so the
+  listed models' values do not change. A forced name must be a candidate; N is at least 1 (the window offers 1 to
+  15, the command line and MCP accept any N of at least 1); an N above the number of candidates limits nothing;
+  forcing more predictors than N is an error. The request is not stored.
 
 ## 13. Simulate Curve
 

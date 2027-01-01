@@ -79,6 +79,9 @@ pub struct LifeRegressionSpec {
     pub also_at: Vec<Vec<f64>>,
     /// A graph of the percentile lives against the first covariate over its range, the others at their means (T509).
     pub graph: bool,
+    /// The covariate the graph is drawn against (T509): a short name, long name or label, or a design column such as
+    /// `A: mid`; empty for the first.
+    pub graph_against: String,
     /// The level of the percentile intervals.
     pub confidence: f64,
     /// The last two columns (before the frequency) are the start and end of each failure window, as for
@@ -107,6 +110,7 @@ impl Default for LifeRegressionSpec {
             at: None,
             also_at: Vec::new(),
             graph: false,
+            graph_against: String::new(),
             confidence: 0.95,
             windows: false,
             reference: Vec::new(),
@@ -141,6 +145,9 @@ pub struct CoxSpec {
     pub ph_test: bool,
     /// The time scale of that test (T503): rank (default), Kaplan-Meier, identity or log.
     pub ph_transform: calc::cox::PhTransform,
+    /// Graphs of the scaled Schoenfeld residuals of each covariate against the test's time scale, with their
+    /// least-squares line and the coefficient dotted (T503); with `ph_test`.
+    pub ph_graph: bool,
     /// Reference (baseline) levels of the text covariates (T524), as for [`LifeRegressionSpec::reference`].
     pub reference: Vec<String>,
     /// Numeric covariates taken as factors (T526), as for [`LifeRegressionSpec::as_factor`].
@@ -162,6 +169,7 @@ impl Default for CoxSpec {
             residuals: false,
             ph_test: false,
             ph_transform: calc::cox::PhTransform::Rank,
+            ph_graph: false,
             reference: Vec::new(),
             as_factor: Vec::new(),
             interactions: Vec::new(),
@@ -188,6 +196,33 @@ pub struct TurnbullSpec {
 impl Default for TurnbullSpec {
     fn default() -> Self {
         TurnbullSpec { graph: true, frequency: false, confidence: 0.95, band: false, loglog: false }
+    }
+}
+
+/// The design column that the percentile graph is drawn against (T509): the first one for an empty name; else a
+/// design column of that name, or a chosen covariate (short name, long name or label) whose own design column is
+/// named by its label. A covariate with levels is refused, as it has no one column to draw against.
+fn graph_against_index(text: &str, xcs: &[&Column], names: &[String]) -> Result<usize, AnalysisError> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(0);
+    }
+    if let Some(j) = names.iter().position(|n| n.as_str() == text) {
+        return Ok(j);
+    }
+    let Some(c) = xcs.iter().find(|c| c.short_name == text || c.long_name == text || column_label(c) == text) else {
+        return Err(AnalysisError::BadOption(format!("{text:?} is not one of the chosen covariates")));
+    };
+    let label = column_label(c);
+    match names.iter().position(|n| *n == label) {
+        Some(j) => Ok(j),
+        None => {
+            let level = format!("{label}: ");
+            let first = names.iter().find(|n| n.starts_with(&level)).cloned().unwrap_or_default();
+            Err(AnalysisError::BadOption(format!(
+                "{text:?} is a covariate with levels; name one of its columns, such as {first:?}"
+            )))
+        }
     }
 }
 
@@ -650,6 +685,7 @@ pub(super) fn run_regression(
     // Text covariates become indicator columns (T516).
     let (names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference, &spec.as_factor, &spec.interactions)?;
     let k = names.len();
+    let graph_column = if spec.graph { graph_against_index(&spec.graph_against, &xcs, &names)? } else { 0 };
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
     let (mut x, mut t, mut failed, mut obs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -684,6 +720,17 @@ pub(super) fn run_regression(
             failed.push(!is_censored);
         }
         check_total(t.len())?;
+    }
+    // A covariate chosen for the graph must vary; the first one keeps its graph as before (T509).
+    if spec.graph && !spec.graph_against.trim().is_empty() && k > 0 && !x.is_empty() {
+        let j = graph_column;
+        let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[j]), h.max(r[j])));
+        if hi.partial_cmp(&lo) != Some(std::cmp::Ordering::Greater) {
+            return Err(AnalysisError::BadOption(format!(
+                "{} is the same in every row used, so there is nothing to graph the lives against",
+                names[j]
+            )));
+        }
     }
     if spec.percentiles.iter().any(|p| !(*p > 0.0 && *p < 1.0)) {
         return Err(AnalysisError::BadOption("the percentiles must lie between 0 and 100 percent".into()));
@@ -849,15 +896,21 @@ pub(super) fn run_regression(
             }
         }
     }
-    // T509: the percentile lives against the first covariate, the others at their means.
+    // T509: the percentile lives against one covariate (the first unless chosen), the others at their means.
     let mut graph = None;
     if spec.graph && k > 0 && !spec.percentiles.is_empty() {
-        let means: Vec<f64> = (0..k).map(|j| x.iter().map(|r| r[j]).sum::<f64>() / x.len() as f64).collect();
-        let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[0]), h.max(r[0])));
+        let j = graph_column;
+        let means: Vec<f64> = (0..k).map(|c| x.iter().map(|r| r[c]).sum::<f64>() / x.len() as f64).collect();
+        let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[j]), h.max(r[j])));
         let steps = 40;
         let grid: Vec<f64> = (0..=steps).map(|i| lo + (hi - lo) * f64::from(i) / f64::from(steps)).collect();
-        let name = names[0].clone();
-        let comment = "Percentile life against the first covariate (the others at their means)";
+        let name = names[j].clone();
+        let comment = if j == 0 {
+            "Percentile life against the first covariate (the others at their means)".to_string()
+        } else {
+            format!("Percentile life against {name} (the others at their means)")
+        };
+        let comment = comment.as_str();
         let gx = sheet_cols.len();
         sheet_cols.push(column_of(&name, comment, Designation::X, grid.clone()));
         let pct = num(100.0 * spec.confidence);
@@ -868,7 +921,7 @@ pub(super) fn run_regression(
                 .iter()
                 .map(|v| {
                     let mut at = means.clone();
-                    at[0] = *v;
+                    at[j] = *v;
                     fit.percentile(&at, *p, spec.confidence)
                 })
                 .collect();
@@ -1197,6 +1250,7 @@ pub(super) fn run_cox(
             "The graph adds the survival at {place}: the curve at the means to the power exp((x - mean)'b)."
         ));
     }
+    let mut ph_graphs: Vec<XyGraph> = Vec::new();
     if spec.ph_test {
         let test = fit.ph_test_with(spec.ph_transform);
         let scale = match spec.ph_transform {
@@ -1216,6 +1270,46 @@ pub(super) fn run_cox(
             num(test.global.0),
             num(test.global.1)
         ));
+        if spec.ph_graph {
+            let scale_title = match spec.ph_transform {
+                calc::cox::PhTransform::Rank => "Rank of failure time",
+                calc::cox::PhTransform::Km => "1 - KM",
+                calc::cox::PhTransform::Identity => "Failure time",
+                calc::cox::PhTransform::Log => "ln failure time",
+            };
+            let g = fit.ph_times(spec.ph_transform);
+            let scaled = fit.scaled_schoenfeld();
+            let lines: Vec<Option<(f64, f64)>> = (0..k)
+                .map(|j| {
+                    let s: Vec<f64> = scaled.iter().map(|r| r[j]).collect();
+                    calc::cox::least_squares_line(&g, &s)
+                })
+                .collect();
+            if lines.iter().all(Option::is_some) {
+                ph_graphs = ph_residual_graphs(
+                    &mut sheet_cols,
+                    shift,
+                    &g,
+                    &scaled,
+                    &fit.coefficients,
+                    &lines,
+                    &cov_names,
+                    scale_title,
+                );
+                notes.push(format!(
+                    "The residual graphs draw b + d V r of each failure against {scale}, with its least-squares line and the coefficient dotted; a slope means that the hazard ratio changes with time."
+                ));
+            } else {
+                let reason = if g.iter().any(|v| !v.is_finite()) {
+                    "a failure has a value on that time scale that is not finite, such as the log of a time of 0 or less"
+                } else {
+                    "fewer than two failures, or no spread in that time scale"
+                };
+                notes.push(format!(
+                    "No residual graphs: the residuals cannot be fitted by a line against {scale} ({reason})."
+                ));
+            }
+        }
     }
     // Residuals (T457): per case and per failure, on the sheet.
     if spec.residuals {
@@ -1248,15 +1342,108 @@ pub(super) fn run_cox(
             "Residuals: martingale d - H0(t) exp(x'b), deviance sign(M) sqrt(-2 (M + d ln(d - M))) per case; Schoenfeld x - the risk-set mean of x per failure.".to_string(),
         );
     }
-    let graph = spec.graph.then(|| XyGraph {
-        plots,
-        x_scale: ScaleKind::Linear,
-        y_scale: ScaleKind::Linear,
-        x_title: column_label(tc),
-        y_title: "Survival".into(),
-        look: Default::default(),
-    });
-    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
+    // The survival graph first, then the residual graphs (T503): the first one is the graph, the rest more graphs.
+    let mut graphs: Vec<XyGraph> = spec
+        .graph
+        .then(|| XyGraph {
+            plots,
+            x_scale: ScaleKind::Linear,
+            y_scale: ScaleKind::Linear,
+            x_title: column_label(tc),
+            y_title: "Survival".into(),
+            look: Default::default(),
+        })
+        .into_iter()
+        .collect();
+    graphs.extend(ph_graphs);
+    let (graph, more_graphs) = if graphs.is_empty() {
+        (None, Vec::new())
+    } else {
+        let first = graphs.remove(0);
+        (Some(first), graphs)
+    };
+    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs }.shift_graphs(shift))
+}
+
+/// The scaled Schoenfeld residuals of each covariate against the time scale `g` (T503), one graph per covariate: the
+/// residuals as points, their least-squares line and the coefficient as a dotted line. The time scale and the residuals
+/// go to the sheet as columns (the line and the coefficient at the least and the largest `g`); the positions are those
+/// of `run_cox`, relative to `shift`.
+#[allow(clippy::too_many_arguments)]
+fn ph_residual_graphs(
+    sheet_cols: &mut Vec<SheetColumn>,
+    shift: usize,
+    g: &[f64],
+    scaled: &[Vec<f64>],
+    coefficients: &[f64],
+    lines: &[Option<(f64, f64)>],
+    names: &[String],
+    scale_title: &str,
+) -> Vec<XyGraph> {
+    let comment = "Scaled Schoenfeld residuals";
+    let gx = sheet_cols.len() - shift;
+    sheet_cols.push(column_of(scale_title, comment, Designation::X, g.to_vec()));
+    let mut residual_columns = Vec::new();
+    for (j, c) in names.iter().enumerate() {
+        residual_columns.push(sheet_cols.len() - shift);
+        sheet_cols.push(column_of(
+            &format!("Scaled Schoenfeld {c}"),
+            comment,
+            Designation::Y,
+            scaled.iter().map(|r| r[j]).collect(),
+        ));
+    }
+    let (lo, hi) = g.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(*v), h.max(*v)));
+    let ends = sheet_cols.len() - shift;
+    sheet_cols.push(column_of(scale_title, "Ends of the lines and the coefficients", Designation::X, vec![lo, hi]));
+    let mut graphs = Vec::new();
+    for (j, c) in names.iter().enumerate() {
+        let (slope, intercept) = lines[j].expect("every covariate has a line");
+        let line = sheet_cols.len() - shift;
+        sheet_cols.push(column_of(
+            &format!("Line {c}"),
+            "Least-squares line of the scaled residuals",
+            Designation::Y,
+            vec![slope * lo + intercept, slope * hi + intercept],
+        ));
+        let coefficient = sheet_cols.len() - shift;
+        sheet_cols.push(column_of(
+            &format!("Coefficient {c}"),
+            "Coefficient of the covariate",
+            Designation::Y,
+            vec![coefficients[j], coefficients[j]],
+        ));
+        let plots = vec![
+            GraphPlot {
+                x: gx,
+                y: residual_columns[j],
+                kind: PlotKind::Scatter,
+                label: format!("Scaled {c}"),
+                line_of: None,
+            },
+            GraphPlot { x: ends, y: line, kind: PlotKind::Line, label: format!("Line {c}"), line_of: None },
+            GraphPlot {
+                x: ends,
+                y: coefficient,
+                kind: PlotKind::Line,
+                label: format!("Coefficient {c}"),
+                line_of: None,
+            },
+        ];
+        graphs.push(XyGraph {
+            plots,
+            x_scale: ScaleKind::Linear,
+            y_scale: ScaleKind::Linear,
+            x_title: scale_title.to_string(),
+            y_title: format!("Beta(t) for {c}"),
+            look: super::dist::Look {
+                dotted: vec![2],
+                title: Some(format!("Scaled Schoenfeld residuals: {c}")),
+                ..Default::default()
+            },
+        });
+    }
+    graphs
 }
 
 /// The failure windows of the start and end columns (T384), each row as often as its frequency, and the label
@@ -1916,6 +2103,77 @@ mod tests {
     }
 
     #[test]
+    fn life_regression_graph_against_a_chosen_covariate() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrg");
+        let n = 40;
+        let a: Vec<f64> = (0..n).map(|i| (i % 4) as f64 / 3.0).collect();
+        let b: Vec<f64> = (0..n).map(|i| 10.0 + 10.0 * (i % 5) as f64).collect();
+        let t: Vec<f64> =
+            (0..n).map(|i| (2.0 - 0.3 * a[i] + 0.02 * b[i] + 0.3 * (i as f64 * 1.3).sin()).exp()).collect();
+        let c: Vec<f64> = (0..n).map(|i| f64::from(u8::from(i % 7 == 3))).collect();
+        let mut cols: Vec<ColumnId> = Vec::new();
+        for v in [a.clone(), b, t.clone(), c.clone()] {
+            cols.push(p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap());
+        }
+        let run = |p: &mut Project, cols: &[ColumnId], spec: LifeRegressionSpec| {
+            p.analyze(&Request { columns: cols.to_vec(), rows: RowRange::All, tool: Tool::LifeRegression(spec) })
+        };
+        let drawn = |against: &str| LifeRegressionSpec {
+            graph: true,
+            graph_against: against.into(),
+            percentiles: vec![0.5],
+            ..Default::default()
+        };
+        // Against B: the grid runs over B's range, and at its middle the life is the one with A at its mean.
+        let out = run(&mut p, &cols, drawn("B")).unwrap();
+        let sheet = &p.workbook(book).unwrap().sheets[out.new_sheet.unwrap()];
+        let grid = sheet.columns.iter().find(|c| c.long_name == "B").unwrap().numeric().unwrap().to_vec();
+        assert_eq!((grid.len(), grid[0], grid[20]), (41, 10.0, 30.0));
+        assert_eq!(grid[40], 50.0);
+        let life = sheet.columns.iter().find(|c| c.long_name == "50 % life").unwrap().numeric().unwrap()[20];
+        let mean_a = a.iter().sum::<f64>() / n as f64;
+        let at = LifeRegressionSpec { at: Some(vec![mean_a, 30.0]), percentiles: vec![0.5], ..Default::default() };
+        let check = run(&mut p, &cols, at).unwrap();
+        let there = &p.workbook(book).unwrap().sheets[check.new_sheet.unwrap()];
+        let median = there.columns.iter().find(|c| c.long_name == "Percentile life").unwrap().numeric().unwrap()[0];
+        assert!((life - median).abs() <= 1e-9 * median, "{life} vs {median}");
+        // Empty, or A by name, keeps the first covariate: the grid runs over A's range 0..1.
+        for against in ["", "A", " A "] {
+            let out = run(&mut p, &cols, drawn(against)).unwrap();
+            let sheet = &p.workbook(book).unwrap().sheets[out.new_sheet.unwrap()];
+            let grid = sheet.columns.iter().find(|c| c.long_name == "A").unwrap().numeric().unwrap();
+            assert_eq!((grid[0], grid[40]), (0.0, 1.0), "{against:?}");
+            assert!(out.notes.iter().any(|note| note.contains("against A ")), "{:?}", out.notes);
+        }
+        // Not a covariate: refused.
+        assert!(run(&mut p, &cols, drawn("Z")).is_err());
+        // A covariate with levels has no one column: refused, and its design column names the way out.
+        let s: Vec<String> = (0..n).map(|i| if i % 2 == 0 { "m" } else { "f" }.to_string()).collect();
+        let book2 = p.add_workbook("lrg2");
+        let mut text_cols = Vec::new();
+        for v in [ColumnData::numeric(a.clone()), ColumnData::text(s)] {
+            text_cols.push(p.add_column(book2, 0, Designation::Y, v).unwrap());
+        }
+        for v in [t.clone(), c.clone()] {
+            text_cols.push(p.add_column(book2, 0, Designation::Y, ColumnData::numeric(v)).unwrap());
+        }
+        let err = run(&mut p, &text_cols, drawn("C: x")).unwrap_err().to_string();
+        assert!(err.contains("not one of the chosen covariates"), "{err}");
+        let err = run(&mut p, &text_cols, drawn("B")).unwrap_err().to_string();
+        assert!(err.contains("name one of its columns"), "{err}");
+        assert!(run(&mut p, &text_cols, drawn("B: m")).unwrap().new_graph.is_some());
+        // A constant covariate has nothing to draw against when one is named.
+        let book3 = p.add_workbook("lrg3");
+        let mut flat = Vec::new();
+        for v in [a.clone(), vec![1.0; n], t.clone(), c.clone()] {
+            flat.push(p.add_column(book3, 0, Designation::Y, ColumnData::numeric(v)).unwrap());
+        }
+        let err = run(&mut p, &flat, drawn("B")).unwrap_err().to_string();
+        assert!(err.contains("nothing to graph"), "{err}");
+    }
+
+    #[test]
     fn cox_residuals_and_a_curve_at_given_values() {
         let mut p = Project::new();
         let book = p.add_workbook("coxres");
@@ -1951,6 +2209,141 @@ mod tests {
         assert!(out.notes.iter().any(|n| n.contains("against 1 - the Kaplan-Meier estimate")), "{:?}", out.notes);
         let bad = CoxSpec { at: Some(vec![1.0, 2.0]), ..Default::default() };
         assert!(p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Cox(bad) }).is_err());
+    }
+
+    #[test]
+    fn life_regression_graph_against_with_no_rows_says_there_are_too_few() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrn");
+        let n = 12;
+        let a: Vec<f64> = (0..n).map(|i| (i % 3) as f64).collect();
+        let b: Vec<f64> = (0..n).map(|i| 10.0 + i as f64).collect();
+        // Every time is missing, so no row is used: the graph's covariate has no values to vary over.
+        let t = vec![f64::NAN; n];
+        let c: Vec<f64> = (0..n).map(|i| if i % 4 == 3 { 1.0 } else { 0.0 }).collect();
+        let cols: Vec<ColumnId> = [a, b, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = LifeRegressionSpec { graph: true, graph_against: "B".into(), ..Default::default() };
+        let err = match p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::LifeRegression(spec) }) {
+            Err(e) => e.to_string(),
+            Ok(_) => panic!("no rows must be refused"),
+        };
+        assert!(!err.contains("nothing to graph"), "{err}");
+    }
+
+    #[test]
+    fn cox_schoenfeld_graphs_one_per_covariate() {
+        let mut p = Project::new();
+        let book = p.add_workbook("coxph");
+        let n = 30;
+        let x1: Vec<f64> = (0..n).map(|i| f64::from(i % 2)).collect();
+        let x2: Vec<f64> = (0..n).map(|i| f64::from(i * 3 % 5) / 4.0).collect();
+        let t: Vec<f64> = (0..n).map(|i| (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(i % 2))).collect();
+        let c: Vec<f64> = (0..n).map(|i| if i % 9 == 4 { 1.0 } else { 0.0 }).collect();
+        let cols: Vec<ColumnId> = [x1, x2, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let run = |p: &mut Project, spec: CoxSpec| {
+            p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Cox(spec) }).unwrap()
+        };
+        // T503: the survival graph, then one residual graph per covariate.
+        let both = run(&mut p, CoxSpec { ph_test: true, ph_graph: true, ..Default::default() });
+        assert!(both.new_graph.is_some());
+        assert_eq!(both.more_graphs.len(), 2, "{:?}", both.notes);
+        let plots = &p.graph(both.more_graphs[0]).unwrap().layers[0].plots;
+        assert_eq!(plots.len(), 3, "the residuals, the line and the coefficient");
+        let s = &p.workbook(book).unwrap().sheets[both.new_sheet.unwrap()];
+        let residuals = s.columns.iter().find(|c| c.long_name.starts_with("Scaled Schoenfeld ")).unwrap();
+        assert_eq!(residuals.numeric().unwrap().len(), 27, "one residual per failure");
+        assert!(both.notes.iter().any(|n| n.starts_with("The residual graphs draw b + d V r")), "{:?}", both.notes);
+        // The values, and the plots that show them: each graph's residuals have the coefficient as their mean, and
+        // its line is the least-squares line of the residuals on the time scale, between the least and largest time.
+        let sheet = &p.workbook(book).unwrap().sheets[both.new_sheet.unwrap()];
+        let column = |id: ColumnId| sheet.columns.iter().find(|c| c.id == id).unwrap();
+        let time = sheet.columns.iter().find(|c| c.long_name == "Rank of failure time").unwrap();
+        let time = time.numeric().unwrap();
+        let n = time.len() as f64;
+        let (mean_g, lo, hi) = (
+            time.iter().sum::<f64>() / n,
+            time.iter().fold(f64::INFINITY, |m, v| m.min(*v)),
+            time.iter().fold(f64::NEG_INFINITY, |m, v| m.max(*v)),
+        );
+        for (j, graph) in both.more_graphs.iter().enumerate() {
+            let plots = &p.graph(*graph).unwrap().layers[0].plots;
+            assert_eq!(plots.len(), 3);
+            let residual = column(plots[0].y);
+            let line = column(plots[1].y);
+            let coefficient = column(plots[2].y);
+            let name = residual.long_name.strip_prefix("Scaled Schoenfeld ").expect("the residual column");
+            assert_eq!(line.long_name, format!("Line {name}"));
+            assert_eq!(coefficient.long_name, format!("Coefficient {name}"));
+            assert_eq!(column(plots[0].x.unwrap()).long_name, "Rank of failure time", "{j}");
+            let s = residual.numeric().unwrap();
+            assert_eq!(s.len(), time.len());
+            let mean_s = s.iter().sum::<f64>() / n;
+            let b = coefficient.numeric().unwrap();
+            assert!((mean_s - b[0]).abs() <= 1e-6 * b[0].abs().max(1.0), "{name}: {mean_s} vs {}", b[0]);
+            assert_eq!(b[0], b[1]);
+            let sxx: f64 = time.iter().map(|g| (g - mean_g).powi(2)).sum();
+            let sxy: f64 = time.iter().zip(s).map(|(g, v)| (g - mean_g) * (v - mean_s)).sum();
+            let slope = sxy / sxx;
+            let intercept = mean_s - slope * mean_g;
+            let ends = column(plots[1].x.unwrap()).numeric().unwrap();
+            assert_eq!(ends, [lo, hi]);
+            let drawn = line.numeric().unwrap();
+            let want = [slope * lo + intercept, slope * hi + intercept];
+            for (got, want) in drawn.iter().zip(want) {
+                assert!((got - want).abs() <= 1e-9 * want.abs().max(1.0), "{name}: {got} vs {want}");
+            }
+        }
+        // Off: the residual graph takes the graph's place; no test, no residual graph.
+        let only = run(&mut p, CoxSpec { ph_test: true, ph_graph: true, graph: false, ..Default::default() });
+        assert!(only.new_graph.is_some());
+        assert_eq!(only.more_graphs.len(), 1);
+        let none = run(&mut p, CoxSpec { ph_graph: true, graph: false, ..Default::default() });
+        assert!(none.new_graph.is_none() && none.more_graphs.is_empty());
+        // The Kaplan-Meier scale is drawn against its own name.
+        let km = run(
+            &mut p,
+            CoxSpec { ph_test: true, ph_graph: true, ph_transform: calc::cox::PhTransform::Km, ..Default::default() },
+        );
+        assert_eq!(km.more_graphs.len(), 2);
+        assert_eq!(p.graph(km.more_graphs[0]).unwrap().layers[0].x_axis.title.as_deref(), Some("1 - KM"));
+    }
+
+    #[test]
+    fn cox_schoenfeld_graphs_need_finite_values_on_the_time_scale() {
+        let mut p = Project::new();
+        let book = p.add_workbook("coxlog");
+        let n = 30;
+        let x1: Vec<f64> = (0..n).map(|i| f64::from(i % 2)).collect();
+        let x2: Vec<f64> = (0..n).map(|i| f64::from(i * 3 % 5) / 4.0).collect();
+        // A failure at time 0: its log is -inf, so the time scale has no line to fit.
+        let t: Vec<f64> = (0..n)
+            .map(|i| if i == 3 { 0.0 } else { (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(i % 2)) })
+            .collect();
+        let c: Vec<f64> = (0..n).map(|i| if i % 9 == 4 { 1.0 } else { 0.0 }).collect();
+        let cols: Vec<ColumnId> = [x1, x2, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec =
+            CoxSpec { ph_test: true, ph_graph: true, ph_transform: calc::cox::PhTransform::Log, ..Default::default() };
+        let out = p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Cox(spec) }).unwrap();
+        assert!(out.more_graphs.is_empty(), "{:?}", out.notes);
+        // The note gives the real reason: there are many failures at different times.
+        let none = out.notes.iter().find(|n| n.starts_with("No residual graphs")).expect("the graph note");
+        assert!(none.contains("not finite") && !none.contains("fewer than two"), "{none}");
+        // The test has no statistic on this scale: its probability is not given as 1.
+        let ph = out.notes.iter().find(|n| n.starts_with("Proportional hazards")).expect("the test note");
+        assert!(!ph.contains("(Prob 1)"), "{ph}");
+        // The survival graph is still made; no residual, line or coefficient column is written.
+        assert!(out.new_graph.is_some());
+        let sheet = &p.workbook(book).unwrap().sheets[out.new_sheet.unwrap()];
+        assert!(!sheet.columns.iter().any(|c| c.long_name.starts_with("Scaled Schoenfeld")));
     }
 
     #[test]

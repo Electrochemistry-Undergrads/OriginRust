@@ -6,7 +6,7 @@
 
 use argos_fit::compare::{Comparison, F_TEST_ALPHA, ModelSummary, Ranked, Verdict, compare, rank};
 use argos_fit::multi::{MultiOptions, fit_multiple};
-use argos_fit::subset::{SubsetResult, best_subsets};
+use argos_fit::subset::{SubsetOptions, SubsetResult, best_subsets_with};
 
 use argos_fit::nlsf::Algorithm;
 use argos_fit::report::FitStatus;
@@ -531,6 +531,10 @@ pub struct BestSubsetRequest {
     pub y: ColumnId,
     /// The candidate predictors (at most [`argos_fit::subset::MAX_CANDIDATES`]).
     pub x: Vec<ColumnId>,
+    /// Candidates that must be in every model; each must be one of `x`.
+    pub forced: Vec<ColumnId>,
+    /// The largest number of predictors in a model (`None` for no limit).
+    pub max_size: Option<usize>,
     /// Rows counted from 1, as the worksheet shows them.
     pub rows: RowRange,
 }
@@ -576,7 +580,19 @@ impl Project {
         let index: Vec<f64> = (1..=n_rows).map(|i| i as f64).collect();
         let (first, last) = resolve_rows(request.rows, &source_name, &index, n_rows)?;
         let xs: Vec<Vec<f64>> = xs_all.iter().map(|v| v[first..=last].to_vec()).collect();
-        let result = best_subsets(&xs, &y_all[first..=last])?;
+        let mut forced = Vec::with_capacity(request.forced.len());
+        for id in &request.forced {
+            match request.x.iter().position(|x| x == id) {
+                Some(j) => forced.push(j),
+                None => {
+                    return Err(FitRequestError::BadOption(
+                        "a predictor that must be in every model must also be one of the candidates".into(),
+                    ));
+                }
+            }
+        }
+        let options = SubsetOptions { forced: forced.clone(), max_size: request.max_size };
+        let result = best_subsets_with(&xs, &y_all[first..=last], &options)?;
 
         let sheets = &self.workbook(book_id).expect("workbook exists").sheets;
         let mut ws = Worksheet::new(free_sheet_name(sheets, "BestSubsets"));
@@ -613,8 +629,12 @@ impl Project {
         let b = self.workbook_mut(book_id).expect("workbook exists");
         b.sheets.push(ws);
         let sheet = b.sheets.len() - 1;
+        let in_every: Vec<&str> = forced.iter().map(|&j| names[j].as_str()).collect();
+        let every =
+            if in_every.is_empty() { String::new() } else { format!(", with {} in every model", in_every.join(", ")) };
+        let largest = request.max_size.map(|m| format!(", at most {m} predictors")).unwrap_or_default();
         let message = format!(
-            "Best subsets of {} predictors for {source_label} ({} rows): best by BIC {}, by adjusted R-square {}; table in sheet {name}",
+            "Best subsets of {} predictors for {source_label} ({} rows){every}{largest}: best by BIC {}, by adjusted R-square {}; table in sheet {name}",
             names.len(),
             result.n,
             labels[result.best_bic],

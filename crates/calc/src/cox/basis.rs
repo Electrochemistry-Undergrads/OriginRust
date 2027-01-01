@@ -43,6 +43,18 @@ impl Orthogonal {
         self
     }
 
+    /// `V r` of each Schoenfeld residual `r` (T503), in the covariates' units: the residuals on the orthogonal columns
+    /// times their covariance, mapped back by `u`, so that nearly redundant covariates keep their digits.
+    pub(super) fn times_covariance(&self) -> Vec<Vec<f64>> {
+        self.residuals
+            .iter()
+            .map(|r| {
+                let step: Vec<f64> = self.cov.iter().map(|row| row.iter().zip(r).map(|(a, b)| a * b).sum()).collect();
+                self.u.iter().map(|row| row.iter().zip(&step).map(|(a, b)| a * b).sum()).collect()
+            })
+            .collect()
+    }
+
     /// `V U` and `U' V U` of the proportional-hazards test on the time scale `g` with mean `mean`.
     pub(super) fn scores(&self, g: &[f64], mean: f64) -> (Vec<f64>, f64) {
         let p = self.u.len();

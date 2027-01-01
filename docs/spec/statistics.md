@@ -3860,7 +3860,7 @@ section 49 and life-data regression section 48.
 Origin 2026b's regression with life data is not part of Origin 2016, so this is Argos's own: accelerated failure time
 models. Statistics > Survival Analysis > Life Data Regression... (`Tool::LifeRegression`, `argos analyze lifereg --y
 COV[,COV..],TIME,CENSOR [--distribution weibull|lognormal|exponential] [--censor 1] [--percentiles 10,50,90] [--at
-V[,V..]] [--confidence 95]`): the chosen columns are numeric
+V[,V..]] [--confidence 95] [--graph [--graph-against NAME]]`): the chosen columns are numeric
 covariates, then the time (above 0) and the censor column (a case is right-censored when its cell equals the censoring
 value, as for the Kaplan-Meier estimator); rows with a missing value are left out. The model is `ln T = b0 + b1 x1 +
 ... + sigma W` with `W` the standard smallest extreme value (Weibull, shape `1 / sigma`), the standard normal
@@ -3886,10 +3886,14 @@ life, Lower and Upper columns (10, 50 and 90 % by default) and a note lists them
 `--also-at V,V..` for each further setting (the window's "at covariates" takes settings separated by `;`, the first
 replacing the means); each setting gets its own four columns, suffixed " (1)", " (2)" ..., and its own note; a
 setting without one value per covariate is refused. **Graph** (T509; `--graph`, the window's "Graph of the percentile
-lives against the first covariate"; off by default): the percentile lives of every chosen percentile at 41 values of the
-first covariate from its smallest to its largest value in the rows used, the other covariates at their means, as lines
+lives against" with a box beside it; off by default): the percentile lives of every chosen percentile at 41 values of the
+covariate drawn against from its smallest to its largest value in the rows used, the other covariates at their means, as lines
 with their intervals as dotted lines of the same colour, on a log10 Y axis; the sheet gets the covariate grid and, per
-percentile, `p % life` and its lower and upper columns, and a note gives the range. Checked against numpy/scipy (`tools/lifereg-ref.py`,
+percentile, `p % life` and its lower and upper columns, and a note gives the range. The covariate drawn against is the
+first one unless `--graph-against NAME` (window: the box) names another by short name, long name or label, or a design
+column such as `A: mid`; a covariate with levels is refused with the name of one of its columns, a name that is no
+chosen covariate is refused, and a chosen covariate that is the same in every row used is refused (an empty name keeps
+the first covariate, as before). An interaction column is one more covariate held at its mean. Not measured in Origin. Checked against numpy/scipy (`tools/lifereg-ref.py`,
 `crates/calc/tests/it/lifereg_reference.rs`: 60 rows, two covariates, three distributions) to 1e-7 (standard errors
 1e-5; percentiles at two covariate settings to 1e-7, their intervals 1e-5). Proportional hazards (Cox) regression is section 52; interval-censored regression and text (factor) covariates are below (T515, T516).
 
@@ -4097,7 +4101,7 @@ separated; all agree except where listed below):
 
 Statistics > Survival Analysis > Cox Proportional Hazards... (`Tool::Cox`, `argos analyze cox --y
 COV[,COV..],TIME,CENSOR[,STRATA] [--censor 1] [--confidence 95] [--ties breslow|efron] [--strata] [--at V[,V..]]
-[--residuals] [--ph-test] [--no-graph]`,
+[--residuals] [--ph-test] [--ph-graph] [--no-graph]`,
 `argos_calc::cox`): the chosen columns are
 numeric covariates, then the time and the censor column (a case is right-censored when its cell equals the censoring
 value, as for the Kaplan-Meier estimator); rows with a missing value are left out. The hazard is `h0(t) exp(x'b)`; `b`
@@ -4136,7 +4140,20 @@ window's "against rank / KM / time / log time"): `g` may instead be one minus th
 estimate of all the cases (strata pooled, covariates ignored) just before the failure time (R's default), the failure
 time itself, or its logarithm; the statistics are the same formulas with that `g`, and the note names the scale. Rank
 stays the default. The KM scale checked by hand on a small case (`the_ph_test_takes_rs_time_transforms`; R is not
-available here). Text (factor) covariates are T516 (section 48); time-varying covariates are not built.
+available here). **Residual graphs** (T503; `--ph-graph`, needs `--ph-test`, the window's "Graphs of the scaled
+Schoenfeld residuals", enabled with the test; independent of `--no-graph`, which turns off the survival graph only): the
+scaled residual of covariate `j` at each failure is `b_j + d (V r)_j` (`r` the failure's Schoenfeld residual, `d` the
+failures; Grambsch and Therneau's scaling, which R's `residuals(fit, "scaledsch")` also gives, and which the test uses:
+`(sum (g - mean g) s_j)^2 / (d V_jj S)`, that is the least-squares slope of these on `g` squared times `S / (d V_jj)`
+(`S` the sum of squares of `g`), is the statistic; their mean is `b`). One graph per covariate: the
+points, their least-squares line (the line of `s` on `g`, checked against the statistic) and the coefficient as a dotted
+line, on a linear scale against the chosen time scale. The sheet gets `g`, the residuals and, for the line and the
+coefficient, their values at the least and largest `g`. Without spread in `g` (or under two failures, or a time scale value that is not finite, such as the log of a time of 0)
+no graph is made and a note says so. Checked against lifelines 0.30.3 (`scaled_schoenfeld`: its `d V r` plus the coefficients; the rank,
+identity and log statistics), `crates/calc/tests/it/cox_scaled.rs`, to 1e-6. Not measured in Origin; R draws a
+smoothed curve through the residuals, which is not made here. The KM scale is not compared with lifelines: its `km`
+uses the estimate at each failure time including that failure's drop, where this scale (R's) uses the estimate just
+before it. Text (factor) covariates are T516 (section 48); time-varying covariates are not built.
 
 **Large tables** (T822; Argos's own, nothing here is measured in Origin). The numbers are those of the definitions
 above; only the way they are summed changed. Each stratum is sorted by time once. The likelihood, its gradient and the

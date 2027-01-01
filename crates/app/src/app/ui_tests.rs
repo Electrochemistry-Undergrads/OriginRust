@@ -9491,6 +9491,20 @@ fn plot_categorical_sankey_uses_the_sheets_text_columns_and_the_flow() {
     let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
     assert_eq!((plot.kind, plot.y), (argos_core::graph::PlotKind::Sankey, down));
     assert!(plot.sankey.source.is_some() && plot.sankey.target.is_some());
+    // T379: Plot Details has a Flow tab that writes each node's total after its name, with Undo.
+    let id = project(&h).graphs().last().unwrap().id;
+    let flow_on = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.flow_values;
+    assert!(!flow_on(&h));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
+    settle(&mut h);
+    h.query_all_by_label("Flow").last().expect("the Flow tab").click();
+    settle(&mut h);
+    click(&mut h, "Values of the nodes");
+    click(&mut h, "OK");
+    assert!(flow_on(&h), "T379");
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(!flow_on(&h));
 }
 
 #[test]

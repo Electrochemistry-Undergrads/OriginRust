@@ -4737,7 +4737,8 @@ impl ArgosApp {
                         if word {
                             let p: Vec<_> =
                                 p.into_iter().map(|(png, name)| argos_io::docx::DocxPicture { png, name }).collect();
-                            argos_io::docx::docx_bytes(&p)
+                            let page = argos_io::docx::DocxPage::from_setup(&project.page_setup);
+                            argos_io::docx::docx_bytes(&p, &page)
                         } else {
                             let p: Vec<_> =
                                 p.into_iter().map(|(png, name)| argos_io::pptx::PptxSlide { png, name }).collect();

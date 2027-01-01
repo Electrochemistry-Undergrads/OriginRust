@@ -99,7 +99,8 @@ pub fn render_graphs_docx(project: &Project, graphs: &[WindowId], settings: &Exp
             Ok(argos_io::docx::DocxPicture { png, name })
         })
         .collect::<Result<Vec<_>>>()?;
-    argos_io::docx::docx_bytes(&pictures).map_err(anyhow::Error::msg)
+    let page = argos_io::docx::DocxPage::from_setup(&project.page_setup);
+    argos_io::docx::docx_bytes(&pictures, &page).map_err(anyhow::Error::msg)
 }
 
 /// [`render_graphs_docx`] into a file.

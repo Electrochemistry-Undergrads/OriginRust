@@ -1428,6 +1428,9 @@ pub struct PlotArgs {
     /// Chord diagram (T599): write the names along the radius.
     #[arg(long)]
     pub chord_radial_names: bool,
+    /// Sankey and alluvial diagram (T379): write each node's total after its name, as "Power  5".
+    #[arg(long)]
+    pub flow_values: bool,
     /// -t fishbone (a cause-and-effect diagram): the effect's text at the head of the spine (default
     /// "Effect"). The -y columns (default: every column of the sheet) are the categories, their cells the causes.
     #[arg(long, value_name = "TEXT")]

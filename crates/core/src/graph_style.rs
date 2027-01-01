@@ -970,6 +970,10 @@ pub struct SankeyStyle {
     /// on the left) instead of level.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub chord_radial_names: bool,
+    /// A Sankey or alluvial diagram (T379): write each node's total after its name, as `Power  5` (the larger
+    /// of the node's inflow and outflow). Off by default: names only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flow_values: bool,
 }
 
 /// The order of an UpSet plot's intersections (T507).
@@ -1093,6 +1097,17 @@ impl PieStyle {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sankey_style_without_flow_values_is_saved_as_before_and_an_old_file_loads() {
+        // T379: off by default, not written, so a project without the option is saved byte for byte as before.
+        let style = SankeyStyle::default();
+        assert!(!serde_json::to_string(&style).unwrap().contains("flow_values"));
+        let on = SankeyStyle { flow_values: true, ..SankeyStyle::default() };
+        assert!(serde_json::to_string(&on).unwrap().contains(r#""flow_values":true"#));
+        let old: SankeyStyle = serde_json::from_str("{}").unwrap();
+        assert!(!old.flow_values && old.is_default());
+    }
 
     #[test]
     fn pie_style_round_trips_and_an_empty_object_is_the_default() {

@@ -294,6 +294,8 @@ pub struct PlotSpec {
     pub chord_no_ticks: bool,
     /// A chord diagram's names along the radius (T599).
     pub chord_radial_names: bool,
+    /// A Sankey or alluvial diagram's node totals after the names (T379).
+    pub flow_values: bool,
     pub style: Style,
     /// The folder of the user graph templates (T56) that a template name not among the built-in ones
     /// is looked up in. `None` (MCP, and requests that do not ask) uses no user template; the command
@@ -657,7 +659,9 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             [one] => Some(named_columns(project, book, sheet, std::slice::from_ref(one))?[0]),
             _ => bail!("an alluvial diagram takes one -y column (the weight of each row)"),
         };
-        project.plot_alluvial(&stages, value)?
+        let g = project.plot_alluvial(&stages, value)?;
+        set_flow_values(project, g, a);
+        g
     } else if template_from(a.template.as_deref(), suggested)? == Template::Fishbone {
         // A cause-and-effect diagram (T375): the -y columns (any kind) are the categories, else every
         // column of the sheet.
@@ -693,7 +697,9 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
         } else if template == Template::Sunburst {
             sunburst_graph(project, book, sheet, &ys, a.group.as_deref(), &a.style)?
         } else if template == Template::Sankey {
-            sankey_graph(project, book, sheet, &ys, a.group.as_deref(), !a.y2.is_empty())?
+            let g = sankey_graph(project, book, sheet, &ys, a.group.as_deref(), !a.y2.is_empty())?;
+            set_flow_values(project, g, a);
+            g
         } else if matches!(template, Template::GroupedColumns | Template::GroupedBox) {
             grouped_graph(project, book, sheet, template, &ys, a.group.as_deref(), &a.style)?
         } else if template == Template::IntervalPlot {
@@ -772,6 +778,13 @@ fn set_chord_options(project: &mut Project, graph: WindowId, a: &PlotSpec) {
         pl.sankey.chord_no_ticks = a.chord_no_ticks;
         pl.sankey.chord_radial_names = a.chord_radial_names;
         pl.sankey.directed = a.directed;
+    }
+}
+
+/// A Sankey or alluvial diagram's node totals after the names (T379), on its first plot.
+fn set_flow_values(project: &mut Project, graph: WindowId, a: &PlotSpec) {
+    if let Some(pl) = project.graph_mut(graph).and_then(|g| g.layers.first_mut()).and_then(|l| l.plots.first_mut()) {
+        pl.sankey.flow_values = a.flow_values;
     }
 }
 

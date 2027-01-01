@@ -201,3 +201,27 @@ fn an_upset_plot_takes_the_flag_columns_or_the_named_ones() {
     let (ok, e) = argos(&["plot", c, "-t", "upset", "-y", "A", "-o", p]);
     assert!(!ok && e.contains("two or more set columns"), "{e}");
 }
+
+#[test]
+fn flow_values_writes_the_node_totals_after_the_names_and_is_saved_with_the_plot() {
+    let dir = std::env::temp_dir().join(format!("argos-cli-sankey-flow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let csv = dir.join("flows.csv");
+    std::fs::write(&csv, "From,To,Energy\nCoal,Power,25\nGas,Power,20\nPower,Homes,30\nPower,Industry,15\n").unwrap();
+    let (svg, saved) = (dir.join("s.svg"), dir.join("s.argos"));
+    let (c, v, s) = (csv.to_str().unwrap(), svg.to_str().unwrap(), saved.to_str().unwrap());
+    let (ok, e) = argos(&["plot", c, "-t", "sankey", "-y", "Energy", "--flow-values", "-o", v, "--save", s]);
+    assert!(ok, "{e}");
+    let project = argos_io::project_file::load(&saved).unwrap();
+    assert!(project.graphs().next().unwrap().layers[0].plots[0].sankey.flow_values);
+    let text = std::fs::read_to_string(&svg).unwrap();
+    // Power's inflow 45 is its outflow 45; Coal 25 is the total of its only outflow.
+    assert!(text.contains(">Power  45<") && text.contains(">Coal  25<"), "{text}");
+    let (ok, e) = argos(&["plot", c, "-t", "sankey", "-y", "Energy", "-o", v, "--save", s]);
+    assert!(ok, "{e}");
+    let project = argos_io::project_file::load(&saved).unwrap();
+    assert!(!project.graphs().next().unwrap().layers[0].plots[0].sankey.flow_values);
+    let text = std::fs::read_to_string(&svg).unwrap();
+    assert!(text.contains(">Power<") && !text.contains("Power  45"), "the names alone by default");
+}

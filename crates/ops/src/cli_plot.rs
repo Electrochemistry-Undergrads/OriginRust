@@ -165,6 +165,7 @@ pub fn plot_spec(a: &PlotArgs) -> PlotSpec {
         upset_by_set: a.upset_color_sets,
         chord_no_ticks: a.chord_no_ticks,
         chord_radial_names: a.chord_radial_names,
+        flow_values: a.flow_values,
         effect: a.effect.clone(),
         style: style_spec(&a.style),
         templates_dir: user_templates_dir(a),

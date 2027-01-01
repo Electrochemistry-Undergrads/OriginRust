@@ -690,15 +690,21 @@ const SPREADSHEET_NAMES: [(&str, &str); 9] = [
 /// of AND or OR (Excel skips blank and text cells there), and for COUNT anything but ranges in one column (a single
 /// cell is refused, so that it is not counted as Argos counts a cell). Nesting deeper than [`MAX_NESTING`] is refused.
 pub fn spreadsheet_calls(formula: &str) -> Option<String> {
-    calls_at(formula, 0)
+    calls_at(formula, false, 0)
+}
+
+/// [`spreadsheet_calls`] for pasted text, which can also be a formula of Argos: its own calls of `count` (see
+/// [`is_own_count`]) stay as they are.
+fn pasted_calls(formula: &str) -> Option<String> {
+    calls_at(formula, true, 0)
 }
 
 /// The deepest nesting of AND, OR, NOT and COUNT that is read: Excel's own limit of 64 levels. Deeper text is refused,
 /// so that the rewrite cannot overflow the stack.
 pub const MAX_NESTING: usize = 64;
 
-/// [`spreadsheet_calls`] for the arguments nested `depth` calls deep.
-fn calls_at(formula: &str, depth: usize) -> Option<String> {
+/// [`spreadsheet_calls`], or with `own` [`pasted_calls`], for the arguments nested `depth` calls deep.
+fn calls_at(formula: &str, own: bool, depth: usize) -> Option<String> {
     if depth > MAX_NESTING {
         return None;
     }
@@ -726,7 +732,14 @@ fn calls_at(formula: &str, depth: usize) -> Option<String> {
         match open {
             Some(open) if chars[open] == '(' && matches!(name.as_str(), "AND" | "OR" | "NOT" | "COUNT") => {
                 let (args, end) = call_args(&chars, open)?;
-                out.push_str(&rewrite_call(&name, &args, depth)?);
+                if own && name == "COUNT" && is_own_count(chars[i] == 'c', &args) {
+                    let args: Option<Vec<String>> = args.iter().map(|a| calls_at(a, own, depth + 1)).collect();
+                    out.extend(&chars[i..=open]);
+                    out.push_str(&args?.join(","));
+                    out.push(')');
+                } else {
+                    out.push_str(&rewrite_call(&name, &args, own, depth)?);
+                }
                 i = end;
             }
             _ => {
@@ -807,9 +820,23 @@ fn plain_reference(text: &str) -> Option<(String, usize)> {
     Some((letters.to_ascii_uppercase(), rest.parse().ok()?))
 }
 
+/// Whether a call of `count` with these arguments is Argos's own and not Excel's COUNT (T499): of a column
+/// (`count(col(A))`, also with an option), or, in the small letters Argos writes (`small`), with an option that is a
+/// number (`count(A1:A3, 2)`) or of a name alone. `COUNT(A1:A3,2)` in capitals is Excel's, which counts the 2 too.
+fn is_own_count(small: bool, args: &[String]) -> bool {
+    let column = |a: &String| a.to_ascii_lowercase().contains("col(");
+    let option = |a: &String| a.trim().parse::<f64>().is_ok();
+    let name = |a: &String| !a.trim().is_empty() && a.trim().chars().all(|c| c.is_alphabetic() || c == '_');
+    match args {
+        [of] => column(of) || small && name(of),
+        [of, how] => option(how) && (column(of) || small && !option(of)),
+        _ => false,
+    }
+}
+
 /// The call of AND, OR, NOT or COUNT (upper case `name`) with these arguments in Argos's spelling (see
-/// [`spreadsheet_calls`]).
-fn rewrite_call(name: &str, args: &[String], depth: usize) -> Option<String> {
+/// [`spreadsheet_calls`]; `own` as in [`calls_at`]).
+fn rewrite_call(name: &str, args: &[String], own: bool, depth: usize) -> Option<String> {
     if args.is_empty() {
         return None;
     }
@@ -819,7 +846,7 @@ fn rewrite_call(name: &str, args: &[String], depth: usize) -> Option<String> {
             if arg.trim().is_empty() || has_top_colon(arg) {
                 return None;
             }
-            Some(format!("(!({}))", calls_at(arg, depth + 1)?))
+            Some(format!("(!({}))", calls_at(arg, own, depth + 1)?))
         }
         "AND" | "OR" => {
             let op = if name == "AND" { "&&" } else { "||" };
@@ -829,7 +856,7 @@ fn rewrite_call(name: &str, args: &[String], depth: usize) -> Option<String> {
                     if arg.trim().is_empty() || has_top_colon(arg) || is_bare_reference(arg) {
                         return None;
                     }
-                    Some(format!("({})", calls_at(arg, depth + 1)?))
+                    Some(format!("({})", calls_at(arg, own, depth + 1)?))
                 })
                 .collect::<Option<Vec<String>>>()?;
             Some(format!("({})", parts.join(op)))
@@ -852,7 +879,7 @@ fn rewrite_call(name: &str, args: &[String], depth: usize) -> Option<String> {
 /// [`SPREADSHEET_NAMES`] replaced, `PI()` written `pi`, the comparisons `=` and `<>` written `==` and `!=`; other
 /// names are the same in both (any case: IF, MEDIAN, VAR, SQRT ...), text in quotes stays.
 pub fn spreadsheet_names(formula: &str) -> String {
-    let formula = spreadsheet_calls(formula).unwrap_or_else(|| formula.to_string());
+    let formula = pasted_calls(formula).unwrap_or_else(|| formula.to_string());
     let chars: Vec<char> = formula.chars().collect();
     let word = |c: char| c.is_alphanumeric() || c == '_';
     let mut out = String::new();
@@ -1352,7 +1379,7 @@ impl Project {
         for (column, row, formula, text) in cells {
             // A call that cannot be read (a COUNT of one cell, say) would be taken by Argos with another meaning, so
             // such a formula stays text as a whole (T499).
-            let calls_read = spreadsheet_calls(&formula).is_some();
+            let calls_read = pasted_calls(&formula).is_some();
             let formula = spreadsheet_names(&formula);
             let readable = calls_read
                 && self.translated(column, &formula).is_some_and(|src| argos_expr::Expr::parse(&src).is_ok());
@@ -1660,6 +1687,36 @@ mod tests {
         p.column_mut(a).unwrap().set_cell_text(2, "10");
         p.refresh_cell_formulas();
         assert_eq!(p.numeric(c).unwrap(), [2.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn argos_own_count_calls_paste_as_cell_formulas() {
+        // T499: a formula copied from Argos keeps its count with an option (1 the numbers, 2 the missing values, no
+        // option the rows), also inside other calls; the Excel import reads the same text as Excel's COUNT.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![1.0, f64::NAN, 3.0])).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![9.0; 3])).unwrap();
+        for (text, want) in [
+            ("count(A1:A3, 1)", 2.0),
+            ("count(A1:A3,2)", 1.0),
+            ("if(A1>0,count(A1:A3,1),0)", 2.0),
+            ("NOT(count(A1:A3,2)>1)", 1.0),
+            ("count(col(A))", 3.0),
+            ("count(col(A), 1)", 2.0),
+        ] {
+            let r = p.paste_text(b, 0, 1, 0, &format!("={text}")).unwrap();
+            assert_eq!(r.formulas, 1, "{text}");
+            assert_eq!(p.numeric(c).unwrap()[0], want, "{text}");
+        }
+        assert_eq!(pasted_calls("count(A1:A3, 1)").as_deref(), Some("count(A1:A3, 1)"));
+        // What Argos makes of Excel's COUNT can be pasted again.
+        let made = pasted_calls("COUNT(A1:A3)").unwrap();
+        assert_eq!(pasted_calls(&made), Some(made));
+        // In capitals it is Excel's, which counts the number 1 as well (4 here): refused, as in the import.
+        assert_eq!(p.paste_text(b, 0, 1, 0, "=COUNT(A1:A3,1)").unwrap().formulas, 0);
+        assert_eq!(pasted_calls("count(A1)"), None);
+        assert_eq!(spreadsheet_calls("count(A1:A3,1)"), None);
     }
 
     #[test]

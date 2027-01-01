@@ -188,7 +188,8 @@ MEDIAN, STDEV and STDEV.S (`sd`), STDEVP and STDEV.P (`stddevp`), VAR and VAR.S 
 (`&&`, `||`, `!`: a range or a bare cell reference among the arguments of AND or OR is refused, because Excel skips
 blank and text cells there and Argos does not; T464), COUNT of ranges of one column (`count(range,1)`, the numbers of
 the range, also a one-row range, T499; not measured: Argos keeps TRUE and FALSE cells as 1 and 0, so a COUNT over a
-column with such a cell is refused), and the distribution functions of the next paragraph (T786). The stored values stay
+column with such a cell is refused, and over a column with a date or time that was imported as text, which Excel
+counts and Argos would not), and the distribution functions of the next paragraph (T786). The stored values stay
 until the next edit recalculates the cell formulas. A formula that cannot be read (a cell in a name row or outside
 the imported columns, another sheet, text, other functions such as VLOOKUP or COUNTIF, a COUNT of one cell) keeps only its stored value, with a warning that names the column and its
 first such formula (`column D: some of its Excel formulas (the first is D2: =A2*$G$1) cannot be read as
@@ -208,7 +209,12 @@ or 2. The `_xlfn.` prefix of newer names is read (also `_xlfn._xlws.`). Where Ex
 above 0 (NORM.DIST, NORM.INV); a negative x in TDIST, T.DIST.2T, CHISQ.DIST, CHISQ.DIST.RT, GAMMA.DIST and EXPON.DIST
 (the density forms of the last two too), and a negative x or mean in the density of POISSON.DIST; a degrees of freedom
 below 1 after the truncation (T, chi-square); a probability outside (0, 1] for T.INV.2T and TINV; a shape or scale not
-above 0 for GAMMA.DIST and a rate not above 0 for EXPON.DIST. BINOM.DIST's cumulative form is translated only for a
+above 0 for GAMMA.DIST and a rate not above 0 for EXPON.DIST; a probability not above 0 for BETA.INV, BETAINV,
+F.INV.RT and FINV (from Excel's documentation or Argos's choice, not measured). CHISQ.INV.RT and CHIINV are translated
+only for a probability written as a number from 0.000001 to 1: Argos's chi2inv takes the lower tail, and `1-p` loses a
+small p. F.INV.RT and FINV below 0.5 use the reciprocal with the degrees of freedom exchanged, which keeps it. A formula
+whose translation would be longer than 8192 characters (Excel's own limit; nested calls repeat their arguments) keeps
+its stored value. BINOM.DIST's cumulative form is translated only for a
 probability written as a number strictly between 0 and 1: Argos's binocdf is missing at the ends, where Excel gives 1
 or 0, so any other such cell keeps its stored value. At x = 0 the densities follow Excel's values (GAMMA.DIST and
 CHISQ.DIST: 1/scale for shape 1, 0 above 1; the chi-square density at 0 for 1 degree of freedom, and the gamma
@@ -613,7 +619,8 @@ Tests: `crates/app/src/app/ui_tests/excel.rs` and `excel_formats.rs`.
   `a_same_row_formula_column_keeps_its_formula`
 - `formulas_that_are_not_one_same_row_formula_become_cell_formulas` (`formulas.xlsx`, T417/T464), and the
   translation rules in `crates/io/src/excel/formulas.rs`
-- `and_or_count_formulas_become_cell_formulas_without_a_warning` (`logic.xlsx`, T464/T499; `logic()` in the script)
+- `and_or_count_formulas_become_cell_formulas_without_a_warning` (`logic.xlsx`, T464/T499; `logic()` in the script),
+  `a_count_over_dates_that_became_text_keeps_its_value`
 - `a_legacy_xls_file_reads_like_an_xlsx_file` (`legacy.xls`)
 - `the_1904_date_system_gives_the_same_dates_as_the_1900_system` (`date1904.xlsx`),
   `excels_1900_leap_year_bug_is_followed_and_the_missing_day_is_reported` (`leap1900.xlsx`)

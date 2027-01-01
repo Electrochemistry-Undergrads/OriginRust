@@ -70,7 +70,8 @@ the `_xlfn.` prefix) become these functions when an Excel file is read, with Exc
 whole-number degrees of freedom. import-excel.md, section 4. The Excel values are not measured against Excel itself.
 The cases where Excel gives #NUM! outside a function's domain are missing values in the translation for the cases listed
 there (section 4), the others keep Argos's value; the end values of the densities at 0 and the refusal of BINOM.DIST at
-probabilities 0 and 1 are in section 4 as well.
+probabilities 0 and 1 are in section 4 as well. CHISQ.INV.RT with a probability from a cell, or below 0.000001, keeps its
+stored value (chi2inv takes the lower tail only), and so does a formula whose translation passes 8192 characters.
 
 ## What is left
 

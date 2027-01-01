@@ -115,20 +115,21 @@ const DISTRIBUTIONS: &[&str] = &[
 /// column; numbers, `+ - * / ^`, parentheses, commas, PI(), the functions of [`FUNCTIONS`], ROUND and SUM, AVERAGE,
 /// MIN and MAX, the comparisons `= <> < > <= >=` (written `== != < > <= >=`, T499), the functions of
 /// [`CELL_FUNCTIONS`], AND, OR, NOT and COUNT (T464, T499: rewritten first by `spreadsheet_calls`), and the
-/// distribution functions of [`DISTRIBUTIONS`] (T786). `logical(c)` tells whether the sheet column `c` holds TRUE or
-/// FALSE cells: COUNT is refused over those, as Argos keeps them as 1 and 0. `None` for anything else (other sheets,
+/// distribution functions of [`DISTRIBUTIONS`] (T786). `miscounted(c)` tells whether Argos
+/// counts the cells of the sheet column `c` differently from Excel (TRUE and FALSE cells, which Argos keeps as 1 and 0,
+/// and dates that became text): COUNT is refused over those. `None` for anything else (other sheets,
 /// text, other functions, a header row, nesting deeper than Excel's 64 levels).
 pub(crate) fn translate_cell(
     text: &str,
     data_row: &dyn Fn(usize) -> Option<usize>,
     column: &dyn Fn(usize) -> Option<String>,
-    logical: &dyn Fn(usize) -> bool,
+    miscounted: &dyn Fn(usize) -> bool,
 ) -> Option<String> {
     let text = without_prefix(text.trim().trim_start_matches('='));
     // AND, OR, NOT and COUNT become Argos's operators and count (T464, T499), or the formula is refused.
     let text = argos_core::cell_formula::spreadsheet_calls(&text)?;
-    // COUNT counts the numbers of a range, but Argos keeps Excel's TRUE and FALSE as 1 and 0: refused then.
-    if text.contains("count(") && columns_of(&text).into_iter().any(logical) {
+    // COUNT counts the numbers of a range: refused where the import changed which cells are numbers.
+    if text.contains("count(") && columns_of(&text).into_iter().any(miscounted) {
         return None;
     }
     translate_inner(&text, data_row, column, 0)
@@ -224,6 +225,9 @@ fn translate_inner(
                     let (raw, end) = argos_core::cell_formula::call_args(&chars, open)?;
                     let text = distribution(&word, &raw, &|a: &str| translate_inner(a, data_row, column, depth + 1))?;
                     out.push_str(&as_operand(text));
+                    if out.len() > MAX_TEXT {
+                        return None;
+                    }
                     i = end;
                     continue;
                 }
@@ -348,6 +352,13 @@ fn as_operand(text: String) -> String {
     if is_call(&text) { text } else { format!("({text})") }
 }
 
+/// The longest translated text with a distribution function, in bytes: the length Excel allows a formula. The
+/// translation writes some arguments several times, so nested calls would otherwise grow without bound (T786).
+const MAX_TEXT: usize = 8192;
+
+/// The smallest upper-tail probability of CHISQ.INV.RT that is translated (T786): `1 - p` keeps ten digits of it.
+const SMALLEST_TAIL: f64 = 1e-6;
+
 /// The Argos text of an Excel distribution function `name` (upper case) with the arguments `raw` (T786). `tr`
 /// translates one argument. Argos's functions keep the meaning of Excel's: the cumulative flag picks the cdf or the
 /// density; the degrees of freedom of T, chi-square and F are cut to whole numbers, as Excel does, unless they
@@ -363,7 +374,7 @@ fn distribution(name: &str, raw: &[String], tr: &dyn Fn(&str) -> Option<String>)
     };
     // An argument written as a number in the formula (not a reference or an expression).
     let literal = |i: usize| -> Option<f64> { raw.get(i)?.trim().parse::<f64>().ok() };
-    let arg = |i: usize| tr(raw.get(i)?);
+    let arg = |i: usize| tr(raw.get(i)?).filter(|t| t.len() <= MAX_TEXT);
     // Degrees of freedom: the whole number Excel uses.
     let whole = |i: usize| -> Option<String> {
         let t = raw.get(i)?.trim();
@@ -454,7 +465,14 @@ fn distribution(name: &str, raw: &[String], tr: &dyn Fn(&str) -> Option<String>)
             guard(&[format!("({x})>=0"), format!("({df})>=1")], format!("chi2cdf({x},{df},1)"))
         }
         ("CHISQ.INV", 2) => format!("chi2inv({},{})", arg(0)?, whole(1)?),
-        ("CHISQ.INV.RT" | "CHIINV", 2) => format!("chi2inv((1-({})),{})", arg(0)?, whole(1)?),
+        // Argos's chi2inv takes the lower tail only, and 1 - p loses a small p (it is 1 for 1E-17): only a literal p
+        // that is not small is translated.
+        ("CHISQ.INV.RT" | "CHIINV", 2) => {
+            if !literal(0).is_some_and(|p| (SMALLEST_TAIL..=1.0).contains(&p)) {
+                return None;
+            }
+            format!("chi2inv((1-({})),{})", arg(0)?, whole(1)?)
+        }
         ("F.DIST", 4) => {
             if !flag(3)? {
                 return None;
@@ -463,12 +481,22 @@ fn distribution(name: &str, raw: &[String], tr: &dyn Fn(&str) -> Option<String>)
         }
         ("F.DIST.RT" | "FDIST", 3) => format!("fcdf({},{},{},1)", arg(0)?, whole(1)?, whole(2)?),
         ("F.INV", 3) => format!("finv({},{},{})", arg(0)?, whole(1)?, whole(2)?),
-        ("F.INV.RT" | "FINV", 3) => format!("finv((1-({})),{},{})", arg(0)?, whole(1)?, whole(2)?),
+        // 1 - p loses a small p; the reciprocal of an F ratio has the degrees of freedom exchanged, so that the small
+        // tail is the lower one.
+        ("F.INV.RT" | "FINV", 3) => {
+            let (p, m, n) = (arg(0)?, whole(1)?, whole(2)?);
+            let value = format!("if(({p})<0.5,1/finv({p},{n},{m}),finv(1-({p}),{m},{n}))");
+            guard(&[format!("({p})>0")], value)
+        }
         ("BETA.DIST", 4) => {
             let (x, a, b) = (arg(0)?, arg(1)?, arg(2)?);
             if flag(3)? { format!("betacdf({x},{a},{b})") } else { format!("betapdf({x},{a},{b})") }
         }
-        ("BETA.INV" | "BETAINV", 3) => format!("betainv({},{},{})", arg(0)?, arg(1)?, arg(2)?),
+        // Excel refuses the probability 0 (its documentation; not measured), where Argos's betainv gives 0.
+        ("BETA.INV" | "BETAINV", 3) => {
+            let p = arg(0)?;
+            guard(&[format!("({p})>0")], format!("betainv({p},{},{})", arg(1)?, arg(2)?))
+        }
         ("GAMMA.DIST" | "GAMMADIST", 4) => {
             let (x, a, b) = (arg(0)?, arg(1)?, arg(2)?);
             let ok = [format!("({x})>=0"), format!("({a})>0"), format!("({b})>0")];
@@ -612,6 +640,9 @@ fn translate_at(text: &str, row: usize, column: &dyn Fn(usize) -> Option<String>
                     let (raw, end) = argos_core::cell_formula::call_args(&chars, open)?;
                     let text = distribution(&upper, &raw, &|a: &str| translate_at(a, row, column, depth + 1))?;
                     out.push_str(&as_operand(text));
+                    if out.len() > MAX_TEXT {
+                        return None;
+                    }
                     operand = true;
                     i = end;
                     continue;
@@ -946,11 +977,16 @@ mod tests {
             "=CHISQ.DIST(2,0.5,TRUE)",
             "=POISSON.DIST(-1,2,FALSE)",
             "=POISSON.DIST(1,-2,FALSE)",
+            "=BETA.INV(0,2,3)",
+            "=FINV(0,2,4)",
+            "=FINV(1.5,2,4)",
         ] {
             assert!(missing(text), "{text}");
         }
         // Inside the domain the same functions keep their values.
         assert!(!missing("=NORM.DIST(42,40,1.5,TRUE)"));
+        assert_eq!(value("=BETA.INV(1,2,3)"), 1.0);
+        assert!((value("=BETA.INV(0.0625,2,1)") - 0.25).abs() < 1e-12, "the cdf is x^2");
         assert!(!missing("=T.INV.2T(1,5)"), "a probability of 1 is inside");
         assert!((value("=T.INV.2T(1,5)")).abs() < 1e-12, "the two-tailed quantile at probability 1 is 0");
         assert_eq!(value("=EXPON.DIST(0,2,TRUE)"), 0.0);
@@ -963,6 +999,38 @@ mod tests {
             assert_eq!(t(text, 1), None, "{text}");
         }
         assert_eq!(translate_cell("=BINOM.DIST(A1,10,B1,TRUE)", &|r| Some(r), &names, &|_| false), None);
+    }
+
+    #[test]
+    fn small_upper_tail_probabilities_keep_their_digits_or_are_refused() {
+        // T786, closed forms: for 2 numerator degrees of freedom the upper tail of F is (1 + 2 f / n)^(-n/2), so the point
+        // for n = 4 is 2 (p^-0.5 - 1); for 2 degrees of freedom the chi-square point is -2 ln p.
+        for p in ["1E-17", "1E-9", "0.05", "0.5", "0.9", "1"] {
+            let want = 2.0 * (p.parse::<f64>().unwrap().powf(-0.5) - 1.0);
+            let got = value(&format!("=FINV({p},2,4)"));
+            assert!((got - want).abs() <= 1e-11 * want.max(1.0), "{p}: {got} instead of {want}");
+        }
+        for p in ["0.000001", "0.05", "0.5", "1"] {
+            let want = -2.0 * p.parse::<f64>().unwrap().ln();
+            let got = value(&format!("=CHIINV({p},2)"));
+            assert!((got - want).abs() <= 1e-10 * want.max(1.0), "{p}: {got} instead of {want}");
+        }
+        for text in ["=CHIINV(1E-17,2)", "=CHISQ.INV.RT(A1,2)", "=CHIINV(0,2)"] {
+            assert_eq!(t(text, 0), None, "{text}");
+            assert_eq!(translate_cell(text, &|r| Some(r), &names, &|_| false), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn nested_calls_that_would_make_a_huge_text_are_refused() {
+        // T786: the translation repeats some arguments, so each level multiplies the text; it stops at Excel's own length.
+        let cell = |text: &str| translate_cell(text, &|r| Some(r), &names, &|_| false);
+        for (open, close, levels) in [("CHISQ.DIST(", ",2,FALSE)", 20), ("TDIST(", ",2,1)", 64)] {
+            let deep = |n: usize| format!("={}A2{}", open.repeat(n), close.repeat(n));
+            assert_eq!(t(&deep(levels), 1), None, "{open}");
+            assert_eq!(cell(&deep(levels)), None, "{open}");
+            assert!(t(&deep(3), 1).is_some() && cell(&deep(3)).is_some(), "{open}");
+        }
     }
 
     #[test]

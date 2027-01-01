@@ -560,6 +560,38 @@ fn and_or_count_formulas_become_cell_formulas_without_a_warning() {
 }
 
 #[test]
+fn a_count_over_dates_that_became_text_keeps_its_value() {
+    // T499: Excel's COUNT counts dates. A date beside a number, or any date with the option to keep dates as text, is
+    // text in Argos, which `count(range,1)` would leave out: the cell keeps its stored value, with the warning.
+    let day = |serial: f64| {
+        Data::DateTime(calamine::ExcelDateTime::new(serial, calamine::ExcelDateTimeType::DateTime, false))
+    };
+    let kept = |cells: [Data; 3], dates: DateImport| {
+        let mut range: Range<Data> = Range::new((0, 0), (3, 1));
+        range.set_value((0, 0), Data::String("When".into()));
+        range.set_value((0, 1), Data::String("Count".into()));
+        for (i, c) in cells.into_iter().enumerate() {
+            range.set_value((i as u32 + 1, 0), c);
+        }
+        range.set_value((1, 1), Data::Float(3.0));
+        let mut formulas: Range<String> = Range::new((0, 0), (3, 1));
+        formulas.set_value((1, 1), "COUNT(A2:A4)".into());
+        let opts = ExcelOptions { dates, ..Default::default() };
+        let done = read_sheet(&range, Some(&formulas), None, "S", &opts.ascii()).unwrap();
+        assert_eq!(numbers_of_mixed(&done.sheet.columns[1])[0], 3.0);
+        let warned = done.warnings.iter().any(|w| w.contains("COUNT(A2:A4)"));
+        let formula = done.sheet.cell_formulas.first().map(|f| f.formula.clone());
+        assert_eq!(warned, formula.is_none(), "{:?}", done.warnings);
+        formula
+    };
+    let mixed = || [Data::Float(1.0), day(46_023.0), Data::Float(3.0)];
+    let pure = || [day(46_023.0), day(46_024.0), day(46_025.0)];
+    assert_eq!(kept(mixed(), DateImport::Detect), None);
+    assert_eq!(kept(pure(), DateImport::AsText), None);
+    assert_eq!(kept(pure(), DateImport::Detect).as_deref(), Some("count(A1:A3,1)"));
+}
+
+#[test]
 fn a_file_is_read_by_its_bytes_not_its_name() {
     let dir = temp("bytes");
     // An xlsx saved with the extension of the old format, and an old file with the new extension.

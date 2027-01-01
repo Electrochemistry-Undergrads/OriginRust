@@ -5940,9 +5940,18 @@ Mask Data in Region and Unmask Data in Region (T413, same menu) mask or unmask t
 plots' Y columns, rows found the same way, masked rows included), as one undo step ("Mask data in region" / "Unmask
 data in region"); the status line counts the cells changed, and nothing happens when none would change.
 
+Delete Data in Region (T422, T355, the same menu, Argos's own, not in Origin 2016, not measured) makes the Y cells of the
+points inside missing, the rows and X cells staying, as Data > Remove Bad Data Points does for one point: one undo step
+("Delete data in region"). Only points of a line, scatter or line-and-symbol plot are deleted, and only those the plot
+shows: a hidden plot is not searched, a row that a worksheet filter or the slicer hides and a row outside the Y column's
+Set As Begin / End are left out, and with Hide Masked Points on a masked point is kept. Cells of a column that a formula
+keeps up to date are left alone with the status warning; a region with nothing to change makes no undo step. The search
+of Extract and Mask uses the same rows shown (`points_in_shapes`; the module's own rule), so a hidden row is no longer copied
+or masked by them.
+
 Several regions (T422): when the layer has two or more drawn rectangles or ellipses, the menu of each also has
-Extract Data in All Regions, Mask Data in All Regions and Unmask Data in All Regions, which work on the points inside
-any of them (a point inside two overlapping regions counts once; `argos_plot::region::points_in_shapes`).
+Extract Data in All Regions, Mask Data in All Regions, Unmask Data in All Regions and Delete Data in All Regions, which
+work on the points inside any of them (a point inside two overlapping regions counts once; `argos_plot::region::points_in_shapes`).
 
 Freeform regions (T479): the Tools bar's **Region** button (after Circle; Origin 2016's Tools bar has a Region tool too, not
 measured) draws a closed freeform outline by dragging: a point is kept every 2 page points along the pointer, the outline closes

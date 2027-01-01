@@ -3939,6 +3939,11 @@ impl ArgosApp {
                 let shapes = argos_plot::region::region_shapes(self.doc.project(), graph, layer);
                 self.mask_region(graph, layer, shapes, mask)
             }
+            Action::DeleteRegionData { graph, layer, shape } => self.delete_region_data(graph, layer, vec![shape]),
+            Action::DeleteAllRegionsData { graph, layer } => {
+                let shapes = argos_plot::region::region_shapes(self.doc.project(), graph, layer);
+                self.delete_region_data(graph, layer, shapes)
+            }
             Action::ExtractContourLines { graph, layer } => self.extract_contour_lines(graph, layer),
             Action::MultiPeakFit { graph, y, layer } => {
                 let graph = match graph {
@@ -8369,6 +8374,56 @@ impl ArgosApp {
             }
         });
         self.say(format!("{} {changed} data point(s) in the region", if mask { "Masked" } else { "Unmasked" }));
+    }
+
+    /// Delete Data in Region (T422, T355): the Y cells of the points inside the drawn objects become missing values
+    /// and the rows stay, in one undo step named "Delete data in region". Only points of a line, scatter or
+    /// line-and-symbol plot are deleted, and only those the plot shows: `points_in_shapes` skips the rows a filter,
+    /// the slicer or Set As Begin / End leaves out, and a masked point is kept while Hide Masked Points is on.
+    /// Cells of a formula column are left alone, with a warning.
+    fn delete_region_data(&mut self, graph: WindowId, layer: usize, shapes: Vec<usize>) {
+        let project = self.doc.project();
+        let found = match argos_plot::region::points_in_shapes(project, graph, layer, &shapes) {
+            Ok(Some(found)) => found,
+            Ok(None) => return self.warn("Only a rectangle or an ellipse marks a region"),
+            Err(e) => return self.warn(e.to_string()),
+        };
+        let Some(l) = project.graph(graph).and_then(|g| g.layers.get(layer)) else { return };
+        let mut cells = Vec::new();
+        for f in &found {
+            let plot = &l.plots[f.plot];
+            if !matches!(
+                plot.kind,
+                argos_core::graph::PlotKind::Line
+                    | argos_core::graph::PlotKind::Scatter
+                    | argos_core::graph::PlotKind::LineSymbol
+            ) {
+                continue;
+            }
+            let column = project.column(plot.y);
+            for &r in &f.rows {
+                let masked = column.is_some_and(|c| c.mask.contains(&r));
+                if !(project.hide_masked && masked) {
+                    cells.push(argos_core::DataCell::new(plot.y, r));
+                }
+            }
+        }
+        if cells.is_empty() {
+            return self.say("No data points inside the object".to_string());
+        }
+        match self.doc.clear_points("Delete data in region", &cells) {
+            Ok(report) => {
+                if report.changed > 0 {
+                    self.say(format!("Deleted {} data point(s) in the region", report.changed));
+                } else if report.locked == 0 {
+                    self.say("Nothing to change".to_string());
+                }
+                if report.locked > 0 {
+                    self.warn("That column is calculated from a formula; change the formula in Set Column Values");
+                }
+            }
+            Err(e) => self.warn(format!("Could not change the data: {e}")),
+        }
     }
 
     /// Extract Contour Lines (T784): the lines drawn at each level of a contour plot, as X and Y columns of a new

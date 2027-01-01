@@ -84,14 +84,26 @@ pub fn points_in_shapes(
 
     let mut out = Vec::new();
     for (k, p) in l.plots.iter().enumerate() {
-        let Some(ys) = project.column(p.y).and_then(|c| c.numeric()) else { continue };
+        // Only what the plot shows (T422): a hidden plot is not searched, and neither are the rows a sheet filter,
+        // the slicer or the Set As Begin / Set As End of the Y column leave out.
+        if !p.visible {
+            continue;
+        }
+        let Some(col) = project.column(p.y) else { continue };
+        let Some(ys) = col.numeric() else { continue };
         let xs: Vec<f64> = match p.x.and_then(|x| project.column(x)).and_then(|c| c.numeric()) {
             Some(x) => x.to_vec(),
             None => (1..=ys.len()).map(|i| i as f64).collect(),
         };
         let (start, end) = argos_core::stack::row_range(p, xs.len().min(ys.len()));
+        let (start, end) = col.data_range.map_or((start, end), |r| r.clip(start, end));
+        let filters = project.plot_row_filters(p);
+        let slicer = g.slicer_filter_in(project, layer, k, p.y);
         let mut found = RegionPoints { plot: k, rows: Vec::new(), x: Vec::new(), y: Vec::new() };
         for r in start..end {
+            if !filters.iter().all(|f| f.passes(r)) || slicer.is_some_and(|f| !f.passes(r)) {
+                continue;
+            }
             let (x, y) = (xs[r], ys[r]);
             if !(x.is_finite() && y.is_finite()) {
                 continue;
@@ -172,6 +184,27 @@ mod tests {
         p.graph_mut(g).unwrap().layers[0].x_axis.min = Some(1.0);
         let found = points_in_shape(&p, g, 0, r).unwrap().unwrap();
         assert!(found[0].rows != [3, 4, 5, 6], "{:?}", found[0].rows);
+    }
+
+    #[test]
+    fn a_region_searches_only_the_rows_the_plot_shows() {
+        // T422: a hidden plot, a row a worksheet filter hides and rows outside Set As Begin / End are not found.
+        let (mut p, g) = project();
+        let whole = add(&mut p, g, ShapeKind::Rectangle, (0.0, 0.0, 1.0, 1.0));
+        assert_eq!(points_in_shape(&p, g, 0, whole).unwrap().unwrap()[0].rows, (0..=10).collect::<Vec<_>>());
+        // Set As Begin 2 and End 5 of the Y column: rows 2 to 5, both included.
+        let y = p.graph(g).unwrap().layers[0].plots[0].y;
+        p.column_mut(y).unwrap().data_range = Some(argos_core::data_range::DataRange { begin: 2, end: Some(5) });
+        assert_eq!(points_in_shape(&p, g, 0, whole).unwrap().unwrap()[0].rows, [2, 3, 4, 5]);
+        p.column_mut(y).unwrap().data_range = None;
+        // A worksheet filter that hides x < 3 leaves rows 3 to 10.
+        let book = p.locate(y).unwrap().0.id;
+        p.set_row_filter(book, 0, "col(A) >= 3").unwrap();
+        assert_eq!(points_in_shape(&p, g, 0, whole).unwrap().unwrap()[0].rows, (3..=10).collect::<Vec<_>>());
+        p.set_row_filter(book, 0, "col(A) >= 0").unwrap();
+        // A hidden plot is not searched at all.
+        p.graph_mut(g).unwrap().layers[0].plots[0].visible = false;
+        assert_eq!(points_in_shape(&p, g, 0, whole).unwrap(), Some(Vec::new()));
     }
 
     #[test]

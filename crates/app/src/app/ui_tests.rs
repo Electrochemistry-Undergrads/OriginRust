@@ -12211,6 +12211,7 @@ mod qc_chart;
 mod quick_peaks;
 mod range_gadgets;
 mod rank_comparisons;
+mod region_delete;
 mod reimport;
 mod rise_time;
 mod sample_projects;

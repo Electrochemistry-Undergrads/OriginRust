@@ -14,4 +14,4 @@ and Unmask Data in All Regions: the points inside any of them, each once. `argos
 
 ## Left
 
-- Freeform regions, deleting the points.
+- Freeform regions.

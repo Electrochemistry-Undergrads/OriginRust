@@ -8,8 +8,8 @@ as one undo step. Not in Origin 2016, so the layout is Argos's own.
 
 ## Left
 
-- Freeform (lasso) regions, several regions at once, stacked-plot offsets, deleting the points in the region (masking
-  them: done in T413).
+- Freeform (lasso) regions, stacked-plot offsets. Several regions and deleting the points in the region are done
+  (Delete Data in Region, T422, T355; masking them: T413).
 
 ## Tests
 

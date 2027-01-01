@@ -17,3 +17,5 @@ Remove Browser leaves the plot on the dataset it shows. Argos's own design (Orig
 - `crates/core/src/browser.rs`: the Y columns of the sheet (text columns left out, X and Y error from the sheet),
   the same column of every sheet, a lone column refused, rescaling, save round trip, removal.
 - `crates/app/src/app/ui_tests/function_graph.rs`: `browser_graph_steps_through_the_columns_from_the_bar`.
+- `browser.rs` too: the list stays the same after a step to a sheet or book whose column has another name, also for a
+  plot that steps together with the browsed one.

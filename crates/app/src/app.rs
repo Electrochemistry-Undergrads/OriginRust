@@ -4732,7 +4732,8 @@ impl ArgosApp {
                 self.export = Some(
                     ExportDialog::new(graph, self.folder())
                         .with_themes(self.startup.themes_dir.clone())
-                        .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder),
+                        .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder)
+                        .with_open_graphs(self.doc.project(), &self.workspace),
                 );
             }
             Action::SendGraphsToPowerPoint(graph) => {
@@ -4794,6 +4795,7 @@ impl ArgosApp {
                     ExportDialog::new(start, self.folder())
                         .with_themes(self.startup.themes_dir.clone())
                         .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder)
+                        .with_open_graphs(self.doc.project(), &self.workspace)
                         .for_all_graphs(format, multipage),
                 );
             }
@@ -8932,7 +8934,11 @@ impl ArgosApp {
         let folder = entry.path.parent().map(Path::to_path_buf).or_else(|| self.folder());
         match entry.kind {
             ExportKind::Graph if project.graph(id).is_some() => {
-                self.export = Some(ExportDialog::new(id, folder).with_themes(self.startup.themes_dir.clone()));
+                self.export = Some(
+                    ExportDialog::new(id, folder)
+                        .with_themes(self.startup.themes_dir.clone())
+                        .with_open_graphs(self.doc.project(), &self.workspace),
+                );
             }
             ExportKind::Sheet if project.workbook(id).is_some() => {
                 self.export_sheet = Some(SheetExportDialog::new(id, folder));
@@ -11858,7 +11864,11 @@ impl ArgosApp {
                 }
                 "export" => {
                     if let Some(id) = first_graph {
-                        self.export = Some(ExportDialog::new(id, None).with_themes(self.startup.themes_dir.clone()));
+                        self.export = Some(
+                            ExportDialog::new(id, None)
+                                .with_themes(self.startup.themes_dir.clone())
+                                .with_open_graphs(self.doc.project(), &self.workspace),
+                        );
                     }
                 }
                 "import-wizard" => {

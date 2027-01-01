@@ -2350,7 +2350,17 @@ folder's own graphs in project order, then each subfolder depth first, subfolder
 folder tree changes while the window is open the choices give no graphs and nothing is written.
 File names follow File Name(s) with its substitution (`<long name>`, `<short name>`, `<index>`) and
 the Overwrite Existing rule, as for All Graphs in Project; with PDF and two or more graphs, the
-multi-page box (9.7) applies. Not built: Open (visible only), embedded graphs and Specified.
+multi-page box (9.7) applies.
+
+**All in Active Folder (Open)** (Merge Graph Windows' "Open", measured there) takes the folder's own
+graphs that were shown and not minimised when the window opened, in the same order. **Specified**
+(T05) is a list of every graph of the project in project order, each with a tick; the window opens
+with only the active graph ticked, and only the ticked graphs are exported, in project order. Its
+All and None buttons set every tick. Apply and OK stay disabled while the choice gives no graph; with
+Specified the hint "Tick at least one graph" says why. A graph deleted while the window is
+open is left out; a graph renamed shows its new name. The list is fixed when the window opens, as the
+folder is. A saved export theme cannot hold ticks: it stores Active Page for Specified, and a folder
+choice loaded without an Explorer folder is All Graphs in Project. Not built: embedded graphs.
 
 ### 9.7c Preview tabs (T251, Origin's tab contents not measured)
 

@@ -243,7 +243,7 @@ fn optional_number(v: &Value, min: f64, max: f64) -> Option<Option<f64>> {
 impl Settings {
     fn value(&self) -> Value {
         json!({
-            "format": format!("{:?}", self.format), "which": format!("{:?}", self.which),
+            "format": format!("{:?}", self.format), "which": format!("{:?}", self.which.saved()),
             "file_name": self.file_name, "substitution": self.substitution, "path": self.path,
             "overwrite": format!("{:?}", self.overwrite), "multipage": self.multipage,
             "dpi": self.dpi, "depth": format!("{:?}", self.depth),
@@ -265,7 +265,16 @@ impl Settings {
             };
         }
         read!(format, |v| choice(v, &ExportFormat::ALL));
-        read!(which, |v| choice(v, &[Which::ActivePage, Which::AllGraphs]));
+        read!(which, |v| choice(
+            v,
+            &[
+                Which::ActivePage,
+                Which::AllGraphs,
+                Which::ActiveFolder,
+                Which::ActiveFolderRecursive,
+                Which::ActiveFolderOpen
+            ]
+        ));
         read!(file_name, |v: &Value| v.as_str().map(str::to_string));
         read!(substitution, Value::as_bool);
         read!(path, |v: &Value| v.as_str().map(str::to_string));
@@ -316,6 +325,10 @@ impl Settings {
             margin,
             border_px
         );
+        // A folder choice needs the Explorer folder the window was opened with (T250).
+        if dialog.which.needs_folder() && dialog.scope.is_none() {
+            dialog.which = Which::AllGraphs;
+        }
         dialog.pending = None;
         dialog.preview = None;
     }
@@ -437,6 +450,24 @@ mod tests {
 
     fn dialog(dir: &Path, graph: u64) -> ExportDialog {
         ExportDialog::new(WindowId(graph), Some(dir.join("output"))).with_themes(Some(dir.join("themes")))
+    }
+
+    #[test]
+    fn a_folder_choice_theme_loads_again_and_specified_is_saved_as_active_page() {
+        // T250 and T05: a theme saved with a folder choice reads back; ticks are not stored.
+        let dir = folder("which");
+        let d = dialog(&dir, 7);
+        let defaults = fields!(d);
+        let read = |name: &str| Settings::read(&json!({ "which": name }), &defaults).map(|s| s.which);
+        assert_eq!(read("ActiveFolderRecursive"), Ok(Which::ActiveFolderRecursive));
+        assert_eq!(read("ActiveFolderOpen"), Ok(Which::ActiveFolderOpen));
+        let mut specified = fields!(d);
+        specified.which = Which::Specified;
+        assert_eq!(specified.value()["which"], "ActivePage");
+        // Without an Explorer folder a folder choice falls back to All Graphs.
+        let mut applied = dialog(&dir, 7);
+        Settings { which: Which::ActiveFolderOpen, ..fields!(applied) }.apply(&mut applied);
+        assert_eq!(applied.which, Which::AllGraphs);
     }
 
     #[test]

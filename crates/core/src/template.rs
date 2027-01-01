@@ -1935,6 +1935,8 @@ pub fn right_y_layer(parent: &Layer, parent_index: usize) -> Layer {
     l.x_axis.opposite_style = OppositeAxisStyle::default();
     l.x_axis.major_grid = None;
     l.x_axis.minor_grid = None;
+    // The Z title of a 3D parent names the parent's own column.
+    l.z_title = None;
     let y = &mut l.y_axis;
     y.side = AxisSide::Opposite;
     y.min = None;

@@ -10461,7 +10461,8 @@ bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An i
     as the height's title; Auto names the height with its colour column, the column the height is drawn from.
     The third corner keeps its column name. A matrix's Auto name is the name the view draws: the matrix's own
     axis name, or 'X Axis Title' and so on when it names none. The Y row of an XYY layer is not shown, its depth axis names the plots. A
-    project without a set title is saved as before (the field is left out). Titles are not measured
+    project without a set title is saved as before (the field is left out). A layer added to a 3D layer
+    starts with an automatic Z title; only Inset With Data keeps the parent's, as its X and Y titles. Titles are not measured
     against Origin's 3D dialog, which was not probed.
   - From must be less than To and the Increment more than 0, or the window says so and changes
     nothing. Auto shows what the box shows now.

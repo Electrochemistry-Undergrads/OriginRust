@@ -213,6 +213,7 @@ impl Graph {
             // Origin keeps the parent's axis title text (graphing spec 21.1).
             layer.x_axis.title = parent.x_axis.title.clone();
             layer.y_axis.title = parent.y_axis.title.clone();
+            layer.z_title = parent.z_title.clone();
         }
         if kind.is_inset() {
             // Scale With Layer Frame: tick label and title fonts shrink with the inset (21.1). The
@@ -769,6 +770,19 @@ mod tests {
         let j = g.add_layer(NewLayerKind::Inset, 0).unwrap();
         assert!(g.layers[j].x_axis.title.is_none());
         assert!(g.layers[j].y_axis.title_font.size_pt < g.layers[0].y_axis.title_font.size_pt);
+    }
+
+    #[test]
+    fn only_an_inset_with_data_takes_the_z_title_of_a_3d_parent() {
+        let mut g = Template::Scatter3d.new_graph(WindowId(1), "G");
+        g.layers[0].z_title = Some("Load".into());
+        for kind in NewLayerKind::ALL {
+            let i = g.add_layer(kind, 0).unwrap();
+            let want = (kind == NewLayerKind::InsetWithData).then_some("Load");
+            assert!(g.layers[i].coords.space3d().is_some());
+            assert_eq!(g.layers[i].z_title.as_deref(), want, "{kind:?}");
+        }
+        assert_eq!(g.layers[0].z_title.as_deref(), Some("Load"), "the parent keeps its own");
     }
 
     #[test]

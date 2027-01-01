@@ -139,6 +139,23 @@ impl Cox {
         }
     }
 
+    /// The scaled Schoenfeld residuals (T503), one row per failure in the order of `schoenfeld`: for covariate `j`,
+    /// `b_j + d (V r)_j` with `d` the number of failures and `r` the failure's Schoenfeld residual. Their slope on the
+    /// time scale is the test's `d (V U)_j` (see [`Cox::ph_test_with`]), and their mean is the coefficient.
+    pub fn scaled_schoenfeld(&self) -> Vec<Vec<f64>> {
+        let p = self.coefficients.len();
+        let d = self.schoenfeld.len() as f64;
+        let vr: Vec<Vec<f64>> = match &self.orthogonal {
+            Some(o) => o.times_covariance(),
+            None => self
+                .schoenfeld
+                .iter()
+                .map(|(_, r)| (0..p).map(|j| (0..p).map(|i| self.cov[j][i] * r[i]).sum()).collect())
+                .collect(),
+        };
+        vr.iter().map(|v| (0..p).map(|j| self.coefficients[j] + d * v[j]).collect()).collect()
+    }
+
     /// [`Cox::ph_test`] on the time scale `transform` (T503).
     pub fn ph_test_with(&self, transform: PhTransform) -> PhTest {
         let p = self.coefficients.len();
@@ -177,6 +194,20 @@ impl Cox {
         let power = shift.exp();
         self.curves.iter().map(|(t, s)| (t.clone(), s.iter().map(|v| v.powf(power)).collect())).collect()
     }
+}
+
+/// The least-squares line `(slope, intercept)` of the values `s` on the time scale `g` (T503), or `None` with fewer than
+/// two failures or a time scale without spread.
+pub fn least_squares_line(g: &[f64], s: &[f64]) -> Option<(f64, f64)> {
+    if g.len() < 2 || g.len() != s.len() || crate::util::spread(g) == 0.0 {
+        return None;
+    }
+    let n = g.len() as f64;
+    let (mean_g, mean_s) = (g.iter().sum::<f64>() / n, s.iter().sum::<f64>() / n);
+    let sxx: f64 = g.iter().map(|v| (v - mean_g).powi(2)).sum();
+    let sxy: f64 = g.iter().zip(s).map(|(a, b)| (a - mean_g) * (b - mean_s)).sum();
+    let slope = sxy / sxx;
+    Some((slope, mean_s - slope * mean_g))
 }
 
 /// Why the model could not be fitted.
@@ -1348,5 +1379,39 @@ mod tests {
         // Only the sum of two covariates orders the failures.
         let sum = [[9.0, 1.0], [2.0, 7.0], [6.0, 2.0], [1.0, 6.0], [4.0, 2.0], [0.0, 5.0], [3.0, 1.0], [1.0, 2.0]];
         refused(sum.iter().map(|r| r.to_vec()).collect(), order(8));
+    }
+
+    #[test]
+    fn scaled_schoenfeld_slope_is_the_test_and_its_mean_the_coefficient() {
+        // T503: ties, a censored case and two covariates. The least-squares sum of the scaled residuals on the time
+        // scale squared over d V_jj S is the test's statistic, and their mean is the coefficient.
+        let x = vec![
+            vec![0.5, 1.0],
+            vec![1.2, 0.0],
+            vec![0.3, 1.0],
+            vec![2.0, 0.5],
+            vec![0.7, 0.2],
+            vec![1.5, 1.0],
+            vec![0.9, 0.4],
+            vec![1.1, 0.8],
+        ];
+        let t = [1.0, 2.0, 2.0, 3.0, 4.0, 5.0, 5.0, 6.0];
+        let failed = [true, true, false, true, false, true, true, true];
+        let m = cox(&x, &t, &failed, 0.95).unwrap();
+        let scaled = m.scaled_schoenfeld();
+        let d = scaled.len() as f64;
+        for transform in [PhTransform::Rank, PhTransform::Km, PhTransform::Identity, PhTransform::Log] {
+            let g = m.ph_times(transform);
+            let mean = g.iter().sum::<f64>() / d;
+            let s: f64 = g.iter().map(|v| (v - mean).powi(2)).sum();
+            let test = m.ph_test_with(transform);
+            for j in 0..2 {
+                let sum: f64 = g.iter().zip(&scaled).map(|(gk, row)| (gk - mean) * row[j]).sum();
+                let stat = sum * sum / (d * m.cov[j][j] * s);
+                assert!((stat - test.per_covariate[j].0).abs() <= 1e-9 * stat.max(1.0), "{transform:?} {j}: {stat}");
+                let mean_s = scaled.iter().map(|row| row[j]).sum::<f64>() / d;
+                assert!((mean_s - m.coefficients[j]).abs() <= 1e-6 * m.coefficients[j].abs().max(1.0), "{mean_s}");
+            }
+        }
     }
 }

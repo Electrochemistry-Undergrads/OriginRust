@@ -4112,7 +4112,19 @@ window's "against rank / KM / time / log time"): `g` may instead be one minus th
 estimate of all the cases (strata pooled, covariates ignored) just before the failure time (R's default), the failure
 time itself, or its logarithm; the statistics are the same formulas with that `g`, and the note names the scale. Rank
 stays the default. The KM scale checked by hand on a small case (`the_ph_test_takes_rs_time_transforms`; R is not
-available here). Text (factor) covariates are T516 (section 48); time-varying covariates are not built.
+available here). **Residual graphs** (T503; `--ph-graph`, needs `--ph-test`, the window's "Graphs of the scaled
+Schoenfeld residuals", enabled with the test; independent of `--no-graph`, which turns off the survival graph only): the
+scaled residual of covariate `j` at each failure is `b_j + d (V r)_j` (`r` the failure's Schoenfeld residual, `d` the
+failures; Grambsch and Therneau's scaling, which R's `residuals(fit, "scaledsch")` also gives, and which the test uses:
+the slope of these on `g` squared over `d V_jj S` is the statistic, their mean is `b`). One graph per covariate: the
+points, their least-squares line (the line of `s` on `g`, checked against the statistic) and the coefficient as a dotted
+line, on a linear scale against the chosen time scale. The sheet gets `g`, the residuals and, for the line and the
+coefficient, their values at the least and largest `g`. Without spread in `g` (or under two failures) no graph is made
+and a note says so. Checked against lifelines 0.30.3 (`scaled_schoenfeld`: its `d V r` plus the coefficients; the rank,
+identity and log statistics), `crates/calc/tests/it/cox_scaled.rs`, to 1e-6. Not measured in Origin; R draws a
+smoothed curve through the residuals, which is not made here. The KM scale is not compared with lifelines: its `km`
+uses the estimate at each failure time including that failure's drop, where this scale (R's) uses the estimate just
+before it. Text (factor) covariates are T516 (section 48); time-varying covariates are not built.
 
 **Large tables** (T822; Argos's own, nothing here is measured in Origin). The numbers are those of the definitions
 above; only the way they are summed changed. Each stratum is sorted by time once. The likelihood, its gradient and the

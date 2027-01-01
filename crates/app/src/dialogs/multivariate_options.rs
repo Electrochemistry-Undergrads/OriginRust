@@ -679,6 +679,12 @@ impl MultiOptions {
                         ui.radio_value(&mut s.ph_transform, PhTransform::Log, "log time");
                     });
                 });
+                // T503: one graph per covariate of the scaled Schoenfeld residuals against that time scale.
+                let s = &mut self.cox;
+                ui.add_enabled(
+                    s.ph_test,
+                    egui::Checkbox::new(&mut s.ph_graph, "Graphs of the scaled Schoenfeld residuals"),
+                );
                 ui.horizontal(|ui| {
                     ui.label("Also the survival at covariates");
                     ui.add(egui::TextEdit::singleline(&mut self.cox_at).hint_text("values").desired_width(120.0));

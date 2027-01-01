@@ -145,6 +145,9 @@ pub struct CoxSpec {
     pub ph_test: bool,
     /// The time scale of that test (T503): rank (default), Kaplan-Meier, identity or log.
     pub ph_transform: calc::cox::PhTransform,
+    /// Graphs of the scaled Schoenfeld residuals of each covariate against the test's time scale, with their
+    /// least-squares line and the coefficient dotted (T503); with `ph_test`.
+    pub ph_graph: bool,
     /// Reference (baseline) levels of the text covariates (T524), as for [`LifeRegressionSpec::reference`].
     pub reference: Vec<String>,
     /// Numeric covariates taken as factors (T526), as for [`LifeRegressionSpec::as_factor`].
@@ -166,6 +169,7 @@ impl Default for CoxSpec {
             residuals: false,
             ph_test: false,
             ph_transform: calc::cox::PhTransform::Rank,
+            ph_graph: false,
             reference: Vec::new(),
             as_factor: Vec::new(),
             interactions: Vec::new(),
@@ -1246,6 +1250,7 @@ pub(super) fn run_cox(
             "The graph adds the survival at {place}: the curve at the means to the power exp((x - mean)'b)."
         ));
     }
+    let mut ph_graphs: Vec<XyGraph> = Vec::new();
     if spec.ph_test {
         let test = fit.ph_test_with(spec.ph_transform);
         let scale = match spec.ph_transform {
@@ -1265,6 +1270,41 @@ pub(super) fn run_cox(
             num(test.global.0),
             num(test.global.1)
         ));
+        if spec.ph_graph {
+            let scale_title = match spec.ph_transform {
+                calc::cox::PhTransform::Rank => "Rank of failure time",
+                calc::cox::PhTransform::Km => "1 - KM",
+                calc::cox::PhTransform::Identity => "Failure time",
+                calc::cox::PhTransform::Log => "ln failure time",
+            };
+            let g = fit.ph_times(spec.ph_transform);
+            let scaled = fit.scaled_schoenfeld();
+            let lines: Vec<Option<(f64, f64)>> = (0..k)
+                .map(|j| {
+                    let s: Vec<f64> = scaled.iter().map(|r| r[j]).collect();
+                    calc::cox::least_squares_line(&g, &s)
+                })
+                .collect();
+            if lines.iter().all(Option::is_some) {
+                ph_graphs = ph_residual_graphs(
+                    &mut sheet_cols,
+                    shift,
+                    &g,
+                    &scaled,
+                    &fit.coefficients,
+                    &lines,
+                    &cov_names,
+                    scale_title,
+                );
+                notes.push(format!(
+                    "The residual graphs draw b + d V r of each failure against {scale}, with its least-squares line and the coefficient dotted; a slope means that the hazard ratio changes with time."
+                ));
+            } else {
+                notes.push(format!(
+                    "No residual graphs: the residuals cannot be fitted by a line against {scale} (fewer than two failures, or no spread in that time scale)."
+                ));
+            }
+        }
     }
     // Residuals (T457): per case and per failure, on the sheet.
     if spec.residuals {
@@ -1297,15 +1337,108 @@ pub(super) fn run_cox(
             "Residuals: martingale d - H0(t) exp(x'b), deviance sign(M) sqrt(-2 (M + d ln(d - M))) per case; Schoenfeld x - the risk-set mean of x per failure.".to_string(),
         );
     }
-    let graph = spec.graph.then(|| XyGraph {
-        plots,
-        x_scale: ScaleKind::Linear,
-        y_scale: ScaleKind::Linear,
-        x_title: column_label(tc),
-        y_title: "Survival".into(),
-        look: Default::default(),
-    });
-    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
+    // The survival graph first, then the residual graphs (T503): the first one is the graph, the rest more graphs.
+    let mut graphs: Vec<XyGraph> = spec
+        .graph
+        .then(|| XyGraph {
+            plots,
+            x_scale: ScaleKind::Linear,
+            y_scale: ScaleKind::Linear,
+            x_title: column_label(tc),
+            y_title: "Survival".into(),
+            look: Default::default(),
+        })
+        .into_iter()
+        .collect();
+    graphs.extend(ph_graphs);
+    let (graph, more_graphs) = if graphs.is_empty() {
+        (None, Vec::new())
+    } else {
+        let first = graphs.remove(0);
+        (Some(first), graphs)
+    };
+    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs }.shift_graphs(shift))
+}
+
+/// The scaled Schoenfeld residuals of each covariate against the time scale `g` (T503), one graph per covariate: the
+/// residuals as points, their least-squares line and the coefficient as a dotted line. The time scale and the residuals
+/// go to the sheet as columns (the line and the coefficient at the least and the largest `g`); the positions are those
+/// of `run_cox`, relative to `shift`.
+#[allow(clippy::too_many_arguments)]
+fn ph_residual_graphs(
+    sheet_cols: &mut Vec<SheetColumn>,
+    shift: usize,
+    g: &[f64],
+    scaled: &[Vec<f64>],
+    coefficients: &[f64],
+    lines: &[Option<(f64, f64)>],
+    names: &[String],
+    scale_title: &str,
+) -> Vec<XyGraph> {
+    let comment = "Scaled Schoenfeld residuals";
+    let gx = sheet_cols.len() - shift;
+    sheet_cols.push(column_of(scale_title, comment, Designation::X, g.to_vec()));
+    let mut residual_columns = Vec::new();
+    for (j, c) in names.iter().enumerate() {
+        residual_columns.push(sheet_cols.len() - shift);
+        sheet_cols.push(column_of(
+            &format!("Scaled Schoenfeld {c}"),
+            comment,
+            Designation::Y,
+            scaled.iter().map(|r| r[j]).collect(),
+        ));
+    }
+    let (lo, hi) = g.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(*v), h.max(*v)));
+    let ends = sheet_cols.len() - shift;
+    sheet_cols.push(column_of(scale_title, "Ends of the lines and the coefficients", Designation::X, vec![lo, hi]));
+    let mut graphs = Vec::new();
+    for (j, c) in names.iter().enumerate() {
+        let (slope, intercept) = lines[j].expect("every covariate has a line");
+        let line = sheet_cols.len() - shift;
+        sheet_cols.push(column_of(
+            &format!("Line {c}"),
+            "Least-squares line of the scaled residuals",
+            Designation::Y,
+            vec![slope * lo + intercept, slope * hi + intercept],
+        ));
+        let coefficient = sheet_cols.len() - shift;
+        sheet_cols.push(column_of(
+            &format!("Coefficient {c}"),
+            "Coefficient of the covariate",
+            Designation::Y,
+            vec![coefficients[j], coefficients[j]],
+        ));
+        let plots = vec![
+            GraphPlot {
+                x: gx,
+                y: residual_columns[j],
+                kind: PlotKind::Scatter,
+                label: format!("Scaled {c}"),
+                line_of: None,
+            },
+            GraphPlot { x: ends, y: line, kind: PlotKind::Line, label: format!("Line {c}"), line_of: None },
+            GraphPlot {
+                x: ends,
+                y: coefficient,
+                kind: PlotKind::Line,
+                label: format!("Coefficient {c}"),
+                line_of: None,
+            },
+        ];
+        graphs.push(XyGraph {
+            plots,
+            x_scale: ScaleKind::Linear,
+            y_scale: ScaleKind::Linear,
+            x_title: scale_title.to_string(),
+            y_title: format!("Beta(t) for {c}"),
+            look: super::dist::Look {
+                dotted: vec![2],
+                title: Some(format!("Scaled Schoenfeld residuals: {c}")),
+                ..Default::default()
+            },
+        });
+    }
+    graphs
 }
 
 /// The failure windows of the start and end columns (T384), each row as often as its frequency, and the label
@@ -2071,6 +2204,47 @@ mod tests {
         assert!(out.notes.iter().any(|n| n.contains("against 1 - the Kaplan-Meier estimate")), "{:?}", out.notes);
         let bad = CoxSpec { at: Some(vec![1.0, 2.0]), ..Default::default() };
         assert!(p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Cox(bad) }).is_err());
+    }
+
+    #[test]
+    fn cox_schoenfeld_graphs_one_per_covariate() {
+        let mut p = Project::new();
+        let book = p.add_workbook("coxph");
+        let n = 30;
+        let x1: Vec<f64> = (0..n).map(|i| f64::from(i % 2)).collect();
+        let x2: Vec<f64> = (0..n).map(|i| f64::from(i * 3 % 5) / 4.0).collect();
+        let t: Vec<f64> = (0..n).map(|i| (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(i % 2))).collect();
+        let c: Vec<f64> = (0..n).map(|i| if i % 9 == 4 { 1.0 } else { 0.0 }).collect();
+        let cols: Vec<ColumnId> = [x1, x2, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let run = |p: &mut Project, spec: CoxSpec| {
+            p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Cox(spec) }).unwrap()
+        };
+        // T503: the survival graph, then one residual graph per covariate.
+        let both = run(&mut p, CoxSpec { ph_test: true, ph_graph: true, ..Default::default() });
+        assert!(both.new_graph.is_some());
+        assert_eq!(both.more_graphs.len(), 2, "{:?}", both.notes);
+        let plots = &p.graph(both.more_graphs[0]).unwrap().layers[0].plots;
+        assert_eq!(plots.len(), 3, "the residuals, the line and the coefficient");
+        let s = &p.workbook(book).unwrap().sheets[both.new_sheet.unwrap()];
+        let residuals = s.columns.iter().find(|c| c.long_name.starts_with("Scaled Schoenfeld ")).unwrap();
+        assert_eq!(residuals.numeric().unwrap().len(), 27, "one residual per failure");
+        assert!(both.notes.iter().any(|n| n.starts_with("The residual graphs draw b + d V r")), "{:?}", both.notes);
+        // Off: the residual graph takes the graph's place; no test, no residual graph.
+        let only = run(&mut p, CoxSpec { ph_test: true, ph_graph: true, graph: false, ..Default::default() });
+        assert!(only.new_graph.is_some());
+        assert_eq!(only.more_graphs.len(), 1);
+        let none = run(&mut p, CoxSpec { ph_graph: true, graph: false, ..Default::default() });
+        assert!(none.new_graph.is_none() && none.more_graphs.is_empty());
+        // The Kaplan-Meier scale is drawn against its own name.
+        let km = run(
+            &mut p,
+            CoxSpec { ph_test: true, ph_graph: true, ph_transform: calc::cox::PhTransform::Km, ..Default::default() },
+        );
+        assert_eq!(km.more_graphs.len(), 2);
+        assert_eq!(p.graph(km.more_graphs[0]).unwrap().layers[0].x_axis.title.as_deref(), Some("1 - KM"));
     }
 
     #[test]

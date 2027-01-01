@@ -18,6 +18,7 @@ mod controlchart_reference;
 mod cox_large;
 mod cox_redundant;
 mod cox_reference;
+mod cox_scaled;
 mod crosstab_association_reference;
 mod decompose_reference;
 mod discriminant_reference;

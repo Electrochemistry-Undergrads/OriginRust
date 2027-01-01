@@ -2683,6 +2683,11 @@ pub struct Cox {
     /// The time scale of the proportional-hazards test: rank, km, identity or log.
     #[arg(long, default_value = "rank", value_parser = ["rank", "km", "identity", "log"])]
     pub ph_transform: String,
+    /// With --ph-test: a graph of the scaled Schoenfeld residuals of each covariate against the test's time scale, with
+    /// their least-squares line and the coefficient dotted (one graph per covariate). Independent of --no-graph, which
+    /// turns off the survival graph only.
+    #[arg(long, requires = "ph_test")]
+    pub ph_graph: bool,
     /// Reference levels of text covariates, comma-separated: a text covariate with one of them is compared
     /// against it (default: its first level).
     #[arg(long, value_delimiter = ',')]

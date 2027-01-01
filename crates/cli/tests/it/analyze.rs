@@ -2605,6 +2605,12 @@ fn cox_regression_runs_from_the_command_line() {
     let (ok, out, err) =
         argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--ph-transform", "km", "--no-graph"]);
     assert!(ok && out.contains("against 1 - the Kaplan-Meier estimate"), "{err} {out}");
+    // T503: the scaled Schoenfeld residual graphs, independent of --no-graph; only with --ph-test.
+    let (ok, out, err) =
+        argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--ph-graph", "--no-graph"]);
+    assert!(ok && out.contains("The residual graphs draw b + d V r"), "{err} {out}");
+    let (ok, _, err) = argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-graph"]);
+    assert!(!ok && err.contains("--ph-test"), "{err}");
     let (ok, _, err) = argos(&["analyze", "cox", file, "--y", "group,months,cens", "--at", "1,2"]);
     assert!(!ok && err.contains("one value per covariate"), "{err}");
     let (ok, _, err) = argos(&["analyze", "cox", file, "--y", "months,cens"]);

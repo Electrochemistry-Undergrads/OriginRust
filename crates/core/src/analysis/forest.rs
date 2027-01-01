@@ -120,11 +120,13 @@ pub(super) fn run(
     let mut new_x: Vec<Vec<f64>> = Vec::new();
     let mut left_out = 0usize;
     for r in first..=last {
+        // A row the worksheet filter hides is not in the analysis: it is neither counted nor predicted.
+        if !sheet.analysis_includes_row(r) {
+            continue;
+        }
         let row: Vec<f64> = x_all.iter().map(|c| c.get(r).copied().unwrap_or(f64::NAN)).collect();
-        let label = classify
-            .then(|| group_cell(yc, r))
-            .flatten()
-            .filter(|_| y_numbers.as_ref().is_none_or(|y| y.get(r).is_some_and(|v| !v.is_nan())));
+        // A masked cell is no response, whatever its text or number; a text class is read as text (Mixed too).
+        let label = classify.then(|| group_cell(yc, r)).flatten().filter(|_| !statistics::cell_left_out(sheet, yc, r));
         let value = y_numbers.as_ref().and_then(|y| y.get(r)).copied().filter(|v| v.is_finite());
         let response = if classify { label.is_some() } else { value.is_some() };
         if row.iter().any(|v| !v.is_finite()) {
@@ -278,6 +280,7 @@ pub(super) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
 
     fn request(columns: Vec<ColumnId>, spec: RandomForestSpec) -> Request {
         Request { columns, rows: RowRange::All, tool: Tool::RandomForest(spec) }
@@ -400,5 +403,68 @@ mod tests {
                 assert_eq!(&f[..40], &fitted_without.text().unwrap()[..40]);
             }
         }
+    }
+
+    /// Forty rows with predictors a and b, and the class column `class`, as the tests below need it.
+    fn with_class(class: ColumnData) -> (Project, [ColumnId; 3]) {
+        let mut p = Project::new();
+        let book = p.add_workbook("rf3");
+        let a: Vec<f64> = (0..40).map(|i| f64::from(i % 10)).collect();
+        let b: Vec<f64> = (0..40).map(|i| f64::from((i * 7) % 5)).collect();
+        let ac = p.add_column(book, 0, Designation::Y, ColumnData::numeric(a)).unwrap();
+        let bc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(b)).unwrap();
+        let yc = p.add_column(book, 0, Designation::Y, class).unwrap();
+        (p, [ac, bc, yc])
+    }
+
+    fn classifying() -> Request {
+        let spec = RandomForestSpec { trees: 20, graph: false, task: ForestTask::Classification, ..Default::default() };
+        Request { columns: Vec::new(), rows: RowRange::All, tool: Tool::RandomForest(spec) }
+    }
+
+    fn high_low(i: usize) -> String {
+        if i % 10 >= 5 { "high".into() } else { "low".into() }
+    }
+
+    #[test]
+    fn a_text_cell_of_a_mixed_class_column_is_a_class() {
+        // A column typed as text and numbers (the default storage of a new column): its text cells are classes.
+        let texts: BTreeMap<usize, String> = (0..40).map(|i| (i, high_low(i))).collect();
+        let (mut p, ids) = with_class(ColumnData::mixed(vec![f64::NAN; 40], texts));
+        let r = p.analyze(&Request { columns: ids.to_vec(), ..classifying() }).unwrap();
+        assert!(r.notes[0].contains("2 classes"), "{:?}", r.notes);
+        // Text and numbers in one column: 1, 2 and the text 'other' are three classes, and none is left out.
+        let numbers: Vec<f64> =
+            (0..40).map(|i: usize| if i % 3 == 2 { f64::NAN } else { (i % 3 + 1) as f64 }).collect();
+        let texts: BTreeMap<usize, String> =
+            (0..40).filter(|i: &usize| i % 3 == 2).map(|i| (i, "other".to_string())).collect();
+        let (mut p, ids) = with_class(ColumnData::mixed(numbers, texts));
+        let r = p.analyze(&Request { columns: ids.to_vec(), ..classifying() }).unwrap();
+        assert!(r.notes[0].contains("3 classes"), "{:?}", r.notes);
+        assert!(!r.notes.iter().any(|n| n.contains("without a response")), "{:?}", r.notes);
+    }
+
+    #[test]
+    fn a_masked_text_class_is_empty_and_predicted() {
+        // Spec 44: a masked response counts as empty. Row 5 (class 'high') is masked, so it is predicted, not used.
+        let (mut p, ids) = with_class(ColumnData::text((0..40).map(high_low).collect()));
+        p.column_mut(ids[2]).unwrap().mask.insert(5);
+        let r = p.analyze(&Request { columns: ids.to_vec(), ..classifying() }).unwrap();
+        assert!(r.notes.iter().any(|n| n.contains("1 row(s) without a response are predicted")), "{:?}", r.notes);
+        let row = column(&p, &r, "Row").1.numeric().unwrap();
+        assert_eq!((row.len(), row.last().copied()), (40, Some(6.0)));
+        let fitted = column(&p, &r, "Forest prediction").1.text().unwrap();
+        assert!(!fitted[39].is_empty(), "the masked row is predicted");
+    }
+
+    #[test]
+    fn rows_the_filter_hides_are_not_counted_as_missing_predictors() {
+        // The hidden rows read as missing predictors; they are not rows of the analysis, for text classes too.
+        let (mut p, ids) = with_class(ColumnData::text((0..40).map(high_low).collect()));
+        let book = p.workbooks().next().unwrap().id;
+        p.set_row_filter(book, 0, "i > 10").unwrap();
+        let r = p.analyze(&Request { columns: ids.to_vec(), ..classifying() }).unwrap();
+        assert!(!r.notes.iter().any(|n| n.contains("left out")), "{:?}", r.notes);
+        assert!(column(&p, &r, "Row").1.numeric().unwrap().len() < 40, "the filter hides rows");
     }
 }

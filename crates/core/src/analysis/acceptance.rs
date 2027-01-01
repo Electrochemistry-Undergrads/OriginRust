@@ -82,6 +82,7 @@ pub fn acceptance_sampling(spec: &AcceptanceSpec) -> Result<AcceptanceOutput, An
         return Err(AnalysisError::BadOption(format!("the lot size ({lot}) is smaller than the sample ({})", plan.n)));
     }
     if let (Some(lot), true) = (spec.lot, spec.exact_lot) {
+        acc::check_exact(plan, lot).map_err(bad)?;
         return Ok(exact_output(spec, plan, lot));
     }
     let p = acc::curve_fractions(plan, spec.ltpd.max(spec.aql), 101);
@@ -142,6 +143,12 @@ impl Project {
         ];
         if let (Some(lot), Some((q, at))) = (spec.lot, out.aoql) {
             rows.extend([("Lot size", lot as f64), ("AOQL", q), ("Fraction defective at AOQL", at)]);
+        }
+        if let (Some(lot), true) = (spec.lot, out.exact) {
+            rows.extend([
+                ("Defective items at AQL", acc::defectives(lot, spec.aql) as f64),
+                ("Defective items at LTPD", acc::defectives(lot, spec.ltpd) as f64),
+            ]);
         }
         let labels: Vec<String> = rows.iter().map(|r| r.0.to_string()).collect();
         let values: Vec<f64> = rows.iter().map(|r| r.1).collect();
@@ -246,6 +253,22 @@ mod tests {
             "{:?}",
             r.notes
         );
+        // The Plan sheet names the defective items too (spec 39), and the OC sheet's AOQ and ATI follow the
+        // hypergeometric probability of each row: AOQ = p Pa (N - n) / N, ATI = n + (1 - Pa) (N - n).
+        let plan_sheet = &b.sheets[0];
+        let at = |label: &str| {
+            let i = (0..plan_sheet.columns[0].len()).find(|&i| plan_sheet.columns[0].shown_text(i) == label);
+            plan_sheet.columns[1].numeric().unwrap()[i.expect(label)]
+        };
+        assert_eq!(at("Defective items at AQL"), 10.0);
+        assert_eq!(at("Defective items at LTPD"), 50.0);
+        let aoq = b.sheets[1].columns[2].numeric().unwrap().to_vec();
+        let ati = b.sheets[1].columns[3].numeric().unwrap().to_vec();
+        for i in 0..x.len() {
+            let q = pa[i];
+            assert!((aoq[i] - x[i] * q * 0.95).abs() < 1e-12, "AOQ at {}", x[i]);
+            assert!((ati[i] - (50.0 + (1.0 - q) * 950.0)).abs() < 1e-9, "ATI at {}", x[i]);
+        }
         // The large-lot binomial answers differently at the same fractions.
         let large = AcceptanceSpec { plan: Some((50, 1)), lot: Some(1000), ..Default::default() };
         let l = acceptance_sampling(&large).unwrap();
@@ -257,8 +280,10 @@ mod tests {
         assert!((acceptance_sampling(&exact).unwrap().pa_ltpd - 0.27169117580505153).abs() < 1e-12);
         // Binomial at 5 % with n 50, c 1 is 0.2794; the exact value for 50 of 1000 items is 0.2717.
         assert!((l.pa_ltpd - 0.2794).abs() < 1e-3 && (l.pa_ltpd - 0.27169117580505153).abs() > 1e-3);
-        // The exact curve needs a lot size.
-        assert!(acceptance_sampling(&AcceptanceSpec { lot: None, ..exact }).is_err());
+        // The exact curve needs a lot size, and a lot above its bound is refused rather than computed.
+        assert!(acceptance_sampling(&AcceptanceSpec { lot: None, ..exact.clone() }).is_err());
+        let huge = AcceptanceSpec { lot: Some(1_000_000_000_000), ..exact };
+        assert!(acceptance_sampling(&huge).is_err());
     }
 
     #[test]

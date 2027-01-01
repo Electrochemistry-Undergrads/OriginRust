@@ -145,7 +145,8 @@ fn acceptance(a: AnalyzeTool) -> Result<()> {
     for (i, v) in values.iter().enumerate() {
         println!("{:<28}  {}", plan.columns[0].shown_text(i), short_number(*v));
     }
-    for note in &report.notes {
+    // The plan and AOQL lines are in the window's notes too; the terminal adds only the exact note, with --exact.
+    for note in report.notes.iter().filter(|n| exact && n.starts_with("Exact")) {
         println!("{note}");
     }
     if let Some(path) = export {

@@ -21,9 +21,12 @@ new workbook and an OC graph. Checked against scipy, not measured in Origin.
 - `crates/calc/src/acceptance.rs`: `accept_probability_lot` against exact fractions (five cases to 1e-9), a hand count
   (10 items, 4 defective, n 3, c 1 = 2/3), N = 1 000 000 close to the binomial, a sample as large as the lot,
   `design_lot` meets both risks and is no larger than `design`, `aoql_lot` equals a brute-force maximum (N 200),
-  `curve_defectives` whole and bounded.
-- `crates/core/src/analysis/acceptance.rs`: `an_exact_curve_is_hypergeometric_for_a_finite_lot`.
-- `crates/cli/tests/it/analyze.rs`: `acceptance_sampling_exact_for_a_finite_lot_needs_the_lot`.
+  `curve_defectives` whole and bounded, the AOQ and ATI formulas at one point, `aoql_lot` against the brute-force
+  maximum at N 5000, and the refusal above the lot and sample bounds (with the accuracy at the lot bound).
+- `crates/core/src/analysis/acceptance.rs`: `an_exact_curve_is_hypergeometric_for_a_finite_lot` (also the Plan rows
+  "Defective items at AQL/LTPD" and the AOQ and ATI columns of every row).
+- `crates/cli/tests/it/analyze.rs`: `acceptance_sampling_exact_for_a_finite_lot_needs_the_lot`, and
+  `acceptance_sampling_without_exact_prints_the_plan_table_only` (no exact note without `--exact`).
 
 ## Left
 

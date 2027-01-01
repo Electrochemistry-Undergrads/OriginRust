@@ -3389,9 +3389,13 @@ data, one undo step "Acceptance sampling") and `argos analyze acceptance [--aql 
   with `D` defective items is accepted with the hypergeometric probability `P(X <= c)`, `X` the defectives in a sample
   of `n` drawn without replacement (`argos_calc::acceptance::accept_probability_lot`, `statrs` Hypergeometric). The
   AQL and LTPD are whole items, `D1 = round(AQL N)` and `D2 = round(LTPD N)`, so a rounded value may differ from the
-  fraction typed in (the Plan sheet and a note say how many items). The design (`design_lot`) is the same search with
-  these probabilities and the sample at most the lot; the AOQ, ATI and AOQL (`aoq_lot`, `ati_lot`, `aoql_lot`, scanned
-  over every `D` from 0 until `Pa` no longer exceeds the best AOQ) use the same `D / N`. The curve's Fraction Defective
+  fraction typed in (the Plan sheet has the rows "Defective items at AQL" and "Defective items at LTPD", and the
+  note says how many items). The design (`design_lot`) is the same search with these probabilities and the sample at
+  most the lot and 5000 (`MAX_EXACT_SAMPLE`); the AOQ, ATI and AOQL (`aoq_lot`, `ati_lot`, `aoql_lot`: the largest of
+  2000 evenly spaced `D`, every `D` for a lot up to 2000 items, then a ternary search between its neighbours) use the
+  same `D / N`. The exact numbers are refused above a lot of 100000000 items (`MAX_EXACT_LOT`; the log-factorials lose
+  their digits beyond it, and at 1e12 a probability comes out above 1) and above a sample of 5000 items, with a
+  message. The terminal (CLI) prints the exact note only with `--exact`; without it the output is as before. The curve's Fraction Defective
   X is `D / N`, whole multiples of `1 / N`, at most 101 values from 0 to the first `D` at least `D2` where `Pa` is
   below 0.001. A sample as large as the lot accepts exactly the lots with at most `c` defective items. The rounding to
   whole items is Argos's choice, not measured in Origin.

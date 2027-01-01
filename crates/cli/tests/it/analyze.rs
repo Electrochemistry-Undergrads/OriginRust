@@ -2749,6 +2749,12 @@ fn distribution_overview_confidence_limits_of_the_percentiles_from_the_command_l
     let (ok, out, err) = argos(&["analyze", "lifedist", file, "--y", "t,c", "--band", "--confidence", "90"]);
     assert!(ok, "{err}");
     assert!(out.contains("Confidence limits of the percentile times at 90%"), "{out}");
+    // The limit columns go to the exported sheet; without --band there are none.
+    let csv = dir.join("band.csv");
+    let (ok, _, err) = argos(&["analyze", "lifedist", file, "--y", "t,c", "--band", "--export", csv.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    let header = std::fs::read_to_string(&csv).unwrap();
+    assert!(header.contains("Lower limit (95%)") && header.contains("Percent failed (upper limit)"), "{header}");
     let (ok, out, _) = argos(&["analyze", "lifedist", file, "--y", "t,c"]);
     assert!(ok && !out.contains("Confidence limits"), "{out}");
     let (ok, _, err) = argos(&["analyze", "lifedist", file, "--y", "t,c", "--band", "--confidence", "100"]);
@@ -5071,6 +5077,17 @@ fn acceptance_sampling_exact_for_a_finite_lot_needs_the_lot() {
     assert!(out.contains("Exact (hypergeometric) for a lot of 1000"), "{out}");
     let (ok, _, err) = argos(&["analyze", "acceptance", "--n", "50", "--c", "1", "--ltpd", "0.05", "--exact"]);
     assert!(!ok && err.contains("--lot"), "{err}");
+    // A lot above the exact bound is refused, not computed.
+    let (ok, _, err) = argos(&["analyze", "acceptance", "--n", "50", "--c", "1", "--lot", "1000000000000", "--exact"]);
+    assert!(!ok && err.contains("at most 100000000"), "{err}");
+}
+
+#[test]
+fn acceptance_sampling_without_exact_prints_the_plan_table_only() {
+    // The large-lot run prints what it always did: no exact note, and no plan sentence.
+    let (ok, out, err) = argos(&["analyze", "acceptance", "--n", "50", "--c", "1", "--lot", "1000"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("AOQL") && !out.contains("Plan:") && !out.contains("Exact"), "{out}");
 }
 
 /// `analyze mixture-design` (T386): a simplex centroid for two totals with lower bounds.

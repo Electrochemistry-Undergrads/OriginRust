@@ -47,6 +47,13 @@ impl std::error::Error for AcceptanceError {}
 /// The largest sample size [`design`] tries.
 pub const MAX_SAMPLE: u64 = 1_000_000;
 
+/// The largest lot the exact (hypergeometric) numbers are computed for (T369). Beyond it the log-factorials
+/// behind the probability lose their digits (at a lot of 1e12 a probability comes out above 1), so it is refused.
+pub const MAX_EXACT_LOT: u64 = 100_000_000;
+
+/// The largest sample the exact numbers are computed for: the search and the AOQL cost grow with it.
+pub const MAX_EXACT_SAMPLE: u64 = 5_000;
+
 /// The probability of accepting a lot whose fraction defective is `p`: `P(X <= c)`, `X ~ B(n, p)`.
 /// NaN for `p` outside 0 to 1.
 pub fn accept_probability(plan: SamplingPlan, p: f64) -> f64 {
@@ -69,9 +76,9 @@ fn check_fraction(name: &str, v: f64) -> Result<(), AcceptanceError> {
 
 /// The probability of accepting a lot of `lot` items with `defective` of them defective: the hypergeometric
 /// `P(X <= c)` for a sample of `n` drawn without replacement (T369, the exact "type A" curve). NaN when the
-/// lot is smaller than the sample or has fewer defective items than it is asked about.
+/// lot is smaller than the sample, has fewer defective items than it is asked about, or is above [`MAX_EXACT_LOT`].
 pub fn accept_probability_lot(plan: SamplingPlan, lot: u64, defective: u64) -> f64 {
-    if lot < plan.n || defective > lot {
+    if lot < plan.n || defective > lot || lot > MAX_EXACT_LOT {
         return f64::NAN;
     }
     if plan.c >= plan.n.min(defective) {
@@ -141,10 +148,34 @@ pub fn design(aql: f64, ltpd: f64, alpha: f64, beta: f64) -> Result<SamplingPlan
     search(&pa, alpha, beta, MAX_SAMPLE)
 }
 
+fn check_lot(lot: u64) -> Result<(), AcceptanceError> {
+    if lot > MAX_EXACT_LOT {
+        return Err(AcceptanceError::Bad(format!(
+            "the exact curve is for a lot of at most {MAX_EXACT_LOT} items, not {lot}; drop Exact for a larger lot"
+        )));
+    }
+    Ok(())
+}
+
+/// Refuses an exact evaluation the numbers are not accurate or quick for: a lot above [`MAX_EXACT_LOT`] or a
+/// sample above [`MAX_EXACT_SAMPLE`] (T369).
+pub fn check_exact(plan: SamplingPlan, lot: u64) -> Result<(), AcceptanceError> {
+    check_lot(lot)?;
+    if plan.n > MAX_EXACT_SAMPLE {
+        return Err(AcceptanceError::Bad(format!(
+            "the exact curve is for a sample of at most {MAX_EXACT_SAMPLE} items, not {}",
+            plan.n
+        )));
+    }
+    Ok(())
+}
+
 /// [`design`] for a finite lot of `lot` items (T369, exact): the AQL and the LTPD are `defectives(lot, ..)`
-/// defective items, and the sample is at most the lot. Fails when both round to the same number of items.
+/// defective items, and the sample is at most the lot and [`MAX_EXACT_SAMPLE`]. Fails when both round to the
+/// same number of items.
 pub fn design_lot(aql: f64, ltpd: f64, alpha: f64, beta: f64, lot: u64) -> Result<SamplingPlan, AcceptanceError> {
     check_design(aql, ltpd, alpha, beta)?;
+    check_lot(lot)?;
     let (d_aql, d_ltpd) = (defectives(lot, aql), defectives(lot, ltpd));
     if d_aql == d_ltpd {
         return Err(AcceptanceError::Bad(format!(
@@ -153,7 +184,7 @@ pub fn design_lot(aql: f64, ltpd: f64, alpha: f64, beta: f64, lot: u64) -> Resul
     }
     let pa =
         |plan: SamplingPlan, at_ltpd: bool| accept_probability_lot(plan, lot, if at_ltpd { d_ltpd } else { d_aql });
-    search(&pa, alpha, beta, lot)
+    search(&pa, alpha, beta, lot.min(MAX_EXACT_SAMPLE))
 }
 
 /// Checks a plan given by hand.
@@ -185,21 +216,37 @@ pub fn ati_lot(plan: SamplingPlan, lot: u64, defective: u64) -> f64 {
     plan.n as f64 + (1.0 - accept_probability_lot(plan, lot, defective)) * (lot - plan.n) as f64
 }
 
-/// The AOQL of a finite lot (T369, exact) and the fraction defective where it is reached. Every number of
-/// defective items is tried from 0 up. AOQ is at most Pa, and Pa falls as the defective items grow, so the
-/// scan stops once Pa is no larger than the best AOQ found.
+/// The AOQL of a finite lot (T369, exact) and the fraction defective where it is reached. AOQ changes smoothly
+/// with the number of defective items: the largest of 2000 evenly spaced numbers (every number for a lot of up
+/// to 2000 items) is found first, and then the largest between its neighbours by a ternary search, which
+/// finishes by trying the last few numbers one by one.
 pub fn aoql_lot(plan: SamplingPlan, lot: u64) -> (f64, f64) {
-    let (mut best, mut at) = (f64::NEG_INFINITY, 0u64);
-    for d in 0..=lot {
-        if accept_probability_lot(plan, lot, d) <= best {
-            break;
-        }
-        let v = aoq_lot(plan, lot, d);
+    if lot == 0 || lot < plan.n {
+        return (f64::NAN, f64::NAN);
+    }
+    let f = |d: u64| aoq_lot(plan, lot, d);
+    let steps = lot.min(2000);
+    let grid = |k: u64| (k as u128 * lot as u128 / steps as u128) as u64;
+    let (mut best, mut best_k) = (f64::NEG_INFINITY, 0);
+    for k in 0..=steps {
+        let v = f(grid(k));
         if v > best {
-            (best, at) = (v, d);
+            (best, best_k) = (v, k);
         }
     }
-    (best, at as f64 / lot as f64)
+    let (mut lo, mut hi) = (grid(best_k.saturating_sub(1)), grid((best_k + 1).min(steps)));
+    while hi - lo > 2 {
+        let (m1, m2) = (lo + (hi - lo) / 3, hi - (hi - lo) / 3);
+        if f(m1) < f(m2) { lo = m1 } else { hi = m2 }
+    }
+    let (mut q, mut at) = (f64::NEG_INFINITY, lo);
+    for d in lo..=hi {
+        let v = f(d);
+        if v > q {
+            (q, at) = (v, d);
+        }
+    }
+    (q, at as f64 / lot as f64)
 }
 
 /// The numbers of defective items at which an exact OC curve of a lot of `lot` items is drawn: from 0 to the
@@ -391,6 +438,38 @@ mod tests {
         // Inspection: with no defective item every lot is accepted, with all defective none is.
         assert_eq!(ati_lot(plan, 200, 0), 50.0);
         assert!((ati_lot(plan, 200, 200) - 200.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_exact_aoq_and_ati_are_their_formulas_at_the_hypergeometric_probability() {
+        // n 50, c 1, N 1000, D 50: P(accept) 0.27169117580505153 (the fractions above, checked with rationals).
+        let plan = SamplingPlan { n: 50, c: 1 };
+        let pa = 0.27169117580505153;
+        assert!((aoq_lot(plan, 1000, 50) - 0.05 * pa * 0.95).abs() < 1e-12);
+        assert!((ati_lot(plan, 1000, 50) - (50.0 + (1.0 - pa) * 950.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_exact_aoql_is_the_brute_force_maximum_for_a_lot_of_five_thousand() {
+        // Past 2000 items the search is a grid refined near its best point; here it must find the true maximum.
+        let plan = SamplingPlan { n: 50, c: 1 };
+        let brute = (0..=5000).map(|d| aoq_lot(plan, 5000, d)).fold(f64::NEG_INFINITY, f64::max);
+        let (q, _) = aoql_lot(plan, 5000);
+        assert!((q - brute).abs() <= 1e-15 * brute.max(1.0), "{q} vs {brute}");
+    }
+
+    #[test]
+    fn the_exact_curve_is_refused_above_its_lot_and_sample_bounds_and_accurate_at_the_lot_bound() {
+        let plan = SamplingPlan { n: 132, c: 3 };
+        // At the bound the log-factorials still keep their digits: the hypergeometric is the binomial to 1e-4.
+        let at_bound = accept_probability_lot(plan, MAX_EXACT_LOT, 1_000_000);
+        assert!((at_bound - accept_probability(plan, 0.01)).abs() < 1e-4, "{at_bound}");
+        // A lot of 1e12 gave probabilities above 1 before the bound: it is not computed at all now.
+        assert!(accept_probability_lot(plan, 1_000_000_000_000, 1).is_nan());
+        assert!(check_exact(plan, MAX_EXACT_LOT).is_ok());
+        assert!(check_exact(plan, MAX_EXACT_LOT + 1).is_err());
+        assert!(check_exact(SamplingPlan { n: MAX_EXACT_SAMPLE + 1, c: 0 }, 1000).is_err());
+        assert!(design_lot(0.01, 0.05, 0.05, 0.10, MAX_EXACT_LOT + 1).is_err());
     }
 
     #[test]

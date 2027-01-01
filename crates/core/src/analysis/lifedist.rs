@@ -1605,6 +1605,24 @@ mod tests {
         assert_eq!(cols.len(), 4, "{cols:?}");
         assert_eq!(cols[2], ("Lower limit (95%)".to_string(), "Percent failed (lower limit)".to_string()));
         assert_eq!(cols[3], ("Upper limit (95%)".to_string(), "Percent failed (upper limit)".to_string()));
+        // The values: the lower limit below the upper one in every row, the percents inside the axis, and one row
+        // equal to the percentile limits (calc's lifedata) at its probability. Case 3 and 6 are censored (c = 1).
+        let values = |id: ColumnId| p.column(id).unwrap().numeric().unwrap().to_vec();
+        let plots = &p.graph(graph).unwrap().layers[0].plots;
+        let (lower, upper, pct) = (values(plots[2].x.unwrap()), values(plots[3].x.unwrap()), values(plots[2].y));
+        assert_eq!(pct, values(plots[3].y), "both limits are drawn at the same percents");
+        assert!(lower.len() > 10 && lower.len() == upper.len() && pct.len() == lower.len());
+        for i in 0..lower.len() {
+            assert!(lower[i] < upper[i], "row {i}: {} is not below {}", lower[i], upper[i]);
+            assert!((0.001..=99.999).contains(&pct[i]), "row {i}: {}", pct[i]);
+        }
+        let times = [2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 15.0];
+        let censored = [false, false, true, false, false, true, false];
+        for row in [0, lower.len() / 2, lower.len() - 1] {
+            let want = percentile_limits(&times, &censored, LifeDist::Weibull, &[pct[row] / 100.0], 0.95).unwrap()[0];
+            assert!((lower[row] - want.0).abs() <= 1e-9 * want.0, "row {row}: {} vs {}", lower[row], want.0);
+            assert!((upper[row] - want.1).abs() <= 1e-9 * want.1, "row {row}: {} vs {}", upper[row], want.1);
+        }
         assert!(
             out.notes.iter().any(|n| n.starts_with("Confidence limits of the percentile times at 95%")),
             "{:?}",

@@ -52,14 +52,25 @@ fn a_year_its_square_and_its_cube_reach_the_maximum() {
             // The cube's coefficient is the same in both frames, and so is its error.
             close(a.coefficients[3], b.coefficients[3], 1e-5, &format!("{what}: cube"));
             close(a.se[3], b.se[3], 1e-5, &format!("{what}: its standard error"));
-            // Predictions at a year inside the data.
-            let (pa, pb) = (
-                a.percentile(&[2010.0, 2010.0 * 2010.0, 2010.0f64.powi(3)], 0.5, 0.95),
-                b.percentile(&[-2.0, 4.0, -8.0], 0.5, 0.95),
+            // The intercept: the centred intercept is the raw fit's prediction at 2012, and its error follows the
+            // same linear map (the cancellation of the raw terms is why the tolerance is absolute).
+            let map = [1.0, 2012.0, 2012.0 * 2012.0, 2012.0f64.powi(3)];
+            let intercept: f64 = (0..4).map(|i| map[i] * a.coefficients[i]).sum();
+            assert!(
+                (intercept - b.coefficients[0]).abs() <= 1e-6 * b.coefficients[0].abs().max(1.0),
+                "{what}: intercept {intercept} instead of {}",
+                b.coefficients[0]
             );
-            close(pa.estimate, pb.estimate, 1e-6, &format!("{what}: median"));
-            close(pa.lower, pb.lower, 1e-6, &format!("{what}: lower limit"));
-            close(pa.upper, pb.upper, 1e-6, &format!("{what}: upper limit"));
+            // The variance of the intercept is a sum of terms of size about 2012^6 times the cube's; the tolerance
+            // is on the size of those terms, not on their sum.
+            let terms: Vec<f64> =
+                (0..4).flat_map(|i| (0..4).map(move |j| (i, j))).map(|(i, j)| map[i] * map[j] * a.cov[i][j]).collect();
+            let (var, size): (f64, f64) = (terms.iter().sum(), terms.iter().map(|t| t.abs()).sum());
+            assert!(
+                (var - b.se[0].powi(2)).abs() <= 1e-9 * size,
+                "{what}: intercept variance {var} instead of {}",
+                b.se[0].powi(2)
+            );
         }
     }
 }
@@ -70,6 +81,30 @@ fn a_covariate_that_is_a_sum_of_two_others_is_refused() {
     for _ in 0..5 {
         let (years, t, failed) = set(&mut unit);
         let x: Vec<Vec<f64>> = years.iter().map(|&y| vec![y, y * y, y + y * y]).collect();
-        assert_eq!(life_regression(&x, &t, &failed, LifeDist::Weibull).unwrap_err(), LifeRegError::NoConvergence);
+        assert_eq!(life_regression(&x, &t, &failed, LifeDist::Weibull).unwrap_err(), LifeRegError::Redundant);
     }
+}
+
+#[test]
+fn too_few_failures_is_reported_before_redundancy() {
+    // With no more rows than covariates the columns about their means are always dependent: the failures are what is
+    // wrong, and that is what is reported.
+    let two = vec![vec![1.0, 2.0], vec![3.0, 5.0]];
+    assert_eq!(
+        life_regression(&two, &[1.0, 2.0], &[true, true], LifeDist::Weibull).unwrap_err(),
+        LifeRegError::TooFewFailures(2)
+    );
+    let three = vec![vec![1.0, 2.0, 5.0], vec![2.0, 1.0, 7.0], vec![4.0, 3.0, 1.0]];
+    assert_eq!(
+        life_regression(&three, &[1.0, 2.0, 3.0], &[true, true, true], LifeDist::Weibull).unwrap_err(),
+        LifeRegError::TooFewFailures(3)
+    );
+}
+
+#[test]
+fn a_constant_covariate_is_refused_as_redundant() {
+    let mut unit = uniform(8302);
+    let (years, t, failed) = set(&mut unit);
+    let x: Vec<Vec<f64>> = years.iter().map(|&y| vec![7.0, y]).collect();
+    assert_eq!(life_regression(&x, &t, &failed, LifeDist::Weibull).unwrap_err(), LifeRegError::Redundant);
 }

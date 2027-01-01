@@ -3792,7 +3792,10 @@ failures' log times. Standard errors come from the inverse of the observed infor
 two-sided probabilities, and the scale's error by the delta method.
 Covariates that are nearly redundant are fitted on orthogonal columns made within the cases, as Cox does (section 52;
 T830, Argos's own, not measured in Origin): the model and its numbers are the same, and a covariate that is a linear
-combination of the others is refused ("the fit did not converge (the information matrix is singular)"). The result
+combination of the others, or constant, is refused with Argos's own message (LifeRegError::Redundant, as Cox's: "a covariate
+is constant, or it is (very nearly) a combination of the others: leave one out, or for large values such as years or dates
+subtract a constant first"); with fewer failures than parameters the message is "N failures are too few for this model",
+which comes first. The result
 sheet `LifeRegN` has one row per term (Intercept, each covariate, Scale (sigma)) with Coefficient, Standard error, z and
 Prob>|z|; the notes give the
 log-likelihood, AIC and, for the Weibull, the shape. **Percentiles** (T437): at the covariate means (or the values of

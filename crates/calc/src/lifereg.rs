@@ -10,6 +10,12 @@
 //! information; the scale's from the delta method. Checked against scipy in `crates/calc/tests/it/lifereg_reference.rs`
 //! (made by `tools/lifereg-ref.py`).
 //!
+//! **Nearly redundant covariates** (T830, `docs/spec/statistics.md` section 48): when the smallest share left of a
+//! covariate after the others is below `1e-3`, the fit is made on the orthogonal columns of [`crate::cox::orthogonal_weights`]
+//! (the model is the same; the maximum is found from well-conditioned columns) and the coefficients, covariance and
+//! predictions are turned back. A covariate that is a combination of the others, or constant, is refused
+//! ([`LifeRegError::Redundant`]); fewer failures than parameters are reported first.
+//!
 //! **Arbitrary censoring** (T515): rows may also be left-censored (failed before `t`: `ln F(z)`) or interval-censored
 //! (failed between `a` and `b`: `ln(G(z_a) - G(z_b))`), with analytic gradients; the start is the least-squares line of
 //! the uncensored-like log times (exact times, interval midpoints, half the left-censored times).
@@ -133,6 +139,8 @@ pub enum LifeRegError {
     TooFewFailures(usize),
     NormalNotAllowed,
     NoConvergence,
+    /// A covariate is constant, or a combination of the others as far as the values can tell (T830).
+    Redundant,
 }
 
 impl std::fmt::Display for LifeRegError {
@@ -146,6 +154,10 @@ impl std::fmt::Display for LifeRegError {
                 f.write_str("life-data regression takes Weibull, lognormal or exponential")
             }
             LifeRegError::NoConvergence => f.write_str("the fit did not converge (the information matrix is singular)"),
+            LifeRegError::Redundant => f.write_str(
+                "a covariate is constant, or it is (very nearly) a combination of the others: leave one out, or for \
+                 large values such as years or dates subtract a constant first and use powers of the centred values",
+            ),
         }
     }
 }
@@ -415,16 +427,24 @@ fn maximize(data: &Data<'_>, mut theta: Vec<f64>) -> Option<(Vec<f64>, f64, Vec<
 fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression, LifeRegError> {
     let (scaled, means, sizes) = crate::util::standard_columns(data.x);
     if sizes.iter().any(|v| *v <= 0.0) {
-        return Err(LifeRegError::NoConvergence);
+        return Err(LifeRegError::Redundant);
     }
     let n = data.lt.len();
     let p = sizes.len();
+    // Too few failures comes before any check on the covariates: with no more rows than covariates the columns are
+    // always dependent, and that is not what is wrong with the data (T830).
+    let k = p + 1;
+    let failures = used.iter().filter(|f| **f).count();
+    let free = if data.dist == LifeDist::Exponential { k } else { k + 1 };
+    if failures < free {
+        return Err(LifeRegError::TooFewFailures(failures));
+    }
     // Nearly redundant covariates (T830) are fitted on orthogonal columns, as Cox does: the same model, but the
     // maximum is found from well-conditioned columns. A covariate that is a combination of the others is refused.
     let (fitted, weights) = if p >= 2 {
         let everything = vec![((0..n).collect::<Vec<usize>>(), Vec::new())];
         let (orth, least) =
-            crate::cox::orthogonal_weights(data.x, &scaled, &sizes, &everything).ok_or(LifeRegError::NoConvergence)?;
+            crate::cox::orthogonal_weights(data.x, &scaled, &sizes, &everything).ok_or(LifeRegError::Redundant)?;
         if least >= 1e-3 {
             (scaled, None)
         } else {
@@ -440,11 +460,6 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
     let data = Data { x: &fitted, ..data };
     let (x, dist) = (data.x, data.dist);
     let k = p + 1;
-    let failures = used.iter().filter(|f| **f).count();
-    let free = if dist == LifeDist::Exponential { k } else { k + 1 };
-    if failures < free {
-        return Err(LifeRegError::TooFewFailures(failures));
-    }
     // Start: least squares of the failures' log times (all rows when that is singular).
     let rows: Vec<usize> = (0..n).filter(|&r| used[r]).collect();
     let ls_fit = |rows: &[usize]| -> Option<(Vec<f64>, f64)> {

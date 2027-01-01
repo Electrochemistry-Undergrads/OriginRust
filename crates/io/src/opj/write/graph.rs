@@ -922,7 +922,10 @@ impl Writer {
             notes.push("wind roses were written as scatter plots of their columns".into());
         }
         if has(&|k| k.is_marginal()) {
-            notes.push("marginal histograms and box charts were written as scatter plots of their values".into());
+            notes.push(
+                "marginal histograms, box charts and density curves were written as scatter plots of their values"
+                    .into(),
+            );
         }
         if has(&|k| k.is_stock()) {
             notes.push("stock plots were written as scatter plots of their first price column".into());
@@ -944,7 +947,7 @@ impl Writer {
                 // The arrows are not written; the start points keep the data (named in the save warning).
                 PlotKind::VectorXyam | PlotKind::VectorXyxy => CurveKind::Scatter,
                 PlotKind::HighLowClose | PlotKind::Candlestick | PlotKind::OhlcBar => CurveKind::Scatter,
-                PlotKind::MarginalHistogram | PlotKind::MarginalBox => CurveKind::Scatter,
+                PlotKind::MarginalHistogram | PlotKind::MarginalBox | PlotKind::MarginalDensity => CurveKind::Scatter,
                 PlotKind::QcMeans => CurveKind::Scatter,
                 PlotKind::QcRanges => CurveKind::Column,
                 PlotKind::WindRose => CurveKind::Scatter,

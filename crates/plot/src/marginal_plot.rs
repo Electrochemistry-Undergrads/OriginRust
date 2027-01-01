@@ -2,11 +2,15 @@
 //! the plot's Y column drawn in a margin layer. In the top margin the values run along X and the counts
 //! (or the box's position, 1 in a 0.5 to 1.5 span) up Y; in the right margin the other way round. A grouped
 //! marginal box chart (T373) puts group k at position k, so its margin spans 0.5 to k + 0.5.
+//! A marginal density curve (T373, T508) is the kernel density of the values, filled down to its base line.
 
 use crate::data::{BoxStats, PlotData, box_stats};
 use crate::histogram::histogram_freq;
 use crate::scene::{self, Item};
 use crate::{LayerGeometry, plots::line_stroke};
+use argos_calc::kde::{Bandwidth, kernel_density};
+use argos_core::distribution_look::HistogramCurve;
+use argos_core::graph::PlotKind;
 use argos_core::marginal::MarginalSide;
 
 /// The width of a marginal box in its layer's position units (measured about 0.4).
@@ -16,6 +20,8 @@ pub(crate) enum MarginalShape {
     /// Each bin's lower edge, upper edge and count.
     Bins(Vec<(f64, f64, f64)>),
     Box(BoxStats),
+    /// The kernel density curve's points (value, density), ascending in value.
+    Curve(Vec<(f64, f64)>),
 }
 
 pub(crate) struct MarginalData {
@@ -28,23 +34,31 @@ impl MarginalData {
         values: &[f64],
         side: MarginalSide,
         hist: &argos_core::graph::HistogramStyle,
-        bins: bool,
+        kind: PlotKind,
         slot: f64,
     ) -> Option<Self> {
-        let shape = if bins {
-            let f = histogram_freq(values, hist)?;
-            let rows = f
-                .rows
-                .iter()
-                .filter(|r| r.end.is_finite())
-                .map(|r| (r.end - f.bin_size, r.end, r.count as f64))
-                .collect();
-            MarginalShape::Bins(rows)
-        } else {
-            // A grouped marginal box chart puts group k at position k (T373).
-            let mut b = box_stats(values, slot, String::new())?;
-            b.width = BOX_WIDTH;
-            MarginalShape::Box(b)
+        let shape = match kind {
+            PlotKind::MarginalHistogram => {
+                let f = histogram_freq(values, hist)?;
+                let rows = f
+                    .rows
+                    .iter()
+                    .filter(|r| r.end.is_finite())
+                    .map(|r| (r.end - f.bin_size, r.end, r.count as f64))
+                    .collect();
+                MarginalShape::Bins(rows)
+            }
+            // The same density and bandwidth rule as the violin's and the histogram's Kernel Smooth curve (T373).
+            PlotKind::MarginalDensity => {
+                let d = kernel_density(values, Bandwidth::Scott, HistogramCurve::EXTEND_PCT)?;
+                MarginalShape::Curve(d.grid.into_iter().zip(d.density).collect())
+            }
+            _ => {
+                // A grouped marginal box chart puts group k at position k (T373).
+                let mut b = box_stats(values, slot, String::new())?;
+                b.width = BOX_WIDTH;
+                MarginalShape::Box(b)
+            }
         };
         Some(MarginalData { side, shape })
     }
@@ -62,6 +76,12 @@ impl MarginalData {
                 let lo = b.outliers.iter().copied().fold(b.whisker_low, f64::min);
                 let hi = b.outliers.iter().copied().fold(b.whisker_high, f64::max);
                 ((lo, hi), (b.pos - 0.5, b.pos + 0.5))
+            }
+            MarginalShape::Curve(points) => {
+                let lo = points.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
+                let hi = points.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
+                let top = points.iter().map(|p| p.1).fold(0.0, f64::max);
+                ((lo, hi), (0.0, top))
             }
         }
     }
@@ -142,6 +162,36 @@ pub(crate) fn draw_marginal(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeom
                 scene::line_to(&mut d, ox + r, oy + r);
                 scene::move_to(&mut d, ox - r, oy + r);
                 scene::line_to(&mut d, ox + r, oy - r);
+                out.push(Item::Path { d, fill: None, stroke: Some(stroke.clone()) });
+            }
+        }
+        MarginalShape::Curve(points) => {
+            // Points off the page (a value at or below 0 on a log axis) are left out of both paths.
+            let pts: Vec<(f64, (f64, f64))> = points
+                .iter()
+                .map(|&(x, d)| (x, at(x, d)))
+                .filter(|(_, p)| p.0.is_finite() && p.1.is_finite())
+                .collect();
+            if let (Some(&(x0, _)), Some(&(x1, _))) = (pts.first(), pts.last()) {
+                // The filled area: along the curve, back along the base line at density 0; no stroke.
+                let (b0, b1) = (at(x0, 0.0), at(x1, 0.0));
+                let mut d = String::new();
+                scene::move_to(&mut d, b0.0, b0.1);
+                for (_, p) in &pts {
+                    scene::line_to(&mut d, p.0, p.1);
+                }
+                scene::line_to(&mut d, b1.0, b1.1);
+                d.push('Z');
+                out.push(Item::Path { d, fill: Some(pd.plot.symbol.color), stroke: None });
+                // The curve alone, so that no line stands along the base.
+                let mut d = String::new();
+                for (i, (_, p)) in pts.iter().enumerate() {
+                    if i == 0 {
+                        scene::move_to(&mut d, p.0, p.1);
+                    } else {
+                        scene::line_to(&mut d, p.0, p.1);
+                    }
+                }
                 out.push(Item::Path { d, fill: None, stroke: Some(stroke.clone()) });
             }
         }

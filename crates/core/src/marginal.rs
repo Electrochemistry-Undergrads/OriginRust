@@ -91,13 +91,18 @@ impl Project {
         let (book, _, _) = self.locate(ys[0]).ok_or(ProjectError::NoSuchColumn(ys[0]))?;
         let name = book.title_for_graph();
         let grouped = pairs.len() > 1;
-        let hist = template == Template::MarginalHistograms;
-        let kind = if hist { PlotKind::MarginalHistogram } else { PlotKind::MarginalBox };
+        let kind = match template {
+            Template::MarginalHistograms => PlotKind::MarginalHistogram,
+            Template::MarginalDensityCurves => PlotKind::MarginalDensity,
+            _ => PlotKind::MarginalBox,
+        };
+        let hist = kind == PlotKind::MarginalHistogram;
         let id = self.add_graph(template);
         for &(x, y) in &pairs {
             self.add_plot_xy(id, 0, Some(x), y, None)?;
         }
-        if !hist && !grouped {
+        // Blue scatter symbols are the box chart's; histograms and density curves keep the scatter's own colour.
+        if kind == PlotKind::MarginalBox && !grouped {
             let scatter = self.graph_mut(id).and_then(|g| g.layers[0].plots.last_mut()).expect("a plot was just added");
             scatter.symbol.color = Color::rgb(0, 0, 255);
             scatter.auto_color = false;
@@ -113,16 +118,28 @@ impl Project {
                 plot.auto_color = false;
                 plot.line.width_pt = 0.5;
                 let group = colors.get(i).copied().unwrap_or(Color::BLACK);
-                match (hist, grouped) {
-                    (true, false) => {
+                match (kind, grouped) {
+                    (PlotKind::MarginalHistogram, false) => {
                         plot.line.color = Color::BLACK;
                         plot.symbol.color = HISTOGRAM_FILL;
                     }
-                    (true, true) => {
+                    (PlotKind::MarginalHistogram, true) => {
                         plot.line.color = group;
                         plot.symbol.color = Color::rgba(group.r, group.g, group.b, 128);
                     }
-                    (false, _) => {
+                    // A density curve is outlined 1 pt, its fill is the histogram's (one group) or the group's colour, half
+                    // transparent, as the grouped histograms are (T373).
+                    (PlotKind::MarginalDensity, false) => {
+                        plot.line.width_pt = 1.0;
+                        plot.line.color = Color::BLACK;
+                        plot.symbol.color = HISTOGRAM_FILL;
+                    }
+                    (PlotKind::MarginalDensity, true) => {
+                        plot.line.width_pt = 1.0;
+                        plot.line.color = group;
+                        plot.symbol.color = Color::rgba(group.r, group.g, group.b, 128);
+                    }
+                    _ => {
                         let c = if grouped { group } else { Color::RED };
                         plot.line.color = c;
                         plot.symbol.color = c;
@@ -131,7 +148,7 @@ impl Project {
                     }
                 }
                 plot.decor.marginal = Some(side);
-                if grouped && !hist {
+                if grouped && kind == PlotKind::MarginalBox {
                     plot.decor.marginal_slot = Some(i as u32 + 1);
                 }
             }
@@ -172,7 +189,7 @@ impl Project {
         if let Some(g) = self.graph_mut(id) {
             g.long_name = name;
             // A box per group, at positions 1 to k: the box margins span 0.5 to k + 0.5.
-            if grouped && !hist {
+            if grouped && kind == PlotKind::MarginalBox {
                 let end = pairs.len() as f64 + 0.5;
                 g.layers[1].y_axis.max = Some(end);
                 g.layers[2].x_axis.max = Some(end);
@@ -287,5 +304,38 @@ mod tests {
         }
         let x = &graph.layers[1].plots[0].hist;
         assert!(x.begin.unwrap() <= 1.0 && x.end.unwrap() >= 6.0, "the bins cover every group's X: {x:?}");
+    }
+
+    #[test]
+    fn grouped_density_curves_have_a_curve_per_group_in_each_margin() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0])).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0, 1.0, 5.0, 3.0, 6.0])).unwrap();
+        let key = p
+            .add_column(
+                book,
+                0,
+                Designation::Disregard,
+                ColumnData::text(["a", "b", "a", "b", "a", "b"].iter().map(|s| s.to_string()).collect()),
+            )
+            .unwrap();
+        let (_, groups) = p.group_columns(book, 0, &[y], key).unwrap();
+        let g = p.plot_marginal_groups(Template::MarginalDensityCurves, &groups).unwrap();
+        let graph = p.graph(g).unwrap();
+        assert_eq!(graph.layers.iter().map(|l| l.plots.len()).collect::<Vec<_>>(), [2, 2, 2]);
+        for layer in [1, 2] {
+            assert!(graph.layers[layer].plots.iter().all(|q| q.kind == PlotKind::MarginalDensity));
+            assert!(graph.layers[layer].plots.iter().all(|q| q.decor.marginal_slot.is_none()), "no box slots");
+            assert_eq!(graph.layers[layer].plots[1].line.width_pt, 1.0);
+        }
+        // Each curve is in its scatter's colour, half transparent, and the margins have no fixed end.
+        assert_eq!(graph.layers[1].plots[1].line.color, graph.layers[0].plots[1].symbol.color);
+        assert_eq!(graph.layers[2].plots[1].symbol.color.a, 128);
+        assert_eq!((graph.layers[1].y_axis.max, graph.layers[2].x_axis.max), (None, None));
+        // One group: black outline, histogram grey fill.
+        let one = p.plot_marginal(Template::MarginalDensityCurves, &[y]).unwrap();
+        let top = &p.graph(one).unwrap().layers[1].plots[0];
+        assert_eq!((top.line.color, top.symbol.color, top.line.width_pt), (Color::BLACK, HISTOGRAM_FILL, 1.0));
     }
 }

@@ -16,4 +16,4 @@ each group's histogram settings, so the groups compare bin for bin.
 
 ## Left
 
-- A group column in the Plot > Statistics windows; kernel density margins.
+- Kernel density margins: done as Marginal Density Curves (graphing 32, not measured; the bandwidth choice is left).

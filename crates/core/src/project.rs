@@ -1589,7 +1589,7 @@ impl Project {
         {
             return self.plot_stock(template, ys);
         }
-        if matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts) {
+        if template.is_marginal() {
             return self.plot_marginal(template, ys);
         }
         // An X bar R chart of the first column in Origin's default subgroups of 3 (the app asks for the size).

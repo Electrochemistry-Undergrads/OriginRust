@@ -71,6 +71,8 @@ pub enum Template {
     /// Plot > Statistics > Marginal Histograms and Marginal Box Charts (T110).
     MarginalHistograms,
     MarginalBoxCharts,
+    /// Plot > Statistics > Marginal Density Curves (T373, T508): kernel density curves in the margins.
+    MarginalDensityCurves,
     /// Plot > Statistics > QC (X bar R) Chart (T111): the range chart and, linked above it, the mean chart.
     QcXbarR,
     /// Plot > Statistics > Scatter Matrix (T114): every pair of the selected columns in an n x n grid of layers.
@@ -256,7 +258,7 @@ pub enum Template {
 }
 
 impl Template {
-    pub const ALL: [Template; 110] = [
+    pub const ALL: [Template; 111] = [
         Template::Line,
         Template::Scatter3d,
         Template::Trajectory3d,
@@ -358,6 +360,7 @@ impl Template {
         Template::StockLine,
         Template::MarginalHistograms,
         Template::MarginalBoxCharts,
+        Template::MarginalDensityCurves,
         Template::QcXbarR,
         Template::ScatterMatrix,
         Template::Zoom,
@@ -406,6 +409,7 @@ impl Template {
             Template::StockLine => "stock-line",
             Template::MarginalHistograms => "marginal-histograms",
             Template::MarginalBoxCharts => "marginal-box-charts",
+            Template::MarginalDensityCurves => "marginal-density-curves",
             Template::QcXbarR => "qc-xbar-r",
             Template::ScatterMatrix => "scatter-matrix",
             Template::Zoom => "zoom",
@@ -521,6 +525,7 @@ impl Template {
             Template::StockLine => "Stock Line",
             Template::MarginalHistograms => "Marginal Histograms",
             Template::MarginalBoxCharts => "Marginal Box Charts",
+            Template::MarginalDensityCurves => "Marginal Density Curves",
             Template::QcXbarR => "QC (X bar R) Chart",
             Template::ScatterMatrix => "Scatter Matrix",
             Template::Zoom => "Zoom",
@@ -656,6 +661,11 @@ impl Template {
         Template::ALL.into_iter().find(|t| t.name().eq_ignore_ascii_case(name))
     }
 
+    /// True for the Plot > Statistics marginal templates (T110, T373, T508): a scatter with one or two margin layers.
+    pub fn is_marginal(&self) -> bool {
+        matches!(self, Template::MarginalHistograms | Template::MarginalBoxCharts | Template::MarginalDensityCurves)
+    }
+
     /// Builds an empty graph (no plots) in this template's style: one layer, or two for
     /// [`Template::DoubleY`].
     pub fn new_graph(&self, id: WindowId, name: &str) -> Graph {
@@ -712,6 +722,7 @@ impl Template {
             Template::StockLine => themed(general(id, name, PlotKind::Line)),
             Template::MarginalHistograms => marginal(id, name, PlotKind::MarginalHistogram),
             Template::MarginalBoxCharts => marginal(id, name, PlotKind::MarginalBox),
+            Template::MarginalDensityCurves => marginal(id, name, PlotKind::MarginalDensity),
             Template::QcXbarR => qc_xbar_r(id, name),
             Template::ScatterMatrix => {
                 let mut g = general(id, name, PlotKind::Scatter);
@@ -1582,7 +1593,8 @@ fn ohlc_volume(id: WindowId, name: &str) -> Graph {
 /// 60 % x 60 % of the page and two layers linked to it, a third of its size, above it (sharing X) and right
 /// of it (sharing Y). The margins draw no tick labels or titles; no legends.
 fn marginal(id: WindowId, name: &str, kind: PlotKind) -> Graph {
-    let hist = kind == PlotKind::MarginalHistogram;
+    // The margins with a base line and their own axis from 0: the histograms and the density curves.
+    let hist = kind != PlotKind::MarginalBox;
     let mut g = general(id, name, PlotKind::Scatter);
     let scatter = &mut g.layers[0];
     scatter.frame = Frame { left: 0.15, top: 0.2501, width: 0.6, height: 0.6 };
@@ -2065,6 +2077,8 @@ mod tests {
         assert_eq!(Template::from_name("scatter-matrix"), Some(Template::ScatterMatrix));
         assert_eq!(Template::from_name("marginal-histograms"), Some(Template::MarginalHistograms));
         assert_eq!(Template::from_name("marginal-box-charts"), Some(Template::MarginalBoxCharts));
+        assert_eq!(Template::from_name("marginal-density-curves"), Some(Template::MarginalDensityCurves));
+        assert!(Template::MarginalDensityCurves.is_marginal() && !Template::Zoom.is_marginal());
         assert_eq!(Template::from_name("ohlc-volume"), Some(Template::OhlcVolume));
         assert_eq!(Template::from_name("stock-line"), Some(Template::StockLine));
         assert_eq!(Template::from_name("candlestick"), Some(Template::Candlestick));

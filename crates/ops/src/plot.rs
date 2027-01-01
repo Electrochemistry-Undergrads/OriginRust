@@ -741,7 +741,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             if !matches!(template, Template::Pareto | Template::StackedHistograms) {
                 require_numbers(project, &ys)?;
             }
-            let marginal = matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts);
+            let marginal = template.is_marginal();
             if marginal && let [y] = ys.as_slice() {
                 // Grouped marginal plots (T373, T110): a scatter and a histogram or box per group; the Y axis is
                 // named after the Y column itself.

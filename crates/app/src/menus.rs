@@ -1963,6 +1963,7 @@ fn plot_menu() -> Vec<Entry> {
                 vec![
                     item("Marginal Histograms", Cmd::Plot(Template::MarginalHistograms)),
                     item("Marginal Box Charts", Cmd::Plot(Template::MarginalBoxCharts)),
+                    item("Marginal &Density Curves", Cmd::Plot(Template::MarginalDensityCurves)),
                 ],
                 vec![item("2D Kernel Density...", Cmd::Plot(Template::Kde2d))],
                 vec![item("&QC (X bar R) Chart", Cmd::Plot(Template::QcXbarR)), item("&Run Chart...", Cmd::RunChart)],

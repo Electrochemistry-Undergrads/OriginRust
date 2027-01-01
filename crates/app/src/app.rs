@@ -6216,7 +6216,7 @@ impl ArgosApp {
         }
         // A marginal plot (T110): a selected text column, or one designated Group, splits the one selected numeric Y
         // column into groups, as `--group` on the command line does.
-        if matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts) {
+        if template.is_marginal() {
             let project = self.doc.project();
             let groups: Vec<ColumnId> = columns
                 .iter()

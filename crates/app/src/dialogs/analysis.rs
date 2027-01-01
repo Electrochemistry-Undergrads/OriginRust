@@ -2458,7 +2458,7 @@ impl AnalysisDialog {
         self.peaks.direction = find.direction;
         match find.filter {
             PeakFilter::None => self.peak_keep = PeakKeep::All,
-            PeakFilter::Height(h) if h == 0.0 => self.peak_keep = PeakKeep::Default,
+            PeakFilter::Height(0.0) => self.peak_keep = PeakKeep::Default,
             PeakFilter::Height(h) => {
                 self.peak_keep = PeakKeep::Height;
                 self.peak_height = h;

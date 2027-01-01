@@ -109,29 +109,45 @@ pub(super) fn run(
         return Err(AnalysisError::Empty(yc.short_name.clone()));
     }
     let (first, last) = resolve_rows(rows, &yc.short_name, &[], n)?;
-    // Complete rows only.
+    // The rows that grow the forest are those with complete predictors and a response. A row with complete predictors
+    // and no response is predicted after the training rows, and never used (T377); a masked number is no response.
     let mut used = Vec::new();
     let mut x = Vec::new();
     let mut labels: Vec<String> = Vec::new();
     let mut classes: Vec<usize> = Vec::new();
     let mut values: Vec<f64> = Vec::new();
+    let mut new_rows: Vec<usize> = Vec::new();
+    let mut new_x: Vec<Vec<f64>> = Vec::new();
+    let mut left_out = 0usize;
     for r in first..=last {
         let row: Vec<f64> = x_all.iter().map(|c| c.get(r).copied().unwrap_or(f64::NAN)).collect();
+        let label = classify
+            .then(|| group_cell(yc, r))
+            .flatten()
+            .filter(|_| y_numbers.as_ref().is_none_or(|y| y.get(r).is_some_and(|v| !v.is_nan())));
+        let value = y_numbers.as_ref().and_then(|y| y.get(r)).copied().filter(|v| v.is_finite());
+        let response = if classify { label.is_some() } else { value.is_some() };
         if row.iter().any(|v| !v.is_finite()) {
+            // A blank row is not counted; any other row with an empty predictor is.
+            if response || row.iter().any(|v| v.is_finite()) {
+                left_out += 1;
+            }
+            continue;
+        }
+        if !response {
+            new_rows.push(r);
+            new_x.push(row);
             continue;
         }
         if classify {
-            let Some(label) = group_cell(yc, r) else { continue };
-            let k = labels.iter().position(|l| *l == label).unwrap_or_else(|| {
-                labels.push(label);
-                labels.len() - 1
-            });
-            classes.push(k);
-        } else {
-            let v = y_numbers.as_ref().and_then(|y| y.get(r)).copied().unwrap_or(f64::NAN);
-            if !v.is_finite() {
-                continue;
+            if let Some(label) = label {
+                let k = labels.iter().position(|l| *l == label).unwrap_or_else(|| {
+                    labels.push(label);
+                    labels.len() - 1
+                });
+                classes.push(k);
             }
+        } else if let Some(v) = value {
             values.push(v);
         }
         used.push(r);
@@ -160,6 +176,8 @@ pub(super) fn run(
         bootstrap: true,
     };
     let f = forest(&x, &target, opts).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+    let predicted: Vec<f64> = new_x.iter().map(|r| f.predict(r)).collect();
+    let total = used.len() + new_rows.len();
     let names: Vec<String> = xcs.iter().map(|c| column_label(c)).collect();
     // T502: the permutation importance next to the impurity importance.
     let mut table = ResultTable::new(&["Importance", "Permutation importance"]);
@@ -198,12 +216,20 @@ pub(super) fn run(
     let shift = sheet_cols.len();
     let mut on_sheet = vec![number_column("Index", Designation::X, (1..=names.len()).map(|i| i as f64).collect())];
     on_sheet.push(number_column("Importance (plot)", Designation::Y, f.importance.clone()));
-    on_sheet.push(number_column("Row", Designation::X, used.iter().map(|r| (r + 1) as f64).collect()));
+    // The rows of the forest, then the rows without a response: their response, out-of-bag prediction are blank.
+    let row_numbers: Vec<f64> = used.iter().chain(&new_rows).map(|r| (r + 1) as f64).collect();
+    on_sheet.push(number_column("Row", Designation::X, row_numbers));
     if classify {
         let name = |k: f64| if k.is_finite() { labels[k as usize].clone() } else { String::new() };
-        on_sheet.push(text_column(&column_label(yc), classes.iter().map(|k| labels[*k].clone()).collect()));
-        on_sheet.push(text_column("Out-of-bag prediction", f.oob.iter().map(|v| name(*v)).collect()));
-        on_sheet.push(text_column("Forest prediction", f.fitted.iter().map(|v| name(*v)).collect()));
+        let mut response: Vec<String> = classes.iter().map(|k| labels[*k].clone()).collect();
+        response.resize(total, String::new());
+        let mut oob: Vec<String> = f.oob.iter().map(|v| name(*v)).collect();
+        oob.resize(total, String::new());
+        let mut fitted: Vec<String> = f.fitted.iter().map(|v| name(*v)).collect();
+        fitted.extend(predicted.iter().map(|v| name(*v)));
+        on_sheet.push(text_column(&column_label(yc), response));
+        on_sheet.push(text_column("Out-of-bag prediction", oob));
+        on_sheet.push(text_column("Forest prediction", fitted));
         // Confusion matrix of the out-of-bag predictions: one row per actual class.
         on_sheet.push(text_column("Actual \\ out-of-bag predicted", labels.clone()));
         for (j, lab) in labels.iter().enumerate() {
@@ -219,9 +245,23 @@ pub(super) fn run(
             "The confusion matrix counts rows by actual class (rows) and out-of-bag prediction (columns).".into(),
         );
     } else {
+        let mut oob = f.oob.clone();
+        oob.resize(total, f64::NAN);
+        let mut fitted = f.fitted.clone();
+        fitted.extend(&predicted);
+        values.resize(total, f64::NAN);
         on_sheet.push(number_column(&column_label(yc), Designation::Y, values));
-        on_sheet.push(number_column("Out-of-bag prediction", Designation::Y, f.oob.clone()));
-        on_sheet.push(number_column("Forest prediction", Designation::Y, f.fitted.clone()));
+        on_sheet.push(number_column("Out-of-bag prediction", Designation::Y, oob));
+        on_sheet.push(number_column("Forest prediction", Designation::Y, fitted));
+    }
+    if !new_rows.is_empty() {
+        notes.push(format!(
+            "{} row(s) without a response are predicted at the end of the row list; they were not used to grow the forest.",
+            new_rows.len()
+        ));
+    }
+    if left_out > 0 {
+        notes.push(format!("{left_out} row(s) with a missing predictor were left out."));
     }
     let graph = spec.graph.then(|| XyGraph {
         plots: vec![GraphPlot { x: 0, y: 1, kind: PlotKind::Column, label: "Importance".into(), line_of: None }],
@@ -273,5 +313,92 @@ mod tests {
         let out = p.analyze(&request(vec![ac, bc, vc], RandomForestSpec { graph: false, ..spec })).unwrap();
         assert!(out.notes[0].contains("Regression forest"), "{:?}", out.notes);
         assert!(p.analyze(&request(vec![ac, lc], RandomForestSpec { task: ForestTask::Regression, ..spec })).is_err());
+    }
+
+    /// The 40 rows of the test above, then `extra` rows (predictors, a blank class or value, and the number), then a
+    /// row with a missing predictor, which is left out. Classes (`regress` false) or values.
+    fn run(extra: &[(f64, f64, f64)], regress: bool) -> (Project, Report) {
+        let mut p = Project::new();
+        let book = p.add_workbook("rf2");
+        let mut a: Vec<f64> = (0..40).map(|i| f64::from(i % 10)).collect();
+        let mut b: Vec<f64> = (0..40).map(|i| f64::from((i * 7) % 5)).collect();
+        let mut label: Vec<String> = (0..40).map(|i| if i % 10 >= 5 { "high".into() } else { "low".into() }).collect();
+        let mut value: Vec<f64> = (0..40).map(|i| 2.0 * f64::from(i % 10)).collect();
+        for &(x, y, v) in extra {
+            a.push(x);
+            b.push(y);
+            label.push(String::new());
+            value.push(v);
+        }
+        a.push(f64::NAN);
+        b.push(2.0);
+        label.push("low".into());
+        value.push(4.0);
+        let ac = p.add_column(book, 0, Designation::Y, ColumnData::numeric(a)).unwrap();
+        let bc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(b)).unwrap();
+        let rc = if regress {
+            p.add_column(book, 0, Designation::Y, ColumnData::numeric(value)).unwrap()
+        } else {
+            p.add_column(book, 0, Designation::Y, ColumnData::text(label)).unwrap()
+        };
+        let spec = RandomForestSpec {
+            trees: 20,
+            graph: false,
+            task: if regress { ForestTask::Regression } else { ForestTask::Auto },
+            ..Default::default()
+        };
+        let r = p.analyze(&request(vec![ac, bc, rc], spec)).unwrap();
+        (p, r)
+    }
+
+    /// The column of the result sheet with that name, and its position.
+    fn column<'a>(p: &'a Project, r: &Report, name: &str) -> (usize, &'a Column) {
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let i = ws.columns.iter().position(|c| c.long_name == name).unwrap_or_else(|| panic!("no column {name}"));
+        (i, &ws.columns[i])
+    }
+
+    #[test]
+    fn rows_without_a_response_are_predicted_and_never_used() {
+        // a = 9 and a = 1 with no class and no value: predicted as the forest of the 40 rows predicts them.
+        let extra = [(9.0, 3.0, f64::NAN), (1.0, 0.0, f64::NAN)];
+        for regress in [false, true] {
+            let (pw, with) = run(&extra, regress);
+            let (po, without) = run(&[], regress);
+            // The training rows are the same: importance, the forest's note (its out-of-bag error), and their columns.
+            assert_eq!(with.table.as_ref().unwrap().rows, without.table.as_ref().unwrap().rows);
+            assert_eq!(with.notes[0], without.notes[0]);
+            assert!(
+                with.notes.iter().any(|n| n.contains("2 row(s) without a response are predicted")),
+                "{:?}",
+                with.notes
+            );
+            assert!(with.notes.iter().any(|n| n.contains("1 row(s) with a missing predictor were left out")));
+            let row = column(&pw, &with, "Row").1.numeric().unwrap();
+            assert_eq!(row.len(), 42, "the row with the missing predictor is left out");
+            assert_eq!(&row[40..], [41.0, 42.0]);
+            let oob_at = column(&pw, &with, "Out-of-bag prediction").0;
+            let ws = &pw.workbook(with.book).unwrap().sheets[with.new_sheet.unwrap()];
+            let (response, oob) = (&ws.columns[oob_at - 1], &ws.columns[oob_at]);
+            let fitted = column(&pw, &with, "Forest prediction").1;
+            let fitted_without = column(&po, &without, "Forest prediction").1;
+            if regress {
+                let v = response.numeric().unwrap();
+                assert!(v[40].is_nan() && v[41].is_nan() && v[39] == 18.0);
+                let o = oob.numeric().unwrap();
+                assert!(o[40].is_nan() && o[41].is_nan() && o[0].is_finite());
+                let f = fitted.numeric().unwrap();
+                assert!((f[40] - 18.0).abs() < 2.5 && (f[41] - 2.0).abs() < 2.5, "{:?}", &f[40..]);
+                assert_eq!(&f[..40], &fitted_without.numeric().unwrap()[..40]);
+            } else {
+                let v = response.text().unwrap();
+                assert!(v[40].is_empty() && v[41].is_empty() && v[0] == "low");
+                let o = oob.text().unwrap();
+                assert!(o[40].is_empty() && o[41].is_empty());
+                let f = fitted.text().unwrap();
+                assert_eq!((f[40].as_str(), f[41].as_str()), ("high", "low"));
+                assert_eq!(&f[..40], &fitted_without.text().unwrap()[..40]);
+            }
+        }
     }
 }

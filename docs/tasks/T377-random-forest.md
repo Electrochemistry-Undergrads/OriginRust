@@ -9,8 +9,8 @@ measured in Origin.
 
 ## Left
 
-- Prediction of new rows from a saved model, class probabilities, class weights, partial dependence plots,
-  categorical (text) predictors. (Permutation importance: T502.)
+- Prediction from a saved model (the new rows are predicted in the same data set, statistics 44), class probabilities,
+  class weights, partial dependence plots, categorical (text) predictors. (Permutation importance: T502.)
 
 ## Tests
 
@@ -18,6 +18,8 @@ measured in Origin.
   forests agree exactly with an independent Python implementation (`tools/forest-ref.py`).
 - `crates/calc/src/forest.rs`: the one useful split, reproducibility and learning, refusals.
 - `crates/core/src/analysis/forest.rs`: a text response classified, a number regressed, the plotted columns.
+- `crates/core/src/analysis/forest.rs`: `rows_without_a_response_are_predicted_and_never_used` (the training results do
+  not change with such rows; their predictions; a row with a missing predictor is left out).
 - `crates/cli/tests/analyze.rs`: `random_forest_runs_from_the_command_line`.
 - `crates/app/src/app/ui_tests.rs`: `the_statistics_menu_grows_a_random_forest` (an imported text column is a Label
   column, which the window now includes).

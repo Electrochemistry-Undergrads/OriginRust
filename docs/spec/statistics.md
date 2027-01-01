@@ -3659,8 +3659,9 @@ Breiman, with fully stated rules). Statistics > Random Forest (Machine Learning)
 analyze randomforest --y PRED[,PRED..],RESPONSE [--task auto|classification|regression] [--trees 100] [--mtry 0]
 [--min-leaf 0] [--max-depth 0] [--seed 1] [--no-graph]`): the predictors are numeric columns and the last column is the
 response, classes (a text column, or numbers with `classification`; classes are numbered in their first order) or
-values; rows with a missing predictor or response are left out. With no columns selected, the window starts with every
-Y and Label column of the sheet.
+values; rows with a missing predictor are left out, and rows with every predictor but no response are predicted, not used
+(below). A masked response counts as empty. With no columns selected, the window starts with every Y and Label column of
+the sheet.
 
 - Trees split on the feature and midpoint threshold that most reduce `n - sum c_k^2 / n` (classes) or `sum y^2 -
   (sum y)^2 / n` (values), with at least `min_leaf` rows on each side (default 1 for classes, 5 for values); rows at
@@ -3682,8 +3683,14 @@ The result sheet `RandomForestN` has one row per predictor (Importance, Permutat
 out-of-bag and whole-forest predictions, and for classes a confusion matrix of the out-of-bag predictions (actual
 classes down, predicted across); a new graph draws the importance as columns. Single trees and whole seeded forests
 agree exactly with an independent Python implementation of these rules (`tools/forest-ref.py`,
-`crates/calc/tests/it/forest_reference.rs`; scikit-learn is not available here). Class weights, probability outputs,
-prediction of new rows and saved models are not built.
+`crates/calc/tests/it/forest_reference.rs`; scikit-learn is not available here).
+
+**Prediction of new rows (T377; Argos's own, not measured in Origin).** A row whose predictors are all present and whose
+response is empty (a blank class, a blank or masked value) is not used to grow the forest, nor for its importance,
+confusion matrix or error: a data set with such rows gives the same results to the digit as without them. The rows are
+predicted with the whole forest and listed after the training rows, with the response and the out-of-bag prediction
+blank; the note says how many there are. A row with a missing predictor is left out and counted in a note, as before.
+Class weights, probability outputs and saved models are not built.
 
 ## 45 Two-level factorial designs and effects (T380, base of Origin 2027's split-plot designs; not measured)
 

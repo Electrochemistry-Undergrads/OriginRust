@@ -3118,6 +3118,14 @@ fn random_forest_runs_from_the_command_line() {
     assert!(ok && out.contains("Regression forest"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "randomforest", file, "--y", "a,b,kind", "--task", "boosting"]);
     assert!(!ok && err.contains("--task"), "{err}");
+    // Two rows with predictors and no class are predicted after the training rows, and not used to grow the forest.
+    let with = dir.join("rf-predict.csv");
+    let base = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&with, format!("{base}9,3,,\n1,0,,\n")).unwrap();
+    let (ok, out, err) =
+        argos(&["analyze", "randomforest", with.to_str().unwrap(), "--y", "a,b,kind", "--trees", "20"]);
+    assert!(ok && out.contains("on 40 complete rows (2 classes)"), "{err} {out}");
+    assert!(out.contains("2 row(s) without a response are predicted at the end of the row list"), "{out}");
 }
 
 /// ARIMA forecast (spec `statistics.md` section 43, T376).

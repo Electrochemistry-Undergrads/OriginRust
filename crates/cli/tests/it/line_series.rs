@@ -50,3 +50,25 @@ fn a_line_series_of_one_column_is_refused_and_saves_nothing() {
     assert!(err.contains("two or more Y columns"), "{err}");
     assert!(!saved.exists());
 }
+
+#[test]
+fn a_line_series_with_a_right_axis_or_panels_is_refused_and_saves_nothing() {
+    let forms = [vec!["-y", "a", "--y2", "b"], vec!["-y", "a", "-y", "b", "--panels", "2x1"]];
+    for (n, form) in forms.into_iter().enumerate() {
+        let dir = std::env::temp_dir().join(format!("argos-cli-line-series-refused-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let saved = dir.join("p.argos");
+        let out = Command::new(env!("CARGO_BIN_EXE_argos"))
+            .args(["plot", csv(&dir).to_str().unwrap(), "-t", "line-series"])
+            .args(&form)
+            .args(["-o", dir.join("o.svg").to_str().unwrap(), "--save"])
+            .arg(&saved)
+            .output()
+            .unwrap();
+        assert!(!out.status.success(), "{form:?}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("Line Series cannot"), "{form:?}: {err}");
+        assert!(!saved.exists(), "{form:?}");
+    }
+}

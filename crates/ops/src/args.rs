@@ -1340,7 +1340,8 @@ pub struct PlotArgs {
     /// 4ys-yy-yy make three or four layers, each with its own Y axis (colours and offsets as Origin's
     /// templates of these names) and deal the Y columns out one to a layer, round and round; stacked moves each
     /// curve above the one before it; lollipop (two or more Y columns) joins each Y column's points
-    /// to the next column's at the same row with drop lines, X and Y exchanged; scatter-rug is a scatter
+    /// to the next column's at the same row with drop lines, X and Y exchanged; line-series (two or more Y columns)
+    /// draws every row as one line over the Y columns, as Plot > Line + Symbol > Line Series; scatter-rug is a scatter
     /// with a rug (one short line per point) beside the bottom and left axes; violin draws each
     /// Y column as a mirrored kernel density silhouette, like box (also violin-box, violin-point,
     /// violin-quartile, violin-stick and half-violin, which differ in the marks inside; split-violin takes two or

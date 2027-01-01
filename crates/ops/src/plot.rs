@@ -355,6 +355,16 @@ impl PlotSpec {
         {
             bail!("a violin plot cannot have a right Y axis; leave out --y2 or choose another template");
         }
+        if self.template.as_deref().and_then(Template::from_name) == Some(Template::LineSeries) {
+            if !self.y2.is_empty() {
+                bail!("a Line Series cannot have a right Y axis; leave out --y2 or choose another template");
+            }
+            if self.panels.is_some() || self.graph.is_some() || self.overlay {
+                bail!(
+                    "a Line Series cannot be made in panels, as an overlay or by styling a graph; leave those options out"
+                );
+            }
+        }
         if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name) == Some(Template::Ridgeline) {
             bail!("a ridgeline chart cannot have a right Y axis; leave out --y2 or choose another template");
         }
@@ -1831,6 +1841,7 @@ fn panel_graph(project: &mut Project, template: Template, p: &PanelsSpec, a: &Pl
                 | Template::WaterfallY
                 | Template::WaterfallZ
                 | Template::Lollipop
+                | Template::LineSeries
                 | Template::StackedHistograms
         )
     {

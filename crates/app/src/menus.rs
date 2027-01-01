@@ -577,7 +577,6 @@ pub enum Cmd {
     RunChart,
     /// Plot > Statistics > Pareto Chart - Binned Data (T319): the selected category and count columns.
     ParetoBinned,
-    /// Plot > Line + Symbol > Line Series (T82).
     /// Plot > Symbol > Y Error.
     PlotYError,
     /// Plot > Symbol > XY Error: a scatter plot with the X and Y error columns of each Y column.

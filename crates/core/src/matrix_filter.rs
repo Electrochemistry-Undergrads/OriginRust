@@ -81,9 +81,9 @@ pub const MAX_FILTER_SIDE: usize = 99;
 
 /// The most multiplications one custom filter may make: the filter's elements times the matrix's cells (Argos's
 /// choice). The limit is about a thousand million, which a release build runs in some seconds (not measured
-/// here); in the debug build the same run takes minutes. A larger filter over a larger matrix is refused with
-/// a message, so that the program does not hang. Ordinary filters of a few elements over a large matrix are
-/// far below it (an 11 x 11 filter over 1000 x 1100 cells is 133 million).
+/// here); a debug build needs about three quarters of a minute (scaled from a smaller run). A larger filter
+/// over a larger matrix is refused with a message, so that the program does not hang. Ordinary filters of a
+/// few elements over a large matrix are far below it (an 11 x 11 filter over 1000 x 1100 cells is 133 million).
 pub const MAX_FILTER_WORK: usize = 1_000_000_000;
 
 /// A custom filter of Analysis > Mathematics > Custom Filter (T755): the elements laid over every cell, first row

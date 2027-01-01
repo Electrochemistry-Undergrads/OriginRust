@@ -1027,8 +1027,8 @@ Repeat are as in 7m.
 - **Limit:** the elements times the cells of the matrix may not exceed 1 000 million multiplications; a larger filter
   over a larger matrix is refused with a message, so that one press cannot hang the program. Argos's choice, not
   measured in Origin. The number is an estimate: one debug-build run took about 4 s for 89 million multiplications
-  (loading and saving included), so the limit would take minutes there; a release build is expected to take some
-  seconds (not measured here).
+  (loading and saving included), so the limit would take about three quarters of a minute there (scaled from that
+  run); a release build is expected to take some seconds (not measured here).
   Ordinary filters are far below it: an 11 x 11 filter over 1000 x 1100 cells is 133 million.
 - **Missing cells:** as in 7m: a missing cell under any element, also under an element of 0, gives a missing cell.
 - **Output:** a new matrix book "Custom Filter of MBookN" whose sheet is named "Custom Filter", or the input matrix

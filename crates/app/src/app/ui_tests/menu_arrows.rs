@@ -214,6 +214,76 @@ fn left_with_the_pointer_on_the_submenu_entry_keeps_it_closed() {
     assert!(has_label(&h, "Set as Categorical"), "the Column menu is still open");
 }
 
+/// The Column menu with the pointer resting on Set As, whose submenu the pointer opened and Left closed.
+fn left_under_a_resting_pointer(name: &str) -> Harness<'static, ArgosApp> {
+    let mut h = start(vec![data_file(name)]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "C(Y1)");
+    alt_letter(&mut h, letter_at(WindowKind::Workbook, &["Column"]));
+    menu_entry(&h, "Set As").hover();
+    settle(&mut h);
+    assert!(has_label(&h, "Z"), "the pointer on Set As opens its submenu");
+    arrow(&mut h, egui::Key::ArrowLeft);
+    assert!(!has_label(&h, "Z"), "Left closes the submenu");
+    h
+}
+
+/// The menu still gets Down and Enter after that Left, and the worksheet behind it does not (T844).
+#[test]
+fn down_and_enter_work_after_left_under_a_resting_pointer() {
+    let mut h = left_under_a_resting_pointer("arrow_hold_enter");
+    let selected = book_ui(&h).sel.clone();
+    // Set As stays highlighted, so one Down is on the entry after it: Set as Categorical.
+    arrow(&mut h, egui::Key::ArrowDown);
+    assert_eq!(book_ui(&h).sel, selected, "Down goes to the menu, not to the cells");
+    assert!(has_label(&h, "Set as Categorical"), "the Column menu stays open");
+    arrow(&mut h, egui::Key::Enter);
+    assert!(!egui::Popup::is_any_open(&h.ctx), "Enter ran the entry and closed the menu");
+    let sheet = project(&h).workbooks().next().unwrap().sheet();
+    let set: Vec<bool> = sheet.columns.iter().map(|c| c.categorical).collect();
+    assert!(set[2] && !set[0] && !set[1], "column C, and no other, is categorical: {set:?}");
+    assert_eq!(book_ui(&h).sel, selected);
+    assert_eq!(editing_text(&h), None, "no cell is being edited");
+}
+
+/// A second Left goes to the menu before Column, and a letter runs an entry (T844).
+#[test]
+fn left_and_letters_work_after_left_under_a_resting_pointer() {
+    let mut h = left_under_a_resting_pointer("arrow_hold_left");
+    arrow(&mut h, egui::Key::ArrowLeft);
+    assert!(!has_label(&h, "Set as Categorical"), "the second Left leaves the Column menu");
+    assert!(egui::Popup::is_any_open(&h.ctx), "for the menu before it");
+
+    let mut h = left_under_a_resting_pointer("arrow_hold_letter");
+    super::menu_letters::type_letter(&mut h, letter_at(WindowKind::Workbook, &["Column", "Set As"]));
+    settle(&mut h);
+    assert!(has_label(&h, "Z"), "the letter of Set As opens its submenu again");
+    assert_eq!(editing_text(&h), None, "the letter is not typed into a cell");
+}
+
+/// With the pointer still on Set As, Right opens another submenu, which stays open; Left closes that
+/// one too, and Set As does not open by hover in its place until the pointer moves (T844).
+#[test]
+fn another_submenu_opens_and_closes_by_key_under_a_resting_pointer() {
+    let mut h = left_under_a_resting_pointer("arrow_hold_other");
+    let menu = ["Column"];
+    let downs = downs_to(&h, WindowKind::Workbook, &menu, "Fill Column With")
+        - downs_to(&h, WindowKind::Workbook, &menu, "Set As");
+    for _ in 0..downs {
+        arrow(&mut h, egui::Key::ArrowDown);
+    }
+    arrow(&mut h, egui::Key::ArrowRight);
+    settle(&mut h);
+    assert!(has_label(&h, "Row Numbers"), "Right opens Fill Column With and it stays open");
+    arrow(&mut h, egui::Key::ArrowLeft);
+    settle(&mut h);
+    assert!(!has_label(&h, "Row Numbers"), "Left closes Fill Column With");
+    assert!(!has_label(&h, "Z"), "Set As does not open under the resting pointer");
+    menu_entry(&h, "Fill Column With").hover();
+    settle(&mut h);
+    assert!(has_label(&h, "Row Numbers"), "a pointer that moves opens submenus again");
+}
+
 /// Escape closes the whole menu with its submenu open: egui's rule, which the specification names.
 /// Left closes one level only (T844).
 #[test]

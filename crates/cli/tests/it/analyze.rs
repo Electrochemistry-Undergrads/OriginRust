@@ -3187,6 +3187,25 @@ fn factorial_design_and_effects_run_from_the_command_line() {
     let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(info.contains("Absolute effect") && info.contains("Effect name") && info.contains("PSE line"), "{info}");
+    assert!(info.contains("Graph1") && info.contains("Graph2"), "the effects graph and the half-normal plot: {info}");
+    // Without the effects graph the half-normal plot is the new graph, and the message names it (T380).
+    let alone = dir.join("alone.argos");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "factorial-effects",
+        file,
+        "--y",
+        "a,b,c,y",
+        "--no-graph",
+        "--half-normal",
+        "--save",
+        alone.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("; graph Graph1"), "{out}");
+    let (ok, info, err) = argos(&["info", alone.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert!(info.contains("Graph1") && !info.contains("Graph2"), "{info}");
     let (ok, _, err) = argos(&["analyze", "factorial-design", file, "--y", "y", "--factors", "9", "--fraction", "3"]);
     assert!(!ok && err.contains("no 2^(9-3) design"), "{err}");
 }

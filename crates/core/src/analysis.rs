@@ -4206,8 +4206,8 @@ impl Project {
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
-                xy_graph = out.graph;
-                more_xy_graphs = out.more_graphs;
+                // Without the effects graph, the half-normal plot is the new graph (T380).
+                (xy_graph, more_xy_graphs) = split_graphs(out.graph.into_iter().chain(out.more_graphs).collect());
             }
             Tool::RandomForest(spec) => {
                 let out = forest::run(spec, sheet, &request.columns, request.rows)?;

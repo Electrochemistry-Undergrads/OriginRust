@@ -90,6 +90,20 @@ pub struct BatchArgs {
     /// Write the summary sheet as delimited text (CSV, or TSV/TXT by the extension).
     #[arg(long, value_name = "FILE", requires = "summary")]
     pub summary_csv: Option<PathBuf>,
+    /// The name of a Notes window of the project at --output whose report is written for each file, re-pointed
+    /// at the book made from it (Batch Processing's Report for Each File, T583). Needs --append and --report-folder.
+    #[arg(long, value_name = "NAME", requires_all = ["append", "report_folder"], conflicts_with = "delete_books")]
+    pub report: Option<String>,
+    /// The folder the reports are written to, as `<file name>.html` (or `.md`); created when missing.
+    #[arg(long, value_name = "DIR", requires = "report")]
+    pub report_folder: Option<PathBuf>,
+    /// The book the report's links name first, which the book made from each file takes the place of
+    /// (default: the first book the links name).
+    #[arg(long, value_name = "NAME", requires = "report")]
+    pub report_book: Option<String>,
+    /// The report's format: html, or md for Markdown with its figures.
+    #[arg(long, value_name = "FORMAT", default_value = "html", value_parser = ["html", "md"], requires = "report")]
+    pub report_format: String,
     #[command(flatten)]
     pub read: ReadOptions,
 }

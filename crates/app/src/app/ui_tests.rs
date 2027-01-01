@@ -9930,6 +9930,49 @@ fn define_name_on_selected_cells_of_a_column_names_the_range() {
 }
 
 #[test]
+fn name_manager_edit_renames_a_name_and_changes_what_it_refers_to() {
+    // T434: Edit in the Name Manager renames Upper to Top and moves it to B2; one undo step restores both.
+    let mut h = start(vec![data_file("name-edit")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let (b, c) = (column_id(&h, "B"), column_id(&h, "C"));
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheet_name = project(&h).workbook(book).unwrap().sheets[0].name.clone();
+    h.state_mut().doc.edit("define", |p| p.define_range("Upper", b, 1, 3)).unwrap();
+    h.state_mut().doc.edit("formula", |p| p.set_column_values(c, "mean(Upper)", Some(0..1))).unwrap();
+    menu_path(&mut h, &["Worksheet", "Name Manager..."]);
+    // The menu bar has an Edit menu too: the manager's buttons come last.
+    h.query_all_by_label("Edit").last().expect("an Edit button per name").click();
+    settle(&mut h);
+    assert!(h.state().name_manager.as_ref().is_some_and(|m| m.editing.is_some()), "Edit opens the fields");
+    // The field of the name comes last: the grid's header has the same words.
+    h.query_all_by_label("Name").last().unwrap().focus();
+    h.key_press(egui::Key::End);
+    for _ in 0..5 {
+        h.key_press(egui::Key::Backspace);
+    }
+    h.query_all_by_label("Name").last().unwrap().type_text("Top");
+    h.query_all_by_label("Refers To").last().unwrap().focus();
+    h.key_press(egui::Key::End);
+    for _ in 0..format!("{sheet_name}!B2:B4").len() {
+        h.key_press(egui::Key::Backspace);
+    }
+    h.query_all_by_label("Refers To").last().unwrap().type_text(&format!("{sheet_name}!B2"));
+    settle(&mut h);
+    click(&mut h, "OK");
+    settle(&mut h);
+    assert!(h.state().name_manager.as_ref().is_some_and(|m| m.editing.is_none()), "OK closes the edit");
+    let top = project(&h).workbook(book).unwrap().named_cell("Top").cloned().expect("renamed");
+    assert_eq!((top.column, top.row, top.last), (b, 1, None), "refers to B2 now");
+    assert!(project(&h).workbook(book).unwrap().named_cell("Upper").is_none());
+    assert_eq!(project(&h).column(c).unwrap().formula.as_deref(), Some("mean(Top)"));
+    assert_eq!(h.state().doc.undo_label(), Some("Change Name Top"));
+    h.state_mut().doc.undo();
+    let upper = project(&h).workbook(book).unwrap().named_cell("Upper").cloned().expect("back");
+    assert_eq!((upper.row, upper.last), (1, Some(3)), "one undo restores the range");
+    assert_eq!(project(&h).column(c).unwrap().formula.as_deref(), Some("mean(Upper)"));
+}
+
+#[test]
 fn ctrl_shift_c_copies_with_the_label_rows() {
     let mut h = start(vec![data_file("copy-labels")]);
     show_window(&mut h, "Book1 - sample.csv");

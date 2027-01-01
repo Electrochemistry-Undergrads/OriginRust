@@ -10,6 +10,8 @@ use argos_core::report_text::{Block, Span};
 use argos_core::{Document, DrawnFrom, WindowId};
 use eframe::egui;
 
+pub use argos_ops::report::export_report_text;
+
 /// What a Notes window keeps between frames.
 #[derive(Default)]
 pub struct NotesUi {
@@ -79,40 +81,10 @@ pub(crate) fn figure_texture(
     Some(texture)
 }
 
-/// Writes the report of Notes window `id` to `path`: Markdown for a `.md` or `.markdown` name, else HTML. Each
-/// figure's graph goes beside it as `<name>_<graph>.png` (150 dpi). Returns how many pictures were written.
+/// Writes the report of Notes window `id` to `path` (see [`argos_ops::report::export_report_text`]).
 pub fn export_report(project: &argos_core::Project, id: WindowId, path: &std::path::Path) -> Result<usize, String> {
     let notes = project.notes_window(id).ok_or("the Notes window is gone")?;
     export_report_text(project, &notes.title(), &notes.text, path)
-}
-
-/// [`export_report`] of a report `text` titled `title` (T583: Batch Processing writes a re-pointed report this way).
-pub fn export_report_text(
-    project: &argos_core::Project,
-    title: &str,
-    text: &str,
-    path: &std::path::Path,
-) -> Result<usize, String> {
-    use argos_core::report::{ReportPart, to_html, to_markdown};
-    let parts = project.report_parts(text);
-    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("report").to_string();
-    let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
-    let picture = |name: &str| format!("{stem}_{name}.png");
-    let mut written = 0;
-    for p in &parts {
-        if let ReportPart::Figure { name, graph: Some(g), .. } = p {
-            let png = argos_plot::render_png(project, *g, 150.0).map_err(|e| e.to_string())?;
-            std::fs::write(dir.join(picture(name)), png).map_err(|e| e.to_string())?;
-            written += 1;
-        }
-    }
-    let markdown = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown"));
-    let text = if markdown { to_markdown(&parts, &picture) } else { to_html(title, &parts, &picture) };
-    std::fs::write(path, text).map_err(|e| e.to_string())?;
-    Ok(written)
 }
 
 /// One block of a linked report as the Preview shows it (T439): a heading as before, paragraphs, lists and

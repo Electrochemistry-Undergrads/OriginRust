@@ -943,7 +943,26 @@ Worksheet > Name Manager... (T434) lists the active workbook's names in the orde
 stands for (`Sheet1!B2`, `Sheet1!B2:B4`, `Sheet1!A1:C3`: short names and 1-based rows; "(its column is gone)" when
 deleted), and Delete removes one, one undo step ("Delete Name Rate"); formulas that used it then fail as with any
 unknown name.
-Not done: project-wide names, renaming in the manager, the `.opj` and Excel round trip.
+Edit in the manager (T434) changes a name's spelling and what it stands for, as one undo step ("Change Name Top").
+The new name must be allowed and not taken by another name of the workbook (letter case ignored; a change of case
+alone is allowed). A new spelling is also refused, with the reason, when formulas already give it a meaning: `e`,
+a function, `col` or `wcol`, a column's short name or a cell of one (`B2`), a header row code (`L`, `U`, `C`, `G`, `O`)
+or a parameter row (by its name or as `D1`), which `col(B)[L]` would read instead, or a word that a formula or script
+of the workbook already uses (a script's local `k` would take the name's reads). Every formula of the workbook that reads the
+old name is rewritten to the new one: a word equal to it outside quotes and `[Book]` prefixes, also in a row subscript
+`col(B)[Rate+1]`, in a `%( )` inside a quote and in the condition text of `countif` and the like
+(`"col(A)>Rate"`; the bare word of `">Rate"` is a column and stays); not a function, sheet or column name in `col(...)`, nor a lone label
+code (`[L]`) or a parameter row name in a subscript (the parameter rows of all columns of the workbook are kept, not
+measured: Argos's choice), nor a word of a parameter row name of several words (`col(B)[Bath Temp]`, always read as
+one name). A word is what the formula reads as one, any letters and digits: `ΔT` and `T²` do not read a name `T`. Other workbooks are not touched. The reference is typed as the manager shows it
+(`Sheet1!B2`, `Sheet1!B2:B4`, `Sheet1!A1:C3`); a reference to a missing sheet or cell is refused, and so is one whose
+cells a formula that keeps running reads back: directly, through the columns it reads (also in other sheets and
+workbooks), or through cell formulas and linked cells, which are followed cell by cell, so that another cell of the
+same column does not count. The reason names the column or cell. A column of plain values reads nothing and is not
+refused. A name keeps its place in the list. Columns that read a name whose cells moved are calculated again at once;
+a rename alone, at the same cells, calculates nothing again, except columns that read the text of a renamed formula
+(`col(C)[O]$`) (not measured: Argos's choice for the rename and the reference change).
+Not done: project-wide names, the `.opj` and Excel round trip.
 
 Measured in Origin on 2026-12-23 and **not** supported by Argos (source book `Src`, sheet 1 column A
 starting 1.5, sheet 2 active with A starting 7; raw outputs in `re-workspace/scratch/expr/pc/`, local

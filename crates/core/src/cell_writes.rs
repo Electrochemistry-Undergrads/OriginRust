@@ -51,6 +51,19 @@ impl Worksheet {
     }
 }
 
+impl Worksheet {
+    /// [`Project::note_shown_values`] for one sheet.
+    pub(crate) fn note_shown_values(&mut self) {
+        if self.cell_formulas.is_empty() {
+            return;
+        }
+        let columns: HashMap<ColumnId, &Column> = self.columns.iter().map(|c| (c.id, c)).collect();
+        for f in &mut self.cell_formulas {
+            f.shown = columns.get(&f.column).map_or_else(Shown::default, |c| Shown::of(c, f.row));
+        }
+    }
+}
+
 impl Project {
     /// [`Worksheet::cells_written`] for one column, whichever sheet has it.
     pub fn cells_written(&mut self, column: ColumnId, rows: Option<Range<usize>>) {
@@ -94,12 +107,7 @@ impl Project {
 
     /// Notes the values that the cell formulas show now.
     pub(crate) fn note_shown_values(&mut self) {
-        for s in self.sheets_mut().filter(|s| !s.cell_formulas.is_empty()) {
-            let columns: HashMap<ColumnId, &Column> = s.columns.iter().map(|c| (c.id, c)).collect();
-            for f in &mut s.cell_formulas {
-                f.shown = columns.get(&f.column).map_or_else(Shown::default, |c| Shown::of(c, f.row));
-            }
-        }
+        self.sheets_mut().for_each(Worksheet::note_shown_values);
     }
 
     /// Ends the cell formulas whose cell has another value than the one the formula put there.

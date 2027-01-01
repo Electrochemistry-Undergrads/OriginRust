@@ -3040,7 +3040,9 @@ impl ArgosApp {
                 self.name_cell = Some(d);
             }
             Action::InsertVariable { column, row } => self.open_insert_variable(column, row),
-            Action::NameManager(book) => self.name_manager = Some(crate::dialogs::name_cell::NameManager { book }),
+            Action::NameManager(book) => {
+                self.name_manager = Some(crate::dialogs::name_cell::NameManager { book, editing: None, problem: None })
+            }
             Action::GroupDataSet(columns) => {
                 // The first column's long name, else the next free "Data set n".
                 let p = self.doc.project();
@@ -3162,6 +3164,23 @@ impl ArgosApp {
                 let label = format!("Delete Name {name}");
                 if self.doc.apply(&label, |p| p.delete_name(book, &name)) {
                     self.say(format!("The name {name} was deleted"));
+                }
+            }
+            Action::ChangeName { book, old, name, reference } => {
+                let label = format!("Change Name {name}");
+                match self.doc.edit(&label, |p| p.change_name(book, &old, &name, &reference)) {
+                    Ok(()) => {
+                        if let Some(m) = &mut self.name_manager {
+                            m.editing = None;
+                            m.problem = None;
+                        }
+                        self.say(format!("The name {name} was changed"));
+                    }
+                    Err(e) => {
+                        if let Some(m) = &mut self.name_manager {
+                            m.problem = Some(e.to_string());
+                        }
+                    }
                 }
             }
             Action::SetCellName { column, row, last, last_column, name } => {
@@ -7567,6 +7586,9 @@ impl ArgosApp {
             NameManagerOutcome::Open => {}
             NameManagerOutcome::Closed => self.name_manager = None,
             NameManagerOutcome::Delete(name) => self.apply(Action::DeleteName { book, name }, ctx),
+            NameManagerOutcome::Change { old, name, reference } => {
+                self.apply(Action::ChangeName { book, old, name, reference }, ctx)
+            }
         }
     }
 
@@ -7706,22 +7728,17 @@ impl ArgosApp {
             match project.notes_window(r.notes) {
                 None => report_problems.push("the report's Notes window is gone".to_string()),
                 Some(notes) => {
-                    let mut written = 0;
-                    if let Err(e) = std::fs::create_dir_all(&r.folder) {
-                        report_problems.push(format!("{}: {e}", r.folder.display()));
-                    }
-                    for (m, (title, _)) in made.iter().zip(&read) {
-                        let Some(book) = project.workbook(m.book) else { continue };
-                        let stem = std::path::Path::new(title)
-                            .file_stem()
-                            .map_or_else(|| title.clone(), |s| s.to_string_lossy().into_owned());
-                        let path = r.folder.join(format!("{stem}.{}", if r.markdown { "md" } else { "html" }));
-                        let text_for = argos_core::report::rebind_book(&notes.text, &r.book, &book.name);
-                        match crate::notes_view::export_report_text(project, title, &text_for, &path) {
-                            Ok(_) => written += 1,
-                            Err(e) => report_problems.push(format!("{}: {e}", path.display())),
-                        }
-                    }
+                    let made_books: Vec<(argos_core::WindowId, String)> =
+                        made.iter().zip(&read).map(|(m, (title, _))| (m.book, title.clone())).collect();
+                    let file_reports = argos_ops::report::FileReports {
+                        text: &notes.text,
+                        book: &r.book,
+                        folder: &r.folder,
+                        markdown: r.markdown,
+                    };
+                    let (written, problems) =
+                        argos_ops::report::write_file_reports(project, &file_reports, &made_books);
+                    report_problems.extend(problems);
                     text.push_str(&format!("; {written} report(s) in {}", r.folder.display()));
                 }
             }

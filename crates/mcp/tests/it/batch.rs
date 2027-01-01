@@ -142,3 +142,16 @@ fn batch_refuses_an_unknown_format_before_any_book() {
     let contents = payload(&call(&mut s, "list_contents", json!({})));
     assert!(!contents.to_string().contains("Batch Summary"), "{contents}");
 }
+
+#[test]
+fn batch_reports_the_rows_the_read_cut_out() {
+    let dir = Dir::new("cut");
+    let template = setup(&dir);
+    std::fs::write(dir.0.join("cut.csv"), "t,v\n1,0\n2,3\n3,x\n4,3\n5,0\n").unwrap();
+    let mut s = Server::new(Roots::new(std::slice::from_ref(&dir.0)).unwrap());
+    let files = [dir.0.join("cut.csv").display().to_string()];
+    let ascii = json!({"non_numeric": "stop"});
+    let r = payload(&call(&mut s, "batch_process", json!({"files": files, "template": template, "ascii": ascii})));
+    let warnings = r["books"][0]["warnings"].to_string();
+    assert!(warnings.contains("cut out of the import"), "the rows after the text are named: {r}");
+}

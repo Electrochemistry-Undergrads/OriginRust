@@ -2231,12 +2231,15 @@ fn batch_process(s: &mut Ctx, a: &Value) -> Res {
     }
     let files = expand_checked(s, &a.files)?;
     let mut data = Vec::new();
+    // The reader's warnings of each book (rows cut out by non_numeric, T312), as import_files gives them.
+    let mut notes = Vec::new();
     let mut errors = Vec::new();
     for path in &files {
         match argos_ops::read::read_data_file(path, &read) {
             Ok(imported) => {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 data.push((name, imported.workbook));
+                notes.push(imported.warnings);
             }
             Err(e) => errors.push(format!("{}: {e:#}", path.display())),
         }
@@ -2259,12 +2262,12 @@ fn batch_process(s: &mut Ctx, a: &Value) -> Res {
     let books: Vec<Value> = run
         .books
         .iter()
-        .zip(&data)
-        .map(|(b, (file, _))| {
+        .zip(data.iter().zip(&notes))
+        .map(|(b, ((file, _), warnings))| {
             json!({
                 "file": file,
                 "book": if run.deleted { Value::Null } else { json!(book_title(project, b.book)) },
-                "filled": b.filled, "ignored": b.ignored, "problems": b.problems,
+                "filled": b.filled, "ignored": b.ignored, "problems": b.problems, "warnings": warnings,
             })
         })
         .collect();

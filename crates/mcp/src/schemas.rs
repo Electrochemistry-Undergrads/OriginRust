@@ -1065,7 +1065,7 @@ fn build_defs() -> Vec<Def> {
         },
         Def {
             name: "batch_process",
-            description: "Batch Processing (File > Batch Processing..., argos batch): one new workbook per data file from a saved workbook or analysis template (.argosbooktemplate); the file's columns fill the template's data columns and the template's analysis runs and formulas run again on them. With summary, a new Batch Summary book stacks the rows of that template sheet of every book, led by a column of file names (identifier); delete_books then removes the books made. A file that cannot be read is listed in errors; the others are processed.",
+            description: "Batch Processing (File > Batch Processing..., argos batch): one new workbook per data file from a saved workbook or analysis template (.argosbooktemplate); the file's columns fill the template's data columns and the template's analysis runs and formulas run again on them. With summary, a new Batch Summary book stacks the rows of that template sheet of every book, led by a column of file names (identifier); delete_books then removes the books made. A file that cannot be read is listed in errors; the others are processed. Only the first sheet read from each file fills the template: rows that non_numeric new-sheet puts on a second sheet and the further sheets of excel.sheets are not used. Each book lists the reader's warnings, such as rows cut out by non_numeric stop.",
             read_only: false,
             mutates: true,
             headless_only: false,

@@ -13,5 +13,4 @@ tick, CLI `analyze peaks --fsd-fwhm W --fsd-k K`.
 
 ## Left
 
-- A band width guess from the data; the FSD search in Batch Peak Analysis themes is saved (serde) but not
-  shown in the theme list's summary.
+- A band width guess from the data. (The theme list's summary shows the FSD search since 2027-01-01, T352.)

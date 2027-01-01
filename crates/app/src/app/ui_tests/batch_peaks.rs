@@ -135,3 +135,45 @@ fn a_theme_with_an_infinite_number_is_refused_and_the_window_says_so() {
     assert!(h.query_by_label("a theme cannot hold a number that is not finite").is_some(), "the window says why");
     assert_eq!(std::fs::read(&themes).unwrap(), before, "the older theme stays");
 }
+
+#[test]
+fn the_batch_window_says_what_the_chosen_theme_does_and_what_it_cannot_read() {
+    use argos_core::analysis::Tool;
+    let file = peak_file("batch-summary");
+    let themes = file.parent().unwrap().join("peak-themes.json");
+    let startup = Startup { paths: vec![file], peak_themes_path: Some(themes.clone()), ..Default::default() };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 900.0))
+        .with_step_dt(0.02)
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
+    h.state_mut().panels.set_pinned(PanelId::Explorer, true);
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    let book = project(&h).workbooks().next().unwrap().id;
+    let a = project(&h).workbook(book).unwrap().sheets[0].columns[1].id;
+    h.state_mut().apply(Action::Analyze { book, columns: vec![a], kind: AnalysisKind::PeakChain }, &ctx);
+    settle(&mut h);
+    let Ok(Tool::PeakChain(mut plain)) = h.state().analysis.as_ref().unwrap().tool() else { panic!("a peak chain") };
+    plain.chain.baseline = argos_core::analysis::ChainBaseline::None;
+    let mut regional = plain.clone();
+    regional.regions = vec![(0.0, 10.0), (10.0, 20.0)];
+    argos_io::peak_themes::save(&themes, "Plain", &plain).unwrap();
+    argos_io::peak_themes::save(&themes, "Regions", &regional).unwrap();
+    // A theme of another version that this one cannot read.
+    let mut store: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&themes).unwrap()).unwrap();
+    store["themes"].as_array_mut().unwrap().push(serde_json::json!({"name": "Future", "spec": "another version"}));
+    std::fs::write(&themes, store.to_string()).unwrap();
+    h.state_mut().analysis = None;
+    settle(&mut h);
+
+    h.state_mut().apply(Action::BatchPeaks { book, columns: Vec::new() }, &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label("Baseline: none").is_some(), "the first theme's summary is shown");
+    assert!(h.query_by_label("Regions: 0 to 10; 10 to 20").is_none());
+    assert!(has_label_containing(&h, "cannot be read"), "the window says which theme it cannot read");
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Plain")).click();
+    settle(&mut h);
+    h.get_by_label("Regions").click();
+    settle(&mut h);
+    assert!(h.query_by_label("Regions: 0 to 10; 10 to 20").is_some(), "the chosen theme's summary follows the list");
+}

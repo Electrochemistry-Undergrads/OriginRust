@@ -6925,19 +6925,25 @@ impl ArgosApp {
     fn show_run_chart(&mut self, ctx: &egui::Context) {
         use crate::dialogs::run_chart::RunChartOutcome;
         let Some(d) = &mut self.run_chart else { return };
-        let (column, size, stat, points) = match d.show(ctx) {
+        let (column, groups, stat, points, how) = match d.show(ctx) {
             RunChartOutcome::Open => return,
             RunChartOutcome::Closed => {
                 self.run_chart = None;
                 return;
             }
-            RunChartOutcome::Make { column, size, stat, points } => (column, size, stat, points),
+            RunChartOutcome::Make { column, groups, stat, points } => {
+                let how = match groups {
+                    argos_core::runchart::RunGroups::Size(size) => format!("of {size}"),
+                    argos_core::runchart::RunGroups::Column(g) => format!("by column {}", d.group_name(g)),
+                };
+                (column, groups, stat, points, how)
+            }
         };
         self.run_chart = None;
-        match self.doc.edit("Run Chart", |p| p.plot_run_chart(column, size, stat, points)) {
+        match self.doc.edit("Run Chart", |p| p.plot_run_chart(column, groups, stat, points)) {
             Ok((_, graph)) => {
                 self.focus(graph);
-                self.say(format!("Made a run chart in subgroups of {size}"));
+                self.say(format!("Made a run chart in subgroups {how}"));
             }
             Err(e) => self.warn(e.to_string()),
         }

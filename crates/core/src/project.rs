@@ -466,6 +466,9 @@ pub enum ProjectError {
     ScatterMatrixGap,
     #[error("an X bar R chart takes subgroups of 2 to 10 values and a column with numbers (asked for {0})")]
     QcSubgroup(usize),
+    /// T270: the column that names the subgroups of a run chart names no row that has a value.
+    #[error("the group column names no row that has a value")]
+    RunChartGroups,
     /// T111: the Num Sigma of an X bar R chart is not above 0 (or not a number).
     #[error("the number of sigmas must be greater than 0")]
     QcSigma,

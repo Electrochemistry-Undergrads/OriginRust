@@ -204,7 +204,7 @@ impl Project {
         let before = self.clone();
         let mut made: Vec<BatchBook> =
             empty.into_iter().map(|(book, (title, data))| self.fill_book(book, data, title)).collect();
-        self.calculate_new_books(&before, &mut made);
+        self.calculate_new_books(&before, &mut made, template.links.len());
         made
     }
 
@@ -240,28 +240,35 @@ impl Project {
         report
     }
 
-    /// Brings everything calculated up to date after `made` were filled; `before` has them empty (T583). A run that
-    /// fails is a problem of its book.
-    fn calculate_new_books(&mut self, before: &Project, made: &mut [BatchBook]) {
-        for b in made.iter() {
-            self.mark_analyses_pending(b.book);
+    /// Brings everything calculated up to date after `made` were filled; `before` has them empty, and each has up to
+    /// `links` runs (T583). A run that fails is a problem of its book.
+    fn calculate_new_books(&mut self, before: &Project, made: &mut [BatchBook], links: usize) {
+        let books: Vec<WindowId> = made.iter().map(|b| b.book).collect();
+        for &b in &books {
+            self.mark_analyses_pending(b);
         }
+        // Also the columns that read none of the new data, such as `i*0.5` or a column of another workbook.
+        self.recalculate_books(&books);
         self.follow_edit(before);
-        // What still waits are Manual runs, and those without new data or that failed, which say why. Their results
-        // can be read by formulas and by further Manual runs; the limit ends a circle.
-        for _ in 0..=self.analysis_links.len() {
-            if made.iter().all(|b| self.waiting_links(b.book).is_empty()) {
-                made.iter_mut().for_each(|b| b.problems.clear());
+        // What still waits are Manual runs, and those without new data or that failed. Their results can be read by
+        // formulas and by further Manual runs of the same book, so a round for each run of a book is enough. Where
+        // the same runs wait again, they failed or read a value that is another one each time, such as `rnd()`.
+        let mut last = Vec::new();
+        for _ in 0..links {
+            let waiting: Vec<usize> = books.iter().flat_map(|b| self.waiting_links(*b)).collect();
+            if waiting == last {
                 break;
             }
             let before = self.clone();
-            for b in made.iter_mut() {
-                b.problems = self.recalculate_pending_analyses(b.book);
+            for &b in &books {
+                self.recalculate_pending_analyses(b);
             }
             self.follow_edit(&before);
-            if *self == before {
-                break;
-            }
+            last = waiting;
+        }
+        // The last word: what can run is current, and the rest says why not.
+        for b in made {
+            b.problems = self.recalculate_pending_analyses(b.book);
         }
     }
 
@@ -648,6 +655,61 @@ mod tests {
             d.undo();
             assert_eq!(d.project().workbooks().count(), 0, "one undo step");
         }
+    }
+
+    #[test]
+    fn a_batch_runs_an_analysis_a_few_times_when_one_fails_and_a_cell_changes_each_time() {
+        use crate::analysis_link::RUNS;
+        // D2 is another number each time, and C, which the Manual integral reads, takes it in.
+        let mut t = integral_template(crate::column::RecalcMode::Manual);
+        let sheet = &mut t.book.sheets[0];
+        sheet.cell_formulas[1].formula = "rnd()".into();
+        sheet.columns.iter_mut().find(|c| c.short_name == "C").unwrap().formula = Some("col(B)*2+col(D)[2]".into());
+        let good = ("good".to_string(), file(&[&[1.0, 2.0], &[4.0, 6.0]]));
+        let mut data = vec![good; 20];
+        data[7].1 = file(&[&[1.0]]);
+        RUNS.with(|r| r.borrow_mut().clear());
+        let mut d = crate::Document::new(Project::new());
+        let run = d.apply("batch", |p| p.batch_process(&t, &data, None));
+        let runs = RUNS.with(|r| r.borrow().len());
+        assert!(runs <= 3 * data.len(), "{runs} runs for {} files", data.len());
+        for (k, (book, link)) in run.books.iter().zip(&d.project().analysis_links).enumerate() {
+            let state = d.project().column(link.outputs[0]).unwrap().analysis.unwrap().state;
+            let wanted = if k == 7 { (1, FormulaState::Broken) } else { (0, FormulaState::Current) };
+            assert_eq!((book.problems.len(), state), wanted, "file {k}");
+        }
+    }
+
+    #[test]
+    fn batch_analyses_and_the_summary_read_calculated_columns_without_new_data() {
+        use crate::analysis::{Request, RowRange, Tool};
+        use crate::column::RecalcMode::Auto;
+        // A (X) is 0, 0.5, 1, 1.5 whatever the file holds, B is the data and C reads another workbook.
+        let mut p = Project::new();
+        let cal = p.add_workbook("Cal");
+        p.add_column(cal, 0, Designation::Y, ColumnData::numeric(vec![3.0, 4.0])).unwrap();
+        let mut of_template = p.clone();
+        let t = &mut of_template;
+        let book = t.add_workbook("Assay");
+        let mut add = |d, v: &[f64]| t.add_column(book, 0, d, ColumnData::numeric(v.to_vec())).unwrap();
+        let (a, b, c) = (add(Designation::X, &[]), add(Designation::Y, &[1.0; 4]), add(Designation::Y, &[]));
+        t.set_column_values_with(a, "(i-1)*0.5", Some(0..4), Auto).unwrap();
+        t.set_column_values_with(c, "[Cal]Sheet1!col(A)*2", None, Auto).unwrap();
+        let request = Request { columns: vec![b], rows: RowRange::All, tool: Tool::Integrate(Default::default()) };
+        t.analyze_linked(&request, &OutputTarget::NextToInput, Auto).unwrap();
+        let sheet = t.workbook(book).unwrap().sheets[0].name.clone();
+        let t = BookTemplate::analysis_from_workbook("Assay", t, book).unwrap();
+
+        let summary = BatchSummaryRequest { sheet, identifier: "File".into(), delete_books: false };
+        let data = [("f".to_string(), file(&[&[2.0, 4.0, 6.0, 8.0]]))];
+        let run = p.batch_process(&t, &data, Some(&summary));
+        assert!(run.books[0].problems.is_empty(), "{:?}", run.books);
+        // 0.5 * (3 + 5 + 7).
+        let integral = p.column(p.analysis_links[0].outputs[0]).unwrap().numeric().unwrap();
+        assert_eq!(integral.last(), Some(&7.5), "{integral:?}");
+        let rows = &p.workbook(run.summary.unwrap()).unwrap().sheets[0].columns;
+        assert_eq!(rows[1].numeric().unwrap(), [0.0, 0.5, 1.0, 1.5]);
+        assert_eq!(rows.last().unwrap().numeric().unwrap()[..2], [6.0, 8.0]);
     }
 
     #[test]

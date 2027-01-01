@@ -27,6 +27,8 @@ has no linked reports).
 - `crates/core/src/book_template.rs`:
   `batch_analyses_of_a_calculated_column_and_formulas_that_read_them_follow_the_data`,
   `a_batch_run_without_values_is_a_problem_of_its_book`,
+  `a_batch_runs_an_analysis_a_few_times_when_one_fails_and_a_cell_changes_each_time`,
+  `batch_analyses_and_the_summary_read_calculated_columns_without_new_data`,
   `a_cell_formula_of_the_template_stays_when_the_file_has_a_value_there`.
 - `crates/mcp/tests/it/batch.rs`: `batch_leaves_a_calculated_column_and_its_analysis_up_to_date`.
 - `crates/app/src/app/ui_tests/user_templates.rs`: `batch_processing_writes_a_linked_report_for_each_file`.

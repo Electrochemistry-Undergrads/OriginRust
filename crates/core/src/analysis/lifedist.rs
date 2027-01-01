@@ -1300,8 +1300,13 @@ pub(super) fn run_cox(
                     "The residual graphs draw b + d V r of each failure against {scale}, with its least-squares line and the coefficient dotted; a slope means that the hazard ratio changes with time."
                 ));
             } else {
+                let reason = if g.iter().any(|v| !v.is_finite()) {
+                    "a failure has a value on that time scale that is not finite, such as the log of a time of 0 or less"
+                } else {
+                    "fewer than two failures, or no spread in that time scale"
+                };
                 notes.push(format!(
-                    "No residual graphs: the residuals cannot be fitted by a line against {scale} (fewer than two failures, or no spread in that time scale)."
+                    "No residual graphs: the residuals cannot be fitted by a line against {scale} ({reason})."
                 ));
             }
         }
@@ -2329,7 +2334,9 @@ mod tests {
             CoxSpec { ph_test: true, ph_graph: true, ph_transform: calc::cox::PhTransform::Log, ..Default::default() };
         let out = p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Cox(spec) }).unwrap();
         assert!(out.more_graphs.is_empty(), "{:?}", out.notes);
-        assert!(out.notes.iter().any(|n| n.starts_with("No residual graphs")), "{:?}", out.notes);
+        // The note gives the real reason: there are many failures at different times.
+        let none = out.notes.iter().find(|n| n.starts_with("No residual graphs")).expect("the graph note");
+        assert!(none.contains("not finite") && !none.contains("fewer than two"), "{none}");
         // The test has no statistic on this scale: its probability is not given as 1.
         let ph = out.notes.iter().find(|n| n.starts_with("Proportional hazards")).expect("the test note");
         assert!(!ph.contains("(Prob 1)"), "{ph}");

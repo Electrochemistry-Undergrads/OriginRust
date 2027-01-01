@@ -695,7 +695,9 @@ pub fn import_file_with_excel(
     }
     // A MATLAB MAT-file (T653), tried on .mat files (and any file with the level 5 header).
     // An SPSS system file (T659), recognised by its header.
-    if kind == ImportKind::Auto && (sav::looks_like_sav(&bytes) || (ext == "sav" && bytes.starts_with(b"$FL3"))) {
+    if kind == ImportKind::Auto
+        && (sav::looks_like_sav(&bytes) || (matches!(ext.as_str(), "sav" | "zsav") && bytes.starts_with(b"$FL3")))
+    {
         let r = sav::read_sav(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
         return Ok(Imported {
             path: path.to_path_buf(),
@@ -963,6 +965,71 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_zlib_compressed_sav_file_imports_as_spss() {
+        // A $FL3 (.zsav) file with one numeric variable and one case, its bytecode in one zlib block (T659).
+        use std::io::Write;
+        let dir = temp("zsav");
+        let mut f = b"$FL3".to_vec();
+        f.extend(format!("{:<60}", "@(#) SPSS DATA FILE test").as_bytes());
+        for x in [2i32, 1, 2, 0, 1] {
+            f.extend(x.to_le_bytes());
+        }
+        f.extend(100f64.to_le_bytes());
+        f.extend(b"07 Dec 2612:00:00");
+        f.extend(format!("{:<64}", "zsav").as_bytes());
+        f.extend([0u8; 3]);
+        assert_eq!(f.len(), 176);
+        for x in [2i32, 0, 0, 0] {
+            f.extend(x.to_le_bytes());
+        }
+        f.extend(b"        ");
+        f.extend(b"X       ");
+        f.extend([999i32.to_le_bytes(), 0i32.to_le_bytes()].concat());
+        let mut plain = vec![253u8, 252, 0, 0, 0, 0, 0, 0];
+        plain.extend(7.5f64.to_le_bytes());
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        z.write_all(&plain).unwrap();
+        let packed = z.finish().unwrap();
+        let header_at = f.len();
+        let block_at = header_at + 24;
+        let trailer_at = block_at + packed.len();
+        for x in [header_at, trailer_at, 24 + 24] {
+            f.extend((x as i64).to_le_bytes());
+        }
+        f.extend(&packed);
+        f.extend(100i64.to_le_bytes());
+        f.extend(0i64.to_le_bytes());
+        f.extend(0i32.to_le_bytes());
+        f.extend(1i32.to_le_bytes());
+        f.extend(0i64.to_le_bytes());
+        f.extend((block_at as i64).to_le_bytes());
+        f.extend((plain.len() as i32).to_le_bytes());
+        f.extend((packed.len() as i32).to_le_bytes());
+        let path = dir.join("x.zsav");
+        std::fs::write(&path, &f).unwrap();
+        let (chi, ascii) = (chi::ChiOptions::default(), ascii::AsciiOptions::default());
+        let r = import_file(&path, ImportKind::Auto, &chi, &ascii).unwrap();
+        assert_eq!(r.format, "spss");
+        let col = &r.workbook.sheets[0].columns[0];
+        assert_eq!(col.numeric().unwrap(), [7.5]);
+    }
+
+    #[test]
+    fn a_cut_off_zsav_is_an_spss_error_not_text() {
+        // Cut inside the header, where only '$FL3' and the product text are left: the SPSS reader says why, as for .sav.
+        let dir = temp("zsav-cut");
+        let mut f = b"$FL3".to_vec();
+        f.extend(b"@(#) SPSS DATA FILE");
+        f.resize(60, b' ');
+        for name in ["cut.zsav", "cut.sav"] {
+            std::fs::write(dir.join(name), &f).unwrap();
+            let (chi, ascii) = (chi::ChiOptions::default(), ascii::AsciiOptions::default());
+            let e = import_file(&dir.join(name), ImportKind::Auto, &chi, &ascii).unwrap_err();
+            assert!(e.to_string().contains("SPSS"), "{name}: {e}");
+        }
     }
 
     #[test]

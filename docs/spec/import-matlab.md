@@ -3,7 +3,7 @@
 T653. Origin 2016 has a Matlab filter (`Filters/Matlab.oif`, X-Function `ImpMatlab`, `*.mat`). Argos reads level 5
 MAT-files (MATLAB 5 to 7.x, plain or compressed) through the ordinary import (`argos import FILE`, File > Import,
 whose chooser lists `.mat` among the data files, drag and drop; `argos_io::matlab`), tried on `.mat` files and on
-any file with the level 5 header. The reading follows MathWorks' public MAT-file format; the workbook is the one
+any file with the level 5 header; level 4 files are read too (section 1). The reading follows MathWorks' public MAT-file format; the workbook is the one
 Origin 2016 gave files written by scipy's `savemat` (2026-12-04, hidden Origin through
 `tools/origin-ref/run-labtalk-lines.ps1`, `impMatlab fname:=...`).
 
@@ -15,6 +15,20 @@ bytes packed into the tag's upper half) and the data, padded to 8 bytes. A `miCO
 stream holding one element; a `miMATRIX` (14) element holds the array flags (class in the low byte, 0x800 complex,
 0x200 logical), the dimensions, the name and the real part, then the imaginary part when complex, column by column.
 Numeric classes: double, single, int8 to uint64; char arrays hold UTF-8 or 16-bit codes.
+
+Level 4 files (`save -v4`, Octave, scipy's `format='4'`; T653) have no header text. Each matrix is a 20-byte header of
+five 4-byte integers (in the file's byte order, which the first one tells: read little-endian, a value outside 0 to
+4052 means big-endian): the type `MOPTT` (M 0 little-endian or 1 big-endian, O 0, P the precision 0 double, 1 single,
+2 int32, 3 int16, 4 uint16, 5 uint8, T 0 numbers, 1 text, 2 sparse), the rows, the columns, the imaginary flag and the
+name's length with its NUL. Then the name, the real numbers column by column and, when the flag is 1, the imaginary
+numbers (skipped, as level 5 complex arrays give their real part). Text is its character codes. A sparse matrix is a
+k x 3 matrix of 1-based row, column and value triplets whose last row is (rows, columns, 0): it is laid out dense with
+zeros. A file that ends inside a matrix, or inside the 20-byte header of the next one, keeps the matrices before it,
+with a warning; a file whose only matrix is cut or refused gives that warning as its error. All the matrices of the
+file together are limited to 50 million values and 100000 columns (Argos's choice, not measured): a matrix that would
+pass the limit is not read, with a warning, so that a few hundred sparse matrices of a few dozen bytes cannot exhaust
+memory. Argos reads the scipy-written files of this layout (checked against `scipy.io.loadmat`, not against Origin:
+level 4 import in Origin is not measured).
 
 ## 2. Workbook
 
@@ -40,7 +54,6 @@ The import's header facts are the header text and the variables read.
 - Objects and arrays of more than two dimensions (left out with a warning). Origin 2016 leaves them out too: on a
   scipy-written file with a 2 x 2 x 3 and a 3 x 1 x 2 array beside a column, its plain import gave the column alone and
   its hierarchical import did not even list them (measured T718).
-- Level 4 files (refused with that reason).
 - MATLAB 7.3: sparse and complex (compound) arrays (left out with a warning). Cell arrays (datasets of object
   references into `#refs#`) give their elements as `c(1,2) 1`, as Origin's hierarchical import names them (T707); the
   plain HDF5 import leaves reference datasets out with a warning. Structures (groups whose

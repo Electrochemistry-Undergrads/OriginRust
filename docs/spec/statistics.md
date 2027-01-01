@@ -3896,6 +3896,13 @@ data; a note says they are not written for failure windows) the case time, the s
 x'b) / scale`, the Cox-Snell residual `-ln S0(e)` (`exp(e)` for Weibull and exponential, `-ln(1 - Phi(e))` for
 lognormal) and a Censored flag (1 for a censored case, whose residuals are censored values). Checked by the Weibull
 identity: the intercept's score equation makes the Cox-Snell residuals add up to the number of failures.
+The probability plot of the Cox-Snell residuals (T532, "Probability plot of the Cox-Snell residuals" in the dialog, `--residual-plot`;
+off by default) plots the modified Kaplan-Meier plotting positions of the residuals (censored cases count, no point) against
+their percent on a Weibull probability axis with a log residual axis, and the exponential (mean 1) line `100 (1 - exp(-x))`
+from half the smallest residual to 1.1 times the largest. Without --residuals it writes only the plot's columns. It is drawn
+after the percentile graph when both are asked for, else it is the graph; with failure windows a note says no plot is made.
+Checked by hand: residuals 0.5, 1, 2 with no censoring give 16.7, 50, 83.3 %; with a censored case at 1 among 0.5, 1, 2, 3
+they give 12.5, 43.75, 81.25 %.
 **Interactions** (T527): "Interactions" (both dialogs; `A*B, C*D`) and `--interaction A*B` (comma-separated or
 repeated) add, after the covariates' own columns, the products of every design column of A with every one of B
 (numeric x numeric one column; an indicator of a text or factor covariate times a numeric one, or times another

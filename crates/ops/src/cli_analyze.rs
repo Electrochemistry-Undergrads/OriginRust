@@ -1965,6 +1965,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             confidence,
             windows,
             residuals,
+            residual_plot,
             reference,
             as_factor,
             interactions,
@@ -2003,6 +2004,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     as_factor,
                     interactions,
                     residuals,
+                    residual_plot,
                 })),
             )
         }

@@ -93,6 +93,8 @@ pub struct LifeRegressionSpec {
     pub interactions: Vec<String>,
     /// Write the standardized and Cox-Snell residuals of each case (T532; time and censor data).
     pub residuals: bool,
+    /// A probability plot of the Cox-Snell residuals against the exponential line (T532; time and censor data).
+    pub residual_plot: bool,
 }
 
 impl Default for LifeRegressionSpec {
@@ -111,6 +113,7 @@ impl Default for LifeRegressionSpec {
             as_factor: Vec::new(),
             interactions: Vec::new(),
             residuals: false,
+            residual_plot: false,
         }
     }
 }
@@ -807,31 +810,43 @@ pub(super) fn run_regression(
             list.join("; ")
         ));
     }
-    // T532: the residuals of each case used.
-    if spec.residuals {
+    // T532: the residuals of each case used, and their probability plot.
+    let mut residual_graph = None;
+    if spec.residuals || spec.residual_plot {
         if spec.windows {
             notes.push("Residuals are written for time and censor data only, not for failure windows.".into());
         } else {
             let r = fit.residuals(&x, &t);
-            let comment = "Residuals";
-            sheet_cols.push(column_of("Case time", comment, Designation::X, t.clone()));
-            sheet_cols.push(column_of(
-                "Standardized residual",
-                comment,
-                Designation::Y,
-                r.iter().map(|v| v.0).collect(),
-            ));
-            sheet_cols.push(column_of("Cox-Snell residual", comment, Designation::Y, r.iter().map(|v| v.1).collect()));
-            sheet_cols.push(column_of(
-                "Censored",
-                comment,
-                Designation::Y,
-                failed.iter().map(|f| f64::from(u8::from(!f))).collect(),
-            ));
-            notes.push(format!(
-                "Residuals per case: standardized (ln t - x'b) / scale, Cox-Snell -ln S0 of it ({}); censored cases give censored residuals.",
-                if spec.dist == LifeDist::Lognormal { "S0 = 1 - Phi" } else { "S0 = exp(-exp(e))" }
-            ));
+            if spec.residuals {
+                let comment = "Residuals";
+                sheet_cols.push(column_of("Case time", comment, Designation::X, t.clone()));
+                sheet_cols.push(column_of(
+                    "Standardized residual",
+                    comment,
+                    Designation::Y,
+                    r.iter().map(|v| v.0).collect(),
+                ));
+                sheet_cols.push(column_of(
+                    "Cox-Snell residual",
+                    comment,
+                    Designation::Y,
+                    r.iter().map(|v| v.1).collect(),
+                ));
+                sheet_cols.push(column_of(
+                    "Censored",
+                    comment,
+                    Designation::Y,
+                    failed.iter().map(|f| f64::from(u8::from(!f))).collect(),
+                ));
+                notes.push(format!(
+                    "Residuals per case: standardized (ln t - x'b) / scale, Cox-Snell -ln S0 of it ({}); censored cases give censored residuals.",
+                    if spec.dist == LifeDist::Lognormal { "S0 = 1 - Phi" } else { "S0 = exp(-exp(e))" }
+                ));
+            }
+            if spec.residual_plot {
+                let cs: Vec<f64> = r.iter().map(|v| v.1).collect();
+                residual_graph = cox_snell_plot(&cs, &failed, &mut sheet_cols, &mut notes);
+            }
         }
     }
     // T509: the percentile lives against the first covariate, the others at their means.
@@ -893,7 +908,68 @@ pub(super) fn run_regression(
             look: super::dist::Look { dotted, ..Default::default() },
         });
     }
-    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() })
+    // The residual plot goes to the graph slot when the percentile graph is not drawn, else after it.
+    let (graph, more_graphs) = match (graph, residual_graph) {
+        (None, residual) => (residual, Vec::new()),
+        (graph, None) => (graph, Vec::new()),
+        (graph, Some(residual)) => (graph, vec![residual]),
+    };
+    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs })
+}
+
+/// T532: the probability plot of the Cox-Snell residuals `cs` (`-ln S0` of each case). If the model fits they are
+/// an exponential sample with mean 1, so the points lie on that line. Censored cases count in the plotting
+/// positions but get no point. Columns go on `sheet_cols`; `None` with a note when no residual can be plotted.
+fn cox_snell_plot(
+    cs: &[f64],
+    failed: &[bool],
+    sheet_cols: &mut Vec<SheetColumn>,
+    notes: &mut Vec<String>,
+) -> Option<XyGraph> {
+    let censored: Vec<bool> = failed.iter().map(|f| !f).collect();
+    let positions: Vec<(f64, f64)> =
+        plotting_positions(cs, &censored).into_iter().filter(|(r, _)| r.is_finite() && *r > 0.0).collect();
+    let positive: Vec<f64> = cs.iter().copied().filter(|v| v.is_finite() && *v > 0.0).collect();
+    if positions.is_empty() {
+        notes.push("No Cox-Snell residual is a failure that can be plotted, so there is no probability plot.".into());
+        return None;
+    }
+    let comment = "Probability plot of the Cox-Snell residuals";
+    // The exponential (mean 1) line from half the smallest residual to 1.1 times the largest, as a curve.
+    let lo = 0.5 * positive.iter().copied().fold(f64::INFINITY, f64::min);
+    let hi = 1.1 * positive.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let (line_x, line_pct): (Vec<f64>, Vec<f64>) = (0..=100)
+        .map(|i| lo * (hi / lo).powf(f64::from(i) / 100.0))
+        .map(|x| (x, 100.0 * (1.0 - (-x).exp())))
+        .filter(|(_, p)| (0.001..=99.999).contains(p))
+        .unzip();
+    let px = sheet_cols.len();
+    sheet_cols.push(column_of(
+        "Cox-Snell residual",
+        comment,
+        Designation::X,
+        positions.iter().map(|(r, _)| *r).collect(),
+    ));
+    sheet_cols.push(column_of("Percent", comment, Designation::Y, positions.iter().map(|(_, f)| 100.0 * f).collect()));
+    let lx = sheet_cols.len();
+    sheet_cols.push(column_of("Exponential (1)", comment, Designation::X, line_x));
+    sheet_cols.push(column_of("Expected percent", comment, Designation::Y, line_pct));
+    notes.push(
+        "Probability plot of the Cox-Snell residuals: points on the line mean that the model fits; censored cases \
+         count in the plotting positions but have no point."
+            .into(),
+    );
+    Some(XyGraph {
+        plots: vec![
+            GraphPlot { x: px, y: px + 1, kind: PlotKind::Scatter, label: "Cox-Snell residuals".into(), line_of: None },
+            GraphPlot { x: lx, y: lx + 1, kind: PlotKind::Line, label: "Exponential, mean 1".into(), line_of: None },
+        ],
+        x_scale: ScaleKind::Log10,
+        y_scale: ScaleKind::Weibull,
+        x_title: "Cox-Snell residual".into(),
+        y_title: "Percent".into(),
+        look: Default::default(),
+    })
 }
 
 pub(super) fn run_cox(
@@ -1919,6 +1995,139 @@ mod tests {
         assert!((cs.iter().sum::<f64>() - 16.0).abs() < 1e-6, "{}", cs.iter().sum::<f64>());
         assert_eq!(col("Censored").iter().sum::<f64>(), 4.0);
         assert!(out.notes.iter().any(|n| n.contains("Cox-Snell")), "{:?}", out.notes);
+    }
+
+    #[test]
+    fn life_regression_plots_the_cox_snell_residuals() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrp");
+        let x: Vec<f64> = (0..20).map(|i| f64::from(i % 2)).collect();
+        let t: Vec<f64> =
+            (0..20).map(|i| (2.0 - 0.5 * f64::from(i % 2) + 0.3 * (f64::from(i) * 1.7).sin()).exp()).collect();
+        let c: Vec<f64> = (0..20).map(|i| f64::from(u8::from(i % 5 == 2))).collect();
+        let cols: Vec<ColumnId> = [x, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec =
+            LifeRegressionSpec { residuals: true, residual_plot: true, percentiles: Vec::new(), ..Default::default() };
+        let out = p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::LifeRegression(spec) }).unwrap();
+        let sheet = p.workbook(book).unwrap().sheets.last().unwrap().clone();
+        // The 20 residuals (the residual columns come first) and the plotting positions of them with the censor flags.
+        let cs =
+            sheet.columns.iter().find(|c| c.long_name == "Cox-Snell residual").unwrap().numeric().unwrap().to_vec();
+        let censored: Vec<bool> = sheet
+            .columns
+            .iter()
+            .find(|c| c.long_name == "Censored")
+            .unwrap()
+            .numeric()
+            .unwrap()
+            .iter()
+            .map(|v| *v == 1.0)
+            .collect();
+        let expected: Vec<(f64, f64)> = plotting_positions(&cs, &censored)
+            .into_iter()
+            .filter(|(r, _)| *r > 0.0)
+            .map(|(r, f)| (r, 100.0 * f))
+            .collect();
+        assert_eq!(expected.len(), 16, "one point per failure");
+        let w = out.new_graph.expect("the probability plot is the graph");
+        assert!(out.more_graphs.is_empty());
+        let g = p.graph(w).unwrap();
+        let layer = &g.layers[0];
+        assert_eq!(layer.plots.len(), 2);
+        assert_eq!(layer.plots[0].kind, PlotKind::Scatter);
+        assert_eq!(layer.plots[1].kind, PlotKind::Line);
+        assert_eq!(layer.x_axis.scale, ScaleKind::Log10);
+        assert_eq!(layer.y_axis.scale, ScaleKind::Weibull);
+        let col = |id: ColumnId| p.column(id).unwrap().numeric().unwrap().to_vec();
+        let (px, py) = (col(layer.plots[0].x.unwrap()), col(layer.plots[0].y));
+        assert_eq!(px.len(), 16);
+        for (i, (r, pct)) in expected.iter().enumerate() {
+            assert!((px[i] - r).abs() < 1e-12 && (py[i] - pct).abs() < 1e-9, "point {i}: {px:?} {py:?}");
+        }
+        assert!(px.windows(2).all(|w| w[0] < w[1]) && py.windows(2).all(|w| w[0] < w[1]), "rising");
+        let (lx, ly) = (col(layer.plots[1].x.unwrap()), col(layer.plots[1].y));
+        assert!(!lx.is_empty() && lx.len() == ly.len());
+        for (x, y) in lx.iter().zip(&ly) {
+            assert!((y - 100.0 * (1.0 - (-x).exp())).abs() < 1e-9, "the exponential line at {x}");
+        }
+        assert!(out.notes.iter().any(|n| n.contains("censored cases count")), "{:?}", out.notes);
+    }
+
+    #[test]
+    fn the_cox_snell_plot_positions_match_a_hand_calculation() {
+        let mut sheet_cols = Vec::new();
+        let mut notes = Vec::new();
+        // No censoring: modified Kaplan-Meier gives (i - 0.5) / n.
+        let g = cox_snell_plot(&[0.5, 1.0, 2.0], &[true, true, true], &mut sheet_cols, &mut notes).unwrap();
+        let ColumnData::Numeric(pct) = &sheet_cols[1].data else { panic!("numbers expected") };
+        assert!((pct[0] - 100.0 / 6.0).abs() < 1e-9);
+        assert!((pct[1] - 50.0).abs() < 1e-9);
+        assert!((pct[2] - 500.0 / 6.0).abs() < 1e-9);
+        assert_eq!(g.plots.len(), 2);
+        // With a censored case at 1: failures at 0.5, 2, 3 with at risk 4, 2, 1 and the censoring at 1 between.
+        // Before and after each failure: 0.125, 0.4375 and 0.8125 (the means of the Kaplan-Meier steps).
+        let mut sheet_cols = Vec::new();
+        cox_snell_plot(&[0.5, 1.0, 2.0, 3.0], &[true, false, true, true], &mut sheet_cols, &mut notes).unwrap();
+        let values = |c: &SheetColumn| match &c.data {
+            ColumnData::Numeric(v) => v.to_vec(),
+            _ => panic!("numbers expected"),
+        };
+        let (xs, ys) = (values(&sheet_cols[0]), values(&sheet_cols[1]));
+        assert_eq!(xs, [0.5, 2.0, 3.0]);
+        for (got, want) in ys.iter().zip([12.5, 43.75, 81.25]) {
+            assert!((got - want).abs() < 1e-9, "{ys:?}");
+        }
+    }
+
+    #[test]
+    fn a_cox_snell_plot_without_a_failure_is_a_note_not_a_panic() {
+        let mut sheet_cols = Vec::new();
+        let mut notes = Vec::new();
+        assert!(cox_snell_plot(&[1.0, 2.0], &[false, false], &mut sheet_cols, &mut notes).is_none());
+        assert!(sheet_cols.is_empty());
+        assert!(notes.iter().any(|n| n.contains("no probability plot")), "{notes:?}");
+    }
+
+    #[test]
+    fn the_residual_plot_follows_the_percentile_graph_and_skips_windows() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrq");
+        let x: Vec<f64> = (0..20).map(|i| f64::from(i % 2)).collect();
+        let t: Vec<f64> =
+            (0..20).map(|i| (2.0 - 0.5 * f64::from(i % 2) + 0.3 * (f64::from(i) * 1.7).sin()).exp()).collect();
+        let c: Vec<f64> = (0..20).map(|i| f64::from(u8::from(i % 5 == 2))).collect();
+        let cols: Vec<ColumnId> = [x, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let both =
+            LifeRegressionSpec { graph: true, residual_plot: true, percentiles: vec![0.5], ..Default::default() };
+        let out = p
+            .analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::LifeRegression(both) })
+            .unwrap();
+        let percentile = out.new_graph.expect("the percentile graph");
+        assert!(
+            super::super::dist::plot_columns(&p, percentile).iter().all(|(_, y)| y.contains("life")),
+            "percentile graph"
+        );
+        assert_eq!(out.more_graphs.len(), 1);
+        assert!(p.graph(out.more_graphs[0]).unwrap().layers[0].plots.iter().any(|pl| pl.kind == PlotKind::Scatter));
+
+        let windows =
+            LifeRegressionSpec { windows: true, residual_plot: true, percentiles: Vec::new(), ..Default::default() };
+        let (a, b): (Vec<f64>, Vec<f64>) =
+            (0..20).map(|i| (1.0 + 0.1 * f64::from(i), 2.0 + 0.1 * f64::from(i))).unzip();
+        let cols: Vec<ColumnId> = [(0..20).map(|i| f64::from(i % 2)).collect(), a, b]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let out =
+            p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::LifeRegression(windows) }).unwrap();
+        assert!(out.new_graph.is_none() && out.more_graphs.is_empty());
+        assert!(out.notes.iter().any(|n| n.contains("not for failure windows")), "{:?}", out.notes);
     }
 
     #[test]

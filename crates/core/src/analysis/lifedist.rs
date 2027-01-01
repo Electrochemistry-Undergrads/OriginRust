@@ -2254,6 +2254,46 @@ mod tests {
         let residuals = s.columns.iter().find(|c| c.long_name.starts_with("Scaled Schoenfeld ")).unwrap();
         assert_eq!(residuals.numeric().unwrap().len(), 27, "one residual per failure");
         assert!(both.notes.iter().any(|n| n.starts_with("The residual graphs draw b + d V r")), "{:?}", both.notes);
+        // The values, and the plots that show them: each graph's residuals have the coefficient as their mean, and
+        // its line is the least-squares line of the residuals on the time scale, between the least and largest time.
+        let sheet = &p.workbook(book).unwrap().sheets[both.new_sheet.unwrap()];
+        let column = |id: ColumnId| sheet.columns.iter().find(|c| c.id == id).unwrap();
+        let time = sheet.columns.iter().find(|c| c.long_name == "Rank of failure time").unwrap();
+        let time = time.numeric().unwrap();
+        let n = time.len() as f64;
+        let (mean_g, lo, hi) = (
+            time.iter().sum::<f64>() / n,
+            time.iter().fold(f64::INFINITY, |m, v| m.min(*v)),
+            time.iter().fold(f64::NEG_INFINITY, |m, v| m.max(*v)),
+        );
+        for (j, graph) in both.more_graphs.iter().enumerate() {
+            let plots = &p.graph(*graph).unwrap().layers[0].plots;
+            assert_eq!(plots.len(), 3);
+            let residual = column(plots[0].y);
+            let line = column(plots[1].y);
+            let coefficient = column(plots[2].y);
+            let name = residual.long_name.strip_prefix("Scaled Schoenfeld ").expect("the residual column");
+            assert_eq!(line.long_name, format!("Line {name}"));
+            assert_eq!(coefficient.long_name, format!("Coefficient {name}"));
+            assert_eq!(column(plots[0].x.unwrap()).long_name, "Rank of failure time", "{j}");
+            let s = residual.numeric().unwrap();
+            assert_eq!(s.len(), time.len());
+            let mean_s = s.iter().sum::<f64>() / n;
+            let b = coefficient.numeric().unwrap();
+            assert!((mean_s - b[0]).abs() <= 1e-6 * b[0].abs().max(1.0), "{name}: {mean_s} vs {}", b[0]);
+            assert_eq!(b[0], b[1]);
+            let sxx: f64 = time.iter().map(|g| (g - mean_g).powi(2)).sum();
+            let sxy: f64 = time.iter().zip(s).map(|(g, v)| (g - mean_g) * (v - mean_s)).sum();
+            let slope = sxy / sxx;
+            let intercept = mean_s - slope * mean_g;
+            let ends = column(plots[1].x.unwrap()).numeric().unwrap();
+            assert_eq!(ends, [lo, hi]);
+            let drawn = line.numeric().unwrap();
+            let want = [slope * lo + intercept, slope * hi + intercept];
+            for (got, want) in drawn.iter().zip(want) {
+                assert!((got - want).abs() <= 1e-9 * want.abs().max(1.0), "{name}: {got} vs {want}");
+            }
+        }
         // Off: the residual graph takes the graph's place; no test, no residual graph.
         let only = run(&mut p, CoxSpec { ph_test: true, ph_graph: true, graph: false, ..Default::default() });
         assert!(only.new_graph.is_some());
@@ -2267,6 +2307,36 @@ mod tests {
         );
         assert_eq!(km.more_graphs.len(), 2);
         assert_eq!(p.graph(km.more_graphs[0]).unwrap().layers[0].x_axis.title.as_deref(), Some("1 - KM"));
+    }
+
+    #[test]
+    fn cox_schoenfeld_graphs_need_finite_values_on_the_time_scale() {
+        let mut p = Project::new();
+        let book = p.add_workbook("coxlog");
+        let n = 30;
+        let x1: Vec<f64> = (0..n).map(|i| f64::from(i % 2)).collect();
+        let x2: Vec<f64> = (0..n).map(|i| f64::from(i * 3 % 5) / 4.0).collect();
+        // A failure at time 0: its log is -inf, so the time scale has no line to fit.
+        let t: Vec<f64> = (0..n)
+            .map(|i| if i == 3 { 0.0 } else { (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(i % 2)) })
+            .collect();
+        let c: Vec<f64> = (0..n).map(|i| if i % 9 == 4 { 1.0 } else { 0.0 }).collect();
+        let cols: Vec<ColumnId> = [x1, x2, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec =
+            CoxSpec { ph_test: true, ph_graph: true, ph_transform: calc::cox::PhTransform::Log, ..Default::default() };
+        let out = p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Cox(spec) }).unwrap();
+        assert!(out.more_graphs.is_empty(), "{:?}", out.notes);
+        assert!(out.notes.iter().any(|n| n.starts_with("No residual graphs")), "{:?}", out.notes);
+        // The test has no statistic on this scale: its probability is not given as 1.
+        let ph = out.notes.iter().find(|n| n.starts_with("Proportional hazards")).expect("the test note");
+        assert!(!ph.contains("(Prob 1)"), "{ph}");
+        // The survival graph is still made; no residual, line or coefficient column is written.
+        assert!(out.new_graph.is_some());
+        let sheet = &p.workbook(book).unwrap().sheets[out.new_sheet.unwrap()];
+        assert!(!sheet.columns.iter().any(|c| c.long_name.starts_with("Scaled Schoenfeld")));
     }
 
     #[test]

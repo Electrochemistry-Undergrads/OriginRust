@@ -70,8 +70,8 @@ fn a_year_its_square_and_its_cube_reach_the_maximum() {
     }
 }
 
-/// The scaled residuals (T503) keep the test on covariates close to redundant: the least-squares slope squared over
-/// d V_jj S is the statistic the test reports, on every time scale. (Their mean is not compared with the coefficient:
+/// The scaled residuals (T503) keep the test on covariates close to redundant: `(sum (g - mean g) s_j)^2 / (d V_jj S)`,
+/// that is the least-squares slope squared times `S / (d V_jj)`, is the statistic the test reports, on every time scale. (Their mean is not compared with the coefficient:
 /// the raw years' residuals sum to the rounding of a cube of about 1e10, so that mean is only good to about 1e-5.)
 #[test]
 fn scaled_residuals_agree_with_the_test_on_years_and_their_powers() {

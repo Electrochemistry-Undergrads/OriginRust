@@ -4116,11 +4116,12 @@ available here). **Residual graphs** (T503; `--ph-graph`, needs `--ph-test`, the
 Schoenfeld residuals", enabled with the test; independent of `--no-graph`, which turns off the survival graph only): the
 scaled residual of covariate `j` at each failure is `b_j + d (V r)_j` (`r` the failure's Schoenfeld residual, `d` the
 failures; Grambsch and Therneau's scaling, which R's `residuals(fit, "scaledsch")` also gives, and which the test uses:
-the slope of these on `g` squared over `d V_jj S` is the statistic, their mean is `b`). One graph per covariate: the
+`(sum (g - mean g) s_j)^2 / (d V_jj S)`, that is the least-squares slope of these on `g` squared times `S / (d V_jj)`
+(`S` the sum of squares of `g`), is the statistic; their mean is `b`). One graph per covariate: the
 points, their least-squares line (the line of `s` on `g`, checked against the statistic) and the coefficient as a dotted
 line, on a linear scale against the chosen time scale. The sheet gets `g`, the residuals and, for the line and the
-coefficient, their values at the least and largest `g`. Without spread in `g` (or under two failures) no graph is made
-and a note says so. Checked against lifelines 0.30.3 (`scaled_schoenfeld`: its `d V r` plus the coefficients; the rank,
+coefficient, their values at the least and largest `g`. Without spread in `g` (or under two failures, or a time scale value that is not finite, such as the log of a time of 0)
+no graph is made and a note says so. Checked against lifelines 0.30.3 (`scaled_schoenfeld`: its `d V r` plus the coefficients; the rank,
 identity and log statistics), `crates/calc/tests/it/cox_scaled.rs`, to 1e-6. Not measured in Origin; R draws a
 smoothed curve through the residuals, which is not made here. The KM scale is not compared with lifelines: its `km`
 uses the estimate at each failure time including that failure's drop, where this scale (R's) uses the estimate just

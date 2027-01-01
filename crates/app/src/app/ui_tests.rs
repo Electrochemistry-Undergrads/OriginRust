@@ -6922,6 +6922,37 @@ fn the_survival_menu_fits_a_cox_model() {
     assert_eq!(h.state().doc.undo_label(), Some("Cox proportional hazards"));
 }
 
+/// Statistics > Survival Analysis > Cox Proportional Hazards... (T503): "Graphs of the scaled Schoenfeld residuals" is
+/// enabled with the proportional-hazards test and draws one residual graph per covariate beside the survival graph;
+/// one undo step takes them back.
+#[test]
+fn the_cox_window_draws_the_scaled_schoenfeld_residuals() {
+    let mut text = String::from("id,group,months,cens\n");
+    for i in 0..30 {
+        let g = i % 2;
+        let t = (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(g));
+        text.push_str(&format!("{i},{g},{t},{}\n", i32::from(i % 9 == 4)));
+    }
+    let data = csv_file("coxph-graphs", "c", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - c.csv");
+    menu_path(&mut h, &["Statistics", "Survival Analysis", "Cox Proportional Hazards..."]);
+    assert!(is_disabled(&h, "Graphs of the scaled Schoenfeld residuals"), "off until the test is ticked");
+    let graphs_before = project(&h).graphs().count();
+    click(&mut h, "Test proportional hazards (Grambsch-Therneau) against");
+    assert!(!is_disabled(&h, "Graphs of the scaled Schoenfeld residuals"));
+    click(&mut h, "Graphs of the scaled Schoenfeld residuals");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    // The survival graph and one residual graph for the one covariate.
+    assert_eq!(project(&h).graphs().count(), graphs_before + 2);
+    assert_eq!(h.state().doc.undo_label(), Some("Cox proportional hazards"));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs_before);
+}
+
 /// Statistics > Survival Analysis > Life Data Regression... (T391): covariate, time and censor columns give the
 /// coefficients; one undo step.
 #[test]

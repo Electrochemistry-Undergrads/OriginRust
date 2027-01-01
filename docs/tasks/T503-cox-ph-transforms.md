@@ -13,13 +13,15 @@ one minus the left-continuous Kaplan-Meier estimate (R's default), the time itse
 
 ## Tests
 
-- `crates/calc/src/cox.rs`: `the_ph_test_takes_rs_time_transforms`, `scaled_schoenfeld_slope_is_the_test_and_its_mean_the_coefficient`.
+- `crates/calc/src/cox.rs`: `the_ph_test_takes_rs_time_transforms`, `scaled_schoenfeld_slope_is_the_test_and_its_mean_the_coefficient`,
+  `least_squares_line_is_the_line_or_none`.
 - `crates/calc/tests/it/cox_scaled.rs` (lifelines 0.30.3 residuals and statistics); `cox_redundant.rs`
   (`scaled_residuals_agree_with_the_test_on_years_and_their_powers`).
-- `crates/core/src/analysis/lifedist.rs`: the KM note; `cox_schoenfeld_graphs_one_per_covariate`.
+- `crates/core/src/analysis/lifedist.rs`: the KM note; `cox_schoenfeld_graphs_one_per_covariate` (the values and the plots),
+  `cox_schoenfeld_graphs_need_finite_values_on_the_time_scale`.
 - CLI `cox` test (`--ph-transform km`, `--ph-graph`).
+- `crates/app/src/app/ui_tests.rs`: `the_cox_window_draws_the_scaled_schoenfeld_residuals`.
 
 ## Left
 
 - The exact score form of R 3.0's cox.zph; a smoothed curve through the scaled residuals (R draws a spline).
-- The window's checkbox has no automated test.

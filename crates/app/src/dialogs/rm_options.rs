@@ -8,7 +8,8 @@ use argos_core::ColumnId;
 use argos_core::analysis::{MeansComparison, MeansError, RmAnovaSpec, RmCellComparison, RmTerm};
 use eframe::egui::{self, DragValue, Ui};
 
-/// The eight means comparison methods of the dialogs (the two-way one leaves Dunnett out), in Origin's order, with its labels.
+/// The eight means comparison methods of the dialogs (Dunnett is left out of the mixed design), in Origin's order, with
+/// its labels.
 const METHODS: [(MeansComparison, &str); 8] = [
     (MeansComparison::Tukey, "Tukey"),
     (MeansComparison::Bonferroni, "Bonferroni"),
@@ -26,6 +27,32 @@ const CELLS: [(RmCellComparison, &str); 3] = [
     (RmCellComparison::AWithinB, "Compare Factor A within Each Factor B"),
     (RmCellComparison::Both, "Compare Each Factor within the Other Factor"),
 ];
+
+/// The "Control Level" list of factor `factor`: the control is the level picked, kept by name in `chosen`.
+fn control_combo(
+    ui: &mut Ui,
+    control: &mut [usize; 2],
+    levels: &[Vec<String>; 2],
+    chosen: &mut [Option<String>; 2],
+    factor: usize,
+    label: &str,
+    salt: &str,
+) {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        let names = levels[factor].clone();
+        control[factor] = control[factor].min(names.len().saturating_sub(1));
+        egui::ComboBox::from_id_salt(salt)
+            .selected_text(names.get(control[factor]).map_or("", String::as_str))
+            .show_ui(ui, |ui| {
+                for (i, name) in names.iter().enumerate() {
+                    if ui.selectable_value(&mut control[factor], i, name).clicked() {
+                        chosen[factor] = Some(name.clone());
+                    }
+                }
+            });
+    });
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -52,12 +79,14 @@ pub struct RmState {
     pub descriptive: [bool; 3],
     pub methods: [bool; 8],
     pub comparison_alpha: f64,
-    /// Dunnett's control level, counted from 0 in the order of `levels`.
-    pub control: usize,
-    /// The factor's levels in the order of the data, for the "Control Level" list (the window keeps them current).
-    pub levels: Vec<String>,
-    /// The name of the level picked in that list; until then the control is the first level.
-    chosen: Option<String>,
+    /// Dunnett's control level of factor A (the one factor of the one-way design), and of factor B, counted from 0
+    /// in the order of `levels`.
+    pub control: [usize; 2],
+    /// The levels of factor A and of factor B in the order of the data, for the "Control Level" lists (the window
+    /// keeps them current).
+    pub levels: [Vec<String>; 2],
+    /// The names of the levels picked in those lists; until then the control is the first level.
+    chosen: [Option<String>; 2],
     /// The grouping letters tables of the means comparisons (T840).
     pub letters: bool,
     /// The one-way window's "Means Plot (SE as Error)" box (T840); the SD is not offered for repeated measures.
@@ -85,9 +114,9 @@ impl RmState {
             // The two-way window starts without comparisons, as before they were offered.
             methods: [!two_way, false, false, false, false, false, false, false],
             comparison_alpha: 0.05,
-            control: 0,
-            levels: Vec::new(),
-            chosen: None,
+            control: [0, 0],
+            levels: [Vec::new(), Vec::new()],
+            chosen: [None, None],
             letters: false,
             means_se: false,
         }
@@ -97,14 +126,21 @@ impl RmState {
         if self.two_way { 2 } else { 1 }
     }
 
-    /// Takes the factor's levels as the chosen columns and rows give them now. The control stays the level of the
-    /// same name, wherever it is in the new list, and is the first level when that name is gone.
-    pub fn set_levels(&mut self, levels: Vec<String>) {
-        if levels == self.levels {
+    /// Takes the levels of factor `factor` (0 for A, 1 for B) as the chosen columns and rows give them now. The
+    /// control stays the level of the same name, wherever it is in the new list, and is the first level when that
+    /// name is gone.
+    pub fn set_levels(&mut self, factor: usize, levels: Vec<String>) {
+        if levels == self.levels[factor] {
             return;
         }
-        self.control = self.chosen.as_ref().and_then(|c| levels.iter().position(|l| l == c)).unwrap_or(0);
-        self.levels = levels;
+        self.control[factor] =
+            self.chosen[factor].as_ref().and_then(|c| levels.iter().position(|l| l == c)).unwrap_or(0);
+        self.levels[factor] = levels;
+    }
+
+    /// Dunnett's test is not offered with the mixed design (a Repeat box unticked).
+    fn dunnett_offered(&self) -> bool {
+        !self.two_way || self.repeat == [true, true]
     }
 
     pub fn spec(&self) -> Result<RmAnovaSpec, String> {
@@ -119,7 +155,7 @@ impl RmState {
         spec.comparisons = METHODS
             .into_iter()
             .zip(self.methods)
-            .filter(|((m, _), on)| *on && !(self.two_way && *m == MeansComparison::Dunnett))
+            .filter(|((m, _), on)| *on && (*m != MeansComparison::Dunnett || self.dunnett_offered()))
             .map(|((m, _), _)| m)
             .collect();
         if self.two_way {
@@ -132,7 +168,8 @@ impl RmState {
             spec.cell_comparison = self.cell_comparison;
         }
         spec.comparison_alpha = self.comparison_alpha;
-        spec.control = self.control.min(self.levels.len().saturating_sub(1));
+        spec.control = self.control[0].min(self.levels[0].len().saturating_sub(1));
+        spec.control_b = self.control[1].min(self.levels[1].len().saturating_sub(1));
         spec.alpha = self.alpha;
         spec.letters = self.letters && self.letters_possible();
         spec.means_plots = if !self.two_way && self.means_se { vec![MeansError::Se] } else { Vec::new() };
@@ -245,26 +282,44 @@ impl RmState {
                         ui.weak("The cells are compared when Interactions is ticked on the Input tab.");
                     }
                 }
+                let dunnett = self.dunnett_offered();
                 for (on, (m, label)) in self.methods.iter_mut().zip(METHODS) {
-                    if self.two_way && m == MeansComparison::Dunnett {
+                    if m == MeansComparison::Dunnett && !dunnett {
                         continue;
                     }
                     ui.checkbox(on, label);
                     if m == MeansComparison::Dunnett && *on {
                         ui.indent("rm_dunnett", |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label("Control Level");
-                                self.control = self.control.min(self.levels.len().saturating_sub(1));
-                                egui::ComboBox::from_id_salt("rm_control")
-                                    .selected_text(self.levels.get(self.control).map_or("", String::as_str))
-                                    .show_ui(ui, |ui| {
-                                        for (i, name) in self.levels.iter().enumerate() {
-                                            if ui.selectable_value(&mut self.control, i, name).clicked() {
-                                                self.chosen = Some(name.clone());
-                                            }
-                                        }
-                                    });
-                            });
+                            if self.two_way {
+                                control_combo(
+                                    ui,
+                                    &mut self.control,
+                                    &self.levels,
+                                    &mut self.chosen,
+                                    0,
+                                    "Control Level of Factor A",
+                                    "rm_control_a",
+                                );
+                                control_combo(
+                                    ui,
+                                    &mut self.control,
+                                    &self.levels,
+                                    &mut self.chosen,
+                                    1,
+                                    "Control Level of Factor B",
+                                    "rm_control_b",
+                                );
+                            } else {
+                                control_combo(
+                                    ui,
+                                    &mut self.control,
+                                    &self.levels,
+                                    &mut self.chosen,
+                                    0,
+                                    "Control Level",
+                                    "rm_control",
+                                );
+                            }
                         });
                     }
                 }
@@ -316,13 +371,13 @@ mod tests {
         assert_eq!(one.picked(&cols).unwrap().len(), 3);
         // Dunnett with its control level, in Origin's place between Scheffe and the Holm methods.
         let mut dun = RmState::new(false, &[], 4);
-        dun.levels = vec!["a".into(), "b".into(), "c".into()];
+        dun.levels[0] = vec!["a".into(), "b".into(), "c".into()];
         dun.methods = [false; 8];
         dun.methods[5] = true;
-        dun.control = 2;
+        dun.control[0] = 2;
         let spec = dun.spec().unwrap();
         assert_eq!((spec.comparisons, spec.control), (vec![MeansComparison::Dunnett], 2));
-        dun.levels.truncate(2);
+        dun.levels[0].truncate(2);
         assert_eq!(dun.spec().unwrap().control, 1);
 
         let mut two = RmState::new(true, &[3, 2, 1, 0], 4);
@@ -330,13 +385,28 @@ mod tests {
         let spec = two.spec().unwrap();
         assert!(spec.two_way && !spec.interaction && spec.comparisons.is_empty());
         assert_eq!(spec.descriptive, vec![RmTerm::A, RmTerm::B]);
-        // Dunnett is not offered in two ways; the Repeat boxes pick the between-subjects factor.
+        // Dunnett is offered with both Repeat boxes ticked; the Repeat boxes pick the between-subjects factor, and
+        // with one unticked Dunnett is not taken.
         two.methods = [true; 8];
-        assert_eq!(two.spec().unwrap().comparisons.len(), 7);
+        assert_eq!(two.spec().unwrap().comparisons.len(), 8);
         two.repeat = [false, true];
-        assert_eq!(two.spec().unwrap().between, Some(RmTerm::A));
+        let spec = two.spec().unwrap();
+        assert_eq!((spec.between, spec.comparisons.len()), (Some(RmTerm::A), 7));
         two.repeat = [true, false];
         assert_eq!(two.spec().unwrap().between, Some(RmTerm::B));
+        two.repeat = [true, true];
+        // The control level of factor B reaches the spec, and is kept to the levels B has.
+        two.control = [1, 2];
+        two.levels = [vec!["a1".into(), "a2".into()], vec!["b1".into(), "b2".into()]];
+        let spec = two.spec().unwrap();
+        assert_eq!((spec.control, spec.control_b), (1, 1));
+        two.levels[1] = vec!["b1".into(), "b2".into(), "b3".into()];
+        two.control[1] = 2;
+        assert_eq!(two.spec().unwrap().control_b, 2);
+        two.control[1] = 2;
+        two.levels[1].truncate(2);
+        assert_eq!(two.spec().unwrap().control_b, 1);
+        two.methods = [true; 8];
         two.repeat = [false, false];
         assert!(two.spec().is_err());
         two.repeat = [true, true];

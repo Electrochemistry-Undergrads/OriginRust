@@ -38,8 +38,9 @@ T819, T820, T821, T823, T825, T826, T833.
 ## Not measured
 
 - **Statistics:** the cell comparisons (Dunnett's included) and Holm blocks of a two-way repeated measures ANOVA (the
-  comparisons of its factors use the measured pooled error term, statistics.md 15.4; its Dunnett is measured for A
-  and B but not built); the window ranges of the significance level.
+  comparisons of its factors use the measured pooled error term, statistics.md 15.4; its Dunnett for A and B is
+  built (T771) with the measured SE and DF, but its control rule is Argos's choice, not measured; Dunnett of the cells
+  is not built); the window ranges of the significance level.
 - **Fitting:** the NLFit window's 1 Iteration button after a change of values, bounds, settings or data; the
   FV and Deming methods and the correlation of X and Y errors are built from OriginLab's help (T832), not measured against Origin.
 - **Worksheet:** the Format Cells window of label cells; "Running on" without Float; editing a cell of the Filter

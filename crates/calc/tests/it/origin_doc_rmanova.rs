@@ -5,7 +5,8 @@
 //! sums of squares (the tutorials' sample files are not used), and `scipy`, `statsmodels` and `pingouin` on a
 //! small unbalanced set made with numpy.
 
-use argos_calc::{MeansComparison, RmAnova, RmTerm, RmVaries, rm_anova, rm_anova_mixed};
+use argos_calc::{MeansComparison, RmAnova, RmTerm, RmVaries, compare_to_control, rm_anova, rm_anova_mixed};
+use statrs::distribution::{ContinuousCDF, StudentsT};
 
 fn close(got: f64, want: f64, tol: f64) {
     assert!((got - want).abs() <= tol, "{got} against {want}");
@@ -108,6 +109,63 @@ fn two_way_comparisons_give_the_numbers_of_the_printed_tables() {
         let (df, list) = off.compare_factor(term, MeansComparison::Bonferroni, 0.05);
         assert_eq!(df, own_df);
         close(list[0].se, (2.0 * pooled / (28.0 * other_levels)).sqrt(), 1e-9);
+    }
+}
+
+#[test]
+fn dunnett_of_the_factors_is_against_the_control_with_the_pooled_error() {
+    let r = rm_anova(&drug_dose(), &[3, 2], true).unwrap();
+    // The pooled mean square of the three error terms: (0.56546 + 0.15942 + 0.75256) / (54 + 27 + 54).
+    let pooled = (0.56546 + 0.15942 + 0.75256) / 135.0;
+    // Drug (A, three levels) against level 1 (control 0): each mean is over 28 subjects x 2 doses, so
+    // SE = sqrt(2 * MSE / 56) and the DF is the drug's own error DF, 54.
+    let (df, drug) = r.compare_factor_with_control(RmTerm::A, 0, 0.05);
+    assert_eq!((df, drug.len()), (54.0, 2));
+    let means: Vec<f64> = r.level_stats(RmTerm::A, 0.05).iter().map(|l| l.mean).collect();
+    // Independent checks: the one-way Dunnett of this crate fed with the same means, SE and DF (the same function,
+    // so this checks the mapping of the levels and of the error), and the critical value of the two comparisons
+    // (|t| at which the family's half width is reached) lies above the unadjusted t(0.975, 54) = 2.0049 and below
+    // the Sidak value for the family (per comparison 1 - 0.95^(1/2), two-sided); with positive correlation
+    // between the comparisons the Sidak value is an upper bound of the exact one.
+    let one_way: Vec<(usize, f64)> = means.iter().map(|&m| (56, m)).collect();
+    let want = compare_to_control(&one_way, 0, pooled, 54.0, 0.05);
+    let t = |p: f64| StudentsT::new(0.0, 1.0, 54.0).unwrap().inverse_cdf(p);
+    let (unadjusted, sidak) = (t(0.975), t(1.0 - (1.0 - 0.95f64.sqrt()) / 2.0));
+    for (c, w) in drug.iter().zip(&want) {
+        assert_eq!((c.i, c.j), (0, w.j));
+        close(c.se, (2.0 * pooled / 56.0).sqrt(), 1e-9);
+        close(c.diff, means[c.j] - means[0], 1e-12);
+        close(c.p, w.p, 1e-12);
+        close(c.lcl, w.lcl, 1e-12);
+        close(c.ucl, w.ucl, 1e-12);
+        let d = (c.ucl - c.lcl) / 2.0 / c.se;
+        assert!(d > unadjusted && d < sidak, "{d} not in [{unadjusted}, {sidak}]");
+    }
+    // Dose (B, two levels) against level 2 (control 1): two levels make one comparison, so Dunnett's p and limits
+    // are those of the unadjusted t test (Fisher's LSD). SE = sqrt(2 * MSE / 84) and the DF is 27.
+    let (df, dose) = r.compare_factor_with_control(RmTerm::B, 1, 0.05);
+    let (df_lsd, lsd) = r.compare_factor(RmTerm::B, MeansComparison::FisherLsd, 0.05);
+    assert_eq!((df, df_lsd, dose.len(), lsd.len()), (27.0, 27.0, 1, 1));
+    assert_eq!((dose[0].i, dose[0].j), (1, 0));
+    close(dose[0].se, (2.0 * pooled / 84.0).sqrt(), 1e-9);
+    close(dose[0].se, lsd[0].se, 1e-12);
+    close(dose[0].p, lsd[0].p, 1e-6);
+    close((dose[0].ucl - dose[0].lcl) / 2.0, (lsd[0].ucl - lsd[0].lcl) / 2.0, 1e-6);
+    // No control past the levels, no Dunnett of the cells.
+    assert!(r.compare_factor_with_control(RmTerm::A, 3, 0.05).1.is_empty());
+    assert!(r.compare_factor_with_control(RmTerm::B, 2, 0.05).1.is_empty());
+    assert!(r.compare_factor_with_control(RmTerm::Ab, 0, 0.05).1.is_empty());
+    // With the interaction off, the pooled mean square and the DF of the factor's own error are the same as for
+    // the other comparisons (statistics.md 15.4), so the standard errors follow.
+    let off = rm_anova(&drug_dose(), &[3, 2], false).unwrap();
+    let pooled_off = (0.56546 + 0.15942 + 0.75256 + off_ab_ss(&r)) / 137.0;
+    for (term, control, own_df, other_levels) in [(RmTerm::A, 0, 54.0, 2.0), (RmTerm::B, 1, 27.0, 3.0)] {
+        let (df, list) = off.compare_factor_with_control(term, control, 0.05);
+        assert_eq!(df, own_df);
+        assert!(!list.is_empty());
+        for c in &list {
+            close(c.se, (2.0 * pooled_off / (28.0 * other_levels)).sqrt(), 1e-9);
+        }
     }
 }
 

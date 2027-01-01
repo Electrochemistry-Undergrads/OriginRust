@@ -35,8 +35,9 @@ Finish the two-way repeated measures ANOVA: the means comparisons, the multivari
 ## What it does now
 
 - The two-way report has multivariate tests for A, B and A*B.
-- Means comparisons (all methods but Dunnett) of A, of B and, with the interaction, of each factor within the other. Off
-  by default in the window and the CLI.
+- Means comparisons of A, of B and, with the interaction, of each factor within the other. Dunnett of A and of B, each
+  against its control (`--control`, `--control-b`; "Control Level of Factor A/B" in the window), with the SE and DF of
+  statistics.md 15.4; not with the mixed design. Off by default in the window and the CLI.
 - "Factor A: Repeat" and "Factor B: Repeat" in the window, `--between a|b` in the CLI (MCP runs the CLI's analysis).
   Unequal group sizes are allowed.
 - `--cell-comparison b-within-a|a-within-b|both`.
@@ -46,8 +47,8 @@ The rules, with the choices that are Argos's own, are in `docs/spec/statistics.m
 ## Left
 
 - Raw data layout, grouping letters table, plots.
-- Dunnett in the two-way design (measured for A and B, statistics.md 15.4; not built).
-- The CLI lists no descriptive statistics of the A*B cells (the window does).
-- Not measured: the cell comparisons, Holm in the two-way design, Interactions off in the mixed design and in the F
+- Dunnett of the cells of the two-way design: not compared (Argos's choice, statistics.md 26).
+- Not measured: the cell comparisons, Dunnett's control rule and the exclusion of the cells in the two-way design, Holm in
+  the two-way design, Interactions off in the mixed design and in the F
   tests of the all-within design, standard errors with unequal groups, F approximations of the interaction with three or
   more groups and levels.

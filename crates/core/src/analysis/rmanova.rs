@@ -78,10 +78,8 @@ pub(super) fn rm_anova(
             )
         }));
     }
-    if spec.two_way && spec.comparisons.contains(&MeansComparison::Dunnett) {
-        return Err(AnalysisError::BadOption(
-            "Dunnett's test is not offered for the two-way repeated measures ANOVA".into(),
-        ));
+    if spec.between.is_some() && spec.comparisons.contains(&MeansComparison::Dunnett) {
+        return Err(AnalysisError::BadOption("Dunnett's test is not offered for the mixed design".into()));
     }
     if spec.between.is_some() && (!spec.two_way || spec.between == Some(RmTerm::Ab)) {
         return Err(AnalysisError::BadOption(
@@ -171,12 +169,21 @@ pub(super) fn rm_anova(
             subjects.len()
         )));
     }
-    if spec.comparisons.contains(&MeansComparison::Dunnett) && spec.control >= level_counts[0] {
-        return Err(AnalysisError::BadOption(format!(
-            "Dunnett's control level is number {}, but the factor has {} levels",
-            spec.control + 1,
-            level_counts[0]
-        )));
+    if spec.comparisons.contains(&MeansComparison::Dunnett) {
+        if spec.control >= level_counts[0] {
+            return Err(AnalysisError::BadOption(format!(
+                "Dunnett's control level is number {}, but the factor has {} levels",
+                spec.control + 1,
+                level_counts[0]
+            )));
+        }
+        if spec.two_way && spec.control_b >= level_counts[1] {
+            return Err(AnalysisError::BadOption(format!(
+                "Dunnett's control level of factor B is number {}, but factor B has {} levels",
+                spec.control_b + 1,
+                level_counts[1]
+            )));
+        }
     }
     if let Some(between) = spec.between {
         let names = level_cols.iter().map(|c| c.display_name().to_string()).collect();
@@ -330,6 +337,13 @@ pub(super) fn rm_anova(
             .into_iter()
             .flat_map(|t| spec.comparisons.iter().map(move |&m| (t, m)))
             .map(|(t, method)| {
+                if method == MeansComparison::Dunnett {
+                    // Dunnett's rows are "level control", as in the one-way table.
+                    let control = if t == RmTerm::A { spec.control } else { spec.control_b };
+                    let (df, list) = r.compare_factor_with_control(t, control, spec.comparison_alpha);
+                    let labels = |c: &calc::Comparison| format!("{} {}", level_name(t, c.j), level_name(t, c.i));
+                    return rmmixed::Block::new(method, term_name(t), df, list, labels);
+                }
                 let (df, list) = r.compare_factor(t, method, spec.comparison_alpha);
                 let labels = |c: &calc::Comparison| format!("{} - {}", level_name(t, c.i), level_name(t, c.j));
                 rmmixed::Block::new(method, term_name(t), df, list, labels)
@@ -345,6 +359,10 @@ pub(super) fn rm_anova(
         // Grouping letters of factor A and of factor B, for each method (T840); the cells get none.
         if spec.letters {
             for &method in &spec.comparisons {
+                if method == MeansComparison::Dunnett {
+                    notes.push(GROUPING_LETTERS_DUNNETT.to_string());
+                    continue;
+                }
                 for t in [RmTerm::A, RmTerm::B] {
                     let (_, list) = r.compare_factor(t, method, spec.comparison_alpha);
                     let stats = r.level_stats(t, spec.alpha);
@@ -365,6 +383,22 @@ pub(super) fn rm_anova(
             }
             if spec.interaction {
                 notes.push("Grouping letters are not made for the cells.".to_string());
+            }
+        }
+        if spec.comparisons.contains(&MeansComparison::Dunnett) {
+            for (t, control) in [(RmTerm::A, spec.control), (RmTerm::B, spec.control_b)] {
+                notes.push(format!(
+                    "Dunnett: every other level of {} against the control {}; the p-values are adjusted for all {} comparisons of {} and the limits are simultaneous.",
+                    term_name(t),
+                    level_name(t, control),
+                    level_counts[if t == RmTerm::A { 0 } else { 1 }] - 1,
+                    term_name(t)
+                ));
+            }
+            if spec.interaction {
+                notes.push(
+                    "Dunnett compares the levels of each factor only; the cells are not compared with it.".to_string(),
+                );
             }
         }
         notes.push(format!(
@@ -712,8 +746,42 @@ mod tests {
         let names: Vec<&str> = t.rows.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names.len(), 2 + 2 * 3, "{names:?}");
         assert!(names.iter().any(|n| n.starts_with("Error(") && n.contains('*')));
-        spec.comparisons = vec![MeansComparison::Dunnett];
-        assert!(run(&mut p, &ids, spec).is_err());
+        // Dunnett's test compares the levels of A and of B with their controls: one 'Dunnett comparison' block per
+        // factor, no block of the cells, and the note in place of the letters. Its p-values are those of the
+        // unadjusted test of the two-level factor (the same error mean square and degrees of freedom).
+        spec.comparisons = vec![MeansComparison::Dunnett, MeansComparison::FisherLsd];
+        spec.letters = true;
+        let r = run(&mut p, &ids, spec.clone()).unwrap();
+        let notes = r.notes.join("\n");
+        assert!(notes.contains("Dunnett: every other level of") && notes.contains("Grouping letters need"), "{notes}");
+        assert!(notes.contains("Dunnett compares the levels of each factor only"), "{notes}");
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let heads: Vec<String> = ws.columns.iter().map(|c| c.long_name.clone()).collect();
+        let dunnett: Vec<usize> = (0..heads.len()).filter(|&i| heads[i].starts_with("Dunnett comparison: ")).collect();
+        assert_eq!(dunnett.len(), 2, "{heads:?}");
+        assert!(!heads.iter().any(|h| h.starts_with("Dunnett") && h.contains("within")), "{heads:?}");
+        for &i in &dunnett {
+            let factor = &heads[i]["Dunnett comparison: ".len()..];
+            let lsd = (0..heads.len())
+                .find(|&j| !heads[j].starts_with("Dunnett") && heads[j].ends_with(&format!("comparison: {factor}")))
+                .unwrap();
+            assert_eq!(heads[i + 6], "Prob");
+            assert_eq!(heads[lsd + 6], "Prob");
+            let (d, l) = (ws.columns[i + 6].numeric().unwrap(), ws.columns[lsd + 6].numeric().unwrap());
+            assert_eq!(d.len(), 1);
+            assert!((d[0] - l[0]).abs() < 1e-6, "{factor}: {d:?} vs {l:?}");
+        }
+        // The control of B is counted in its own levels: a level past them is refused, and so is any Dunnett
+        // with the mixed design.
+        spec.control_b = 2;
+        let e = run(&mut p, &ids, spec.clone()).unwrap_err();
+        assert!(e.to_string().contains("factor B"), "{e}");
+        spec.control_b = 0;
+        spec.between = Some(RmTerm::A);
+        let e = run(&mut p, &ids, spec.clone()).unwrap_err();
+        assert!(e.to_string().contains("mixed design"), "{e}");
+        spec.between = None;
+        spec.comparisons = vec![MeansComparison::FisherLsd];
         // Interactions off: no A*B rows.
         let r = run(&mut p, &ids, RmAnovaSpec::new(true)).unwrap();
         assert_eq!(r.table.unwrap().rows.len(), 2 + 2 * 2);

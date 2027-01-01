@@ -132,4 +132,4 @@ Do not change existing columns or numbers. Do not write "measured". Do not add t
 ## Left out
 
 Bar Chart, Box Chart, Means Comparison Plot, Residual Plots; the categorical order of levels; letters for cells of the two-way RM and the mixed design;
-Dunnett for the two-way RM; an ANOVA of numbers beyond 1e150; a separate plot-data sheet.
+Dunnett for the cells of the two-way RM (A and B: built in T771); an ANOVA of numbers beyond 1e150; a separate plot-data sheet.

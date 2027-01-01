@@ -1438,9 +1438,11 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             between,
             comparison,
             control,
+            control_b,
             comparison_alpha,
             cell_comparison,
             no_descriptive,
+            cell_descriptive,
             alpha,
             letters,
             means_plot,
@@ -1456,6 +1458,12 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             if cell_comparison.is_some() && !(two_way && interaction) {
                 bail!("--cell-comparison needs --two-way and --interaction");
             }
+            if cell_descriptive && !(two_way && interaction) {
+                bail!("--cell-descriptive needs --two-way and --interaction");
+            }
+            if control_b != 1 && !two_way {
+                bail!("--control-b belongs to the two-way design (--two-way)");
+            }
             let wanted = if two_way { 4 } else { 3 };
             if target.y.len() != wanted {
                 bail!(
@@ -1467,13 +1475,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             let given = !comparison.is_empty();
             let comparisons: Vec<analysis::MeansComparison> =
                 comparison.into_iter().filter_map(comparison_of).collect();
-            if control == 0 {
-                bail!("--control counts the levels from 1");
+            if control == 0 || control_b == 0 {
+                bail!("--control and --control-b count the levels from 1");
             }
             let mut spec = analysis::RmAnovaSpec::new(two_way);
-            if two_way && comparisons.contains(&analysis::MeansComparison::Dunnett) {
-                bail!("Dunnett's test is not offered for the two-way repeated measures ANOVA");
-            }
             if given {
                 spec.comparisons = comparisons;
             }
@@ -1490,8 +1495,11 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             if no_descriptive {
                 spec.descriptive = Vec::new();
             }
-            // As in the window, the A*B cells are not listed unless asked for: the CLI has no flag for them yet.
+            if cell_descriptive {
+                spec.descriptive.push(analysis::RmTerm::Ab);
+            }
             spec.control = control - 1;
+            spec.control_b = control_b - 1;
             spec.comparison_alpha = comparison_alpha;
             spec.alpha = alpha;
             spec.letters = letters;

@@ -1510,12 +1510,16 @@ pub struct Rmanova {
     #[arg(long, value_enum)]
     pub between: Option<RmFactorArg>,
     /// Means comparison methods (comma-separated; `none` for no comparison). When not given: Tukey in the
-    /// one-way design, none in the two-way one, which has no Dunnett.
+    /// one-way design, none in the two-way one. Dunnett is not offered with --between.
     #[arg(long, value_enum, value_delimiter = ',')]
     pub comparison: Vec<ComparisonArg>,
-    /// Dunnett's control level: its number among the factor's levels, in the order they first appear, from 1.
+    /// Dunnett's control level: its number among the factor's levels, in the order they first appear, from 1. In
+    /// the two-way design, the control of factor A.
     #[arg(long, default_value_t = 1)]
     pub control: usize,
+    /// Dunnett's control level of factor B of the two-way design: its number among B's levels, from 1.
+    #[arg(long, default_value_t = 1)]
+    pub control_b: usize,
     /// Significance level of the means comparisons.
     #[arg(long, default_value_t = 0.05)]
     pub comparison_alpha: f64,
@@ -1525,6 +1529,9 @@ pub struct Rmanova {
     /// Leave the descriptive statistics out.
     #[arg(long)]
     pub no_descriptive: bool,
+    /// Also list the descriptive statistics of the A*B cells (with --two-way and --interaction).
+    #[arg(long, conflicts_with = "no_descriptive")]
+    pub cell_descriptive: bool,
     /// Significance level (confidence limits of the descriptive statistics and the verdicts).
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,

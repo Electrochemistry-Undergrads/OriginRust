@@ -3118,6 +3118,14 @@ fn random_forest_runs_from_the_command_line() {
     assert!(ok && out.contains("Regression forest"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "randomforest", file, "--y", "a,b,kind", "--task", "boosting"]);
     assert!(!ok && err.contains("--task"), "{err}");
+    // Two rows with predictors and no class are predicted after the training rows, and not used to grow the forest.
+    let with = dir.join("rf-predict.csv");
+    let base = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&with, format!("{base}9,3,,\n1,0,,\n")).unwrap();
+    let (ok, out, err) =
+        argos(&["analyze", "randomforest", with.to_str().unwrap(), "--y", "a,b,kind", "--trees", "20"]);
+    assert!(ok && out.contains("on 40 complete rows (2 classes)"), "{err} {out}");
+    assert!(out.contains("2 row(s) without a response are predicted at the end of the row list"), "{out}");
 }
 
 /// ARIMA forecast (spec `statistics.md` section 43, T376).
@@ -4166,6 +4174,66 @@ fn rmanova_two_way_has_an_error_term_per_effect() {
     assert!(out.contains("Bonferroni means comparison, b within a"), "{out}");
     let sheet = std::fs::read_to_string(&export).unwrap();
     assert!(sheet.contains("Multivariate Tests") && sheet.contains("a*b (Roy's Largest Root)"), "{sheet}");
+    // The descriptive statistics of the A*B cells: a row per cell with --cell-descriptive, which is the mean of the
+    // first column of `cells` (A1 and B1) over the six subjects, not without it.
+    let cells_export = dir.join("cells.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "rmanova",
+        file,
+        "--y",
+        "a,b,y,s",
+        "--two-way",
+        "--interaction",
+        "--cell-descriptive",
+        "--export",
+        cells_export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let sheet = std::fs::read_to_string(&cells_export).unwrap();
+    let want = cells.iter().map(|row| row[0]).sum::<f64>() / 6.0;
+    let cell_row = sheet.lines().find(|l| l.contains("A1 / B1")).unwrap_or_else(|| panic!("{sheet}"));
+    let listed = cell_row.split(',').filter_map(|f| f.trim().parse::<f64>().ok());
+    assert!(listed.clone().any(|v| (v - want).abs() < 1e-4), "{cell_row} against {want}");
+    let plain = dir.join("plain.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "rmanova",
+        file,
+        "--y",
+        "a,b,y,s",
+        "--two-way",
+        "--interaction",
+        "--export",
+        plain.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(!std::fs::read_to_string(&plain).unwrap().contains("A1 / B1"));
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--cell-descriptive"]);
+    assert!(!ok && err.contains("--cell-descriptive needs --two-way and --interaction"), "{err}");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "rmanova",
+        file,
+        "--y",
+        "a,b,y,s",
+        "--two-way",
+        "--interaction",
+        "--cell-descriptive",
+        "--no-descriptive",
+    ]);
+    assert!(!ok && err.contains("cannot be used with"), "{err}");
+    // Dunnett's test of each factor against its control: --control for A and --control-b for B; the cells get none.
+    let dunnett =
+        ["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--interaction", "--comparison", "dunnett"];
+    let (ok, out, err) = argos(&[&dunnett[..], &["--control-b", "2"]].concat());
+    assert!(ok, "{err}");
+    assert!(out.contains("Dunnett: every other level of b against the control B2"), "{out}");
+    assert!(out.contains("Dunnett compares the levels of each factor only"), "{out}");
+    let (ok, _, err) = argos(&[&dunnett[..], &["--control-b", "4"]].concat());
+    assert!(!ok && err.contains("factor B"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--control-b", "2"]);
+    assert!(!ok && err.contains("--control-b belongs to the two-way design"), "{err}");
     // One factor not repeated: the mixed design. Each subject here has both levels of a, so it is refused.
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--between", "a"]);
     assert!(!ok && err.contains("two levels of a"), "{err}");
@@ -4190,7 +4258,7 @@ fn rmanova_two_way_has_an_error_term_per_effect() {
     assert!(out.contains("Two-way mixed-design ANOVA of 6 subjects") && out.contains("Error(b)"), "{out}");
     assert!(out.contains("Tukey means comparison, a within b") && !out.contains("comparison, b within a"), "{out}");
     let (ok, _, err) = argos(&[&run[..], &["--comparison", "dunnett"]].concat());
-    assert!(!ok && err.contains("Dunnett"), "{err}");
+    assert!(!ok && err.contains("Dunnett") && err.contains("mixed design"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--cell-comparison", "both"]);
     assert!(!ok && err.contains("--interaction"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,y,s", "--two-way"]);

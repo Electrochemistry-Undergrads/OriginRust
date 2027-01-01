@@ -3844,7 +3844,6 @@ impl ArgosApp {
                     None => self.warn("Select a numeric column for the run chart".to_string()),
                 }
             }
-            Action::PlotLineSeries { book, columns } => self.plot_line_series(book, columns),
             Action::PlotYError { book, columns, x } => self.plot_y_error(book, columns, x),
             Action::PlotPanels { book, columns, rows, cols } => self.plot_panels(book, columns, rows, cols),
             Action::StackPanels { book, columns } => {
@@ -5954,6 +5953,10 @@ impl ArgosApp {
     }
 
     fn plot_columns(&mut self, book: WindowId, columns: Vec<ColumnId>, template: Template) {
+        // Line Series (T82) makes its helper sheet and undo step itself.
+        if template == Template::LineSeries {
+            return self.plot_line_series(book, columns);
+        }
         // An UpSet plot (T403): the selected columns are the sets (else the 0/1 columns of the active sheet).
         if template == Template::UpSet {
             let project = self.doc.project();
@@ -7798,7 +7801,7 @@ impl ArgosApp {
 
     /// Plot > Line + Symbol > Line Series (T82): the selected Y columns (else the sheet's), two or more.
     fn plot_line_series(&mut self, book: WindowId, columns: Vec<ColumnId>) {
-        let ys = self.plot_y_columns(book, columns, Template::LineSymbol);
+        let ys = self.plot_y_columns(book, columns, Template::LineSeries);
         let made = self.doc.edit("Line Series", |p| p.plot_line_series(&ys));
         match made {
             Ok(_) => self.say(format!("Line Series of {} column(s)", ys.len())),

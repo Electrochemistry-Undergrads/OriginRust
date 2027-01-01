@@ -6931,6 +6931,13 @@ straight with a note), all rows black, the names as X tick labels with a tick at
 Series and Values; one undo step. Segment connections group the plot's rows by their index (rows
 1..n, n+1..2n, ...): a missing value breaks its group's line and never shifts later groups.
 
+Command line and AI assistants (T82 follow-up): template `line-series` (`Template::LineSeries`, in
+`Template::ALL` beside Line + Symbol, label "Line Series") goes through `Project::plot_columns` to the
+same `plot_line_series` as the menu, so `argos plot FILE -t line-series -y A -y B` and the MCP plot tool
+save the same graph (a core test compares the two graphs); the menu calls the same function. One Y
+column is refused with "a Line Series needs two or more Y columns" and nothing is saved. The CLI
+and MCP names are Argos's choice (not measured in Origin).
+
 ### 18.14 Column Scatter (T79, measured 2026-11-16)
 
 Origin 2016's Plot > Symbol > Column Scatter draws every selected Y column as points standing at its

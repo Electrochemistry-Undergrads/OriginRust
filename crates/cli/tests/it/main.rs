@@ -58,6 +58,7 @@ mod import_wav;
 mod interval_pareto;
 mod kde2d;
 mod labels;
+mod line_series;
 mod lollipop;
 mod matrix;
 mod merge_graphs;

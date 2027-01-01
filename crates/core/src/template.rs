@@ -90,6 +90,8 @@ pub enum Template {
     Piper,
     /// Line plot with a symbol on every point.
     LineSymbol,
+    /// Plot > Line + Symbol > Line Series (T82): every row of the Y columns one line over X = 1, 2, ...; a helper sheet.
+    LineSeries,
     /// Cyclic voltammetry overlay: smooth lines without markers, no grid,
     /// ticks pointing inwards, a closed black box around the plot, and a
     /// current axis that is symmetric about zero.
@@ -254,7 +256,7 @@ pub enum Template {
 }
 
 impl Template {
-    pub const ALL: [Template; 109] = [
+    pub const ALL: [Template; 110] = [
         Template::Line,
         Template::Scatter3d,
         Template::Trajectory3d,
@@ -279,6 +281,7 @@ impl Template {
         Template::SplineConnected,
         Template::Scatter,
         Template::LineSymbol,
+        Template::LineSeries,
         Template::Column,
         Template::StackedColumn,
         Template::Stacked100Column,
@@ -413,6 +416,7 @@ impl Template {
             Template::Kde2d => "kde-2d",
             Template::Piper => "piper",
             Template::LineSymbol => "line-symbol",
+            Template::LineSeries => "line-series",
             Template::CyclicVoltammetry => "cv",
             Template::DoubleY => "double-y",
             Template::Multi3YYy => "3ys-y-yy",
@@ -527,6 +531,7 @@ impl Template {
             Template::Kde2d => "2D Kernel Density",
             Template::Piper => "Piper",
             Template::LineSymbol => "Line + Symbol",
+            Template::LineSeries => "Line Series",
             Template::CyclicVoltammetry => "Cyclic voltammetry overlay",
             Template::DoubleY => "Double Y",
             Template::Multi3YYy => "3Ys Y-YY",
@@ -697,7 +702,7 @@ impl Template {
                 s.size_pt = 8.0;
                 g
             }
-            Template::LineSymbol => general(id, name, PlotKind::LineSymbol),
+            Template::LineSymbol | Template::LineSeries => general(id, name, PlotKind::LineSymbol),
             Template::VectorXyam => general(id, name, PlotKind::VectorXyam),
             Template::VectorXyxy => general(id, name, PlotKind::VectorXyxy),
             Template::HighLowClose => general(id, name, PlotKind::HighLowClose),
@@ -895,7 +900,12 @@ impl Template {
         // own placement (including CV, polar/radar and the separately measured Double-Y).
         if matches!(
             self,
-            Template::Line | Template::Scatter | Template::ScatterCentral | Template::LineSymbol | Template::Column
+            Template::Line
+                | Template::Scatter
+                | Template::ScatterCentral
+                | Template::LineSymbol
+                | Template::LineSeries
+                | Template::Column
         ) {
             graph.layers[0].legend.position = LegendPosition::Automatic;
             // The stock white legend hides the frame/curves under it (Origin exports, spec 2.4).
@@ -2036,7 +2046,9 @@ mod tests {
         assert_eq!(Template::from_name("floating-column"), Some(Template::FloatingColumn));
         assert_eq!(Template::from_name("pie-3d"), Some(Template::Pie3D));
         assert_eq!(Template::from_name("pie-bw"), Some(Template::PieBw));
-        assert_eq!(Template::ALL.len(), 109);
+        assert_eq!(Template::ALL.len(), 110);
+        assert_eq!(Template::from_name("line-series"), Some(Template::LineSeries));
+        assert_eq!(Template::LineSeries.label(), "Line Series");
         assert_eq!(Template::from_name("time-series-explorer"), Some(Template::TimeSeriesExplorer));
         assert_eq!(Template::from_name("UpSet"), Some(Template::UpSet));
         assert_eq!(Template::from_name("chord"), Some(Template::Chord));

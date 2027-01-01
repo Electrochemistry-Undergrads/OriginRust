@@ -138,4 +138,20 @@ mod tests {
         assert_eq!(l.y_axis.title.as_deref(), Some("Values"));
         assert_eq!(l.x_axis.tick_label_source, TickLabelSource::Column { column: s.columns[2].id });
     }
+
+    #[test]
+    fn the_template_makes_the_same_graph_as_the_menu_call() {
+        let (mut by_menu, _, ys) = book();
+        let g1 = by_menu.plot_line_series(&ys).unwrap();
+        let (mut by_template, _, ys2) = book();
+        let g2 = by_template.plot_columns(Template::LineSeries, &ys2).unwrap();
+        assert_eq!(by_menu.graph(g1).unwrap(), by_template.graph(g2).unwrap());
+    }
+
+    #[test]
+    fn the_template_refuses_one_column_as_the_menu_call_does() {
+        let (mut p, _, ys) = book();
+        let err = p.plot_columns(Template::LineSeries, &ys[..1]).unwrap_err();
+        assert!(matches!(err, ProjectError::LineSeriesNeedsTwoColumns(1)));
+    }
 }

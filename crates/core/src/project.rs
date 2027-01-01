@@ -1600,6 +1600,9 @@ impl Project {
         if matches!(template, Template::WindRoseBinned | Template::WindRoseRaw) {
             return self.plot_wind_rose(template, ys);
         }
+        if template == Template::LineSeries {
+            return self.plot_line_series(ys);
+        }
         if template == Template::Zoom {
             return self.plot_zoom(ys);
         }

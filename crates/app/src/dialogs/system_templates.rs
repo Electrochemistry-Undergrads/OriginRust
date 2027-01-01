@@ -15,7 +15,7 @@ pub fn category(t: Template) -> &'static str {
     match t {
         Line | CyclicVoltammetry | VerticalDropLine => "Line",
         Scatter | ScatterRug | ScatterCentral | ColumnScatter | Bubble | ColorMapped | BubbleColorMapped => "Symbol",
-        LineSymbol | Segment2 | Segment3 => "Line & Symbol",
+        LineSymbol | LineSeries | Segment2 | Segment3 => "Line & Symbol",
         Column | StackedColumn | Stacked100Column | Bar | FloatingColumn | StackedBar | Stacked100Bar | FloatingBar
         | ColumnLabel | GroupedColumns | Lollipop | Pie | Pie3D | PieBw => "Columns & Bars",
         DoubleY | Multi3YYy | Multi3YYY | Multi4YYyy | Multi4YyYy | StackedLines | Waterfall | WaterfallY

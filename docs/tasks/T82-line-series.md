@@ -1,6 +1,6 @@
 # T82: Line Series (B4 slice)
 
-**Status:** done 2026-11-16 (branch `line-series`, Claude Windows, session fe4b37eb; graphing 18.15). Left: no CLI form (it makes a sheet, not a template).
+**Status:** done 2026-11-16 (branch `line-series`, Claude Windows, session fe4b37eb; graphing 18.15). Command line and AI assistants: `argos plot -t line-series -y A -y B` and the plot tool with template `line-series` make the same graph as the menu (T82 follow-up, 18.15). Left: none.
 **Size:** S-M. **Inventory:** Plot > Line + Symbol > Line Series (1).
 
 ## Origin facts (measured 2026-11-16, Origin 2016, scratch `re-workspace/scratch/t82`)

@@ -122,6 +122,9 @@ pub struct ReadSettings {
     pub no_rename_columns: bool,
     pub no_rename_sheet: bool,
     pub no_rename_book: bool,
+    /// Delimited text: the trimming of the sheet and book names (`(from, to)`, Origin's Trim Filename rule).
+    pub sheet_name_range: (i32, i32),
+    pub book_name_range: (i32, i32),
     pub blocks_as_sheets: bool,
     /// Delimited text: a text cell in a numeric column (T312).
     pub non_numeric: argos_io::ascii::NonNumeric,
@@ -195,6 +198,8 @@ impl Default for ReadSettings {
             no_rename_columns: false,
             no_rename_sheet: false,
             no_rename_book: false,
+            sheet_name_range: (1, 0),
+            book_name_range: (1, 0),
             blocks_as_sheets: false,
             non_numeric: argos_io::ascii::NonNumeric::ReadAsText,
             keep_leading_zeros: false,
@@ -308,6 +313,8 @@ impl ReadSettings {
         o.rename_columns = !r.no_rename_columns;
         o.rename_sheet = !r.no_rename_sheet;
         o.rename_book = !r.no_rename_book;
+        o.sheet_name_range = r.sheet_name_range;
+        o.book_name_range = r.book_name_range;
         o.header_lines = r.header_lines;
         o.rows = argos_io::ascii::ImportSelection {
             first: r.first_row,

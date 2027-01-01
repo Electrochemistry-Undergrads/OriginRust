@@ -214,3 +214,26 @@ fn non_numeric_choices_cut_at_the_text_row() {
     assert!(ok, "{err}");
     assert_eq!(p.workbooks().next().unwrap().sheets[0].columns.len(), 4);
 }
+
+#[test]
+fn the_sheet_and_book_names_are_cut() {
+    let dir = scratch("trim-names");
+    let text = "Time,Current\ns,A\n1,2\n2,3\n";
+    let (ok, err, p) = import(&dir, "run7_2026.csv", text, &["--trim-sheet-name", "1,4", "--trim-book-name", "1,-4"]);
+    assert!(ok, "{err}");
+    let book = p.workbooks().next().unwrap();
+    assert_eq!(book.sheets[0].name, "run7");
+    assert_eq!(book.long_name, "run7_2026");
+
+    // one number: FROM, to the end of the name
+    let (ok, err, p) = import(&dir, "ab_run7.csv", text, &["--trim-sheet-name=-4"]);
+    assert!(ok, "{err}");
+    let name = p.workbooks().next().unwrap().sheets[0].name.clone();
+    // a negative FROM counts from the end: -4 keeps the last five characters
+    assert_eq!(name, "_run7");
+    assert_eq!(name, argos_io::ascii::trim_file_name("ab_run7", (-4, 0)));
+
+    let (ok, err, _) = import(&dir, "run7_2026.csv", text, &["--trim-sheet-name", "x"]);
+    assert!(!ok);
+    assert!(err.contains("FROM,TO"), "{err}");
+}

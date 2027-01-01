@@ -348,6 +348,11 @@ pub(crate) fn add_layers<'a, 'b>(
     }
 }
 
+/// Whether a sample is an error bar (`\l(1,err)`, T316): one of the options is `err`, in any letter case.
+pub(crate) fn error_sample(options: &str) -> bool {
+    options.split(',').any(|option| option.trim().eq_ignore_ascii_case("err"))
+}
+
 /// The optional one-based source row in the first argument after the plot.
 pub(crate) fn symbol_row(options: &str) -> Option<usize> {
     options.split(',').next()?.trim().parse::<usize>().ok()?.checked_sub(1)
@@ -700,6 +705,20 @@ mod tests {
         for option in ["", "2", "s:0", "s:-1", "s:8.5", "s:p0", "s:p1001", "s:bad", "width:12"] {
             assert_eq!(symbol_size(option, 22.0), None, "{option}");
         }
+    }
+
+    #[test]
+    fn error_sample_is_the_err_option_and_leaves_the_other_arguments_alone() {
+        assert!(error_sample("err"));
+        assert!(error_sample(" ERR "));
+        assert!(error_sample("s:p50, err"));
+        assert!(!error_sample(""));
+        assert!(!error_sample("error"));
+        assert!(!error_sample("errs"));
+        // The other arguments read as before: no row, no size, no category.
+        assert_eq!(symbol_row("err"), None);
+        assert_eq!(symbol_size("err", 22.0), None);
+        assert_eq!(category_number("err"), None);
     }
 
     #[test]

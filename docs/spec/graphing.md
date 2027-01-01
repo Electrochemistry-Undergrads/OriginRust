@@ -2350,7 +2350,18 @@ folder's own graphs in project order, then each subfolder depth first, subfolder
 folder tree changes while the window is open the choices give no graphs and nothing is written.
 File names follow File Name(s) with its substitution (`<long name>`, `<short name>`, `<index>`) and
 the Overwrite Existing rule, as for All Graphs in Project; with PDF and two or more graphs, the
-multi-page box (9.7) applies. Not built: Open (visible only), embedded graphs and Specified.
+multi-page box (9.7) applies.
+
+**All in Active Folder (Open)** (Merge Graph Windows' "Open", measured there) takes the folder's own
+graphs that were shown and not minimised when the window opened, in the same order. **Specified**
+(T05) is a list of every graph of the project in project order, each with a tick; the window opens
+with only the active graph ticked, and only the ticked graphs are exported, in project order. Its
+All and None buttons set every tick. Apply and OK stay disabled while the choice gives no graph; with
+Specified the hint "Tick at least one graph" says why. The line that else names the file then gives the
+reason ("The active folder has no graphs", "The active folder has no open graphs"; Argos's texts). A graph deleted while the window is
+open is left out; a graph renamed shows its new name. The list is fixed when the window opens, as the
+folder is. A saved export theme cannot hold ticks: it stores Active Page for Specified, and a folder
+choice loaded without an Explorer folder is All Graphs in Project. Not built: embedded graphs.
 
 ### 9.7c Preview tabs (T251, Origin's tab contents not measured)
 
@@ -4262,11 +4273,16 @@ menu, PNG exports `re-workspace/scratch/t83-origin/interval.png`, `pareto.png`):
   The cumulative percent is a thin blue line with blue squares at the **bar centres** (no (0, 0) point), each
   labelled with its value to 7 significant digits (35.71429, 64.28571, ..., 100) above it. No legend.
 
-**Copied by T316 (2026-11-21):** the interval plot's Y title "Range"; the Pareto chart's red bars with a black
+**Copied by T316 (2026-11-21):** the interval plot's two-entry legend: one error-bar sample with "Mean ± 95% CI"
+and one circle with "Mean", whatever the number of columns (Legend::drawn_text in `core/multi_y.rs`; a sample
+option `err` in the legend code draws the bar, with the caps of the plot's error bars). The spread of a
+legend line is the one of the plot's statistic: "95% CI" at the plot's level, "SD" or "SE" (the wording
+for SD and SE is Argos's, not measured). A legend text the user typed stays. When a plot has a legend text of its
+own (Plot Details > Group > Legend text, `--labels`, the MCP server's `labels`), the legend has one line per plot
+instead, so that the text shows (Argos's choice, not measured). The interval plot's Y title "Range"; the Pareto chart's red bars with a black
 outline, left axis "Count" from 0 to 1.1 × the total and no X title, and the cumulative percent as a thin blue line
 with blue squares at the bar centres (no (0, 0) start), each labelled above, on a right axis "Cumulative Frequency"
-from 0 to 110 with a tick every 20 labelled 0% to 100%. **Still different:** the interval plot's two-entry legend
-(Argos lists one entry per column). The cumulative labels take 7 significant digits in Argos too (T316: the
+from 0 to 110 with a tick every 20 labelled 0% to 100%. The cumulative labels take 7 significant digits in Argos too (T316: the
 Pareto charts set `DataLabels::significant` to 7; on a raw Pareto always, on a binned chart only while its cumulative
 column has the General format, so a column format such as one decimal wins there; the label's Decimal Digits wins
 when set; other labelled plots keep the full value).

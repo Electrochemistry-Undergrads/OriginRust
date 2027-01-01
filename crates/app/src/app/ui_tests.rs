@@ -12191,6 +12191,7 @@ mod data_markers;
 mod data_range;
 mod diff_interp_gadgets;
 mod discriminant;
+mod export_folder;
 mod export_no_graph;
 mod favorites;
 mod fft_gadget;

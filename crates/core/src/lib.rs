@@ -99,6 +99,7 @@ pub mod project_browser;
 pub mod qc;
 pub mod reimport;
 pub mod report;
+pub mod report_text;
 pub mod reshape;
 pub mod row_moves;
 pub mod rowfilter;

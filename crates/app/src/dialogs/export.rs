@@ -6,6 +6,7 @@
 //! (Origin 2018b, expGraph `multipage`; graphing.md 9.6).
 
 use crate::buttons::{PushButton as _, push};
+use crate::workspace::{Mode, Workspace};
 use argos_core::{Document, WindowId};
 use argos_plot::{ColorDepth, ExportLayout, ExportSize, Margin, RasterOptions, SizeUnit, TiffCompression};
 use eframe::egui::{self, DragValue};
@@ -187,6 +188,23 @@ pub enum Which {
     ActiveFolder,
     /// The same with its subfolders, depth first, subfolders by name.
     ActiveFolderRecursive,
+    /// The folder's own graphs that were shown and not minimised when the window opened (T250), as
+    /// Merge Graph Windows' "All in Active Folder (Open)".
+    ActiveFolderOpen,
+    /// The graphs ticked in the list under the combo box, in project order (T05).
+    Specified,
+}
+
+impl Which {
+    /// The folder choices need the Explorer folder the window was opened with.
+    fn needs_folder(self) -> bool {
+        matches!(self, Which::ActiveFolder | Which::ActiveFolderRecursive | Which::ActiveFolderOpen)
+    }
+
+    /// The name a theme stores. Ticks belong to one project, so a theme keeps Active Page instead (T05).
+    fn saved(self) -> Which {
+        if self == Which::Specified { Which::ActivePage } else { self }
+    }
 }
 
 /// What to do when the file exists.
@@ -205,6 +223,8 @@ fn which_label(w: Which) -> &'static str {
         Which::AllGraphs => "All Graphs in Project",
         Which::ActiveFolder => "All in Active Folder",
         Which::ActiveFolderRecursive => "All in Active Folder (Recursive)",
+        Which::ActiveFolderOpen => "All in Active Folder (Open)",
+        Which::Specified => "Specified",
     }
 }
 
@@ -271,6 +291,11 @@ pub struct ExportDialog {
     written: Vec<(WindowId, PathBuf)>,
     /// The Explorer folder when the window opened, for the folder choices (T250).
     scope: Option<crate::dialogs::merge_graphs::folders::FolderScope>,
+    /// The graphs shown and not minimised when the window opened (T250, All in Active Folder (Open)).
+    open: Vec<WindowId>,
+    /// Every graph of the project in project order, with its tick (T05, Specified). Fixed when the
+    /// window opens, as the folder is; a graph deleted meanwhile is left out of the export.
+    specified: Vec<(WindowId, bool)>,
 }
 
 /// What happened in one frame of the dialog.
@@ -315,6 +340,8 @@ impl ExportDialog {
             pending: None,
             written: Vec::new(),
             scope: None,
+            open: Vec::new(),
+            specified: Vec::new(),
         }
     }
 
@@ -322,6 +349,18 @@ impl ExportDialog {
     /// (T250).
     pub fn with_explorer_folder(mut self, project: &argos_core::Project, path: &[usize]) -> Self {
         self.scope = Some(crate::dialogs::merge_graphs::folders::FolderScope::new(project, path));
+        self
+    }
+
+    /// The graphs shown and not minimised, and the list of Specified with the active graph ticked (T250, T05).
+    /// Call it where the window opens, with the workspace of that moment.
+    pub fn with_open_graphs(mut self, project: &argos_core::Project, workspace: &Workspace) -> Self {
+        self.open = project
+            .graphs()
+            .map(|g| g.id)
+            .filter(|&id| workspace.is_shown(id) && workspace.mode(id) != Some(Mode::Minimised))
+            .collect();
+        self.specified = project.graphs().map(|g| (g.id, g.id == self.graph)).collect();
         self
     }
 
@@ -381,6 +420,11 @@ impl ExportDialog {
         self.path = path.display().to_string();
     }
 
+    /// The first graph of the chosen ones (the preview and the name shown follow it), else the active graph.
+    fn first_graph(&self, doc: &Document) -> WindowId {
+        self.graph_ids(doc).first().copied().unwrap_or(self.graph)
+    }
+
     /// Whether the multi-page check box can be ticked: the chosen graphs are more than one.
     fn multipage_possible(&self, doc: &Document) -> bool {
         self.graph_ids(doc).len() > 1
@@ -392,9 +436,24 @@ impl ExportDialog {
         self.multipage && self.format == ExportFormat::Pdf && self.multipage_possible(doc)
     }
 
-    /// Whether Apply and OK can write: there is a file name and a folder.
-    pub fn can_apply(&self) -> bool {
-        !self.file_name.trim().is_empty() && !self.path.trim().is_empty()
+    /// Whether Apply and OK can write: there is a file name, a folder and at least one graph.
+    pub fn can_apply(&self, doc: &Document) -> bool {
+        !self.file_name.trim().is_empty() && !self.path.trim().is_empty() && !self.graph_ids(doc).is_empty()
+    }
+
+    /// Why there is no graph to export, for the line that else names the file; None when there is one.
+    fn no_graph_reason(&self, doc: &Document) -> Option<&'static str> {
+        if !self.graph_ids(doc).is_empty() {
+            return None;
+        }
+        let moved = self.scope.as_ref().is_some_and(|s| !s.valid(doc.project()));
+        Some(match self.which {
+            _ if self.which.needs_folder() && moved => "The project's folders changed. Open Export Graphs again",
+            Which::ActiveFolder => "The active folder has no graphs",
+            Which::ActiveFolderRecursive => "The active folder and its subfolders have no graphs",
+            Which::ActiveFolderOpen => "The active folder has no open graphs",
+            Which::ActivePage | Which::AllGraphs | Which::Specified => "No graph is chosen",
+        })
     }
 
     fn graph_ids(&self, doc: &Document) -> Vec<WindowId> {
@@ -407,6 +466,20 @@ impl ExportDialog {
                 .as_ref()
                 .map(|s| s.graphs(doc.project(), self.which == Which::ActiveFolderRecursive))
                 .unwrap_or_default(),
+            Which::ActiveFolderOpen => self
+                .scope
+                .as_ref()
+                .map(|s| s.graphs(doc.project(), false))
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|id| self.open.contains(id))
+                .collect(),
+            Which::Specified => doc
+                .project()
+                .graphs()
+                .map(|g| g.id)
+                .filter(|id| self.specified.iter().any(|(s, on)| s == id && *on))
+                .collect(),
         }
     }
 
@@ -501,31 +574,35 @@ impl ExportDialog {
         self.remember_export(outcome)
     }
 
-    fn settings_key(&self) -> String {
+    /// What the preview shows, as a key: when it changes the preview is drawn again. The graph drawn is the
+    /// first of the chosen ones, so a tick on an earlier graph changes the key (T05).
+    fn settings_key(&self, doc: &Document) -> String {
         format!(
-            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
             self.margin,
             self.border_px,
             self.width,
             self.width_unit,
             self.dpi,
             self.format,
-            self.graph,
+            self.first_graph(doc),
+            self.which,
             self.preview_tab
         )
     }
 
     fn make_preview(&mut self, ctx: &egui::Context, doc: &Document) {
         self.outline = None;
+        let graph = self.first_graph(doc);
         let mut layout = self.layout();
-        let Ok(mut area) = argos_plot::export_area(doc.project(), self.graph, layout, None) else {
+        let Ok(mut area) = argos_plot::export_area(doc.project(), graph, layout, None) else {
             self.preview = None;
             return;
         };
         if self.preview_tab == PreviewTab::Graph {
             // The whole page, and where the exported area lies on it.
             let page_layout = ExportLayout { margin: Margin::Page, border_px: None };
-            let Ok(page) = argos_plot::export_area(doc.project(), self.graph, page_layout, None) else {
+            let Ok(page) = argos_plot::export_area(doc.project(), graph, page_layout, None) else {
                 self.preview = None;
                 return;
             };
@@ -533,14 +610,40 @@ impl ExportDialog {
             (layout, area) = (page_layout, page);
         }
         let dpi = 72.0 * 320.0 / area.w.max(area.h).max(1.0);
-        match argos_plot::export_raster(doc.project(), self.graph, dpi, ExportSize::default(), layout) {
+        match argos_plot::export_raster(doc.project(), graph, dpi, ExportSize::default(), layout) {
             Ok(r) => {
                 let img = egui::ColorImage::from_rgba_unmultiplied([r.width as usize, r.height as usize], &r.rgba);
                 let tex = ctx.load_texture("export_preview", img, egui::TextureOptions::LINEAR);
-                self.preview = Some((tex, self.settings_key()));
+                self.preview = Some((tex, self.settings_key(doc)));
             }
             Err(_) => self.preview = None,
         }
+    }
+
+    /// The tick list of Specified: All and None, one check box per graph, and a hint when none is ticked.
+    fn specified_list(&mut self, ui: &mut egui::Ui, doc: &Document) {
+        ui.label("");
+        ui.vertical(|ui| {
+            ui.horizontal(|ui| {
+                if ui.push_button("All").clicked() {
+                    self.specified.iter_mut().for_each(|(_, on)| *on = true);
+                }
+                if ui.push_button("None").clicked() {
+                    self.specified.iter_mut().for_each(|(_, on)| *on = false);
+                }
+            });
+            egui::ScrollArea::vertical().max_height(110.0).id_salt("export_specified").show(ui, |ui| {
+                for (id, on) in self.specified.iter_mut() {
+                    // A graph deleted while the window is open is not listed; an undo that brings it back lists it
+                    // again with its tick. The list of Merge Graph Windows shows the short name too.
+                    let Some(graph) = doc.project().graph(*id) else { continue };
+                    ui.checkbox(on, graph.name.as_str());
+                }
+            });
+            if self.graph_ids(doc).is_empty() {
+                ui.weak("Tick at least one graph");
+            }
+        });
     }
 
     pub fn show(&mut self, ctx: &egui::Context, doc: &Document) -> ExportOutcome {
@@ -598,12 +701,23 @@ impl ExportDialog {
                                         ui.selectable_value(&mut self.which, w, which_label(w));
                                     }
                                     if self.scope.is_some() {
-                                        for w in [Which::ActiveFolder, Which::ActiveFolderRecursive] {
+                                        for w in
+                                            [Which::ActiveFolder, Which::ActiveFolderRecursive, Which::ActiveFolderOpen]
+                                        {
                                             ui.selectable_value(&mut self.which, w, which_label(w));
                                         }
                                     }
+                                    ui.selectable_value(
+                                        &mut self.which,
+                                        Which::Specified,
+                                        which_label(Which::Specified),
+                                    );
                                 });
                             ui.end_row();
+                            if self.which == Which::Specified {
+                                self.specified_list(ui, doc);
+                                ui.end_row();
+                            }
                             ui.label("File Name(s)");
                             ui.add(egui::TextEdit::singleline(&mut self.file_name).desired_width(280.0));
                             ui.end_row();
@@ -623,13 +737,15 @@ impl ExportDialog {
                                 )
                                 .on_hover_text("Write all the chosen graphs into one PDF file, one graph per page")
                                 .on_disabled_hover_text(
-                                    "Choose more than one graph (All Graphs in Project, with two or more \
-                                     graphs) to write them into one PDF file",
+                                    "Choose more than one graph (All Graphs in Project, or Specified with two or \
+                                     more ticked) to write them into one PDF file",
                                 );
                                 ui.end_row();
                             }
                             ui.label("");
-                            if self.multipage_on(doc) {
+                            if let Some(reason) = self.no_graph_reason(doc) {
+                                ui.label(reason);
+                            } else if self.multipage_on(doc) {
                                 let ids = self.graph_ids(doc);
                                 ui.label(format!(
                                     "File will be saved as {}.pdf ({} pages)",
@@ -639,7 +755,7 @@ impl ExportDialog {
                             } else {
                                 ui.label(format!(
                                     "File will be saved as {}.{}",
-                                    self.name_for(doc, self.graph),
+                                    self.name_for(doc, self.first_graph(doc)),
                                     self.format.extension()
                                 ));
                             }
@@ -909,7 +1025,7 @@ impl ExportDialog {
                         self.show_preview = !self.show_preview;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let can = self.can_apply();
+                        let can = self.can_apply(doc);
                         if ui.add_enabled(can, push(egui::Button::new("Apply"))).clicked() {
                             outcome = self.run(doc, false, false);
                         }
@@ -926,7 +1042,7 @@ impl ExportDialog {
             self.theme_command(command);
         }
         if self.show_preview {
-            let stale = self.preview.as_ref().is_none_or(|(_, k)| *k != self.settings_key());
+            let stale = self.preview.as_ref().is_none_or(|(_, k)| *k != self.settings_key(doc));
             if want_preview || (self.auto_preview && stale) {
                 self.make_preview(ctx, doc);
             }
@@ -984,9 +1100,27 @@ mod tests {
         assert_eq!(area_on_page(page, wide), Some([-0.1, 0.0, 1.1, 1.0]));
         // The tab is part of what makes a preview stale.
         let mut d = ExportDialog::new(WindowId(1), None);
-        let image = d.settings_key();
+        let doc = Document::new(argos_core::Project::new());
+        let image = d.settings_key(&doc);
         d.preview_tab = PreviewTab::Graph;
-        assert_ne!(d.settings_key(), image);
+        assert_ne!(d.settings_key(&doc), image);
+    }
+
+    #[test]
+    fn a_tick_on_an_earlier_graph_makes_the_preview_stale() {
+        // T05: the preview draws the first chosen graph, so the key follows the ticks, not only the active graph.
+        let mut project = argos_core::Project::new();
+        let line = || argos_core::template::Template::Line;
+        let (g1, g2, g3) = (project.add_graph(line()), project.add_graph(line()), project.add_graph(line()));
+        let doc = Document::new(project);
+        let mut d = ExportDialog::new(g3, None);
+        d.which = Which::Specified;
+        d.specified = vec![(g1, false), (g2, false), (g3, true)];
+        let before = d.settings_key(&doc);
+        assert_eq!(d.first_graph(&doc), g3);
+        d.specified[0].1 = true;
+        assert_eq!(d.first_graph(&doc), g1);
+        assert_ne!(d.settings_key(&doc), before);
     }
 
     #[test]
@@ -1024,6 +1158,68 @@ mod tests {
         let mut changed = doc.project().clone();
         changed.root.folders.clear();
         assert!(d.graph_ids(&Document::new(changed)).is_empty());
+    }
+
+    #[test]
+    fn the_open_folder_choice_keeps_the_shown_graphs_of_the_folder() {
+        // T250: All in Active Folder (Open) is the folder's own graphs that were shown and not minimised.
+        use argos_core::project::Folder;
+        let mut project = argos_core::Project::new();
+        let line = || argos_core::template::Template::Line;
+        let (root_g, runs_b, runs_a, deep) = (
+            project.add_graph(line()),
+            project.add_graph(line()),
+            project.add_graph(line()),
+            project.add_graph(line()),
+        );
+        let zulu = Folder { name: "Zulu".into(), windows: vec![deep], ..Folder::default() };
+        project.root.folders.push(Folder {
+            name: "Runs".into(),
+            windows: vec![runs_b, runs_a],
+            folders: vec![zulu],
+            ..Folder::default()
+        });
+        let doc = Document::new(project);
+        let mut d = ExportDialog::new(runs_a, None).with_explorer_folder(doc.project(), &[0]);
+        d.which = Which::ActiveFolderOpen;
+        // runs_b was hidden or minimised when the window opened; the root and subfolder graphs never count.
+        d.open = vec![runs_a, deep, root_g];
+        assert_eq!(d.graph_ids(&doc), vec![runs_a]);
+        d.open = vec![runs_b, runs_a];
+        assert_eq!(d.graph_ids(&doc), vec![runs_b, runs_a]);
+    }
+
+    #[test]
+    fn specified_exports_the_ticked_graphs_in_project_order() {
+        // T05: the ticks decide, the project order gives the order; a deleted graph is left out.
+        let mut project = argos_core::Project::new();
+        let line = || argos_core::template::Template::Line;
+        let (a, b, c) = (project.add_graph(line()), project.add_graph(line()), project.add_graph(line()));
+        let doc = Document::new(project);
+        let dir = std::env::temp_dir().join(format!("argos-export-specified-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut d = ExportDialog::new(c, Some(dir.clone()));
+        d.which = Which::Specified;
+        d.specified = vec![(c, true), (b, true), (a, false)];
+        assert_eq!(d.graph_ids(&doc), vec![b, c]);
+        assert_eq!(d.plan(&doc).0.len(), 2, "one file per ticked graph");
+        d.specified.push((WindowId(999), true));
+        assert_eq!(d.graph_ids(&doc), vec![b, c], "a graph no longer in the project is ignored");
+        // A multi-page PDF is one file, named from the first ticked graph in project order.
+        d.format = ExportFormat::Pdf;
+        d.multipage = true;
+        assert!(d.multipage_on(&doc));
+        let (jobs, _) = d.plan(&doc);
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].0, b);
+        // Nothing ticked: no jobs, and Apply and OK stay disabled.
+        for (_, on) in d.specified.iter_mut() {
+            *on = false;
+        }
+        assert!(d.graph_ids(&doc).is_empty());
+        assert!(d.plan(&doc).0.is_empty());
+        assert!(!d.can_apply(&doc));
     }
 
     #[test]

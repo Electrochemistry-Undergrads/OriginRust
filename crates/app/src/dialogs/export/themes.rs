@@ -243,7 +243,7 @@ fn optional_number(v: &Value, min: f64, max: f64) -> Option<Option<f64>> {
 impl Settings {
     fn value(&self) -> Value {
         json!({
-            "format": format!("{:?}", self.format), "which": format!("{:?}", self.which),
+            "format": format!("{:?}", self.format), "which": format!("{:?}", self.which.saved()),
             "file_name": self.file_name, "substitution": self.substitution, "path": self.path,
             "overwrite": format!("{:?}", self.overwrite), "multipage": self.multipage,
             "dpi": self.dpi, "depth": format!("{:?}", self.depth),
@@ -265,7 +265,16 @@ impl Settings {
             };
         }
         read!(format, |v| choice(v, &ExportFormat::ALL));
-        read!(which, |v| choice(v, &[Which::ActivePage, Which::AllGraphs]));
+        read!(which, |v| choice(
+            v,
+            &[
+                Which::ActivePage,
+                Which::AllGraphs,
+                Which::ActiveFolder,
+                Which::ActiveFolderRecursive,
+                Which::ActiveFolderOpen
+            ]
+        ));
         read!(file_name, |v: &Value| v.as_str().map(str::to_string));
         read!(substitution, Value::as_bool);
         read!(path, |v: &Value| v.as_str().map(str::to_string));
@@ -316,13 +325,18 @@ impl Settings {
             margin,
             border_px
         );
+        // A folder choice needs the Explorer folder the window was opened with (T250).
+        if dialog.which.needs_folder() && dialog.scope.is_none() {
+            dialog.which = Which::AllGraphs;
+        }
         dialog.pending = None;
         dialog.preview = None;
     }
 }
 
 impl ExportDialog {
-    /// Uses the injected theme folder; a missing folder keeps the dialog free of settings IO.
+    /// Uses the injected theme folder; a missing folder keeps the dialog free of settings IO. Call it after
+    /// `with_explorer_folder`: a saved folder choice is kept only when the window has its folder (T250).
     pub fn with_themes(mut self, dir: Option<PathBuf>) -> Self {
         self.themes.system = fields!(self).value();
         self.themes.dir = dir;
@@ -440,6 +454,24 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_choice_theme_loads_again_and_specified_is_saved_as_active_page() {
+        // T250 and T05: a theme saved with a folder choice reads back; ticks are not stored.
+        let dir = folder("which");
+        let d = dialog(&dir, 7);
+        let defaults = fields!(d);
+        let read = |name: &str| Settings::read(&json!({ "which": name }), &defaults).map(|s| s.which);
+        assert_eq!(read("ActiveFolderRecursive"), Ok(Which::ActiveFolderRecursive));
+        assert_eq!(read("ActiveFolderOpen"), Ok(Which::ActiveFolderOpen));
+        let mut specified = fields!(d);
+        specified.which = Which::Specified;
+        assert_eq!(specified.value()["which"], "ActivePage");
+        // Without an Explorer folder a folder choice falls back to All Graphs.
+        let mut applied = dialog(&dir, 7);
+        Settings { which: Which::ActiveFolderOpen, ..fields!(applied) }.apply(&mut applied);
+        assert_eq!(applied.which, Which::AllGraphs);
+    }
+
+    #[test]
     fn named_export_themes_preserve_every_setting_and_other_sessions_themes() {
         let dir = folder("round-trip");
         let mut d = dialog(&dir, 7);
@@ -526,6 +558,28 @@ mod tests {
         assert_eq!(reopened.format, ExportFormat::Pdf);
         assert_eq!(reopened.themes.selected, LAST);
         assert_eq!(reopened.themes.names, ["Vector"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_saved_folder_choice_survives_opening_in_its_folder() {
+        // T250: the window opens with its Explorer folder, then reads the last-used theme (as app.rs does), so a
+        // saved folder choice stays; read before the folder, it fell back to All Graphs in Project.
+        use argos_core::project::Folder;
+        let dir = folder("folder-choice");
+        let mut project = argos_core::Project::new();
+        let graph = project.add_graph(argos_core::template::Template::Line);
+        project.root.folders.push(Folder { name: "Runs".into(), windows: vec![graph], ..Folder::default() });
+        let doc = Document::new(project);
+        let open = || {
+            ExportDialog::new(graph, Some(dir.join("output")))
+                .with_explorer_folder(doc.project(), &[0])
+                .with_themes(Some(dir.join("themes")))
+        };
+        let mut first = open();
+        first.which = Which::ActiveFolder;
+        let _ = first.remember_export(ExportOutcome::Applied("written".into()));
+        assert_eq!(open().which, Which::ActiveFolder);
         let _ = std::fs::remove_dir_all(dir);
     }
 

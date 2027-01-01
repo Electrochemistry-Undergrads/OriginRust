@@ -458,6 +458,93 @@ fn a_report_previews_its_links_and_exports_html_with_the_graph() {
 }
 
 #[test]
+fn a_report_preview_shows_bold_lists_and_tables_formatted() {
+    // T439: bold, a list and a table are formatted in the Preview, and their marks are not left in the text.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut notes = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        notes = p.add_notes();
+        p.notes_mut(notes).unwrap().text =
+            "**Bold** point\n- first\n- second\n\n| Name | Value |\n|---|---|\n| cell | **7** |".to_string();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::Focus(notes), &ctx);
+    settle(&mut h);
+    h.get_by_label("Preview").click();
+    settle(&mut h);
+    h.get_by_label("Bold");
+    h.get_by_label("first");
+    h.get_by_label("Value");
+    h.get_by_label("7");
+    assert!(h.query_by_label("**Bold** point").is_none(), "the mark is not shown as typed");
+    assert!(h.query_by_label("- first").is_none(), "the list marker is not shown as typed");
+}
+
+#[test]
+fn a_report_preview_wraps_long_items_spaces_paragraphs_and_keeps_headers_whole() {
+    // T439 review: a long list item flows over lines, a blank line between paragraphs shows as space, and a
+    // table header is not broken into narrow lines.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let long = "word ".repeat(120).trim_end().to_string();
+    let text =
+        format!("First paragraph.\n\nSecond paragraph.\n\n- {long}\n\n| Temperature (K) | n |\n|---|---|\n| 21 | 3 |");
+    let mut notes = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        notes = p.add_notes();
+        p.notes_mut(notes).unwrap().text = text.clone();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::Focus(notes), &ctx);
+    settle(&mut h);
+    h.get_by_label("Preview").click();
+    settle(&mut h);
+    let first = h.get_by_label("First paragraph.").rect();
+    let second = h.get_by_label("Second paragraph.").rect();
+    assert!(second.min.y - first.max.y > 10.0, "a blank line between paragraphs shows as space");
+    let item = h.get_by_label(&long).rect();
+    assert!(item.height() > 40.0, "a long list item wraps over lines (height {})", item.height());
+    let header = h.get_by_label("Temperature (K)").rect();
+    assert!(header.height() < 30.0, "a table header is not broken into lines (height {})", header.height());
+}
+
+#[test]
+fn a_report_preview_formats_headings_and_scrolls_a_wide_table_sideways() {
+    // T439 review: marks in headings are formatted, and a column past the window's edge can be reached.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let long = "word ".repeat(60).trim_end().to_string();
+    let mut notes = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        notes = p.add_notes();
+        p.notes_mut(notes).unwrap().text =
+            format!("# **Run** 3\n## *Run* 4\n\n| Sample | Comment | Last |\n|---|---|---|\n| one | {long} | end |");
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::Focus(notes), &ctx);
+    settle(&mut h);
+    h.get_by_label("Preview").click();
+    settle(&mut h);
+    let runs: Vec<egui::Rect> = h.query_all_by_label("Run").map(|n| n.rect()).collect();
+    let [run, second] = runs[..] else { panic!("{runs:?}") };
+    assert!(run.width() > second.width(), "the first level keeps the heading's size ({run:?}, {second:?})");
+    assert!(h.get_by_label(&long).rect().height() < 30.0, "a cell is not wrapped");
+    let edge = 1280.0;
+    assert!(h.get_by_label("end").rect().min.x > edge, "the last column starts past the window");
+    let over = h.get_by_label("one").rect().center();
+    h.event(egui::Event::PointerMoved(over));
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(-1e5, 0.0),
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_steps(60);
+    let end = h.get_by_label("end").rect();
+    assert!(end.max.x < edge && end.min.x > run.min.x, "the last column is scrolled into view ({end:?})");
+}
+
+#[test]
 fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     // T442: an imported CSV, File > Import > Auto Refresh... OK (60 s, only when changed).
     let path = data_file("auto-refresh");

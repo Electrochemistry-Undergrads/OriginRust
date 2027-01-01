@@ -84,10 +84,12 @@ Origin 2016's Notes window has no links. In Argos a Notes window's text is the r
 - **Preview:** the Notes window has Edit and Preview above its text. Preview shows the report resolved, so the
   values follow the project: `# ` lines as headings, `## ` and `### ` lines bold, a figure as a box with the graph
   drawn in it (T459; as wide as the window allows, at most 480 points, redrawn when the project changes) or "Figure:
-  no graph is called X", and its caption in italics.
+  no graph is called X", and its caption in italics. Bold and italic text (T439, below), lists and tables are shown
+  formatted.
 - **Export Report...:** asks for a file (Web page `.html`, or Markdown `.md`). The figures' graphs are written beside
   it as `<file name>_<graph>.png` at 150 dpi. The HTML has the window's title, `#`/`##`/`###` headings, paragraphs
-  split by blank lines (lines joined with line breaks), escaped text and each figure as an image with its caption.
+  split by blank lines (lines joined with line breaks), lists, tables (with borders, only when there is one), bold
+  and italic, escaped text and each figure as an image with its caption.
   The Markdown is the resolved text with the figure lines pointing at the PNG files.
 - **Batch reuse (T583, 2026-11-30):** File > Batch Processing... lists the project's Notes windows under Report for
   Each File. With one chosen, its links to one book (Its links to book: the first book its links name, editable) are
@@ -95,5 +97,22 @@ Origin 2016's Notes window has no links. In Argos a Notes window's text is the r
   written into the chosen Folder as `<file name>.html` (or `.md`, with its figures beside it as above), one per file.
   The Notes window itself is not changed. Delete Intermediate Books is off and greyed while a report is chosen, as
   the reports read those books. The status line counts the reports written.
-- **Not done:** links by fit-report name, metadata links, and rich text in the HTML.
+- **Rich text (T439, Argos's choice, not measured):** the Preview and the HTML show `**bold**` and `*italic*`,
+  also in headings, bullet lists `- ` or `* `, numbered
+  lists `N. ` (the number typed on the first item, the next ones counting on, as the HTML `start`; Argos's choice),
+  and pipe tables (a line with `|` and a separator line of `-` and `:` cells; `\|` is a pipe inside a cell; short
+  rows are filled, long rows cut). One level only. Structure is read from the text as typed, before links are
+  resolved, so a value from a link is never a list or emphasis; its text is escaped in HTML. The Markdown export is
+  the text as typed with the values (`core/report_text.rs`). In the Preview a blank line between blocks shows as one
+  line of space, a list item wraps, and a table cell is not wrapped so that its header stays whole; a table
+  wider than the window scrolls sideways.
+- **Which stars are marks (T439, Argos's choice, not measured):** a mark opens only at the start of the text, line or
+  cell, or after a space, `(`, `[`, `{`, an opening quote or a long dash (a straight quote or a hyphen only where it
+  begins a word itself); it closes only at the end, or before a space, `. , ; : ! ? ) ] }`, a quote or a long dash. So
+  a star in a formula stays: `2 * 3`, `a*x + b*x`, `x**2`, `[m]*[s]`, `|x|*|y|`. Also never a mark: a star alone between
+  brackets or quotes, one of a file pattern (`*.csv`, `*.*`, `run_*`), one that is a whole folder (`data/*/raw`), and three or more
+  stars together. An unmatched mark stays as typed. `\*` is a star, but in a Windows path both characters stay: after a
+  drive or another folder (`C:\runs\*`), and after a plain word when the star begins a file pattern (`runs\*.csv`) or is a
+  whole folder before another (`runs\*\raw`).
+- **Not done:** links by fit-report name, metadata links.
 

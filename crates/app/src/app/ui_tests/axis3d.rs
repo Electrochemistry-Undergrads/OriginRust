@@ -252,12 +252,26 @@ fn r_typed_into_a_text_field_turns_nothing() {
     apply_cmd(&mut h, menus::Cmd::ZAxis);
     h.state_mut().axis3d.as_mut().unwrap().titles[2] = Some(String::new());
     settle(&mut h);
+    // The window is moved off the layer, so that the pointer and the drag below reach the graph, not the window.
+    let window = |h: &Harness<'static, ArgosApp>| {
+        h.ctx.memory(|m| m.area_rect(egui::Id::new("axis3d_window"))).expect("the window is open")
+    };
+    let title_bar = window(&h).center_top() + egui::vec2(0.0, 12.0);
+    let by = frame.right() + 10.0 - window(&h).left();
+    drag(&mut h, title_bar, title_bar + egui::vec2(by, 0.0));
+    assert!(!window(&h).intersects(frame), "{:?} is off {frame:?}", window(&h));
+    pause(&mut h);
     h.get(By::new().role(egui::accesskit::Role::TextInput).label("Title")).click();
     settle(&mut h);
-    assert!(h.ctx.wants_keyboard_input(), "the Title field has the keyboard");
+    let focused = h.ctx.memory(|m| m.focused()).expect("something has the keyboard");
+    assert!(egui::TextEdit::load_state(&h.ctx, focused).is_some(), "the Title field has it, not the worksheet");
     let revision = h.state().doc.revision();
+    h.event(egui::Event::PointerMoved(centre));
+    h.step();
     h.key_down(egui::Key::R);
     h.step();
+    h.step();
+    assert_ne!(h.state().graphs[&g].tool(), GraphTool::Rotate3d, "the R is text");
     drag(&mut h, centre, centre + egui::vec2(w * 0.25, w * 0.1));
     h.key_up(egui::Key::R);
     assert_eq!(view(&h), (40.0, 25.0), "R typed in the field turns nothing");
@@ -265,8 +279,11 @@ fn r_typed_into_a_text_field_turns_nothing() {
     assert!(h.state().graphs[&g].rotate_drag.is_none());
     // Once the window is closed (no field has the keyboard) the same drag over the graph turns it: the drag reaches it.
     click(&mut h, "Cancel");
+    h.event(egui::Event::PointerMoved(centre));
+    h.step();
     h.key_down(egui::Key::R);
     h.step();
+    assert_eq!(h.state().graphs[&g].tool(), GraphTool::Rotate3d, "the pointer is over the layer");
     drag(&mut h, centre, centre + egui::vec2(w * 0.25, w * 0.1));
     h.key_up(egui::Key::R);
     assert_eq!(view(&h), (85.0, 43.0));

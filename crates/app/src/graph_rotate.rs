@@ -97,11 +97,11 @@ pub fn update(
     let doc = view.doc;
     let project = doc.project();
     let turn = response.hover_pos().and_then(|p| turnable(project, view.graph, view.geometry, (view.to_page)(p)));
-    // R typed into a text field (a floating window's, a panel's, a cell) turns nothing: egui sets its text-input
-    // output only for an editable text field that has the keyboard. A focused button or other widget does not count,
-    // so R still turns the graph after a click on the toolbar. `menus_open` covers the graph's own gadgets and every
-    // other tool of the graph.
-    let typing = ui.ctx().output(|o| o.ime.is_some());
+    // R typed into a text field (a floating window's, a panel's, a cell) turns nothing. This asks which widget has the
+    // keyboard, not for egui's text-input output: that is still empty here for a window drawn after the graph. A
+    // focused button does not count, so R still turns the graph after a click on the toolbar. `menus_open` covers the
+    // graph's own gadgets and every other tool of the graph.
+    let typing = text_field_has_keyboard(ui.ctx());
     let key = turn.is_some() && !menus_open && !typing && ui.input(|i| i.key_down(KEY) && i.modifiers.is_none());
     if key || drag.is_some() {
         ui.ctx().set_cursor_icon(if drag.is_some() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
@@ -152,6 +152,11 @@ pub fn update(
         }
     }
     key
+}
+
+/// Whether a text field has the keyboard, wherever in the frame it is drawn: only text fields keep a text-edit state.
+fn text_field_has_keyboard(ctx: &egui::Context) -> bool {
+    ctx.memory(|m| m.focused()).is_some_and(|id| egui::TextEdit::load_state(ctx, id).is_some())
 }
 
 /// The coordinates of layer `layer` when it is a visible 3D layer without an imported camera.

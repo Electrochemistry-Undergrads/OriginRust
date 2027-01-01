@@ -2229,7 +2229,8 @@ mod scatter_matrix_fit_tests {
         let style = Style { matrix_ellipse: Some(90.0), ..Default::default() };
         let g = build_graph(&mut p, &spec(style), Template::ScatterMatrix).unwrap();
         let graph = p.graph(g).unwrap();
-        let levels: Vec<f64> = graph.layers.iter().flat_map(|l| &l.plots).filter_map(|pl| pl.decor.ellipse).map(|e| e.level).collect();
+        let levels: Vec<f64> =
+            graph.layers.iter().flat_map(|l| &l.plots).filter_map(|pl| pl.decor.ellipse).map(|e| e.level).collect();
         let off = graph.layers.iter().filter(|l| !l.plots.is_empty()).count();
         assert_eq!(levels.len(), off, "one ellipse in every off-diagonal cell");
         assert!(off > 0);

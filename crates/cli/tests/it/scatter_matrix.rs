@@ -105,14 +105,25 @@ fn bad_selections_and_options_are_refused() {
 #[test]
 fn matrix_ellipse_is_stored_with_its_level_and_defaults_to_95() {
     let p = plot("ellipse90", &["--matrix-ellipse", "90"]);
-    let ellipses: Vec<f64> = p.graphs().flat_map(|g| g.layers.iter()).flat_map(|l| l.plots.iter())
-        .filter_map(|pl| pl.decor.ellipse.map(|e| e.level)).collect();
+    let ellipses: Vec<f64> = p
+        .graphs()
+        .flat_map(|g| g.layers.iter())
+        .flat_map(|l| l.plots.iter())
+        .filter_map(|pl| pl.decor.ellipse.map(|e| e.level))
+        .collect();
     assert_eq!(ellipses.len(), 6, "one in each of the 6 off-diagonal cells of 3 variables");
     assert!(ellipses.iter().all(|&l| (l - 0.9).abs() < 1e-12));
     let bare = plot("ellipse95", &["--matrix-ellipse"]);
-    let level = bare.graphs().flat_map(|g| g.layers.iter()).flat_map(|l| l.plots.iter()).find_map(|pl| pl.decor.ellipse);
+    let level =
+        bare.graphs().flat_map(|g| g.layers.iter()).flat_map(|l| l.plots.iter()).find_map(|pl| pl.decor.ellipse);
     assert!((level.unwrap().level - 0.95).abs() < 1e-12);
-    assert!(plot("noellipse", &[]).graphs().flat_map(|g| g.layers.iter()).flat_map(|l| l.plots.iter()).all(|pl| pl.decor.ellipse.is_none()));
+    assert!(
+        plot("noellipse", &[])
+            .graphs()
+            .flat_map(|g| g.layers.iter())
+            .flat_map(|l| l.plots.iter())
+            .all(|pl| pl.decor.ellipse.is_none())
+    );
 }
 
 #[test]

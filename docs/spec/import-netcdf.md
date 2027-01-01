@@ -39,9 +39,9 @@ The import's header facts are the global attributes and the variables not import
 
 - Variables of no or several dimensions (Origin's default import leaves them out too; a matrix of a 2-D variable
   would be Argos's own).
-- NetCDF-4: variables in groups, attributes in dense storage, user-defined types; enumeration variables (boolean
-  variables) are left out with a warning (T665, Argos's choice: a Re-Import fills by position, so they stay out),
-  and so are compound variables.
+- NetCDF-4: attributes in dense storage, user-defined types; enumeration variables (boolean variables) are left out
+  with a warning (T665, Argos's choice: a Re-Import fills by position, so they stay out), and so are compound
+  variables. Variables in groups are read (T666, below).
 - Origin's import options (choosing variables, partial import).
 
 ## 4. NetCDF-4 files (T666)
@@ -56,8 +56,24 @@ version 2 B-tree name index, as the library stores more than 8 links) are read.
 The workbook is the classic one of section 2: the
 one-dimensional variables grouped by dimension, the last-defined first, in definition order within one; coordinate
 variables X; long name, `units` (or `None`), `long_name` as comment, `_FillValue` empty; the sheet named after the last
-variable; the global attributes (those not starting with `_`) as header facts. Variables in groups are not imported
-(a warning names the groups).
+variable; the global attributes (those not starting with `_`) as header facts.
+
+Variables in groups (T666, Argos's choice; Origin 2016 imports no NetCDF-4 file, so nothing is measured): the groups
+are walked from the root in link creation order, a group before its subgroups. Each group with one-dimensional
+variables gets one sheet after the root's (the root's sheet first, and the root's sheet is not made when the root
+has none). A group's sheet is named after its path without the first "/", "/" written as "_" (`/g1/sub` becomes
+`g1_sub`), at most 28 characters, and a number is added when the name is taken (ignoring case: `x/y` is `x_y`, then
+`x_y2`). A variable of a group has the long name of its path ("/a/T"); its dimensions are those of the whole file, so
+a variable of a subgroup can use a dimension of its parent group; when that dimension's coordinate is in a parent
+group, a copy of it is put in front of the group's block as X. Dimensions are matched by the `DIMENSION_LIST`
+address, and a variable without that list is matched to a dimension of its own group or of a parent group with the
+same length, never to one of another group. The global attributes are followed by each group's attributes as
+"/a: title" and, for each group sheet, "Sheet a_deep" = "/a/deep". Groups without a variable of their own or below
+them are named in one warning ("groups without variables that can be read: ..."). A group linked from two places is
+read once (a link back to an ancestor ends there); a dataset linked twice is read twice. A damaged or huge file gives
+warnings, never a failure: a subgroup that cannot be read is named with its path and the import goes on, nesting
+deeper than 32 levels and more than 100,000 objects are not read. A Re-Import of a book with more than one sheet
+pairs its sheets by name, as for HDF5 (a lost group's sheet stays empty); a book of one sheet is read as before.
 
 Measured on 2026-12-12 (T686, `re-workspace/scratch/t685-imports/netcdf4`): Origin 2016 **cannot import NetCDF-4
 files**. Its own `netcdf.dll` (4.0.1 over HDF5 1.8.6, called through ctypes) wrote seven files (coordinates, fill

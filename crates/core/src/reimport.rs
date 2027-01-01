@@ -169,7 +169,10 @@ fn pair_sheets(imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) ->
 /// another name is other data: a lost dataset stays without one, and is reported (T665).
 fn pair_for(importer: &str, imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) -> Vec<Option<usize>> {
     let mut pairs = pair_sheets(imported, fresh, picked);
-    if importer == "hdf5" {
+    // A NetCDF-4 file's sheets are named after its groups and variables (T666): with more than one sheet read, a sheet
+    // of another name is other data. A book of one sheet is read as before, also when the name changed.
+    let read = imported.iter().filter(|e| !e.skipped).count();
+    if importer == "hdf5" || (importer == "netcdf" && read > 1) {
         for (pair, entry) in pairs.iter_mut().zip(imported) {
             *pair = pair.filter(|&n| fresh[n].name.eq_ignore_ascii_case(&entry.name));
         }
@@ -1120,6 +1123,26 @@ mod tests {
         let imported = [entry("G1"), entry("G1"), entry("b")];
         let sheets = |names: &[&str]| -> Vec<Worksheet> { names.iter().map(|n| Worksheet::new(*n)).collect() };
         assert_eq!(pair_sheets(&imported, &sheets(&["G1", "G1", "c"]), false), [Some(0), Some(1), Some(2)]);
+    }
+
+    #[test]
+    fn a_lost_netcdf_group_sheet_is_emptied_not_filled_from_another() {
+        // T666: the file lost the group "a" and keeps "b"; a sheet of one name is never filled from another.
+        let mut p = Project::new();
+        let book = import(&mut p, excel(&[("T", &[1.0]), ("a", &[2.0]), ("b", &[3.0])]), "netcdf");
+        let r = p.replace_book_data(book, &excel(&[("T", &[11.0]), ("b", &[13.0])])).unwrap();
+        assert_eq!(r.missing_sheets, vec!["a".to_string()]);
+        assert_eq!(values(&p, book), [sheet("T", &[11.0]), sheet("a", &[None::<f64>]), sheet("b", &[13.0])]);
+    }
+
+    #[test]
+    fn a_netcdf_book_of_one_sheet_is_read_again_as_before() {
+        // An older book has one sheet; its name may have changed with the file, and it is still filled.
+        let mut p = Project::new();
+        let book = import(&mut p, excel(&[("T", &[1.0])]), "netcdf");
+        let r = p.replace_book_data(book, &excel(&[("time", &[5.0])])).unwrap();
+        assert!(r.missing_sheets.is_empty(), "{:?}", r.missing_sheets);
+        assert_eq!(values(&p, book), [sheet("T", &[5.0])], "the sheet keeps its name and takes the data");
     }
 
     #[test]

@@ -401,3 +401,139 @@ fn enum_variables_are_left_out_with_a_warning() {
     assert!(r.warnings.iter().any(|w| w.starts_with("flag:") && w.contains("enumeration")), "{:?}", r.warnings);
     assert!(r.warnings.iter().any(|w| w.starts_with("rec: compound variables")), "{:?}", r.warnings);
 }
+
+/// A group object: its links in creation order, and its attributes.
+fn group(w: &mut W, links: &[(&str, u64)], attrs: Vec<(u8, Vec<u8>)>) -> u64 {
+    let mut msgs: Vec<(u8, Vec<u8>)> = links.iter().enumerate().map(|(i, (n, a))| (6, link(n, *a, i as u64))).collect();
+    msgs.extend(attrs);
+    w.ohdr(&msgs)
+}
+
+/// A coordinate variable (a dimension scale) of `n` values with its dimension id.
+fn coordinate(w: &mut W, name: &str, id: i32, values: &[f64]) -> u64 {
+    variable(
+        w,
+        values,
+        vec![text_attr("CLASS", "DIMENSION_SCALE"), text_attr("NAME", name), int_attr("_Netcdf4Dimid", id)],
+    )
+}
+
+/// T(time) = 20.5, 21, 22 in group "a" and P(z) = 1.5, 2.5 in "a/deep", with z its own dimension; `time` is in the root.
+fn nested_file() -> Vec<u8> {
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0, 2.0]);
+    let dl = dimension_list(&mut w, time);
+    let t = variable(&mut w, &[20.5, 21.0, 22.0], vec![dl, text_attr("units", "degC")]);
+    let z = coordinate(&mut w, "z", 1, &[10.0, 20.0]);
+    let dl = dimension_list(&mut w, z);
+    let p = variable(&mut w, &[1.5, 2.5], vec![dl]);
+    let deep = group(&mut w, &[("z", z), ("P", p)], vec![]);
+    let a = group(&mut w, &[("T", t), ("deep", deep)], vec![text_attr("title", "inner")]);
+    let root = group(&mut w, &[("time", time), ("a", a)], vec![text_attr("title", "test file")]);
+    w.finish(root)
+}
+
+#[test]
+fn variables_of_groups_are_sheets_of_their_own() {
+    let r = read_netcdf(&nested_file(), "nested.nc").unwrap();
+    let names: Vec<&str> = r.workbook.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["time", "a", "a_deep"]);
+    // The group "a" holds T and, in front of it, the coordinate time of the root as X.
+    let a = &r.workbook.sheets[1];
+    let names: Vec<&str> = a.columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["time", "/a/T"]);
+    assert_eq!(a.columns[0].designation, argos_core::column::Designation::X);
+    assert_eq!(a.columns[0].numeric().unwrap(), [0.0, 1.0, 2.0]);
+    assert_eq!(a.columns[1].numeric().unwrap(), [20.5, 21.0, 22.0]);
+    assert_eq!(a.columns[1].units, "degC");
+    // The group "a/deep" holds its own coordinate z (X) and P.
+    let deep = &r.workbook.sheets[2];
+    let names: Vec<&str> = deep.columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["/a/deep/z", "/a/deep/P"]);
+    assert_eq!(deep.columns[0].designation, argos_core::column::Designation::X);
+    assert_eq!(deep.columns[1].numeric().unwrap(), [1.5, 2.5]);
+    // The root's sheet is unchanged; the attributes of the groups are facts too.
+    assert_eq!(r.workbook.sheets[0].columns.len(), 1);
+    assert_eq!(r.attributes[0], ("title".to_string(), "test file".to_string()));
+    assert!(r.attributes.contains(&("/a: title".to_string(), "inner".to_string())), "{:?}", r.attributes);
+    assert!(r.attributes.contains(&("Sheet a_deep".to_string(), "/a/deep".to_string())), "{:?}", r.attributes);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+}
+
+#[test]
+fn a_file_with_all_its_variables_in_groups_is_imported() {
+    let mut w = W::new();
+    let own = coordinate(&mut w, "c", 0, &[1.0, 2.0, 3.0]);
+    let b = group(&mut w, &[("c", own)], vec![]);
+    let root = group(&mut w, &[("b", b)], vec![]);
+    let r = read_netcdf(&w.finish(root), "only_groups.nc").unwrap();
+    assert_eq!(r.workbook.sheets.len(), 1);
+    assert_eq!(r.workbook.sheets[0].name, "b");
+    assert_eq!(r.workbook.sheets[0].columns[0].long_name, "/b/c");
+    assert_eq!(r.workbook.sheets[0].columns[0].numeric().unwrap(), [1.0, 2.0, 3.0]);
+}
+
+#[test]
+fn sheet_names_of_groups_are_unique_and_short() {
+    // "/x/y" is named x_y; "/x_y" then gets x_y2.
+    let mut w = W::new();
+    let c1 = coordinate(&mut w, "c", 0, &[1.0, 2.0]);
+    let inner = group(&mut w, &[("c", c1)], vec![]);
+    let x = group(&mut w, &[("y", inner)], vec![]);
+    let c2 = coordinate(&mut w, "d", 1, &[3.0, 4.0]);
+    let flat = group(&mut w, &[("d", c2)], vec![]);
+    let root = group(&mut w, &[("x", x), ("x_y", flat)], vec![]);
+    let r = read_netcdf(&w.finish(root), "names.nc").unwrap();
+    let names: Vec<&str> = r.workbook.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["x_y", "x_y2"]);
+}
+
+#[test]
+fn a_group_linking_back_and_a_very_deep_nesting_give_no_copy_and_no_hang() {
+    // A group that links to the root again: read once.
+    let mut w = W::new();
+    let time = coordinate(&mut w, "time", 0, &[0.0, 1.0]);
+    // The group "a" links to itself: the object it will be written at is the next one.
+    let me = w.buf.len() as u64;
+    let a = group(&mut w, &[("t", time), ("again", me)], vec![]);
+    assert_eq!(a, me);
+    let root = group(&mut w, &[("time", time), ("a", a)], vec![]);
+    let r = read_netcdf(&w.finish(root), "loop.nc").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(r.workbook.sheets.len(), 2, "the root and the group, each once");
+    // Forty groups nested in each other: the deep ones are not read, with a warning, and the file is read.
+    let mut w = W::new();
+    let leaf = coordinate(&mut w, "leaf", 0, &[1.0, 2.0]);
+    let mut at = leaf;
+    for _ in 0..40 {
+        at = group(&mut w, &[("g", at)], vec![]);
+    }
+    let top = coordinate(&mut w, "top", 1, &[5.0, 6.0]);
+    let root = group(&mut w, &[("top", top), ("g", at)], vec![]);
+    let r = read_netcdf(&w.finish(root), "deep.nc").unwrap();
+    assert_eq!(r.workbook.sheets.len(), 1, "the root's variable only");
+    assert!(r.warnings.iter().any(|w| w.contains("nested deeper than 32")), "{:?}", r.warnings);
+}
+
+/// Written by the netCDF package (netCDF4 1.7.6, NETCDF4 format, T666): the root's dimension time is used by the
+/// variables of the groups a and b, z is the dimension of a/deep. Its values are those the package reads back.
+#[test]
+fn groups_written_by_the_netcdf_library_are_sheets() {
+    let r = read_netcdf(include_bytes!("../../tests/fixtures/netcdf4_groups.nc"), "groups.nc").unwrap();
+    let names: Vec<&str> = r.workbook.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["time", "a", "a_deep", "b"]);
+    let a = &r.workbook.sheets[1];
+    assert_eq!(a.columns[0].designation, argos_core::column::Designation::X);
+    assert_eq!(a.columns[0].numeric().unwrap(), [0.0, 1.0, 2.0]);
+    assert_eq!(a.columns[1].numeric().unwrap(), [20.5, 21.0, 22.0]);
+    assert_eq!(a.columns[1].units, "degC");
+    let deep = &r.workbook.sheets[2];
+    assert_eq!(deep.columns[0].numeric().unwrap(), [10.0, 20.0]);
+    assert_eq!(deep.columns[1].numeric().unwrap(), [1.5, 2.5]);
+    let b = &r.workbook.sheets[3];
+    assert_eq!(b.columns[1].long_name, "/b/U");
+    assert_eq!(b.columns[1].numeric().unwrap(), [7.0, 8.0, 9.0]);
+    assert!(r.attributes.contains(&("/a: title".to_string(), "inner".to_string())), "{:?}", r.attributes);
+    assert!(r.attributes.contains(&("Sheet a_deep".to_string(), "/a/deep".to_string())), "{:?}", r.attributes);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+}

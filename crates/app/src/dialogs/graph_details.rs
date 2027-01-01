@@ -2463,6 +2463,13 @@ fn treemap_tab(ui: &mut egui::Ui, s: &mut TreemapStyle, columns: &[(ColumnId, St
 /// An UpSet plot's Intersections tab (T507): the order, how many are shown (0: up to 40) and the colours (T511, T512).
 fn upset_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
     grid(ui, "upset_tab", |ui| {
+        // T403: the set columns hold a membership mark per row, or a list of the members of each set.
+        ui.label("Input");
+        ui.vertical(|ui| {
+            ui.radio_value(&mut s.upset_lists, false, "Members marked in each row");
+            ui.radio_value(&mut s.upset_lists, true, "A list of members per column");
+        });
+        ui.end_row();
         ui.label("Order");
         egui::ComboBox::from_id_salt("upset_order").width(200.0).selected_text(upset_order_name(s.upset_sort)).show_ui(
             ui,

@@ -51,7 +51,7 @@ fn both_menu_items_are_live_and_plot_the_selected_group_and_data_columns() {
     assert!(entry_enabled(&h, "Grouped Box Charts"));
     assert!(entry_enabled(&h, "Interval Plot"));
     assert!(entry_enabled(&h, "Pareto"));
-    assert!(entry_enabled(&h, "Pareto Chart - Binned Data"));
+    assert!(entry_enabled(&h, "Pareto Chart - Binned Data..."));
     close_menus(&mut h);
 
     plot(&mut h, &["Electrolyte", "Current"], Template::GroupedColumns);
@@ -156,6 +156,8 @@ fn pareto_chart_binned_data_menu_item_takes_the_two_selected_columns_and_warns_o
     let action = menus::resolve(&menus::Cmd::ParetoBinned, &h.state().menu_context()).unwrap();
     h.state_mut().apply(action, &ctx);
     settle(&mut h);
+    assert!(h.state().pareto_bin.is_some(), "the Pareto Chart - Binned Data window is open");
+    click(&mut h, "OK");
     assert_eq!(project(&h).graphs().count(), graphs + 1);
     assert_eq!(project(&h).graphs().last().unwrap().layers.len(), 2);
     assert!(project(&h).workbook(book).unwrap().sheets.iter().any(|s| s.name.starts_with("ParetoBin")));
@@ -171,4 +173,43 @@ fn pareto_chart_binned_data_menu_item_takes_the_two_selected_columns_and_warns_o
     settle(&mut h);
     assert_eq!(project(&h).graphs().count(), graphs);
     assert!(h.state().status.contains("Select the category column, then its count column"), "{}", h.state().status);
+}
+
+#[test]
+fn pareto_chart_binned_data_window_combines_smaller_values_into_other_and_cancel_makes_nothing() {
+    // T319: Combine Smaller Values (off at first) by count: a threshold above every count makes one bar Other,
+    // and one Undo removes the chart and its sheet. Cancel makes nothing.
+    let mut h = start(vec![indexed_file("pareto-binned-combine")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheets = project(&h).workbook(book).unwrap().sheets.len();
+    let graphs = project(&h).graphs().count();
+    let ctx = h.ctx.clone();
+    let (electrolyte, current) = (column_id(&h, "Electrolyte"), column_id(&h, "Current"));
+    h.state_mut().books.get_mut(&book).unwrap().selected = vec![electrolyte, current];
+    let action = menus::resolve(&menus::Cmd::ParetoBinned, &h.state().menu_context()).unwrap();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    click(&mut h, "Cancel");
+    assert!(h.state().pareto_bin.is_none());
+    assert_eq!(project(&h).graphs().count(), graphs, "Cancel makes no graph");
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "Cancel makes no sheet");
+
+    h.state_mut().apply(Action::ParetoBinned { columns: vec![electrolyte, current] }, &ctx);
+    settle(&mut h);
+    let d = h.state_mut().pareto_bin.as_mut().expect("the window is open");
+    d.combine = true;
+    d.by_percent = false;
+    d.count = 1.0e12;
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let wb = project(&h).workbook(book).unwrap();
+    let sheet = wb.sheets.iter().find(|s| s.name.starts_with("ParetoBin")).unwrap();
+    assert_eq!(sheet.columns[0].text().unwrap(), ["Other"], "every category is combined into one last bar");
+    assert_eq!(h.state().doc.undo_label(), Some("Plot columns"));
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs);
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets);
 }

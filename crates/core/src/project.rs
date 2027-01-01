@@ -10,7 +10,7 @@ use crate::panels::{PanelError, PanelLayout, PanelPage, panel_layers};
 use crate::template::{Template, right_y_layer};
 use crate::worksheet::{Workbook, Worksheet};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A window of the project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -384,6 +384,43 @@ impl Default for Project {
     }
 }
 
+/// Origin's Combine Smaller Values for a binned Pareto chart (T319): a category whose count is below the value
+/// (`Count`), or whose share of the total is below the percent (`Percent`), is combined. An equal one stays.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ParetoCombine {
+    /// Combine the categories with less than this percent of the total.
+    Percent(f64),
+    /// Combine the categories with a count below this.
+    Count(f64),
+}
+
+/// The categories of a binned Pareto chart with the smaller ones combined (T319). `rows` are sorted by count, most
+/// first; the small ones leave their places and one row "Other" (their sum) goes last, also when it is larger than
+/// the others. "Other" becomes "Other 2", "Other 3" ... when a kept category already has that name. With no small
+/// category the rows come back unchanged. A difference from the threshold within 1e-12 of the total counts as equal
+/// (as in the pivot table), so 4 of 20 is not below 20 %.
+fn combine_smaller(rows: Vec<(String, f64)>, mode: ParetoCombine, total: f64) -> Vec<(String, f64)> {
+    let tolerance = 1e-12 * total.abs().max(1.0);
+    let threshold = match mode {
+        ParetoCombine::Count(c) => c,
+        ParetoCombine::Percent(p) => p / 100.0 * total,
+    };
+    let is_small = |v: f64| v < threshold && (threshold - v).abs() > tolerance;
+    let (small, mut kept): (Vec<(String, f64)>, Vec<(String, f64)>) = rows.into_iter().partition(|r| is_small(r.1));
+    if small.is_empty() {
+        return kept;
+    }
+    let sum: f64 = small.iter().map(|r| r.1).sum();
+    let mut label = "Other".to_string();
+    let mut k = 2;
+    while kept.iter().any(|r| r.0 == label) {
+        label = format!("Other {k}");
+        k += 1;
+    }
+    kept.push((label, sum));
+    kept
+}
+
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProjectError {
     /// Plot > Graph Maker (T640): the slots cannot make a graph.
@@ -540,7 +577,9 @@ pub enum ProjectError {
     NetworkColumns,
     #[error("a chord diagram from a matrix needs a column of source names and two or more numeric columns of flows")]
     ChordMatrixColumns,
-    #[error("an UpSet plot needs two or more set columns (1 or 0 in each row for in or out of the set); select them")]
+    #[error(
+        "an UpSet plot needs two or more set columns (1 or 0 in each row for in or out of the set, or columns that list the members of each set); select them"
+    )]
     UpSetColumns,
     #[error("{0}")]
     BadName(String),
@@ -596,6 +635,10 @@ pub enum ProjectError {
     IntervalNoRightAxis,
     #[error("a Pareto chart needs exactly one column with cells to count; select one")]
     ParetoNeedsColumn,
+    #[error("Combine Smaller Values needs a number of 0 or more; enter one")]
+    ParetoCombineValue,
+    #[error("Combine Smaller Values by percent needs counts that add up to more than 0")]
+    ParetoCombineTotal,
     #[error("Histogram + Probabilities needs exactly one column of numbers; select one")]
     HistogramProbabilitiesNeedsColumn,
     #[error("a Pareto chart has its own right Y axis (the cumulative percent); use one column and no right axis")]
@@ -2045,6 +2088,18 @@ impl Project {
     /// Cumulative Frequency (their comments the category column's name), and drawn from it as the raw-data Pareto
     /// chart is. Rows without a category or a count are left out (Argos's choice).
     pub fn plot_pareto_binned(&mut self, data: ColumnId, counts: ColumnId) -> Result<WindowId, ProjectError> {
+        self.plot_pareto_binned_with(data, counts, None)
+    }
+
+    /// [`Project::plot_pareto_binned`] with Origin's Combine Smaller Values (T319): with `combine` set, the smaller
+    /// categories become one last bar "Other" (see [`combine_smaller`]). Refused before any sheet is made when the
+    /// threshold is not a number of 0 or more, or when By Percent has counts that do not add up to more than 0.
+    pub fn plot_pareto_binned_with(
+        &mut self,
+        data: ColumnId,
+        counts: ColumnId,
+        combine: Option<ParetoCombine>,
+    ) -> Result<WindowId, ProjectError> {
         let dcol = self.column(data).ok_or(ProjectError::NoSuchColumn(data))?;
         let values = self.numeric(counts).ok_or(ProjectError::ParetoNeedsColumn)?.to_vec();
         let source = dcol.display_name().to_string();
@@ -2059,6 +2114,22 @@ impl Project {
         }
         rows.sort_by(|a, b| b.1.total_cmp(&a.1));
         let total: f64 = rows.iter().map(|r| r.1).sum();
+        if let Some(mode) = combine {
+            let (value, percent) = match mode {
+                ParetoCombine::Percent(p) => (p, true),
+                ParetoCombine::Count(c) => (c, false),
+            };
+            if !(value.is_finite() && value >= 0.0) {
+                return Err(ProjectError::ParetoCombineValue);
+            }
+            if percent && total.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+                return Err(ProjectError::ParetoCombineTotal);
+            }
+        }
+        let rows = match combine {
+            Some(mode) => combine_smaller(rows, mode, total),
+            None => rows,
+        };
         let mut running = 0.0;
         let cumulative: Vec<f64> = rows
             .iter()
@@ -2309,7 +2380,8 @@ impl Project {
     }
 
     /// An UpSet plot (T403) of the set columns `sets` (two or more): a row is in a set when its cell holds a
-    /// number other than 0 or text other than empty, 0, false or no. The plot's Y column is the first set.
+    /// number other than 0 or text other than empty, 0, false or no; when the columns list their members
+    /// ([`are_set_lists`]), each distinct name is an item. The plot's Y column is the first set.
     pub fn plot_upset(&mut self, sets: &[ColumnId]) -> Result<WindowId, ProjectError> {
         for c in sets {
             self.column(*c).ok_or(ProjectError::NoSuchColumn(*c))?;
@@ -2323,6 +2395,8 @@ impl Project {
         if unique.len() < 2 {
             return Err(ProjectError::UpSetColumns);
         }
+        let cols: Vec<&Column> = unique.iter().filter_map(|c| self.column(*c)).collect();
+        let lists = are_set_lists(&cols);
         let long_name = self.locate(unique[0]).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(Template::UpSet);
         self.add_plot(graph, 0, unique[0])?;
@@ -2331,6 +2405,7 @@ impl Project {
                 for p in &mut l.plots {
                     p.sankey.stages = unique.clone();
                     p.sankey.upset_axes = true;
+                    p.sankey.upset_lists = lists;
                 }
             }
             if let Some(name) = long_name {
@@ -2962,6 +3037,34 @@ fn style_pareto(g: &mut crate::graph::Graph, right: usize) {
         // Origin labels the cumulative percent to 7 significant digits (T316, graphing 14.29).
         p.decor.labels.significant = Some(7);
     }
+}
+
+/// Whether the set columns list their members (T403): no cell of any column is a number or a flag word (yes, no,
+/// true, false, x, y, n, +, -; letter case ignored), and at least one column holds two different names. A column
+/// with one name (or none) is a list too, so one gene in a set does not make the others flags. Such columns are not
+/// 0/1 flags: every distinct name is an item of the plot (`SankeyStyle::upset_lists`).
+pub fn are_set_lists(columns: &[&Column]) -> bool {
+    let mut two_names = false;
+    for c in columns {
+        let mut names: HashSet<String> = HashSet::new();
+        for r in 0..c.len() {
+            if let Some(t) = crate::indexed::level_text(c, r) {
+                let flag = matches!(
+                    t.to_ascii_lowercase().as_str(),
+                    "yes" | "no" | "true" | "false" | "x" | "y" | "n" | "+" | "-"
+                );
+                // A name such as Nan or Inf is no number, though Rust parses it as one: a number has a digit.
+                let number = c.data.text_cell(r).is_none()
+                    || (t.contains(|d: char| d.is_ascii_digit()) && t.parse::<f64>().is_ok());
+                if number || flag {
+                    return false;
+                }
+                names.insert(t);
+            }
+        }
+        two_names |= names.len() >= 2;
+    }
+    !columns.is_empty() && two_names
 }
 
 /// The columns of `sheet` that hold membership flags (T403): numeric, with at least one value, every value 0 or 1

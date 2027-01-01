@@ -655,6 +655,28 @@ fn a_click_and_a_shift_click_select_cells_and_ctrl_c_copies_them_as_text() {
 }
 
 #[test]
+fn a_copy_of_matrix_cells_forgets_the_formulas_of_an_earlier_worksheet_copy() {
+    // T492: the stored formulas belong to the copy of worksheet cells; a copy of matrix cells replaces that copy,
+    // so a paste of the same text into the worksheet gives the value, not the formula.
+    let mut h = start(Vec::new());
+    let id = matrix_with_four_cells(&mut h);
+    h.state_mut().copied_formulas = Some(argos_core::clipboard::CopiedFormulas {
+        book: id,
+        text: "100".into(),
+        first_row: 0,
+        columns: vec![0],
+        names: vec!["A".into()],
+        cells: vec![(0, 0, "A1*2".into())],
+    });
+    let first = h.get_by_label("100").rect().center();
+    click_with(&mut h, first, egui::Modifiers::NONE);
+    h.event(egui::Event::Copy);
+    settle(&mut h);
+    assert_eq!(h.state().copied, "100");
+    assert!(h.state().copied_formulas.is_none(), "a matrix copy keeps no worksheet formulas");
+}
+
+#[test]
 fn a_click_on_a_column_number_selects_the_column_and_edit_copy_copies_all_its_rows() {
     let mut h = start(Vec::new());
     let _id = matrix_with_four_cells(&mut h);

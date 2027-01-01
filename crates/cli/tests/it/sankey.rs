@@ -209,6 +209,61 @@ fn an_upset_plot_takes_the_flag_columns_or_the_named_ones() {
 }
 
 #[test]
+fn an_upset_plot_reads_lists_of_members_and_upset_input_chooses() {
+    // T403: text lists are read as lists by themselves; numbers are read as flags unless --upset-input lists.
+    let dir = std::env::temp_dir().join(format!("argos-cli-upset-lists-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let numbers = dir.join("numbers.csv");
+    std::fs::write(&numbers, "A,B\n1,2\n2,3\n3,4\n").unwrap();
+    let names = dir.join("names.csv");
+    std::fs::write(&names, "A,B\nann,bob\nbob,cy\ncy,\n").unwrap();
+    let (png, saved) = (dir.join("u.png"), dir.join("u.argos"));
+    let (p, s) = (png.to_str().unwrap(), saved.to_str().unwrap());
+    let lists_of = |args: &[&str]| {
+        let (ok, e) = argos(args);
+        assert!(ok, "{e}");
+        let project = argos_io::project_file::load(&saved).unwrap();
+        project.graphs().next().unwrap().layers[0].plots[0].sankey.upset_lists
+    };
+    let (num, txt) = (numbers.to_str().unwrap(), names.to_str().unwrap());
+    assert!(lists_of(&[
+        "plot",
+        num,
+        "-t",
+        "upset",
+        "-y",
+        "A",
+        "-y",
+        "B",
+        "--upset-input",
+        "lists",
+        "-o",
+        p,
+        "--save",
+        s
+    ]));
+    assert!(!lists_of(&["plot", num, "-t", "upset", "-y", "A", "-y", "B", "-o", p, "--save", s]));
+    assert!(!lists_of(&[
+        "plot",
+        num,
+        "-t",
+        "upset",
+        "-y",
+        "A",
+        "-y",
+        "B",
+        "--upset-input",
+        "flags",
+        "-o",
+        p,
+        "--save",
+        s
+    ]));
+    assert!(lists_of(&["plot", txt, "-t", "upset", "-y", "A", "-y", "B", "-o", p, "--save", s]));
+}
+
+#[test]
 fn flow_values_writes_the_node_totals_after_the_names_and_is_saved_with_the_plot() {
     let dir = std::env::temp_dir().join(format!("argos-cli-sankey-flow-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

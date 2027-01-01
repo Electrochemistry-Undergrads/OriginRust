@@ -126,3 +126,78 @@ fn native_copy_events_keep_alt_precision_and_shift_labels() {
     settle(&mut h);
     assert_eq!(h.state().worksheet_clipboard.external_text(), Some("0.30"));
 }
+
+/// A worksheet with A = 1, 2, 3 and B1 = A1*2 (B empty otherwise), for the T492 paste tests.
+fn formula_table(tag: &str) -> Harness<'static, ArgosApp> {
+    let mut h = cell_regression_table(false, tag);
+    let a = column_id(&h, "A");
+    let b = column_id(&h, "B");
+    h.state_mut().doc.apply("Formula fixture", |p| {
+        p.column_mut(a).unwrap().data = ColumnData::numeric(vec![1.0, 2.0, 3.0]);
+        p.column_mut(b).unwrap().data = ColumnData::numeric(vec![f64::NAN; 3]);
+        p.set_cell_formula(b, 0, "A1*2").unwrap();
+    });
+    settle(&mut h);
+    h
+}
+
+#[test]
+fn a_copied_cell_formula_pastes_as_a_formula_moved_by_the_paste_and_undo_restores_it() {
+    // T492: Ctrl+C on B1 (=A1*2) and Ctrl+V on B2 gives the formula A2*2 in B2 (4), while the text other programs
+    // get is the value 2; one Undo removes the formula again.
+    let mut h = formula_table("copy-formulas-paste");
+    let b = column_id(&h, "B");
+    let at = worksheet_cell_pos(&h, 1, 0);
+    click_at(&mut h, at);
+    ctrl(&mut h, egui::Key::C);
+    assert_eq!(h.state().worksheet_clipboard.external_text(), Some("2"));
+    let at = worksheet_cell_pos(&h, 1, 1);
+    click_at(&mut h, at);
+    paste(&mut h, "2");
+    assert_eq!(project(&h).cell_formula(b, 1), Some("A2*2"));
+    assert_eq!(project(&h).column(b).unwrap().numeric().unwrap()[1], 4.0);
+    // The source's value changes: the pasted formula follows it.
+    h.state_mut().doc.apply("Change A2", |p| {
+        let a = p.workbook(p.locate(b).unwrap().0.id).unwrap().sheets[0].columns[0].id;
+        p.column_mut(a).unwrap().data = ColumnData::numeric(vec![1.0, 10.0, 3.0]);
+    });
+    settle(&mut h);
+    assert_eq!(project(&h).column(b).unwrap().numeric().unwrap()[1], 20.0);
+    ctrl(&mut h, egui::Key::Z);
+    ctrl(&mut h, egui::Key::Z);
+    assert_eq!(project(&h).cell_formula(b, 1), None, "Undo of the paste removes the formula");
+    assert!(project(&h).column(b).unwrap().numeric().unwrap()[1].is_nan());
+}
+
+#[test]
+fn a_paste_of_other_text_or_of_a_cut_or_label_copy_pastes_values_only() {
+    // T492: text from another program is pasted as it is; a Cut and a copy with label rows carry no formulas.
+    let mut h = formula_table("copy-formulas-values");
+    let b = column_id(&h, "B");
+    let at = worksheet_cell_pos(&h, 1, 0);
+    click_at(&mut h, at);
+    ctrl(&mut h, egui::Key::C);
+    let at = worksheet_cell_pos(&h, 1, 1);
+    click_at(&mut h, at);
+    paste(&mut h, "9");
+    assert_eq!(project(&h).cell_formula(b, 1), None, "other text is a value");
+    assert_eq!(project(&h).column(b).unwrap().numeric().unwrap()[1], 9.0);
+    // A copy including label rows has no formulas to paste.
+    let at = worksheet_cell_pos(&h, 1, 0);
+    click_at(&mut h, at);
+    menu_path(&mut h, &["Edit", "Copy", "Copy including label rows"]);
+    let external = h.state().worksheet_clipboard.external_text().unwrap().replace("\r\n", "\n");
+    let at = worksheet_cell_pos(&h, 1, 2);
+    click_at(&mut h, at);
+    paste(&mut h, &external);
+    assert_eq!(project(&h).cell_formula(b, 2), None, "a copy with label rows has no formulas");
+    // A Cut leaves its text, and its paste gives values only.
+    let at = worksheet_cell_pos(&h, 1, 0);
+    click_at(&mut h, at);
+    ctrl(&mut h, egui::Key::X);
+    let external = h.state().worksheet_clipboard.external_text().unwrap().to_string();
+    let at = worksheet_cell_pos(&h, 1, 1);
+    click_at(&mut h, at);
+    paste(&mut h, &external);
+    assert_eq!(project(&h).cell_formula(b, 1), None, "a cut paste has no formulas");
+}

@@ -226,6 +226,9 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "open_menu",
         "copied_page",
         "full_screen",
+        // The formulas of the last copy of cells (T492): their window ids belong to the project that copied them,
+        // and reset_views clears them with the project; they hold no window.
+        "copied_formulas",
     ];
     // Git may check the file out with the line endings of Windows.
     let source = &include_str!("../../app.rs").replace("\r\n", "\n");

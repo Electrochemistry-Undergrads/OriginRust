@@ -11,6 +11,9 @@
 //! - Bars are dark grey (64, 64, 64), 60 % of a column wide or of a row high; every other set row has a light
 //!   grey (240) band; each column has a dot per set, dark grey for member sets and light grey (210) for the
 //!   others, the member dots joined by a 2 pt dark grey line. No legend.
+//! - With [`SankeyStyle::upset_lists`] (T403) the set columns list their members, one name per cell in any order and
+//!   length: every distinct name is one row, in the sets whose columns hold it ([`members_of_lists`]). Each column's
+//!   own masked rows are left out; the graph's row mask is not used, as it would hide a row of every set.
 //! - With [`SankeyStyle::upset_axes`] (new plots; older files have none), two count axes with whole-number ticks
 //!   and titles: "Intersection Size" left of the intersection bars, "Set Size" over the set bars (T403).
 
@@ -20,7 +23,7 @@ use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::ticks::nice_step;
-use argos_calc::upset::{UpSet, count_with};
+use argos_calc::upset::{UpSet, count_with, members_of_lists};
 use argos_core::graph::{Font, Layer};
 use argos_core::{Color, Project};
 
@@ -59,20 +62,33 @@ impl UpSetData {
         if columns.is_empty() {
             return None;
         }
-        let n = columns.iter().map(|c| c.len()).max().unwrap_or(0);
-        let members: Vec<Vec<bool>> = (0..n)
-            .filter(|r| !pd.mask.is_some_and(|m| m.contains(r)))
-            .map(|r| {
-                columns
-                    .iter()
-                    .map(|c| match c.numeric() {
-                        Some(v) => v.get(r).is_some_and(|x| x.is_finite() && *x != 0.0),
-                        None => r < c.len() && text_member(&c.cell_text(r)),
-                    })
-                    .collect()
-            })
-            .collect();
         let s = &pd.plot.sankey;
+        let members: Vec<Vec<bool>> = if s.upset_lists {
+            let lists: Vec<Vec<String>> = columns
+                .iter()
+                .map(|c| {
+                    (0..c.len())
+                        .filter(|r| !c.active_mask().is_some_and(|m| m.contains(r)))
+                        .filter_map(|r| argos_core::indexed::level_text(c, r))
+                        .collect()
+                })
+                .collect();
+            members_of_lists(&lists)
+        } else {
+            let n = columns.iter().map(|c| c.len()).max().unwrap_or(0);
+            (0..n)
+                .filter(|r| !pd.mask.is_some_and(|m| m.contains(r)))
+                .map(|r| {
+                    columns
+                        .iter()
+                        .map(|c| match c.numeric() {
+                            Some(v) => v.get(r).is_some_and(|x| x.is_finite() && *x != 0.0),
+                            None => r < c.len() && text_member(&c.cell_text(r)),
+                        })
+                        .collect()
+                })
+                .collect()
+        };
         let upset = count_with(&members, columns.len(), s.upset_sort, s.upset_limit);
         let names = columns.iter().map(|c| c.display_name().to_string()).collect();
         let mut font = layer.x_axis.tick_font.clone();
@@ -508,5 +524,93 @@ mod tests {
         assert_eq!(tick_stride(&widths, 30.0, 100.0), 1, "room between them");
         assert_eq!(tick_stride(&[6.0, 90.0], 20.0, 200.0), 2, "only the first");
         assert_eq!(tick_stride(&[6.0], 0.0, 100.0), 1, "the single tick 0");
+    }
+
+    /// The counts an UpSet plot of `g` draws (T403).
+    fn counts_of(p: &Project, g: argos_core::WindowId) -> argos_calc::upset::UpSet {
+        let layers = crate::data::collect_graph(p, p.graph(g).unwrap());
+        layers[0].plots[0].upset.as_ref().expect("an UpSet plot").upset.clone()
+    }
+
+    /// Three text columns of lists: A = a, b, c, d; B = b, c, e; C = c, f (blanks at the ends of the columns).
+    fn lists_of_members(p: &mut Project) -> Vec<argos_core::ColumnId> {
+        let b = p.add_workbook("genes");
+        let cells = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["a", "b", "c", "d"]))).unwrap();
+        let bb = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["b", "c", "e", ""]))).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["c", "f", "", ""]))).unwrap();
+        vec![a, bb, c]
+    }
+
+    #[test]
+    fn lists_of_members_give_the_counts_of_the_flag_table_without_a_setting() {
+        // T403: the three text columns are read as lists (not 0/1 flags): the same counts as the flag table of the
+        // same sets (set sizes 4, 3, 2; A 2, B 1, C 1, A and B 1, all three 1), as set arithmetic gives.
+        let mut p = Project::new();
+        let cols = lists_of_members(&mut p);
+        let g = p.plot_columns(Template::UpSet, &cols).unwrap();
+        assert!(p.graph(g).unwrap().layers[0].plots[0].sankey.upset_lists, "the columns are lists");
+        let u = counts_of(&p, g);
+        assert_eq!(u.set_sizes, vec![4, 3, 2]);
+        let got: Vec<(Vec<usize>, usize)> = u.intersections.iter().map(|i| (i.sets.clone(), i.count)).collect();
+        assert_eq!(got, vec![(vec![0], 2), (vec![1], 1), (vec![2], 1), (vec![0, 1], 1), (vec![0, 1, 2], 1)]);
+    }
+
+    #[test]
+    fn a_masked_row_of_one_list_leaves_out_only_that_set_member() {
+        // T403: the 'b' of B (row 1) is masked: B is 2 names, 'b' stays in A, so only A is 3, and A and B is gone.
+        let mut p = Project::new();
+        let cols = lists_of_members(&mut p);
+        p.column_mut(cols[1]).unwrap().mask.insert(0);
+        let g = p.plot_columns(Template::UpSet, &cols).unwrap();
+        let u = counts_of(&p, g);
+        assert_eq!(u.set_sizes, vec![4, 2, 2]);
+        let a_only = u.intersections.iter().find(|i| i.sets == [0]).unwrap().count;
+        assert_eq!(a_only, 3, "a, b and d only: A keeps its b");
+        assert!(!u.intersections.iter().any(|i| i.sets == [0, 1]), "A and B is gone: {u:?}");
+        assert!(u.intersections.iter().any(|i| i.sets == [0, 1, 2] && i.count == 1));
+    }
+
+    #[test]
+    fn a_set_with_one_member_is_still_a_list() {
+        // T403: A lists two genes and B one: B's single name must not make the columns flags, which would put
+        // row 1 in A and B. Counts: A only 2, B only 1, nothing in both.
+        let mut p = Project::new();
+        let b = p.add_workbook("one");
+        let cells = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["TP53", "BRCA1"]))).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["EGFR", ""]))).unwrap();
+        let g = p.plot_columns(Template::UpSet, &[a, c]).unwrap();
+        assert!(p.graph(g).unwrap().layers[0].plots[0].sankey.upset_lists, "one name in a column is still a list");
+        let u = counts_of(&p, g);
+        assert_eq!(u.set_sizes, vec![2, 1]);
+        let got: Vec<(Vec<usize>, usize)> = u.intersections.iter().map(|i| (i.sets.clone(), i.count)).collect();
+        assert_eq!(got, vec![(vec![0], 2), (vec![1], 1)]);
+    }
+
+    #[test]
+    fn a_member_named_nan_or_inf_is_a_name_not_a_number() {
+        // T403: A lists Ann and Nan, B lists Inf and Cy: four people in one set each, nobody in both.
+        let mut p = Project::new();
+        let b = p.add_workbook("people");
+        let cells = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["Ann", "Nan"]))).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::text(cells(&["Inf", "Cy"]))).unwrap();
+        let g = p.plot_columns(Template::UpSet, &[a, c]).unwrap();
+        let u = counts_of(&p, g);
+        let got: Vec<(Vec<usize>, usize)> = u.intersections.iter().map(|i| (i.sets.clone(), i.count)).collect();
+        assert_eq!(got, vec![(vec![0], 2), (vec![1], 2)]);
+    }
+
+    #[test]
+    fn flags_and_numbers_keep_today_s_reading() {
+        // T403: yes, no, x and FALSE cells are flags, numbers are not names: upset_lists stays off.
+        let mut p = Project::new();
+        let b = p.add_workbook("flags");
+        let words = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::text(words(&["yes", "", "x", "no", "FALSE"]))).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0])).unwrap();
+        let g = p.plot_columns(Template::UpSet, &[a, c]).unwrap();
+        assert!(!p.graph(g).unwrap().layers[0].plots[0].sankey.upset_lists);
     }
 }

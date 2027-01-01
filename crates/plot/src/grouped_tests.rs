@@ -431,6 +431,95 @@ fn a_binned_pareto_sorts_the_counts_into_a_new_sheet_as_origin() {
     }
 }
 
+/// The data of T319's Pareto example: dent 4, scratch 9, crack 2, chip 4, stain 1 (total 20).
+fn defects(names: [&str; 5], counts: [f64; 5]) -> (Project, WindowId) {
+    let mut p = Project::new();
+    let b = p.add_workbook("defects");
+    let names = names.map(String::from).to_vec();
+    p.add_column(b, 0, Designation::X, ColumnData::text(names)).unwrap();
+    p.add_column(b, 0, Designation::Y, ColumnData::numeric(counts.to_vec())).unwrap();
+    (p, b)
+}
+
+/// The labels, counts and cumulative percents of the binned chart's sheet, built with `combine`.
+fn binned_with(
+    names: [&str; 5],
+    counts: [f64; 5],
+    combine: Option<argos_core::ParetoCombine>,
+) -> (Vec<String>, Vec<f64>, Vec<f64>) {
+    let (mut p, b) = defects(names, counts);
+    let d = p.workbook(b).unwrap().sheets[0].columns[0].id;
+    let c = p.workbook(b).unwrap().sheets[0].columns[1].id;
+    let g = p.plot_pareto_binned_with(d, c, combine).unwrap();
+    let wb = p.workbook(b).unwrap();
+    let labels = wb.sheets[1].columns[0].text().unwrap().to_vec();
+    let layers = data::collect_graph(&p, p.graph(g).unwrap());
+    (labels, layers[0].plots[0].y.to_vec(), layers[1].plots[0].y.to_vec())
+}
+
+#[test]
+fn a_binned_pareto_combines_the_smaller_percents_into_other_last() {
+    // T319: Percent(15) takes crack (10 %) and stain (5 %) into one bar Other (3), placed last.
+    use argos_core::ParetoCombine::{Count, Percent};
+    let names = ["dent", "scratch", "crack", "chip", "stain"];
+    let counts = [4.0, 9.0, 2.0, 4.0, 1.0];
+    let (labels, bars, cum) = binned_with(names, counts, Some(Percent(15.0)));
+    assert_eq!(labels, ["scratch", "dent", "chip", "Other"]);
+    assert_vec(&bars, &[9.0, 4.0, 4.0, 3.0]);
+    assert_vec(&cum, &[45.0, 65.0, 85.0, 100.0]);
+    // Count(5): every category below 5 is combined, so Other (11) is last although it is the larger bar.
+    let (labels, bars, cum) = binned_with(names, counts, Some(Count(5.0)));
+    assert_eq!(labels, ["scratch", "Other"]);
+    assert_vec(&bars, &[9.0, 11.0]);
+    assert_vec(&cum, &[45.0, 100.0]);
+    // An equal category stays: 20 % of 20 is 4, and a count of 4 is not below 4.
+    for mode in [Percent(20.0), Count(4.0)] {
+        let (labels, bars, _) = binned_with(names, counts, Some(mode));
+        assert_eq!(labels, ["scratch", "dent", "chip", "Other"], "{mode:?}");
+        assert_vec(&bars, &[9.0, 4.0, 4.0, 3.0]);
+    }
+    // Percent(1) combines nothing: the five bars of today, no Other.
+    let (labels, bars, _) = binned_with(names, counts, Some(Percent(1.0)));
+    assert_eq!(labels, ["scratch", "dent", "chip", "crack", "stain"]);
+    assert_vec(&bars, &[9.0, 4.0, 4.0, 2.0, 1.0]);
+}
+
+#[test]
+fn a_combined_other_is_named_other_2_when_a_category_is_called_other() {
+    // T319: a kept category named Other keeps its name; the combined bar becomes Other 2.
+    let (labels, bars, _) = binned_with(
+        ["Other", "scratch", "crack", "chip", "stain"],
+        [4.0, 9.0, 2.0, 4.0, 1.0],
+        Some(argos_core::ParetoCombine::Count(4.0)),
+    );
+    assert_eq!(labels, ["scratch", "Other", "chip", "Other 2"]);
+    assert_vec(&bars, &[9.0, 4.0, 4.0, 3.0]);
+}
+
+#[test]
+fn a_binned_pareto_combine_counts_negative_values_and_refuses_bad_thresholds() {
+    use argos_core::ParetoCombine::{Count, Percent};
+    // A negative count is below the threshold like any other: stain -1 and crack 2 make one Other of 1.
+    let (labels, bars, _) =
+        binned_with(["dent", "scratch", "crack", "chip", "stain"], [4.0, 9.0, 2.0, 4.0, -1.0], Some(Count(3.0)));
+    assert_eq!(labels, ["scratch", "dent", "chip", "Other"]);
+    assert_vec(&bars, &[9.0, 4.0, 4.0, 1.0]);
+    // A threshold that is not a number of 0 or more, and By Percent with counts that add up to 0: refused, and no
+    // sheet is made.
+    let names = ["dent", "scratch", "crack", "chip", "stain"];
+    let (mut p, b) = defects(names, [4.0, 9.0, 2.0, 4.0, 1.0]);
+    let (d, c) = (p.workbook(b).unwrap().sheets[0].columns[0].id, p.workbook(b).unwrap().sheets[0].columns[1].id);
+    for bad in [Percent(-1.0), Percent(f64::NAN), Count(-2.0), Count(f64::NAN)] {
+        assert!(p.plot_pareto_binned_with(d, c, Some(bad)).is_err(), "{bad:?}");
+    }
+    let (mut z, zb) = defects(names, [0.0, 0.0, 0.0, 0.0, 0.0]);
+    let (zd, zc) = (z.workbook(zb).unwrap().sheets[0].columns[0].id, z.workbook(zb).unwrap().sheets[0].columns[1].id);
+    let sheets = z.workbook(zb).unwrap().sheets.len();
+    assert!(z.plot_pareto_binned_with(zd, zc, Some(Percent(5.0))).is_err());
+    assert_eq!(z.workbook(zb).unwrap().sheets.len(), sheets, "a refusal makes no sheet");
+    assert_eq!(p.workbook(b).unwrap().sheets.len(), 1, "a refusal makes no sheet");
+}
+
 #[test]
 fn a_graph_slicer_leaves_out_the_rows_of_unticked_values() {
     // T406: the line plot of Y from the sliced sheet keeps the rows of groups a and c.

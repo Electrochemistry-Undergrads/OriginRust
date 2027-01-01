@@ -1229,6 +1229,7 @@ fn plot(s: &mut Ctx, a_raw: &Value) -> Res {
         upset_by_degree: false,
         upset_by_set: false,
         upset_no_axes: false,
+        upset_input: None,
         chord_no_ticks: false,
         chord_radial_names: false,
         flow_values: false,

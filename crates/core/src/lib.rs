@@ -145,6 +145,6 @@ pub use graph_data::{DataCell, DataEditError, DataEditReport};
 pub use history::Document;
 pub use ids::{ColumnId, WindowId};
 pub use matrix::{MatrixBook, MatrixSheet};
-pub use project::{LoggedResult, Project, Window};
+pub use project::{LoggedResult, ParetoCombine, Project, Window};
 pub use user_template::{UserTemplate, UserTemplateError};
 pub use worksheet::{CellArrow, CellGraph, CellImage, CellSparkline, Frozen, MAX_FROZEN, Workbook, Worksheet};

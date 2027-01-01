@@ -7,10 +7,16 @@ ParetoBinN (Data, Count, Cumulative Frequency) and draws the raw-data Pareto cha
 Statistics > Pareto Chart - Binned Data (its own menu item, beside Pareto) does the same with those two columns.
 **Size:** S. **Follows:** T83, T316. **Spec:** graphing 14.29.
 
+Combine Smaller Values (off at first; By Percent or By Count, the smaller categories into one last bar "Other") is
+built in the window of the menu item (graphing 14.29, `Project::plot_pareto_binned_with`).
+
 ## Left
 
-- Combine Smaller Values (By Percent / By Count into "Other") and Recalculate.
+- Recalculate (Auto) of the binned chart, and a command line or MCP form of it.
 
 ## Tests
 
-- `crates/plot/src/grouped_tests.rs`: `a_binned_pareto_sorts_the_counts_into_a_new_sheet_as_origin`.
+- `crates/plot/src/grouped_tests.rs`: `a_binned_pareto_sorts_the_counts_into_a_new_sheet_as_origin`,
+  `a_binned_pareto_combines_the_smaller_percents_into_other_last`, `a_combined_other_is_named_other_2_when_a_category_is_called_other`,
+  `a_binned_pareto_combine_counts_negative_values_and_refuses_bad_thresholds`.
+- `crates/app/src/app/ui_tests/grouped_indexed.rs`: `pareto_chart_binned_data_window_combines_smaller_values_into_other_and_cancel_makes_nothing`.

@@ -12,6 +12,7 @@
 //! columns always write the text they show, because their raw numbers mean nothing outside the
 //! program.
 
+use crate::cell_formula::{CellFormula, shift_columns, shift_rows};
 use crate::column::{Column, ColumnData, Designation};
 use crate::ids::WindowId;
 use crate::project::{Project, ProjectError};
@@ -64,6 +65,61 @@ pub struct PasteReport {
     pub not_numbers: usize,
     /// Pasted `=...` cells that became cell formulas (T492).
     pub formulas: usize,
+}
+
+/// The cell formulas of a copy (T492), kept inside Argos beside the copied text: a paste of that same text moves
+/// them by the distance the paste lands from their source. Other programs only ever get the text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CopiedFormulas {
+    /// The window the cells were copied from (another window's `=` names of sheets are not moved).
+    pub book: WindowId,
+    /// The copied text, line ends as LF.
+    pub text: String,
+    /// The first copied row of the sheet (0-based) and the sheet positions of the copied columns, in copy order.
+    pub first_row: usize,
+    pub columns: Vec<usize>,
+    /// The short names of every column of the copied sheet: a reference to one the paste's sheet lacks still moves
+    /// by its rows.
+    pub names: Vec<String>,
+    /// Each copied cell with a formula: (row in the block, column in the block, the formula without `=`) as it
+    /// was at the copy.
+    pub cells: Vec<(usize, usize, String)>,
+}
+
+impl CopiedFormulas {
+    /// Whether `text` is this copy's text (CRLF read as LF). Only then are the formulas pasted.
+    pub fn is_copy_of(&self, text: &str) -> bool {
+        self.text == text.replace("\r\n", "\n")
+    }
+}
+
+impl Worksheet {
+    /// The formulas among the copied cells (T492), or `None` when no copied cell has one. `columns` are the
+    /// sheet positions of the copied columns, `rows` the copied rows, `text` what was copied.
+    pub fn copied_formulas(
+        &self,
+        book: WindowId,
+        columns: &[usize],
+        rows: Range<usize>,
+        text: &str,
+    ) -> Option<CopiedFormulas> {
+        let mut cells = Vec::new();
+        let names = self.columns.iter().map(|c| c.short_name.clone()).collect();
+        for (c, &pos) in columns.iter().enumerate() {
+            let Some(id) = self.columns.get(pos).map(|col| col.id) else { continue };
+            for f in self.cell_formulas.iter().filter(|f| f.column == id && rows.contains(&f.row)) {
+                cells.push((f.row - rows.start, c, f.formula.clone()));
+            }
+        }
+        (!cells.is_empty()).then(|| CopiedFormulas {
+            book,
+            text: text.to_string(),
+            first_row: rows.start,
+            columns: columns.to_vec(),
+            names,
+            cells,
+        })
+    }
 }
 
 /// The shortest text that reads back as exactly this number, without a useless ".0".
@@ -567,6 +623,96 @@ impl Project {
         }
         Ok(report)
     }
+}
+
+impl Project {
+    /// Pastes a copy made inside Argos with its formulas (T492): the text as [`Project::paste_text`] does (or
+    /// transposed), then each copied formula moved by the distance from its source to its target, as Fill Block
+    /// moves them. Locked columns are left alone. A formula that names another sheet is not moved into another
+    /// workbook, where that name would mean another sheet: its value stays. One undo step, one refresh.
+    pub fn paste_copied(
+        &mut self,
+        book: WindowId,
+        sheet: usize,
+        col: usize,
+        row: usize,
+        copied: &CopiedFormulas,
+        transposed: bool,
+    ) -> Result<PasteReport, ProjectError> {
+        let have = self
+            .workbook(book)
+            .ok_or(ProjectError::NoSuchWindow(book))?
+            .sheets
+            .get(sheet)
+            .ok_or(ProjectError::NoSuchLayer(sheet))?
+            .columns
+            .len();
+        let col = col.min(have);
+        let mut report = if transposed {
+            self.paste_text_transposed(book, sheet, col, row, &copied.text)?
+        } else {
+            self.paste_text(book, sheet, col, row, &copied.text)?
+        };
+        let other_book = book != copied.book;
+        let wb = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
+        let ws = wb.sheets.get(sheet).ok_or(ProjectError::NoSuchLayer(sheet))?;
+        let own: Vec<String> = ws.columns.iter().map(|c| c.short_name.clone()).collect();
+        // A column the paste's sheet lacks still counts for the rows of a reference to it (as written, it names no
+        // cell of that sheet, but a column added later reads the row the copy moved to).
+        let has = |n: &str| own.iter().any(|c| c == n) || copied.names.iter().any(|c| c == n);
+        let order = |s: Option<&str>| match s {
+            None => Some(own.clone()),
+            Some(n) => wb
+                .sheets
+                .iter()
+                .find(|x| x.name.eq_ignore_ascii_case(n))
+                .map(|x| x.columns.iter().map(|c| c.short_name.clone()).collect()),
+        };
+        let mut moved = Vec::new();
+        for (r, c, formula) in &copied.cells {
+            // The text's line r and field c land at (row + r, col + c), or swapped when transposed.
+            let (tr, tc) = if transposed { (row + c, col + r) } else { (row + r, col + c) };
+            let Some(target) = ws.columns.get(tc) else { continue };
+            if target.is_locked() || (other_book && names_a_sheet(formula)) {
+                continue;
+            }
+            let (source_row, source_col) = (copied.first_row + r, copied.columns[*c]);
+            let down = shift_rows(formula, tr as i64 - source_row as i64, &has);
+            moved.push((target.id, tr, shift_columns(&down, tc as i64 - source_col as i64, &order)));
+        }
+        report.formulas += moved.len();
+        for (column, at, formula) in moved {
+            if let Some(ws) = self.sheet_of_mut(column) {
+                ws.cell_formulas.push(CellFormula::new(column, at, formula));
+            }
+        }
+        self.refresh_cell_formulas();
+        Ok(report)
+    }
+}
+
+/// Whether a formula names a sheet of its own workbook (`Sheet2!A1`). `!=` and the unary `!` are operators, and
+/// `[Book]Sheet!A1` names its book (T632), so none of them does.
+fn names_a_sheet(formula: &str) -> bool {
+    let chars: Vec<char> = formula.chars().collect();
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut quoted = false;
+    for i in 0..chars.len() {
+        if chars[i] == '"' {
+            quoted = !quoted;
+        }
+        if quoted || chars[i] != '!' || chars.get(i + 1) == Some(&'=') {
+            continue;
+        }
+        let mut start = i;
+        while start > 0 && word(chars[start - 1]) {
+            start -= 1;
+        }
+        if start < i && (start == 0 || chars[start - 1] != ']') {
+            return true;
+        }
+    }
+    false
 }
 
 /// Writes pasted texts into one column. Returns how many became missing values because they are

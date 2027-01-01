@@ -4298,7 +4298,16 @@ Pareto with two columns selected (the categories, then the counts) does the same
 the menu item Pareto Chart - Binned Data (T319) does the same with the two columns selected, refusing other selections
 with "Select the category column, then its count column, for the binned Pareto chart" (the menu's Alt letters are
 marked by hand so that every item has one);
-rows without a category or a count are left out; Combine Smaller Values is not built.
+rows without a category or a count are left out. Argos's menu item opens a window, Pareto Chart - Binned Data (T319:
+`crates/app/src/dialogs/pareto_bin.rs`), with Combine Smaller Values (off at first), By Percent (start 5 %) or By
+Count (start 5), and OK makes the sheet and chart in one undo step. `Project::plot_pareto_binned_with` combines a
+category when its count is below the count, or below the percent of the total; an equal one stays (within 1e-12 of
+the total). The small categories leave their places and one row "Other" (their sum) goes last, also when larger than
+the others; a kept category already named Other makes it "Other 2" (and so on). With no small category, no Other bar.
+A threshold that is not a number of 0 or more, or By Percent with counts that add up to 0, is refused before any sheet
+is made. Argos's choices, not measured: the rule at the exact threshold follows OriginLab's published reference text
+(quoted by a search, not opened), the window's start values, and the label rule. Recalculation and a command line or
+MCP form are not built.
 
 **What Argos does** (unmeasured unless listed above):
 
@@ -4320,14 +4329,15 @@ rows without a category or a count are left out; Combine Smaller Values is not b
   (ties in the order of first occurrence; empty cells are not counted; numbers compare as text without a trailing ".0");
   the categories are the tick labels at 1..K, with no X title. The right layer (the usual linked right-Y layer)
   holds a `LineSymbol` plot of the running percent of the counted cells at the bar centres, styled and scaled as
-  Origin 2016's (above). Argos adds no drop lines, count table, "Other" merge, binned-data input or groups.
+  Origin 2016's (above). For the raw-data Pareto Argos adds no drop lines, count table, "Other" merge or groups (the
+  binned chart has its own window and "Other" merge, above).
 - Tests: `crates/core/src/template.rs`, `crates/plot/src/grouped_tests.rs` (hand-computed mean, SD, SE, t quantiles and
   Pareto percentages; goldens `interval-plot.svg`, `pareto.svg`), `crates/app/src/app/ui_tests/grouped_indexed.rs`,
   `crates/cli/tests/it/interval_pareto.rs`, `crates/io/src/opj/write/graph_feature_tests.rs`.
 
 **Leftovers:** Origin's dialogs, measured defaults (error bar, symbol, colours, gaps), box-chart based interval themes and
-grouped intervals, Scatter Interval, Pareto binned data, groups, drop lines at 80, count table, combine small categories,
-and a measurement of all of it in Origin 2016.
+grouped intervals, Scatter Interval, groups, drop lines at 80, count table, and, for the raw-data Pareto, combine small
+categories, and a measurement of all of it in Origin 2016.
 
 ### 14.30 Run chart (T270)
 
@@ -4500,6 +4510,16 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
 
 - A row is in a set when its cell holds a number other than 0, or text other than empty, `0`, `false` or `no`
   (letter case ignored). Masked rows and rows in no set are left out.
+- Input (T403; `Plot::sankey.upset_lists`, saved only when on; Plot Details > Intersections "Input", the CLI
+  `--upset-input auto|flags|lists`, MCP `options` the same): flags (above) or lists. A list: each set column names its
+  members, one name per cell in any order and length; every distinct name (trimmed, capitals count, blanks left out,
+  a name twice in one list counts once) is one row in the sets whose columns hold it (`argos_calc::upset::members_of_lists`),
+  so the counts are those of the same sets as a flag table. Each column's own masked rows are left out; the graph's row
+  mask is not used. Auto (new plots) reads lists when no cell of any set column is a number or a flag word (yes, no,
+  true, false, x, y, n, +, -; letter case ignored) and at least one column holds two different names (a column with
+  one name or none is still a list; Nan and Inf are names), else flags, as before
+  (`argos_core::project::are_set_lists`). Numbers in lists (patient IDs) are read as flags unless the input is set to
+  lists. Old files read flags. Argos's rule, not measured in Origin.
 - Intersections are exclusive: a row counts once, for the exact sets it is in. They are sorted by size (largest
   first; ties by fewest sets, then set order); at most 40 are shown. A set's size counts all its rows. Sort and limit
   (T507; `Plot::sankey.upset_sort` and `upset_limit`, saved with the plot): the limit keeps that many of the largest
@@ -4528,7 +4548,6 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
 - Plot Details has an Intersections tab (T507, `DetailTab::UpSet`; the only tab of an UpSet plot beside the
   usual ones): Order (by size, by number of sets, by set order), Intersections Shown (All, up to 40, or 1 to 40)
   and the two colourings. One Undo step. Origin's own UpSet dialog was not measured; its layout is Argos's.
-- Not done: list-style input (a column of members per set).
 
 ### 14.36 The form of box charts (T783, 2026-12-24; from OriginLab's help, not measured)
 

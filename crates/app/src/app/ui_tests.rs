@@ -9886,12 +9886,17 @@ fn an_upset_plots_details_have_an_intersections_tab_for_order_limit_and_colours(
     click(&mut h, "Colour by Number of Sets");
     click(&mut h, "Colour by Set");
     click(&mut h, "Axes for the Bars");
+    // T403: the input is chosen here too: the columns list their members instead of marking rows.
+    assert!(!project(&h).graph(id).unwrap().layers[0].plots[0].sankey.upset_lists, "0/1 columns are flags");
+    click(&mut h, "A list of members per column");
     click(&mut h, "OK");
     assert_eq!(options(&h), (argos_core::graph::UpSetSort::Degree, 10, true, true, false));
     let s = &project(&h).graph(id).unwrap().layers[0].plots[0].sankey;
+    assert!(s.upset_lists, "the input is a list per column");
     assert_eq!(s.stages, [a, b], "the set columns are kept");
     menu(&mut h, "Edit", "Undo Change graph settings");
     assert_eq!(options(&h), before);
+    assert!(!project(&h).graph(id).unwrap().layers[0].plots[0].sankey.upset_lists, "Undo restores the input");
 }
 
 #[test]

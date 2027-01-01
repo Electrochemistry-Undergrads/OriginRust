@@ -406,6 +406,8 @@ pub struct ArgosApp {
     grouped_hist: Option<crate::dialogs::grouped_hist::GroupedHistDialog>,
     /// Plot > Statistics > Run Chart's window (T270).
     run_chart: Option<crate::dialogs::run_chart::RunChartDialog>,
+    /// Plot > Statistics > Pareto Chart - Binned Data's window (T319).
+    pareto_bin: Option<crate::dialogs::pareto_bin::ParetoBinDialog>,
     function_graph: Option<crate::dialogs::function_graph::FunctionGraphDialog>,
     pub(crate) graph_slicer: Option<crate::dialogs::graph_slicer::GraphSlicerDialog>,
     pub(crate) browser_graph: Option<crate::dialogs::browser_graph::BrowserGraphDialog>,
@@ -475,6 +477,8 @@ pub struct ArgosApp {
     param_row: Option<(WindowId, usize, String, Option<String>)>,
     /// The text of the last Copy or Cut (the system clipboard has it too).
     copied: String,
+    /// The formulas of the cells last copied (T492), pasted with their text inside Argos only.
+    copied_formulas: Option<argos_core::clipboard::CopiedFormulas>,
     /// Edit > Paste Transpose asked for the clipboard: the next pasted text is transposed.
     paste_transposed: bool,
     worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard,
@@ -666,6 +670,7 @@ impl ArgosApp {
             qc_chart: None,
             grouped_hist: None,
             run_chart: None,
+            pareto_bin: None,
             function_graph: None,
             graph_slicer: None,
             browser_graph: None,
@@ -720,6 +725,7 @@ impl ArgosApp {
             add_columns: None,
             param_row: None,
             copied: String::new(),
+            copied_formulas: None,
             paste_transposed: false,
             worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard::default(),
             copied_page: None,
@@ -1360,6 +1366,8 @@ impl ArgosApp {
         self.insert_variable = None;
         // Its columns are those of the project that was open.
         crate::cell_link_clip::set(None);
+        // Its window ids are those of the project that was open too (T492): a paste must not match another's cells.
+        self.copied_formulas = None;
         crate::layout_clip::forget();
         self.table_editor = None;
         self.find = None;
@@ -1433,6 +1441,7 @@ impl ArgosApp {
         self.qc_chart = None;
         self.grouped_hist = None;
         self.run_chart = None;
+        self.pareto_bin = None;
         self.function_graph = None;
         self.graph_slicer = None;
         self.browser_graph = None;
@@ -3921,7 +3930,7 @@ impl ArgosApp {
                     None => self.warn("A grouped histogram needs a numeric column and a group column".to_string()),
                 }
             }
-            Action::ParetoBinned { columns } => self.plot_pareto_binned(&columns),
+            Action::ParetoBinned { columns } => self.open_pareto_bin(&columns),
             Action::RunChart { book, columns } => {
                 let project = self.doc.project();
                 let numeric = |id: &ColumnId| project.column(*id).is_some_and(|c| c.data.is_numeric());
@@ -5524,6 +5533,7 @@ impl ArgosApp {
                 CellOp::Copy(_) | CellOp::Cut => {
                     self.worksheet_clipboard.write_plain(ctx, original.clone());
                     self.copied = original;
+                    self.copied_formulas = None;
                     // A label is no cell to link to, and the cells copied before are no longer the copy.
                     crate::cell_link_clip::set(None);
                     if op == CellOp::Cut { Some(String::new()) } else { None }
@@ -5573,6 +5583,13 @@ impl ArgosApp {
                     part,
                 };
                 let text = sheet.copy_text(&t.columns, t.rows.clone(), options);
+                // T492: the formulas of the copied cells stay inside Argos; a Cut, a copy with label rows or of
+                // another part has none.
+                self.copied_formulas = (matches!(op, CellOp::Copy(_))
+                    && part == argos_core::clipboard::CopyPart::Values
+                    && !options.label_rows)
+                    .then(|| sheet.copied_formulas(book, &t.columns, t.rows.clone(), &text))
+                    .flatten();
                 let external = sheet.copy_external_text(
                     &t.columns,
                     t.rows.clone(),
@@ -5713,15 +5730,14 @@ impl ArgosApp {
             }
             CellOp::PasteText(text) => {
                 let text = self.worksheet_clipboard.for_paste(text);
+                let copied = self.copied_formulas.clone().filter(|c| c.is_copy_of(&text));
                 let (col, row) = t.top_left;
                 let transposed = std::mem::take(&mut self.paste_transposed);
                 let label = if transposed { "Paste transpose" } else { "Paste" };
-                match self.doc.edit(label, |p| {
-                    if transposed {
-                        p.paste_text_transposed(book, sheet_index, col, row, &text)
-                    } else {
-                        p.paste_text(book, sheet_index, col, row, &text)
-                    }
+                match self.doc.edit(label, |p| match (&copied, transposed) {
+                    (Some(c), _) => p.paste_copied(book, sheet_index, col, row, c, transposed),
+                    (None, true) => p.paste_text_transposed(book, sheet_index, col, row, &text),
+                    (None, false) => p.paste_text(book, sheet_index, col, row, &text),
                 }) {
                     Ok(report) => {
                         let mut status = format!("Pasted {} row(s) of {} column(s)", report.rows, report.columns);
@@ -6066,6 +6082,38 @@ impl ArgosApp {
         match self.doc.edit("Plot columns", |p| p.plot_pareto_binned(data, counts)) {
             Ok(_) => self.say("Plotted a Pareto chart of binned data".to_string()),
             Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+        }
+    }
+
+    /// Plot > Statistics > Pareto Chart - Binned Data (T319): the category and count columns open the window, where
+    /// Combine Smaller Values is chosen; any other selection is refused with a message.
+    fn open_pareto_bin(&mut self, columns: &[ColumnId]) {
+        let [data, counts] = columns[..] else {
+            self.warn("Select the category column, then its count column, for the binned Pareto chart".to_string());
+            return;
+        };
+        let project = self.doc.project();
+        let (Some(d), Some(c)) = (project.column(data), project.column(counts)) else {
+            return;
+        };
+        let names = (d.display_name().to_string(), c.display_name().to_string());
+        self.pareto_bin = Some(crate::dialogs::pareto_bin::ParetoBinDialog::new(data, counts, names));
+    }
+
+    /// The Pareto Chart - Binned Data window (T319): OK makes the ParetoBin sheet and chart, one undo step.
+    fn show_pareto_bin(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::pareto_bin::ParetoBinOutcome;
+        let Some(d) = &mut self.pareto_bin else { return };
+        match d.show(ctx) {
+            ParetoBinOutcome::Open => {}
+            ParetoBinOutcome::Closed => self.pareto_bin = None,
+            ParetoBinOutcome::Make { data, counts, combine } => {
+                self.pareto_bin = None;
+                match self.doc.edit("Plot columns", |p| p.plot_pareto_binned_with(data, counts, combine)) {
+                    Ok(_) => self.say("Plotted a Pareto chart of binned data".to_string()),
+                    Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+                }
+            }
         }
     }
 
@@ -9390,7 +9438,8 @@ impl ArgosApp {
         let lossless = crate::matrix_view::copy_text(sheet, &block, true);
         self.worksheet_clipboard.write(ctx, &external, &lossless);
         self.copied = lossless;
-        // A copy of matrix cells is no worksheet cells to link to (Paste Link, T211).
+        // A copy of matrix cells is no worksheet cells to formulas or to link to (T492, Paste Link, T211).
+        self.copied_formulas = None;
         crate::cell_link_clip::set(None);
         self.say(format!("Copied {rows} row(s) of {cols} column(s)"));
     }
@@ -10224,6 +10273,7 @@ impl ArgosApp {
             || self.qc_chart.is_some()
             || self.grouped_hist.is_some()
             || self.run_chart.is_some()
+            || self.pareto_bin.is_some()
             || self.function_graph.is_some()
             || self.graph_slicer.is_some()
             || self.browser_graph.is_some()
@@ -11257,6 +11307,7 @@ impl ArgosApp {
         self.show_qc_chart(ctx);
         self.show_grouped_hist(ctx);
         self.show_run_chart(ctx);
+        self.show_pareto_bin(ctx);
         self.show_function_graph(ctx);
         self.show_graph_slicer(ctx);
         self.show_browser_graph(ctx);

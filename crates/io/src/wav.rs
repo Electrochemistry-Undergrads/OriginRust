@@ -8,7 +8,8 @@
 //! length). `fmt ` holds the format tag (1 integer PCM, 3 IEEE float, 0xFFFE extensible, whose sub-format's first two
 //! bytes are the tag), the channels, the sample rate, the block size and the bits per sample; `data` holds the frames,
 //! one sample per channel each. Origin reads 8, 16 and 32-bit PCM of one or two channels (8-bit values unsigned, 0 to
-//! 255) and refuses 24-bit, float and more channels; Argos reads those too.
+//! 255) and refuses 24-bit, float and more channels; Argos reads those too. The G.711 companded forms, A-law (tag 6)
+//! and mu-law (tag 7) with 8-bit codes, decode to 16-bit sample values by the rule of ITU-T G.711 (`alaw`, `mulaw`).
 
 use crate::error::IoError;
 use argos_core::ColumnId;
@@ -20,6 +21,31 @@ use std::path::Path;
 
 /// The most frames read.
 const MAX_FRAMES: usize = 50_000_000;
+
+/// One G.711 A-law code decoded to its 16-bit sample value (ITU-T G.711, 1988, section 3 and Annex A: the code is
+/// XORed with 0x55, then its 4-bit mantissa and 3-bit segment give the magnitude; the sign bit set means positive).
+/// The values are 8 and -8 for the codes 0xD5 and 0x55, and 32256 and -32256 for 0xAA and 0x2A.
+fn alaw(code: u8) -> f64 {
+    let a = i32::from(code ^ 0x55);
+    let t = (a & 0x0F) << 4;
+    let seg = (a & 0x70) >> 4;
+    let t = match seg {
+        0 => t + 8,
+        1 => t + 0x108,
+        s => (t + 0x108) << (s - 1),
+    };
+    f64::from(if a & 0x80 != 0 { t } else { -t })
+}
+
+/// One G.711 mu-law code decoded to its 16-bit sample value (ITU-T G.711, 1988, section 3 and Annex A: the code is
+/// complemented, then its 4-bit mantissa, biased by 0x84, is shifted by its 3-bit segment). The values are 0 and
+/// -32124 for the codes 0xFF and 0x00, and 32124 for 0x80, the largest positive code.
+fn mulaw(code: u8) -> f64 {
+    let u = i32::from(!code);
+    let t = ((u & 0x0F) << 3) + 0x84;
+    let t = t << ((u & 0x70) >> 4);
+    f64::from(if u & 0x80 != 0 { 0x84 - t } else { t - 0x84 })
+}
 
 /// Whether `bytes` start like a WAV file: `RIFF`, a size and `WAVE`.
 pub fn looks_like_wav(bytes: &[u8]) -> bool {
@@ -35,6 +61,8 @@ pub struct WavImport {
     /// The bits per sample, and whether the samples are floats.
     pub bits: u16,
     pub float: bool,
+    /// The sample form as the import names it: "PCM", "float", "A-law" or "mu-law".
+    pub coding: &'static str,
     pub warnings: Vec<String>,
 }
 
@@ -108,11 +136,26 @@ pub fn read_wav(bytes: &[u8], source: &str) -> Result<WavImport, IoError> {
     let readable = match tag {
         1 => (1..=4).contains(&width),
         3 => width == 4 || width == 8,
+        6 | 7 => width == 1,
         _ => false,
     };
     if !readable {
-        return Err(fail(format!("format tag {tag} with {bits} bits per sample is not read (PCM and float are)")));
+        return Err(fail(format!(
+            "format tag {tag} with {bits} bits per sample is not read (PCM, float, A-law and mu-law are)"
+        )));
     }
+    let coding = match tag {
+        3 => "float",
+        6 => "A-law",
+        7 => "mu-law",
+        _ => "PCM",
+    };
+    let decode: fn(&[u8]) -> f64 = match tag {
+        6 => |b| alaw(b[0]),
+        7 => |b| mulaw(b[0]),
+        3 => |b| sample(b, true),
+        _ => |b| sample(b, false),
+    };
     if channels == 0 || rate == 0 {
         return Err(fail(format!("{channels} channels at {rate} samples per second")));
     }
@@ -130,7 +173,7 @@ pub fn read_wav(bytes: &[u8], source: &str) -> Result<WavImport, IoError> {
     });
     for ch in 0..channels {
         let values: Vec<f64> =
-            (0..frames).map(|f| sample(&data[f * block + ch * width..f * block + (ch + 1) * width], float)).collect();
+            (0..frames).map(|f| decode(&data[f * block + ch * width..f * block + (ch + 1) * width])).collect();
         let mut col =
             Column::new(ColumnId(ch as u64 + 1), default_short_name(ch), Designation::Y, ColumnData::numeric(values));
         col.long_name = match (channels, ch) {
@@ -152,7 +195,7 @@ pub fn read_wav(bytes: &[u8], source: &str) -> Result<WavImport, IoError> {
     workbook.long_name = file_name.clone();
     workbook.sheets = vec![sheet];
     workbook.source = Some(ImportSource::new(source, "wav"));
-    Ok(WavImport { workbook, channels, rate, bits, float, warnings })
+    Ok(WavImport { workbook, channels, rate, bits, float, coding, warnings })
 }
 
 #[cfg(test)]
@@ -260,5 +303,69 @@ mod tests {
         assert!(e.contains("format tag 2"), "{e}");
         assert!(read_wav(b"RIFF\0\0\0\0WAVE", "e.wav").unwrap_err().to_string().contains("no fmt chunk"));
         assert!(!looks_like_wav(b"RIFF\0\0\0\0AVI "));
+    }
+
+    #[test]
+    fn a_law_codes_decode_by_g711() {
+        // ITU-T G.711 decoding rule (as in the reference decoder): zero codes 0xD5 and 0x55 (+8, -8), the largest
+        // codes 0xAA and 0x2A (+32256, -32256), the smallest code 0x00 (-5504) and its mirror 0x80 (+5504).
+        let codes = [0xD5u8, 0x55, 0xAA, 0x2A, 0x00, 0x80];
+        let r = read_wav(&file(6, 1, 8000, 8, &codes, false), "alaw.wav").unwrap();
+        assert_eq!(values(&r, 0), [8.0, -8.0, 32256.0, -32256.0, -5504.0, 5504.0]);
+        assert_eq!(r.coding, "A-law");
+        assert_eq!(r.bits, 8);
+        assert!(!r.float);
+        assert_eq!(r.workbook.sheets[0].columns[0].long_name, "alaw");
+    }
+
+    #[test]
+    fn mu_law_codes_decode_by_g711() {
+        // ITU-T G.711 decoding rule: 0xFF and 0x7F are zero (both signs), 0x80 the largest positive (32124) and
+        // 0x00 the largest negative (-32124).
+        let codes = [0xFFu8, 0x7F, 0x80, 0x00];
+        let r = read_wav(&file(7, 1, 8000, 8, &codes, false), "ulaw.wav").unwrap();
+        assert_eq!(values(&r, 0), [0.0, 0.0, 32124.0, -32124.0]);
+        assert_eq!(r.coding, "mu-law");
+        assert_eq!(r.workbook.sheets[0].columns[0].long_name, "ulaw");
+    }
+
+    #[test]
+    fn mu_law_stereo_splits_its_channels() {
+        // Frames (left, right): (0xFF, 0x80) and (0x00, 0x80).
+        let r = read_wav(&file(7, 2, 8000, 8, &[0xFF, 0x80, 0x00, 0x80], false), "mu.wav").unwrap();
+        assert_eq!(values(&r, 0), [0.0, -32124.0]);
+        assert_eq!(values(&r, 1), [32124.0, 32124.0]);
+        let s = &r.workbook.sheets[0];
+        assert_eq!((s.columns[0].long_name.as_str(), s.columns[1].long_name.as_str()), ("mu-Left", "mu-Right"));
+        assert!(r.warnings.is_empty());
+    }
+
+    #[test]
+    fn companded_files_refuse_other_widths_and_keep_adpcm_refused() {
+        let e = read_wav(&file(7, 1, 8000, 16, &[0, 0], false), "m.wav").unwrap_err().to_string();
+        assert!(e.contains("format tag 7 with 16 bits") && e.contains("A-law and mu-law"), "{e}");
+        let e = read_wav(&file(2, 1, 8000, 4, &[0, 0], false), "adpcm.wav").unwrap_err().to_string();
+        assert!(e.contains("format tag 2") && e.contains("A-law and mu-law"), "{e}");
+    }
+
+    #[test]
+    fn cut_and_damaged_companded_files_give_a_message() {
+        // The data chunk says 4 bytes and the file holds 2: read with a warning, not a panic.
+        let mut cut = file(6, 1, 8000, 8, &[0xD5, 0x55, 0xAA, 0x2A], false);
+        cut.truncate(cut.len() - 2);
+        let r = read_wav(&cut, "cut.wav").unwrap();
+        assert_eq!(values(&r, 0), [8.0, -8.0]);
+        assert!(r.warnings.iter().any(|w| w.contains("data chunk says")), "{:?}", r.warnings);
+        // Cut inside the fmt chunk: no fmt chunk, refused with a message.
+        let whole = file(7, 1, 8000, 8, &[0xFF], false);
+        let e = read_wav(&whole[..24], "fmt.wav").unwrap_err().to_string();
+        assert!(e.contains("no fmt chunk"), "{e}");
+        // Zero channels and a zero rate are refused by name.
+        let e = read_wav(&file(7, 0, 8000, 8, &[0xFF], false), "zero.wav").unwrap_err().to_string();
+        assert!(e.contains("0 channels"), "{e}");
+        // A trailing partial stereo frame is dropped with a warning.
+        let r = read_wav(&file(7, 2, 8000, 8, &[0xFF, 0x80, 0x00], false), "part.wav").unwrap();
+        assert_eq!(values(&r, 0), [0.0]);
+        assert!(r.warnings.iter().any(|w| w.contains("after the last whole frame")), "{:?}", r.warnings);
     }
 }

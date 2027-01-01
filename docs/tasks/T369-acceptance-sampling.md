@@ -24,7 +24,8 @@ new workbook and an OC graph. Checked against scipy, not measured in Origin.
   `curve_defectives` whole and bounded, the AOQ and ATI formulas at one point, `aoql_lot` against the brute-force
   maximum at N 5000, and the refusal above the lot and sample bounds (with the accuracy at the lot bound).
 - `crates/core/src/analysis/acceptance.rs`: `an_exact_curve_is_hypergeometric_for_a_finite_lot` (also the Plan rows
-  "Defective items at AQL/LTPD" and the AOQ and ATI columns of every row).
+  "Defective items at AQL/LTPD" and the AOQ and ATI columns of every row), and
+  `the_exact_curve_refuses_an_aql_or_ltpd_outside_0_to_1`.
 - `crates/cli/tests/it/analyze.rs`: `acceptance_sampling_exact_for_a_finite_lot_needs_the_lot`, and
   `acceptance_sampling_without_exact_prints_the_plan_table_only` (no exact note without `--exact`).
 

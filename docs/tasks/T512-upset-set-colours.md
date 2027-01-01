@@ -17,4 +17,4 @@ bars.
 
 ## Left
 
-- A Plot Details page for the UpSet choices, list-style input, axes for the bar charts.
+- List-style input, axes for the bar charts. (Plot Details' Intersections tab has the choices: T507.)

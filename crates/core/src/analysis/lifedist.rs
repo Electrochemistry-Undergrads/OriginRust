@@ -583,8 +583,9 @@ pub(super) fn run(
                         });
                     }
                     graphs[0].look.dotted = (first_band..graphs[0].plots.len()).collect();
+                    let scale = if spec.dist == LifeDist::Normal { "time" } else { "log time" };
                     notes.push(format!(
-                        "Confidence limits of the percentile times at {pct}%: normal approximation on the log time, dotted on the probability plot."
+                        "Confidence limits of the percentile times at {pct}%: normal approximation on the {scale}, dotted on the probability plot."
                     ));
                 }
                 None => notes.push("The confidence limits could not be calculated.".into()),
@@ -1628,6 +1629,7 @@ mod tests {
             "{:?}",
             out.notes
         );
+        assert!(out.notes.iter().any(|n| n.contains("normal approximation on the log time,")), "{:?}", out.notes);
         // The other graphs keep their columns.
         assert_eq!(super::super::dist::plot_columns(&p, out.more_graphs[2])[0].1, "Hazard rate");
 
@@ -1640,6 +1642,8 @@ mod tests {
         let normal = LifeDistSpec { band: true, dist: LifeDist::Normal, ..Default::default() };
         let out = p.analyze(&request(vec![t, c], normal)).unwrap();
         assert_eq!(super::super::dist::plot_columns(&p, out.new_graph.unwrap()).len(), 4);
+        // The normal distribution's limits are on time itself.
+        assert!(out.notes.iter().any(|n| n.contains("normal approximation on the time,")), "{:?}", out.notes);
     }
 
     #[test]

@@ -3397,7 +3397,8 @@ data, one undo step "Acceptance sampling") and `argos analyze acceptance [--aql 
   their digits beyond it, and at 1e12 a probability comes out above 1) and above a sample of 5000 items, with a
   message. The terminal (CLI) prints the exact note only with `--exact`; without it the output is as before. The curve's Fraction Defective
   X is `D / N`, whole multiples of `1 / N`, at most 101 values from 0 to the first `D` at least `D2` where `Pa` is
-  below 0.001. A sample as large as the lot accepts exactly the lots with at most `c` defective items. The rounding to
+  below 0.001. An AQL or LTPD outside 0 to 1 is refused, also with a plan typed in. A sample as large as the lot
+  accepts exactly the lots with at most `c` defective items. The rounding to
   whole items is Argos's choice, not measured in Origin.
 - **Lot size N** (rectifying inspection, rejected lots sorted completely): `AOQ(p) = p Pa(p) (N - n) / N`, the AOQL
   its largest value (a scan of 2000 points refined by golden-section search) and where it is reached, and `ATI(p) =

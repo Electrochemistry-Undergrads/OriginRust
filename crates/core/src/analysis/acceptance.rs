@@ -83,6 +83,12 @@ pub fn acceptance_sampling(spec: &AcceptanceSpec) -> Result<AcceptanceOutput, An
     }
     if let (Some(lot), true) = (spec.lot, spec.exact_lot) {
         acc::check_exact(plan, lot).map_err(bad)?;
+        // A plan by hand passes no design check; as a count of items a negative or NaN fraction would become 0.
+        for (name, v) in [("AQL", spec.aql), ("LTPD", spec.ltpd)] {
+            if !(0.0..=1.0).contains(&v) {
+                return Err(AnalysisError::BadOption(format!("{name} must be from 0 to 1, not {v}")));
+            }
+        }
         return Ok(exact_output(spec, plan, lot));
     }
     let p = acc::curve_fractions(plan, spec.ltpd.max(spec.aql), 101);
@@ -284,6 +290,21 @@ mod tests {
         assert!(acceptance_sampling(&AcceptanceSpec { lot: None, ..exact.clone() }).is_err());
         let huge = AcceptanceSpec { lot: Some(1_000_000_000_000), ..exact };
         assert!(acceptance_sampling(&huge).is_err());
+    }
+
+    #[test]
+    fn the_exact_curve_refuses_an_aql_or_ltpd_outside_0_to_1() {
+        // A negative or NaN fraction is not "0 defective items", which every plan accepts.
+        let exact = AcceptanceSpec { plan: Some((50, 1)), lot: Some(100), exact_lot: true, ..Default::default() };
+        for v in [-0.5, f64::NAN, 1.5] {
+            let aql = acceptance_sampling(&AcceptanceSpec { aql: v, ..exact.clone() });
+            assert!(matches!(&aql, Err(AnalysisError::BadOption(m)) if m.contains("AQL")), "AQL {v}: {aql:?}");
+            let ltpd = acceptance_sampling(&AcceptanceSpec { ltpd: v, ..exact.clone() });
+            assert!(matches!(&ltpd, Err(AnalysisError::BadOption(m)) if m.contains("LTPD")), "LTPD {v}: {ltpd:?}");
+        }
+        // The ends are lots without and with only defective items.
+        let ends = acceptance_sampling(&AcceptanceSpec { aql: 0.0, ltpd: 1.0, ..exact }).unwrap();
+        assert_eq!((ends.pa_aql, ends.pa_ltpd), (1.0, 0.0));
     }
 
     #[test]

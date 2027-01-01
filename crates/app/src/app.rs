@@ -477,6 +477,8 @@ pub struct ArgosApp {
     param_row: Option<(WindowId, usize, String, Option<String>)>,
     /// The text of the last Copy or Cut (the system clipboard has it too).
     copied: String,
+    /// The formulas of the cells last copied (T492), pasted with their text inside Argos only.
+    copied_formulas: Option<argos_core::clipboard::CopiedFormulas>,
     /// Edit > Paste Transpose asked for the clipboard: the next pasted text is transposed.
     paste_transposed: bool,
     worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard,
@@ -723,6 +725,7 @@ impl ArgosApp {
             add_columns: None,
             param_row: None,
             copied: String::new(),
+            copied_formulas: None,
             paste_transposed: false,
             worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard::default(),
             copied_page: None,
@@ -5496,6 +5499,7 @@ impl ArgosApp {
                 CellOp::Copy(_) | CellOp::Cut => {
                     self.worksheet_clipboard.write_plain(ctx, original.clone());
                     self.copied = original;
+                    self.copied_formulas = None;
                     // A label is no cell to link to, and the cells copied before are no longer the copy.
                     crate::cell_link_clip::set(None);
                     if op == CellOp::Cut { Some(String::new()) } else { None }
@@ -5545,6 +5549,13 @@ impl ArgosApp {
                     part,
                 };
                 let text = sheet.copy_text(&t.columns, t.rows.clone(), options);
+                // T492: the formulas of the copied cells stay inside Argos; a Cut, a copy with label rows or of
+                // another part has none.
+                self.copied_formulas = (matches!(op, CellOp::Copy(_))
+                    && part == argos_core::clipboard::CopyPart::Values
+                    && !options.label_rows)
+                    .then(|| sheet.copied_formulas(book, &t.columns, t.rows.clone(), &text))
+                    .flatten();
                 let external = sheet.copy_external_text(
                     &t.columns,
                     t.rows.clone(),
@@ -5685,15 +5696,14 @@ impl ArgosApp {
             }
             CellOp::PasteText(text) => {
                 let text = self.worksheet_clipboard.for_paste(text);
+                let copied = self.copied_formulas.clone().filter(|c| c.is_copy_of(&text));
                 let (col, row) = t.top_left;
                 let transposed = std::mem::take(&mut self.paste_transposed);
                 let label = if transposed { "Paste transpose" } else { "Paste" };
-                match self.doc.edit(label, |p| {
-                    if transposed {
-                        p.paste_text_transposed(book, sheet_index, col, row, &text)
-                    } else {
-                        p.paste_text(book, sheet_index, col, row, &text)
-                    }
+                match self.doc.edit(label, |p| match (&copied, transposed) {
+                    (Some(c), _) => p.paste_copied(book, sheet_index, col, row, c, transposed),
+                    (None, true) => p.paste_text_transposed(book, sheet_index, col, row, &text),
+                    (None, false) => p.paste_text(book, sheet_index, col, row, &text),
                 }) {
                     Ok(report) => {
                         let mut status = format!("Pasted {} row(s) of {} column(s)", report.rows, report.columns);

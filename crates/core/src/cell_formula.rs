@@ -247,12 +247,17 @@ pub fn shift_rows(formula: &str, offset: i64, has_column: &dyn Fn(&str) -> bool)
             let ends = k == chars.len() || !(word(chars[k]) || chars[k] == '(');
             if !letters.is_empty() && k > d0 && ends && has_column(&letters) {
                 let row: i64 = chars[d0..k].iter().collect::<String>().parse().unwrap_or(1);
-                let row = if row_abs { row } else { (row + offset).max(1) };
-                out.push_str(&format!(
-                    "{}{letters}{}{row}",
-                    if col_abs { "$" } else { "" },
-                    if row_abs { "$" } else { "" }
-                ));
+                // T492: a relative row moved above row 1 names no cell (as a column moved off the sheet does).
+                let row = if row_abs { row } else { row + offset };
+                if row < 1 {
+                    out.push_str("#REF!");
+                } else {
+                    out.push_str(&format!(
+                        "{}{letters}{}{row}",
+                        if col_abs { "$" } else { "" },
+                        if row_abs { "$" } else { "" }
+                    ));
+                }
                 i = k;
                 continue;
             }
@@ -1991,5 +1996,193 @@ mod tests {
         let c = values(c);
         assert_eq!(distinct(&c), 6, "{c:?}");
         assert_eq!(values(d), c.iter().map(|x| x * 2.0).collect::<Vec<_>>());
+    }
+
+    /// The copy of `cols` and `rows` of the first sheet of `b` (as the app makes it: values, full precision).
+    fn copy_of(
+        p: &Project,
+        b: crate::WindowId,
+        cols: &[usize],
+        rows: std::ops::Range<usize>,
+    ) -> crate::clipboard::CopiedFormulas {
+        let ws = &p.workbook(b).unwrap().sheets[0];
+        let options = crate::clipboard::CopyOptions {
+            full_precision: true,
+            label_rows: false,
+            part: crate::clipboard::CopyPart::Values,
+        };
+        let text = ws.copy_text(cols, rows.clone(), options);
+        ws.copied_formulas(b, cols, rows, &text).expect("a copied formula")
+    }
+
+    /// Book1 with A = 1, 2, 3 and an empty B (numbers), as the T492 tests use it.
+    fn a_123_and_b(p: &mut Project) -> (crate::WindowId, ColumnId, ColumnId) {
+        let b = p.add_workbook("");
+        let a = p.add_column(b, 0, crate::Designation::X, crate::ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        let bb = p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 3])).unwrap();
+        (b, a, bb)
+    }
+
+    #[test]
+    fn a_copied_formula_is_pasted_moved_by_the_distance_of_the_paste() {
+        // T492: B1 = A1*2 copied, pasted on B2 gives A2*2 (value 4), on C1 gives B1*2 (value 4).
+        let mut p = Project::new();
+        let (b, a, bb) = a_123_and_b(&mut p);
+        p.set_cell_formula(bb, 0, "A1*2").unwrap();
+        let copied = copy_of(&p, b, &[1], 0..1);
+        assert_eq!(copied.cells, [(0, 0, "A1*2".to_string())]);
+        assert!(copied.is_copy_of(&copied.text), "the text that was copied is the copy");
+        p.paste_copied(b, 0, 1, 1, &copied, false).unwrap();
+        assert_eq!(p.cell_formula(bb, 1), Some("A2*2"));
+        assert_eq!(texts(&p, bb)[1], "4");
+        p.paste_copied(b, 0, 2, 0, &copied, false).unwrap();
+        let c = p.workbook(b).unwrap().sheets[0].columns[2].id;
+        assert_eq!(p.cell_formula(c, 0), Some("B1*2"));
+        assert_eq!(texts(&p, c)[0], "4");
+        // The source is not changed, and A is still there.
+        assert_eq!(p.cell_formula(bb, 0), Some("A1*2"));
+        let _ = a;
+    }
+
+    #[test]
+    fn a_copied_absolute_reference_stays_and_a_plain_cell_is_a_value() {
+        // T492: B1 = A1*$A$1 pasted on B3 gives A3*$A$1 (3); B1:B2 (A1*2 and a plain 7) pasted on B2 gives B2 = A2*2
+        // (4) and B3 = 7 without a formula.
+        let mut p = Project::new();
+        let (b, _, bb) = a_123_and_b(&mut p);
+        p.set_cell_formula(bb, 0, "A1*$A$1").unwrap();
+        let one = copy_of(&p, b, &[1], 0..1);
+        p.paste_copied(b, 0, 1, 2, &one, false).unwrap();
+        assert_eq!(p.cell_formula(bb, 2), Some("A3*$A$1"));
+        assert_eq!(texts(&p, bb)[2], "3");
+
+        let mut q = Project::new();
+        let (qb, _, qbb) = a_123_and_b(&mut q);
+        q.set_cell_formula(qbb, 0, "A1*2").unwrap();
+        q.column_mut(qbb).unwrap().set_cell_text(1, "7");
+        let two = copy_of(&q, qb, &[1], 0..2);
+        assert_eq!(two.cells, [(0, 0, "A1*2".to_string())], "the plain 7 has no formula");
+        q.paste_copied(qb, 0, 1, 1, &two, false).unwrap();
+        assert_eq!(q.cell_formula(qbb, 1), Some("A2*2"));
+        assert_eq!(texts(&q, qbb)[1], "4");
+        assert_eq!(q.cell_formula(qbb, 2), None);
+        assert_eq!(texts(&q, qbb)[2], "7");
+    }
+
+    #[test]
+    fn a_copied_formula_moves_up_and_above_row_one_is_ref() {
+        // T492: B2 = A2*2 pasted on B1 gives A1*2 (2); B2 = A1*2 pasted on B1 points above row 1: #REF!*2, no value.
+        let mut p = Project::new();
+        let (b, _, bb) = a_123_and_b(&mut p);
+        p.set_cell_formula(bb, 1, "A2*2").unwrap();
+        let down = copy_of(&p, b, &[1], 1..2);
+        p.paste_copied(b, 0, 1, 0, &down, false).unwrap();
+        assert_eq!(p.cell_formula(bb, 0), Some("A1*2"));
+        assert_eq!(texts(&p, bb)[0], "2");
+
+        let mut q = Project::new();
+        let (qb, _, qbb) = a_123_and_b(&mut q);
+        q.set_cell_formula(qbb, 1, "A1*2").unwrap();
+        let up = copy_of(&q, qb, &[1], 1..2);
+        q.paste_copied(qb, 0, 1, 0, &up, false).unwrap();
+        assert_eq!(q.cell_formula(qbb, 0), Some("#REF!*2"));
+        assert!(q.column(qbb).unwrap().numeric().unwrap()[0].is_nan(), "a formula that names no cell has no value");
+        // A range above row one is cut at its first end (Fill Block's rule for a moved range, T633).
+        assert_eq!(shift_rows("SUM(A1:A3)", -1, &|n| n == "A"), "SUM(#REF!:A2)");
+    }
+
+    #[test]
+    fn a_copy_of_two_columns_moves_each_formula_by_its_own_column() {
+        // T492: A and C copied together, C1 = A1+1, pasted on D1: E1 (C moved 2 places) holds C1+1.
+        let mut p = Project::new();
+        let (b, _, _) = a_123_and_b(&mut p);
+        let c = p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 3])).unwrap();
+        p.set_cell_formula(c, 0, "A1+1").unwrap();
+        let copied = copy_of(&p, b, &[0, 2], 0..1);
+        assert_eq!(copied.cells, [(0, 1, "A1+1".to_string())]);
+        p.paste_copied(b, 0, 3, 0, &copied, false).unwrap();
+        let e = p.workbook(b).unwrap().sheets[0].columns[4].id;
+        assert_eq!(p.cell_formula(e, 0), Some("C1+1"));
+        assert_eq!(texts(&p, e)[0], "3");
+    }
+
+    #[test]
+    fn a_transposed_paste_moves_each_formula_by_its_own_distance() {
+        // T492: B1 = A1*2 and B2 = A2*2 pasted transposed on D1: D1 holds C1*2 and E1 holds D1*2 (its row moved -1).
+        let mut p = Project::new();
+        let (b, _, bb) = a_123_and_b(&mut p);
+        p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 3])).unwrap();
+        p.set_cell_formula(bb, 0, "A1*2").unwrap();
+        p.set_cell_formula(bb, 1, "A2*2").unwrap();
+        let copied = copy_of(&p, b, &[1], 0..2);
+        p.paste_copied(b, 0, 3, 0, &copied, true).unwrap();
+        let cols = &p.workbook(b).unwrap().sheets[0].columns;
+        let (d, e) = (cols[3].id, cols[4].id);
+        assert_eq!(p.cell_formula(d, 0), Some("C1*2"));
+        assert_eq!(p.cell_formula(e, 0), Some("D1*2"));
+    }
+
+    #[test]
+    fn a_sheet_name_is_not_moved_into_another_workbook_and_stays_a_value_there() {
+        // T492: Sheet2!A1 copied: pasted one row lower in the same workbook it reads Sheet2!A2; into another
+        // workbook only its value is pasted, as the name would mean that workbook's sheet.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 2])).unwrap();
+        p.workbook_mut(b).unwrap().sheets.push(Worksheet::new("Sheet2"));
+        let s2 = p.add_column(b, 1, crate::Designation::Y, crate::ColumnData::numeric(vec![5.0, 6.0])).unwrap();
+        let cell = p.workbook(b).unwrap().sheets[0].columns[0].id;
+        p.set_cell_formula(cell, 0, "Sheet2!A1").unwrap();
+        assert_eq!(texts(&p, cell)[0], "5");
+        let copied = copy_of(&p, b, &[0], 0..1);
+        p.paste_copied(b, 0, 0, 1, &copied, false).unwrap();
+        assert_eq!(p.cell_formula(cell, 1), Some("Sheet2!A2"));
+        assert_eq!(texts(&p, cell)[1], "6");
+        let _ = s2;
+        let other = p.add_workbook("");
+        p.add_column(other, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 2])).unwrap();
+        let there = p.workbook(other).unwrap().sheets[0].columns[0].id;
+        p.paste_copied(other, 0, 0, 1, &copied, false).unwrap();
+        assert_eq!(p.cell_formula(there, 1), None, "only the value goes to the other workbook");
+        assert_eq!(texts(&p, there)[1], "5");
+    }
+
+    #[test]
+    fn a_locked_column_is_left_alone_and_a_text_from_elsewhere_is_not_a_copy() {
+        // T492: a calculated column (Auto) takes no formula; text that is not the copy pastes as values only.
+        let mut p = Project::new();
+        let (b, _, bb) = a_123_and_b(&mut p);
+        p.set_cell_formula(bb, 0, "A1*2").unwrap();
+        let copied = copy_of(&p, b, &[1], 0..1);
+        let locked = p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 3])).unwrap();
+        {
+            let c = p.column_mut(locked).unwrap();
+            c.formula = Some("A1*3".into());
+            c.recalc = crate::column::RecalcMode::Auto;
+        }
+        let before = p.workbook(b).unwrap().sheets[0].cell_formulas.len();
+        // The locked column is the third one; the copy lands on it.
+        p.paste_copied(b, 0, 2, 1, &copied, false).unwrap();
+        assert_eq!(p.workbook(b).unwrap().sheets[0].cell_formulas.len(), before, "no formula in the locked column");
+        assert_eq!(texts(&p, locked)[1], "", "the value of the locked column is not pasted over");
+        // Text that is not the copy (another program's, or a changed copy) is pasted as values only.
+        assert!(!copied.is_copy_of("4\n"));
+        assert!(copied.is_copy_of(&copied.text.replace('\n', "\r\n")), "CRLF line ends read as the copy");
+    }
+
+    #[test]
+    fn a_copied_formula_moves_by_the_distance_of_a_paste_into_a_larger_selection() {
+        // T492: a repeated paste fills a selection of larger size: the copy is pasted on its own top left only once
+        // per call; every paste moves the formula from the same source.
+        let mut p = Project::new();
+        let (b, _, bb) = a_123_and_b(&mut p);
+        p.set_cell_formula(bb, 0, "A1*2").unwrap();
+        let copied = copy_of(&p, b, &[1], 0..1);
+        for row in 1..3 {
+            p.paste_copied(b, 0, 1, row, &copied, false).unwrap();
+        }
+        assert_eq!(p.cell_formula(bb, 1), Some("A2*2"));
+        assert_eq!(p.cell_formula(bb, 2), Some("A3*2"));
+        assert_eq!(texts(&p, bb)[2], "6");
     }
 }

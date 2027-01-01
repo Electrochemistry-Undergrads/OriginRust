@@ -44,7 +44,8 @@ impl WorksheetClipboard {
     }
 
     /// An external paste, a changed clipboard, or an invalid private payload uses the supplied
-    /// text unchanged. Nothing is inferred by comparing against old in-process copied text.
+    /// text unchanged. The formulas of a copy are used only by the app, and only when this text is
+    /// exactly that copy's text (T492, `CopiedFormulas::is_copy_of`); nothing else is inferred here.
     pub fn for_paste(&self, external: String) -> String {
         #[cfg(test)]
         if let Some((plain, full)) = self.memory.as_deref().and_then(contents)

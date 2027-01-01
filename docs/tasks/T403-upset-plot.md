@@ -23,5 +23,5 @@ sets; exclusive intersection sizes as bars over a dot matrix, set sizes as bars 
 
 ## Left
 
-- (List-style input is built, T403 claude:b3, graphing 14.35. Sort and limit choices, Plot Details: T507; colours by
+- (List-style input is built, T403, graphing 14.35. Sort and limit choices, Plot Details: T507; colours by
   degree: T511; colours by set: T512.)

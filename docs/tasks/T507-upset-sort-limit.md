@@ -19,4 +19,4 @@ Intersections tab with the same order and limit (0: All, up to 40) and the two c
 
 ## Left
 
-- (Done in T403 claude:b3: list-style input, graphing 14.35.)
+- (Done in T403: list-style input, graphing 14.35.)

@@ -2581,7 +2581,19 @@ Formula Bar. Origin 2016 has neither.
   `=IF(A1>1, 2, 3)` pastes as one cell.
   The column's type is decided by the other pasted cells. Every pasted cell loses the formula it had, as a cell typed
   over does; all formulas are worked out once after the paste, so a pasted formula reads cells pasted with it. The
-  status line counts the cell formulas. Pasting takes the text as it is: references are not moved for where it lands.
+  status line counts the cell formulas. Pasting a text that is not a copy's own takes the text as it is.
+- **Copied formulas (T492, Argos's own rules, not measured):** Copy (values, with or without full precision; not
+  label rows, not another part, not Cut) keeps the formulas of the copied cells inside Argos beside the copied text
+  (`CopiedFormulas`, as they were at the copy). Other programs get the same text as before; only Argos's own paste
+  of that exact text (CRLF read as LF) uses the formulas. Each formula is pasted moved as Fill Block moves one: its
+  relative rows by the target row minus the source row, its relative columns by the target column position minus the
+  source column position (the copied columns need not be neighbours), `$` kept. A transposed paste lands the block's
+  line r and field c at row + c and column + r. A relative row moved above row 1 gives `#REF!` (the formula names no
+  cell, so its cell is empty, as 13u's `#REF!` rule says); a column moved off the sheet is `#REF!` as before. A
+  locked (calculated) column takes no formula. A formula that names a sheet (`Sheet2!A1`) pasted into another
+  workbook is pasted as its value, since that name would mean the other workbook's sheet; references without a sheet
+  mean the target sheet. The paste is one step, 'Paste'; the formulas are worked out once after it, and the status
+  line counts them. A Cut paste, a copy of label rows and text from another program paste values only.
 - **References follow rows (T491, as a spreadsheet does):** inserting or deleting rows of some columns (whole rows or
   cells shifted) rewrites every formula of the sheet whose references name those columns of this sheet (plain `B3`
   or `ThisSheet!B3`): a reference at or below the insertion moves down by the rows inserted, one below deleted rows

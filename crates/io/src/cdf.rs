@@ -21,6 +21,7 @@ use argos_core::column::{Column, ColumnData, Designation, default_short_name};
 use argos_core::worksheet::ImportSource;
 use argos_core::{WindowId, Workbook, Worksheet};
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::io::Read;
 use std::path::Path;
 
@@ -309,12 +310,23 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
             let size = item * per_record;
             let mut cells: Vec<Option<Cow<[u8]>>> = vec![None; records];
             // Walk the index records, nested ones too.
+            // An index record met twice is a loop (damage): an error, so that a block is unpacked once.
+            let damaged = |why: &str| fail(format!("variable {name} has a damaged index: {why}"));
             let mut stack = vec![vxr];
+            let mut seen: HashSet<u64> = HashSet::new();
+            // the bytes unpacked from compressed blocks, at most the variable's own size
+            let mut unpacked = 0usize;
             let mut steps = 0;
             while let Some(x) = stack.pop() {
                 steps += 1;
-                if x == 0 || steps > 100_000 {
+                if x == 0 {
                     continue;
+                }
+                if steps > 100_000 {
+                    return Err(damaged("the index has too many records"));
+                }
+                if !seen.insert(x) {
+                    return Err(damaged("an index record is repeated"));
                 }
                 match r.kind(x).ok_or_else(bad)? {
                     6 => {
@@ -337,9 +349,17 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
                                 }
                                 6 => stack.push(off),
                                 13 => {
-                                    // the records first to last in one block, unpacked to their values
-                                    let n =
-                                        usize::try_from(i64::from(last) - i64::from(first) + 1).map_err(|_| bad())?;
+                                    // the records first to last in one block, unpacked to their values; the range
+                                    // must lie within the variable's records, and the blocks may not unpack to more
+                                    // than the records hold, before anything is unpacked
+                                    if first < 0 || last < first || i64::from(last) >= records as i64 {
+                                        return Err(damaged("a block's records are outside the variable"));
+                                    }
+                                    let n = (last - first) as usize + 1;
+                                    unpacked = unpacked.saturating_add(n.saturating_mul(size));
+                                    if unpacked > records.saturating_mul(size) {
+                                        return Err(damaged("the blocks hold more than the variable's records"));
+                                    }
                                     let plain = compressed_values(&r, off, var_method, n, size)
                                         .map_err(|e| fail(format!("variable {name} is compressed: {e}")))?;
                                     for (k, rec) in (first..=last).enumerate() {
@@ -627,8 +647,11 @@ mod tests {
         assert!(read_cdf(&whole_file_of_a(5, &gz[..gz.len() / 2]), "cut.cdf").is_err());
         let vz = gzip(&A[VOLT]);
         let cut = read_cdf(&with_compressed_volt(5, &vz[..vz.len() - 4]), "cut.cdf").unwrap_err().to_string();
-        assert!(cut.contains("volt is compressed"), "{cut}");
-        assert!(read_cdf(&with_compressed_volt(5, b"not gzip at all"), "bad.cdf").is_err());
+        assert!(cut.contains("volt is compressed: ") && cut.contains("damaged"), "{cut}");
+        let not = read_cdf(&with_compressed_volt(5, b"not gzip at all"), "bad.cdf").unwrap_err().to_string();
+        assert!(not.contains("volt is compressed: "), "{not}");
+        let whole = read_cdf(&whole_file_of_a(5, &gz[..gz.len() / 2]), "cut.cdf").unwrap_err().to_string();
+        assert!(whole.contains("damaged"), "{whole}");
     }
 
     #[test]
@@ -655,10 +678,53 @@ mod tests {
         let mut v = with_compressed_volt(5, &gzip(&A[VOLT]));
         v[836 + 72..836 + 80].copy_from_slice(&(1i64 << 40).to_be_bytes());
         assert!(read_cdf(&v, "o.cdf").unwrap_err().to_string().contains("volt"));
-        // volt's index record points to itself as its next: the walk ends, the values stay as in A
+        // volt's index record points to itself as its next: a loop is damage, refused at the second visit
         let mut l = A.to_vec();
         l[1180 + 12..1180 + 20].copy_from_slice(&1180i64.to_be_bytes());
-        assert_eq!(numbers(&read_cdf(&l, "l.cdf").unwrap().workbook.sheets[0].columns[1]), volt_is_as_in_a());
+        let msg = read_cdf(&l, "l.cdf").unwrap_err().to_string();
+        assert!(msg.contains("damaged") && msg.contains("volt"), "{msg}");
+    }
+
+    /// A VXR record (kind 6) with one entry for records `first` to `last` at `block`, appended to `f`; its offset.
+    fn push_vxr(f: &mut Vec<u8>, first: i32, last: i32, block: u64) -> u64 {
+        let at = f.len() as u64;
+        f.extend_from_slice(&44i64.to_be_bytes());
+        f.extend_from_slice(&6i32.to_be_bytes());
+        f.extend_from_slice(&0i64.to_be_bytes());
+        f.extend_from_slice(&1i32.to_be_bytes());
+        f.extend_from_slice(&1i32.to_be_bytes());
+        f.extend_from_slice(&first.to_be_bytes());
+        f.extend_from_slice(&last.to_be_bytes());
+        f.extend_from_slice(&(block as i64).to_be_bytes());
+        at
+    }
+
+    #[test]
+    fn a_loop_through_a_compressed_block_is_an_error_not_a_repeated_unpack() {
+        // volt's index record (at 1180) points to itself as its next: refused at the second visit
+        let mut v = with_compressed_volt(5, &gzip(&A[VOLT]));
+        v[1180 + 12..1180 + 20].copy_from_slice(&1180i64.to_be_bytes());
+        let msg = read_cdf(&v, "loop.cdf").unwrap_err().to_string();
+        assert!(msg.contains("damaged") && msg.contains("volt"), "{msg}");
+    }
+
+    #[test]
+    fn a_block_outside_the_variables_records_is_refused_before_unpacking() {
+        // volt's one entry (its index record's first entry, at 1180 + 28 + 4 for its last record)
+        let mut v = with_compressed_volt(5, &gzip(&A[VOLT]));
+        v[1180 + 28 + 4..1180 + 28 + 8].copy_from_slice(&49_999_999i32.to_be_bytes());
+        let msg = read_cdf(&v, "far.cdf").unwrap_err().to_string();
+        assert!(msg.contains("damaged") && msg.contains("outside"), "{msg}");
+    }
+
+    #[test]
+    fn blocks_that_hold_more_than_the_variables_records_are_refused() {
+        // a second index entry, in a record that follows volt's, for the same block: 2 x 4 records, 4 held
+        let mut v = with_compressed_volt(5, &gzip(&A[VOLT]));
+        let extra = push_vxr(&mut v, 0, 3, A.len() as u64);
+        v[1180 + 12..1180 + 20].copy_from_slice(&(extra as i64).to_be_bytes());
+        let msg = read_cdf(&v, "twice.cdf").unwrap_err().to_string();
+        assert!(msg.contains("damaged") && msg.contains("more than"), "{msg}");
     }
 
     #[test]

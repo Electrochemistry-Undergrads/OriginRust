@@ -24,10 +24,14 @@ Compression (T670): a file compressed as a whole (its CCR record after the magic
 as the plain file) and variables compressed per block (CVVR records, flag 4 of the variable, its CPR) are read for
 GZIP (kind 5; gzip or zlib data) and zero run-length (kind 1: a 0 and a count c stand for c + 1 zeros). Huffman and
 adaptive Huffman (kinds 2 and 3) are refused by name. A block that unpacks to other than its announced size, a cut
-block, an offset outside the file and a file that announces more than 400 MB of values are refused with the reason,
-never read past their bounds. Multi-file sets and VAX encodings are refused with the reason. GZIP output was checked
-against cdflib 1.3.17 (whole-file and per-variable, 30 and 300 records); run-length is checked only against the
-encoder of the tests, not against an independent writer (not measured).
+block, an offset outside the file, an index record met twice (a loop), an index entry outside the variable's records and
+blocks that together hold more than the variable's records are refused with the reason (the last three as damaged
+indexes, before anything is unpacked), never read past their bounds; a file that announces more than 400 MB of values is
+refused too. Multi-file sets and VAX encodings are refused with the reason. A whole file compressed
+by cdflib 1.3.17 (GZIP, 300 records of two double columns) reads to the same values as its plain twin, exported by
+argos as CSV and compared with cdflib's reading (equal to 15 significant digits). Per-variable GZIP and run-length
+are checked only against the encoders of the tests, not against an independent writer (cdflib writes only
+whole-file compression; not measured).
 
 ## 2. Workbook (as Origin 2016)
 

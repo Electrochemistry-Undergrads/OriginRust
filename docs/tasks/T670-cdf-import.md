@@ -17,4 +17,4 @@ path as the book's long name.
 
 ## Tests
 
-- `crates/io/src/cdf.rs` (4 tests on `crates/io/tests/fixtures/cdf_probe_*.cdf`; 8 more for compression: whole and per-variable GZIP and run-length, Huffman, cut and hostile blocks, offsets, loops), `crates/cli/tests/import_cdf.rs`.
+- `crates/io/src/cdf.rs` (4 tests on `crates/io/tests/fixtures/cdf_probe_*.cdf`; 7 more for compression: whole and per-variable GZIP and run-length, Huffman, cut and hostile blocks, offsets and loops, zlib), `crates/cli/tests/import_cdf.rs`.

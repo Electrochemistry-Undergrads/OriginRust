@@ -2844,6 +2844,8 @@ impl FieldTemplate {
         let layer = &mut g.layers[0];
         layer.legend.visible = false;
         layer.field = field;
+        // T399: the closed polar grid would hide under the colours; Origin's rings and spokes stay visible.
+        layer.display.grid_on_top = true;
         g
     }
 

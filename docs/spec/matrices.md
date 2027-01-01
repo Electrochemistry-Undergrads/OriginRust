@@ -458,6 +458,9 @@ levels or data, is refused with the reason. Argos's choice: the workbook holds o
   goes round the circle therefore passes the end of the range (say 400 after 350), and a closed line's closing point is
   its last one. Argos's choice: Origin's columns for such a line are not measured.
 - A full polar grid's lines run from 0 to 360 degrees at the same place, as they are drawn; they are open in the list.
+- The polar grid (rings and spokes, the template's grey, 0.5 pt) is drawn over the colours of a new Polar Contour, so
+  radius and angle can be read inside the circle (source: T399's brief; the line style is Argos's choice). Its Grid on
+  Top of Data box is on for a new one and off in a saved graph that has it off; it is saved with the graph.
 
 **In the app:** Plot Details lists the contour under its layer and opens on it, for XYZ columns, a matrix and a grid:
 the tab Color Map/Contours has Color Fill and the Boundary group, and for XYZ columns also Show Grid Lines and Show Data

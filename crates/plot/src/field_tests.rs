@@ -371,6 +371,69 @@ fn a_polar_contour_is_drawn_inside_the_circle() {
     }
 }
 
+/// The colour of the polar template's grid lines (T399).
+fn is_polar_grid_grey(c: argos_core::Color) -> bool {
+    (c.r, c.g, c.b) == (204, 204, 204)
+}
+
+/// The polar grid's lines (rings and spokes, no fill, the template's grey) of a scene layer's items.
+fn polar_grid_line_count(items: &[Item]) -> usize {
+    items
+        .iter()
+        .filter(|i| matches!(i, Item::Path { fill: None, stroke: Some(s), .. } if is_polar_grid_grey(s.color)))
+        .count()
+}
+
+/// The polar contour of the test above, with its grid over the colours (T399).
+fn polar_contour_scene(grid_on_top: Option<bool>) -> (Project, WindowId) {
+    let mut p = Project::new();
+    let book = p.add_workbook("polar");
+    let (mut th, mut r, mut z) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..12 {
+        for k in 1..=4 {
+            th.push(f64::from(i) * 30.0);
+            r.push(f64::from(k));
+            z.push(f64::from(k));
+        }
+    }
+    let t = p.add_column(book, 0, Designation::X, ColumnData::numeric(th)).unwrap();
+    let rc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(r)).unwrap();
+    let zc = p.add_column(book, 0, Designation::Z, ColumnData::numeric(z)).unwrap();
+    let g = p.plot_xyz_polar(t, rc, zc).unwrap();
+    if let Some(on_top) = grid_on_top {
+        p.graph_mut(g).unwrap().layers[0].display.grid_on_top = on_top;
+    }
+    (p, g)
+}
+
+#[test]
+fn a_polar_contour_grid_is_drawn_over_the_colours() {
+    // T399: the rings and spokes of the polar grid lie over the filled bands, so they can be read inside the circle.
+    let (p, g) = polar_contour_scene(None);
+    assert!(p.graph(g).unwrap().layers[0].display.grid_on_top, "a new polar contour has its grid on top");
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    let layer = &scene.layers[0];
+    let last_fill = layer
+        .plots
+        .iter()
+        .rposition(|i| matches!(i, Item::Path { fill: Some(_), .. }))
+        .expect("the contour bands are drawn");
+    let lines_over = layer.plots[last_fill + 1..].iter().filter(|i| matches!(i, Item::Path { fill: None, .. })).count();
+    assert_eq!(polar_grid_line_count(&layer.plots), 2, "rings and spokes are drawn with the plots");
+    assert!(lines_over >= 2, "the grid lines come after the last band");
+    assert_eq!(polar_grid_line_count(&layer.grid), 0, "no grid line is left under the colours");
+}
+
+#[test]
+fn a_polar_contour_with_the_grid_under_the_data_keeps_it_under() {
+    // A saved graph that has Grid on Top of Data off keeps its grid behind the bands.
+    let (p, g) = polar_contour_scene(Some(false));
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    let layer = &scene.layers[0];
+    assert_eq!(polar_grid_line_count(&layer.grid), 2, "rings and spokes stay in the grid");
+    assert_eq!(polar_grid_line_count(&layer.plots), 0, "no grid line is drawn over the colours");
+}
+
 /// A ternary contour of a grid over the triangle, the parts A, B and C divided by `divide` (100 for
 /// fractions) and the value Z. The columns are named Sand, Silt and Clay.
 fn ternary_grid(divide: f64) -> (Project, WindowId) {
@@ -560,6 +623,8 @@ fn drawn(p: &Project, g: WindowId) -> (Vec<Vec<(f64, f64)>>, Vec<String>) {
             crate::scene::Item::Path { d, fill: Some(_), .. } => {
                 fills.extend(d.split('Z').filter(|s| !s.is_empty()).map(crate::hit::path_points));
             }
+            // The polar grid's rings and spokes (T399) now lie over the bands; they are not level lines.
+            crate::scene::Item::Path { stroke: Some(s), .. } if is_polar_grid_grey(s.color) => {}
             crate::scene::Item::Path { d, .. } => lines.push(d.clone()),
             _ => {}
         }
@@ -906,6 +971,8 @@ fn strokes(p: &Project, g: WindowId) -> Vec<String> {
         .plots
         .iter()
         .filter_map(|item| match item {
+            // The polar grid's lines lie over the colours (T399); the border is not one of them.
+            crate::scene::Item::Path { stroke: Some(s), .. } if is_polar_grid_grey(s.color) => None,
             crate::scene::Item::Path { d, fill: None, stroke: Some(_) } => Some(d.clone()),
             _ => None,
         })

@@ -2566,6 +2566,12 @@ pub struct Lifedist {
     /// The last --y column holds each row's frequency (count).
     #[arg(long)]
     pub frequency: bool,
+    /// Draw the confidence limits of the percentile times on the probability plot (T366).
+    #[arg(long)]
+    pub band: bool,
+    /// Level of those confidence limits, in percent.
+    #[arg(long, default_value_t = 95.0)]
+    pub confidence: f64,
 }
 
 #[derive(Args, Debug)]

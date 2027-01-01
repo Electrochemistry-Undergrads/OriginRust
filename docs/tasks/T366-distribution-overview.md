@@ -14,8 +14,16 @@ plotted columns.
 
 ## Left
 
-- Arbitrary (interval, left) censoring, a frequency column, confidence bands on the probability plot, more
-  distributions (gamma, log-logistic, three-parameter forms), several groups, regression with life data.
+- Arbitrary (interval, left) censoring, a frequency column, more distributions (gamma, log-logistic,
+  three-parameter forms), several groups, regression with life data.
+- Weibull and lognormal limits against scipy (`tools/lifedata-ref.py`) are not added yet.
+
+## Confidence limits on the probability plot (design 052)
+
+- `crates/calc/src/lifedata.rs`: `percentile_limits` - the exponential limits against the closed form, the limits enclose
+  `quantile(p)` and widen at 99 %, the normal median limits against `mean -+ z s_ml / sqrt(n)`.
+- `crates/core/src/analysis/lifedist.rs`: `the_probability_plot_can_draw_the_confidence_limits_of_the_percentiles`.
+- `crates/cli/tests/it/analyze.rs`: `distribution_overview_confidence_limits_of_the_percentiles_from_the_command_line`.
 
 ## Tests
 

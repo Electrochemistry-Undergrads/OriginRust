@@ -11,7 +11,7 @@ use super::statistics::{cell_left_out, num};
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
 pub use calc::lifedata::LifeDist;
-use calc::lifedata::{Obs, fit_arbitrary, fit_right_censored, plotting_positions};
+use calc::lifedata::{Obs, fit_arbitrary, fit_right_censored, percentile_limits, plotting_positions};
 
 /// What [`Tool::LifeDist`] does.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,11 +23,22 @@ pub struct LifeDistSpec {
     pub graph: bool,
     /// The last chosen column holds each row's frequency (count) (T394).
     pub frequency: bool,
+    /// Draw the confidence limits of the percentile times on the probability plot (T366). Off by default.
+    pub band: bool,
+    /// The level of those limits, between 0 and 1 (0.95 is 95 %).
+    pub confidence: f64,
 }
 
 impl Default for LifeDistSpec {
     fn default() -> Self {
-        LifeDistSpec { dist: LifeDist::Weibull, censor: "1".into(), graph: true, frequency: false }
+        LifeDistSpec {
+            dist: LifeDist::Weibull,
+            censor: "1".into(),
+            graph: true,
+            frequency: false,
+            band: false,
+            confidence: 0.95,
+        }
     }
 }
 
@@ -44,6 +55,11 @@ impl Default for LifeDistArbitrarySpec {
     fn default() -> Self {
         LifeDistArbitrarySpec { dist: LifeDist::Weibull, graph: true, frequency: false }
     }
+}
+
+/// Whether the time axis of a distribution's probability plot is logarithmic (T366).
+fn x_scale_is_log(dist: LifeDist) -> bool {
+    !matches!(dist, LifeDist::Normal)
 }
 
 /// What [`Tool::LifeRegression`] does: the chosen columns are the covariates, then the time and the censor column.
@@ -383,6 +399,9 @@ pub(super) fn run(
         }
         check_total(t.len())?;
     }
+    if spec.band && !(spec.confidence > 0.0 && spec.confidence < 1.0) {
+        return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 1".into()));
+    }
     let fit = fit_right_censored(&t, &c, spec.dist).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let label = column_label(time_col);
     let units = time_col.units.clone();
@@ -522,6 +541,55 @@ pub(super) fn run(
         graphs.push(graph(plots, ScaleKind::Linear, ScaleKind::Linear, "Percent surviving"));
         let plots = add_curve("Hazard rate", curve.clone(), curve.iter().map(|t| fit.hazard(*t)).collect(), None);
         graphs.push(graph(plots, ScaleKind::Linear, ScaleKind::Linear, "Hazard rate"));
+        if spec.band {
+            // The limits (T366) at the probabilities of the fitted curve: X the limit time, Y the percent failed.
+            let probs: Vec<f64> =
+                curve.iter().map(|&t| fit.cdf(t)).filter(|p| (0.001..=99.999).contains(&(100.0 * p))).collect();
+            match percentile_limits(&t, &c, spec.dist, &probs, spec.confidence) {
+                Some(limits) => {
+                    let log_axis = x_scale_is_log(spec.dist);
+                    let keep = |v: f64| v.is_finite() && (!log_axis || v > 0.0);
+                    let pct = num(100.0 * spec.confidence);
+                    let pairs: Vec<(f64, f64, f64)> = limits
+                        .iter()
+                        .zip(&probs)
+                        .map(|(&(lo, hi), &p)| (lo, hi, 100.0 * p))
+                        .filter(|&(lo, hi, _)| keep(lo) && keep(hi))
+                        .collect();
+                    let band_comment = format!("Confidence limits of {label}");
+                    let lower_x: Vec<f64> = pairs.iter().map(|q| q.0).collect();
+                    let upper_x: Vec<f64> = pairs.iter().map(|q| q.1).collect();
+                    let pcts: Vec<f64> = pairs.iter().map(|q| q.2).collect();
+                    let x_lo = on_sheet.len();
+                    on_sheet.push(column_of(&format!("Lower limit ({pct}%)"), &band_comment, Designation::X, lower_x));
+                    on_sheet.push(column_of(
+                        "Percent failed (lower limit)",
+                        &band_comment,
+                        Designation::Y,
+                        pcts.clone(),
+                    ));
+                    let x_hi = on_sheet.len();
+                    on_sheet.push(column_of(&format!("Upper limit ({pct}%)"), &band_comment, Designation::X, upper_x));
+                    on_sheet.push(column_of("Percent failed (upper limit)", &band_comment, Designation::Y, pcts));
+                    let fitted = graphs[0].plots.len() - 1;
+                    let first_band = graphs[0].plots.len();
+                    for x in [x_lo, x_hi] {
+                        graphs[0].plots.push(GraphPlot {
+                            x,
+                            y: x + 1,
+                            kind: PlotKind::Line,
+                            label: format!("{pct}% limits"),
+                            line_of: Some(fitted),
+                        });
+                    }
+                    graphs[0].look.dotted = (first_band..graphs[0].plots.len()).collect();
+                    notes.push(format!(
+                        "Confidence limits of the percentile times at {pct}%: normal approximation on the log time, dotted on the probability plot."
+                    ));
+                }
+                None => notes.push("The confidence limits could not be calculated.".into()),
+            }
+        }
     }
     let mut sheet_cols = vec![SheetColumn {
         designation: Designation::Label,
@@ -1517,6 +1585,43 @@ mod tests {
 
     fn request(columns: Vec<ColumnId>, spec: LifeDistSpec) -> Request {
         Request { columns, rows: RowRange::All, tool: Tool::LifeDist(spec) }
+    }
+
+    #[test]
+    fn the_probability_plot_can_draw_the_confidence_limits_of_the_percentiles() {
+        // T366: band on adds two dotted limit plots (four columns) to the probability plot; off, none.
+        let mut p = Project::new();
+        let book = p.add_workbook("life");
+        let t = p
+            .add_column(book, 0, Designation::X, ColumnData::numeric(vec![2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 15.0]))
+            .unwrap();
+        let c = p
+            .add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0]))
+            .unwrap();
+        let band = LifeDistSpec { band: true, ..Default::default() };
+        let out = p.analyze(&request(vec![t, c], band)).unwrap();
+        let graph = out.new_graph.unwrap();
+        let cols = super::super::dist::plot_columns(&p, graph);
+        assert_eq!(cols.len(), 4, "{cols:?}");
+        assert_eq!(cols[2], ("Lower limit (95%)".to_string(), "Percent failed (lower limit)".to_string()));
+        assert_eq!(cols[3], ("Upper limit (95%)".to_string(), "Percent failed (upper limit)".to_string()));
+        assert!(
+            out.notes.iter().any(|n| n.starts_with("Confidence limits of the percentile times at 95%")),
+            "{:?}",
+            out.notes
+        );
+        // The other graphs keep their columns.
+        assert_eq!(super::super::dist::plot_columns(&p, out.more_graphs[2])[0].1, "Hazard rate");
+
+        let off = p.analyze(&request(vec![t, c], LifeDistSpec::default())).unwrap();
+        assert_eq!(super::super::dist::plot_columns(&p, off.new_graph.unwrap()).len(), 2);
+        assert!(!off.notes.iter().any(|n| n.contains("Confidence limits")));
+
+        let bad = LifeDistSpec { band: true, confidence: 1.5, ..Default::default() };
+        assert!(p.analyze(&request(vec![t, c], bad)).is_err());
+        let normal = LifeDistSpec { band: true, dist: LifeDist::Normal, ..Default::default() };
+        let out = p.analyze(&request(vec![t, c], normal)).unwrap();
+        assert_eq!(super::super::dist::plot_columns(&p, out.new_graph.unwrap()).len(), 4);
     }
 
     #[test]

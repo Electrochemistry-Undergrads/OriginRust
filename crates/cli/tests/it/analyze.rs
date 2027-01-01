@@ -2739,6 +2739,22 @@ fn distribution_overview_runs_from_the_command_line() {
     assert!(!ok && err.contains("--distribution"), "{err}");
 }
 
+#[test]
+fn distribution_overview_confidence_limits_of_the_percentiles_from_the_command_line() {
+    // T366: --band draws the limits (its note says so); the level is in percent and must lie between 0 and 100.
+    let dir = scratch("lifedist_band");
+    let path = dir.join("life.csv");
+    std::fs::write(&path, "id,t,c\n1,2,0\n2,4,0\n3,6,1\n4,8,0\n5,9,1\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = argos(&["analyze", "lifedist", file, "--y", "t,c", "--band", "--confidence", "90"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Confidence limits of the percentile times at 90%"), "{out}");
+    let (ok, out, _) = argos(&["analyze", "lifedist", file, "--y", "t,c"]);
+    assert!(ok && !out.contains("Confidence limits"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "lifedist", file, "--y", "t,c", "--band", "--confidence", "100"]);
+    assert!(!ok && err.contains("between 0 and 1"), "{err}");
+}
+
 /// Stability study (spec `statistics.md` section 38, T368).
 #[test]
 fn stability_study_runs_from_the_command_line() {

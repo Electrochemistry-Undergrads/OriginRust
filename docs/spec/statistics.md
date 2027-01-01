@@ -3291,7 +3291,7 @@ parameters, and the binomial and Poisson capability analyses are not built.
 
 Origin 2026b's Distribution Overview plot is not part of Origin 2016, so this is Argos's own. Statistics > Survival
 Analysis > Distribution Overview Plot... (`Tool::LifeDist`, `argos analyze lifedist --y TIME,CENSOR [--distribution
-weibull|lognormal|exponential|normal] [--censor 1] [--no-graph]`): the chosen columns are the time and the censor
+weibull|lognormal|exponential|normal] [--censor 1] [--no-graph] [--band [--confidence 95]]`): the chosen columns are the time and the censor
 column, as for the Kaplan-Meier estimator (a case is right-censored when its censor cell equals the censoring value;
 masked censor cells and missing times leave the case out). The distribution is fitted by maximum likelihood with right
 censoring (a failure adds `ln f(t)`, a censored case `ln S(t)`): the exponential mean is `sum t / r` (`r` failures);
@@ -3308,8 +3308,23 @@ and exponential on a Weibull percent axis against log time, lognormal on a norma
 normal on a probability axis against time), the fitted density, the fitted survival in percent with the Kaplan-Meier
 points, and the fitted hazard. Checked against scipy (`tools/lifedata-ref.py`, `crates/calc/tests/it/lifedata_reference.rs`:
 Weibull by brentq, normal and lognormal by a root of the score, all also against scipy's own `fit(CensoredData)` to
-1e-3) to 1e-8. Arbitrary (interval and left) censoring, frequency columns, confidence bands, other distributions and
-regression with life data are not built.
+1e-3) to 1e-8. Arbitrary (interval and left) censoring, frequency columns, other distributions and regression with
+life data are not built in this section.
+
+**Confidence limits of the percentiles** (T366; `--band`, window checkbox "Confidence limits on the probability plot"
+with the level in percent; off by default). The limits are those of the life-data regression with no covariates
+(`calc::lifedata::percentile_limits`): the `p` percentile time is `exp(eta + sigma w_p)` with its interval
+`exp(log -+ z se)`, `se` from the observed information on log time, the way `argos_calc::lifereg` gives them. For the
+normal distribution the times are first standardized, `y = exp((t - m) / s)` with their mean `m` and standard
+deviation `s`, and the lognormal regression of `y` is used; a location-scale fit makes the limits `m + s ln(limit)`
+exactly. On the probability plot, at the probabilities of the fitted curve (0.001 % to 99.999 %), two dotted lines
+"95% limits" draw the lower and upper time limits against the percent failed (columns "Lower limit (95%)", "Percent
+failed (lower limit)", and the same for the upper limit; both in the fitted line's colour). Limits not above 0 are left
+out on a logarithmic time axis. A fit that fails, or a level outside 0 to 100 %, gives the note "The confidence limits
+could not be calculated." (or a refusal for the level). Checked by closed forms, not scipy: the exponential limits are
+`theta q exp(-+ z / sqrt(r))` with `q = -ln(1 - p)` and `r` the failures, the normal median limits are `mean -+ z s_ml /
+sqrt(n)` for complete data (`crates/calc/src/lifedata.rs`). Weibull and lognormal limits against scipy are not yet
+done (scipy is not installed here).
 
 ## 38 Stability study and shelf life, ICH Q1E (T368, Origin 2027 Quality app; not measured)
 

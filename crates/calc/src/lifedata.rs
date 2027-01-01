@@ -345,6 +345,58 @@ fn normal_censored(y: &[f64], censored: &[bool]) -> Result<Vec<f64>, LifeError> 
     Ok(vec![mu, ls.exp()])
 }
 
+/// The confidence limits of the percentile times of a right-censored fit (T366): for each fraction `p` of
+/// `probabilities`, the `confidence` interval of its time as the life-data regression gives it with no covariates
+/// (normal approximation on log time, observed information). For the normal distribution the times are
+/// standardized, `y = exp((t - m) / s)` with their mean `m` and standard deviation `s`, and a lognormal regression
+/// of `y` is used: the normal fit is a location-scale fit, so the limits are `m + s ln(limit)` exactly. `None` when
+/// the fit fails or a limit is not finite.
+pub fn percentile_limits(
+    times: &[f64],
+    censored: &[bool],
+    dist: LifeDist,
+    probabilities: &[f64],
+    confidence: f64,
+) -> Option<Vec<(f64, f64)>> {
+    if times.len() != censored.len() || !(confidence > 0.0 && confidence < 1.0) {
+        return None;
+    }
+    let keep: Vec<usize> = (0..times.len()).filter(|&i| times[i].is_finite()).collect();
+    let n = keep.len();
+    let t: Vec<f64> = keep.iter().map(|&i| times[i]).collect();
+    let failed: Vec<bool> = keep.iter().map(|&i| !censored[i]).collect();
+    if n < 2 {
+        return None;
+    }
+    let none = vec![Vec::new(); n];
+    let limits: Vec<(f64, f64)> = if dist == LifeDist::Normal {
+        let m = t.iter().sum::<f64>() / n as f64;
+        let s = (t.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / (n as f64 - 1.0)).sqrt();
+        if !(s > 0.0 && s.is_finite()) {
+            return None;
+        }
+        let y: Vec<f64> = t.iter().map(|v| ((v - m) / s).exp()).collect();
+        let fit = crate::lifereg::life_regression(&none, &y, &failed, LifeDist::Lognormal).ok()?;
+        probabilities
+            .iter()
+            .map(|&p| {
+                let pc = fit.percentile(&[], p, confidence);
+                (m + s * pc.lower.ln(), m + s * pc.upper.ln())
+            })
+            .collect()
+    } else {
+        let fit = crate::lifereg::life_regression(&none, &t, &failed, dist).ok()?;
+        probabilities
+            .iter()
+            .map(|&p| {
+                let pc = fit.percentile(&[], p, confidence);
+                (pc.lower, pc.upper)
+            })
+            .collect()
+    };
+    limits.iter().all(|(lo, hi)| lo.is_finite() && hi.is_finite()).then_some(limits)
+}
+
 /// Modified Kaplan-Meier plotting positions: for each failure (in increasing time, ties kept apart as in the
 /// Kaplan-Meier product), `(t, F)` with `F` the mean of the Kaplan-Meier failure probability just before and just
 /// after the failure. Censored cases at the same time as a failure are counted as at risk at that failure.
@@ -631,5 +683,66 @@ mod tests {
         );
         assert_eq!(fit_right_censored(&[2.0, 2.0], &[false, false], LifeDist::Normal), Err(LifeError::NoSpread));
         assert!(fit_right_censored(&[-1.0, 2.0], &[false, false], LifeDist::Normal).is_ok());
+    }
+
+    /// The two-sided limit of the standard normal at `confidence`, from statrs (an independent source).
+    fn z_of(confidence: f64) -> f64 {
+        use statrs::distribution::{ContinuousCDF, Normal};
+        Normal::new(0.0, 1.0).unwrap().inverse_cdf(0.5 + confidence / 2.0)
+    }
+
+    #[test]
+    fn the_exponential_limits_are_the_closed_form_for_complete_and_censored_samples() {
+        // theta q exp(-+ z / sqrt(r)) with q = -ln(1 - p) and r the number of failures (the regression's se of ln theta).
+        let cases: [(&[f64], &[bool]); 2] = [
+            (&[1.0, 2.0, 4.0, 7.0, 11.0], &[false, false, false, false, false]),
+            (&[1.0, 2.0, 4.0, 7.0, 11.0], &[false, false, true, false, true]),
+        ];
+        for (t, c) in cases {
+            let theta = fit_right_censored(t, c, LifeDist::Exponential).unwrap().params[0];
+            let r = c.iter().filter(|&&x| !x).count() as f64;
+            let z = z_of(0.95) / r.sqrt();
+            let ps = [0.1, 0.5, 0.9];
+            let limits = percentile_limits(t, c, LifeDist::Exponential, &ps, 0.95).unwrap();
+            for (&p, &(lo, hi)) in ps.iter().zip(&limits) {
+                let q = -(1.0 - p).ln();
+                let (want_lo, want_hi) = (theta * q * (-z).exp(), theta * q * z.exp());
+                assert!((lo - want_lo).abs() <= 1e-6 * want_lo, "p {p}: {lo} vs {want_lo}");
+                assert!((hi - want_hi).abs() <= 1e-6 * want_hi, "p {p}: {hi} vs {want_hi}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_limits_enclose_the_percentiles_and_grow_with_the_confidence() {
+        let t = [3.0, 5.0, 8.0, 12.0, 20.0, 26.0, 30.0];
+        let c = [false, true, false, false, true, false, false];
+        for dist in [LifeDist::Weibull, LifeDist::Lognormal] {
+            let fit = fit_right_censored(&t, &c, dist).unwrap();
+            let ps = [0.1, 0.5, 0.9];
+            let at95 = percentile_limits(&t, &c, dist, &ps, 0.95).unwrap();
+            let at99 = percentile_limits(&t, &c, dist, &ps, 0.99).unwrap();
+            for ((&p, &(lo, hi)), &(lo9, hi9)) in ps.iter().zip(&at95).zip(&at99) {
+                let q = fit.quantile(p);
+                assert!(lo < q && q < hi, "{dist:?} p {p}: {lo} < {q} < {hi}");
+                assert!(lo9 < lo && hi < hi9, "{dist:?} p {p}: the 99 % limits are wider");
+            }
+        }
+    }
+
+    #[test]
+    fn the_normal_median_limits_are_the_mean_plus_minus_z_over_root_n() {
+        // Complete normal data: the mean is the 50th percentile, with se s_ml / sqrt(n) (s_ml the ML deviation).
+        let t = [10.0, 12.0, 9.0, 14.0, 11.0, 13.0, 8.0, 15.0];
+        let c = [false; 8];
+        let n = t.len() as f64;
+        let mean = t.iter().sum::<f64>() / n;
+        let s_ml = (t.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / n).sqrt();
+        let (lo, hi) = percentile_limits(&t, &c, LifeDist::Normal, &[0.5], 0.95).unwrap()[0];
+        let half = z_of(0.95) * s_ml / n.sqrt();
+        assert!((lo - (mean - half)).abs() < 1e-6, "{lo} vs {}", mean - half);
+        assert!((hi - (mean + half)).abs() < 1e-6, "{hi} vs {}", mean + half);
+        assert!(percentile_limits(&[2.0, 2.0], &[false, false], LifeDist::Normal, &[0.5], 0.95).is_none());
+        assert!(percentile_limits(&t, &c, LifeDist::Normal, &[0.5], 1.5).is_none());
     }
 }

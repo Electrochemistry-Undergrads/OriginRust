@@ -2562,6 +2562,8 @@ enum Cell {
         length: f64,
         line_width: Option<f64>,
         style: legend::LineSampleStyle,
+        /// `err` in the options: the sample is the plot's error bar (T316).
+        error_bar: bool,
     },
     /// A line that belongs to no plot, and its length.
     Line(LineStyle, f64),
@@ -2750,6 +2752,7 @@ fn draw_legend(
                         };
                         cells.push(Cell::Sample {
                             entry,
+                            error_bar: legend::error_sample(options),
                             row: legend::symbol_row(options)
                                 .or_else(|| legend::category_row(project, entries[entry], options)),
                             half: legend::split_half(entries[entry], options),
@@ -2893,10 +2896,29 @@ fn draw_legend(
                     x += legend_sample_advance(*length, sample);
                     after_symbol = true;
                 }
-                &Cell::Sample { entry: k, row, half, size, length, line_width, style } => {
+                &Cell::Sample { entry: k, row, half, size, length, line_width, style, error_bar } => {
                     let (sx0, sx1) = (x, x + length);
                     let entry = entries[k];
                     let plot = entry.plot;
+                    if error_bar {
+                        // An error bar standing in the sample's middle, with two caps (T316, as draw_error_bars).
+                        x += legend_sample_advance(length, sample);
+                        after_symbol = true;
+                        let (color, width) = crate::plots::error_bar_style(plot);
+                        let (centre, half_height) = ((sx0 + sx1) / 2.0, 0.45 * fs);
+                        let half_cap = plot.error.cap_width_pt.max(0.0).min(0.8 * fs) / 2.0;
+                        let mut d = String::new();
+                        move_to(&mut d, centre, cy - half_height);
+                        line_to(&mut d, centre, cy + half_height);
+                        if half_cap > 0.0 {
+                            for y in [cy - half_height, cy + half_height] {
+                                move_to(&mut d, centre - half_cap, y);
+                                line_to(&mut d, centre + half_cap, y);
+                            }
+                        }
+                        out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, width)) });
+                        continue;
+                    }
                     let symbol = if plot.kind.has_symbols() && style != LineSampleStyle::LineOnly {
                         let styles = marker_styles[k].get_or_insert_with(|| VariedSymbols::new(entry));
                         let row = row.or_else(|| entry.point_rows().next()).filter(|&row| row < entry.y.len());

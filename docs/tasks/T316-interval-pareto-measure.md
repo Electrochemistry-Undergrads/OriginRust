@@ -1,6 +1,6 @@
 # T316: Copy Origin 2016's measured Interval Plot and Pareto Chart
 
-**Status:** done 2026-11-21 (Claude Windows "claude:fe4b", graphing 14.29). The 2026-11-16 measurement of Origin 2016
+**Status:** done 2026-11-21 (Claude Windows "claude:fe4b", graphing 14.29). The interval plot's two-entry legend ("Mean ± 95% CI" and "Mean", one error-bar sample and one circle) is done in the legend code with SD and SE wording as Argos's choice (graphing 14.29). The 2026-11-16 measurement of Origin 2016
 (Plot > Statistics > Interval Plot and Pareto Chart - Raw Data) listed the differences for a code slice; this does
 them. The Pareto chart now has red bars with a black outline under "Count" from 0 to 1.1 times the total, and no X
 title. The cumulative labels take 7 significant digits (T316: `DataLabels::significant`, set by the Pareto charts;
@@ -11,7 +11,6 @@ plot's Y title is "Range".
 
 ## Left
 
-- The interval plot's two-entry legend ("Mean ± 95% CI" and "Mean").
 - Pareto Chart - Binned Data: done by T319. Drop lines, count table, "Other", groups.
 
 ## Tests

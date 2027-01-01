@@ -7,6 +7,7 @@
 
 use crate::color::Color;
 use crate::graph::*;
+use crate::graph_style::{IntervalError, StatPlot};
 use crate::ids::WindowId;
 use crate::template::{ORIGIN_COLOR_LIST, Template, right_y_layer};
 
@@ -127,6 +128,9 @@ impl Legend {
     /// The automatic text in the order it is drawn; `ids` name the listed `plots`. Split violins list their two
     /// levels (T805).
     pub fn drawn_text(&self, project: &crate::Project, owner: usize, ids: &[String], plots: &[&Plot]) -> String {
+        if let Some(text) = interval_text(ids, plots) {
+            return text;
+        }
         let text = if self.lists_last_first(plots.first().copied()) {
             let reversed: Vec<&String> = ids.iter().rev().collect();
             Self::automatic_text(&reversed)
@@ -145,6 +149,24 @@ impl Legend {
         let displayed: Vec<_> = indices.into_iter().map(|index| ids[index].as_str()).collect();
         Self::automatic_text(&displayed)
     }
+}
+
+/// The stock legend of an interval plot (T316, graphing 14.29): one error-bar sample with "Mean ± …" and one
+/// circle with "Mean", whatever the number of columns. The spread is SD, SE or the confidence interval of the
+/// level; SD and SE wording is Argos's choice. None unless every plot is an interval plot with the same statistic.
+fn interval_text(ids: &[String], plots: &[&Plot]) -> Option<String> {
+    let first = plots.first()?.stat.as_ref()?;
+    let StatPlot::Interval { error, level } = first else { return None };
+    if !plots.iter().all(|p| p.stat.as_ref() == Some(first)) {
+        return None;
+    }
+    let spread = match error {
+        IntervalError::Ci => format!("{}% CI", crate::format::format_general(*level, 6)),
+        IntervalError::Sd => "SD".to_string(),
+        IntervalError::Se => "SE".to_string(),
+    };
+    let id = ids.first()?;
+    Some(format!("\\l({id},err) Mean \u{b1} {spread}\n\\l({id}) Mean"))
 }
 
 impl MultiYKind {

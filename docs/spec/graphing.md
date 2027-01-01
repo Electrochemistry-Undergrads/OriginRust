@@ -4272,11 +4272,14 @@ menu, PNG exports `re-workspace/scratch/t83-origin/interval.png`, `pareto.png`):
   The cumulative percent is a thin blue line with blue squares at the **bar centres** (no (0, 0) point), each
   labelled with its value to 7 significant digits (35.71429, 64.28571, ..., 100) above it. No legend.
 
-**Copied by T316 (2026-11-21):** the interval plot's Y title "Range"; the Pareto chart's red bars with a black
+**Copied by T316 (2026-11-21):** the interval plot's two-entry legend: one error-bar sample with "Mean ± 95% CI"
+and one circle with "Mean", whatever the number of columns (Legend::drawn_text in `core/multi_y.rs`; a sample
+option `err` in the legend code draws the bar, with the caps of the plot's error bars). The spread of a
+legend line is the one of the plot's statistic: "95% CI" at the plot's level, "SD" or "SE" (the wording
+for SD and SE is Argos's, not measured). A legend text the user typed stays. The interval plot's Y title "Range"; the Pareto chart's red bars with a black
 outline, left axis "Count" from 0 to 1.1 × the total and no X title, and the cumulative percent as a thin blue line
 with blue squares at the bar centres (no (0, 0) start), each labelled above, on a right axis "Cumulative Frequency"
-from 0 to 110 with a tick every 20 labelled 0% to 100%. **Still different:** the interval plot's two-entry legend
-(Argos lists one entry per column). The cumulative labels take 7 significant digits in Argos too (T316: the
+from 0 to 110 with a tick every 20 labelled 0% to 100%. The cumulative labels take 7 significant digits in Argos too (T316: the
 Pareto charts set `DataLabels::significant` to 7; on a raw Pareto always, on a binned chart only while its cumulative
 column has the General format, so a column format such as one decimal wins there; the label's Decimal Digits wins
 when set; other labelled plots keep the full value).

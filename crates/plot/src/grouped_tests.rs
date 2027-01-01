@@ -294,6 +294,37 @@ fn interval_plot_draws_symbols_bars_and_column_names() {
 }
 
 #[test]
+fn interval_legend_has_one_error_sample_and_one_mean_whatever_the_columns() {
+    // T316 (Origin 2016, graphing 14.29): two entries, an error-bar sample and a circle, for three columns too.
+    use argos_core::graph::{IntervalError, StatPlot};
+    let mut p = Project::new();
+    let b = p.add_workbook("data");
+    let cols: Vec<_> = [[2.0, 4.0, 6.0], [1.0, 3.0, 5.0], [7.0, 8.0, 9.0]]
+        .into_iter()
+        .map(|v| p.add_column(b, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap())
+        .collect();
+    let g = p.plot_columns(Template::IntervalPlot, &cols).unwrap();
+    let set = |p: &mut Project, error| {
+        for plot in &mut p.graph_mut(g).unwrap().layers[0].plots {
+            plot.stat = Some(StatPlot::Interval { error, level: 95.0 });
+        }
+    };
+    set(&mut p, IntervalError::Ci);
+    assert_eq!(crate::legend_automatic_text(&p, g, 0).unwrap(), "\\l(1,err) Mean \u{b1} 95% CI\n\\l(1) Mean");
+    let svg = svg_of(&p, g);
+    let t = texts(&doc(&svg));
+    assert_eq!(t.iter().filter(|s| s.as_str() == "Mean").count(), 1, "{t:?}");
+    assert!(t.iter().any(|s| s == "Mean \u{b1} 95% CI"), "{t:?}");
+    // The column names are only tick labels: no legend entry per column.
+    assert!(t.iter().all(|s| !s.starts_with("\\l")), "{t:?}");
+    set(&mut p, IntervalError::Sd);
+    assert_eq!(crate::legend_automatic_text(&p, g, 0).unwrap(), "\\l(1,err) Mean \u{b1} SD\n\\l(1) Mean");
+    // A legend text the user typed stays.
+    p.graph_mut(g).unwrap().layers[0].legend.text = Some("My legend".into());
+    assert_eq!(crate::legend_text(&p, g, 0).unwrap(), "My legend");
+}
+
+#[test]
 fn pareto_counts_sorts_and_accumulates() {
     let (p, g) = stat_project(Template::Pareto);
     let layers = data::collect_graph(&p, p.graph(g).unwrap());

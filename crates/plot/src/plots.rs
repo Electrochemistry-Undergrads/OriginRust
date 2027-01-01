@@ -7,9 +7,10 @@ use crate::fill::{fill_polygon, fill_rect};
 use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Cap, Item, Join, Stroke, TextItem, line_to, move_to, push_num};
 use crate::{markup, text};
+use argos_core::color::Color;
 use argos_core::graph::{
     Connect, DataLabels, DropColorMode, DropTarget, ErrorDirection, FillUnderMode, LabelForm, LabelFrame,
-    LabelPosition, LineStyle, PLUS_MINUS_NEGATIVE, PLUS_MINUS_POSITIVE, PlotKind, ScaleKind, SymbolInterior,
+    LabelPosition, LineStyle, PLUS_MINUS_NEGATIVE, PLUS_MINUS_POSITIVE, Plot, PlotKind, ScaleKind, SymbolInterior,
     SymbolShape, SymbolStyle,
 };
 
@@ -1303,14 +1304,20 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
 /// X from the X error column of a plot that is not a bar plot. Each bar reaches to the side or sides
 /// of the plot's direction and ends in a cap of the plot's cap width. A bar plot's error bars stand
 /// in the middle of its own bars, at the top of a stacked bar.
-fn draw_error_bars(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
-    let plot = pd.plot;
+/// The colour and width of a plot's error bars (also its legend sample, T316).
+pub(crate) fn error_bar_style(plot: &Plot) -> (Color, f64) {
     let bar = plot.kind.is_bar();
     let color = if plot.kind.has_line() || bar { plot.line.color } else { plot.symbol.color };
     let color = plot.error.color.unwrap_or(color);
-    let half_cap = plot.error.cap_width_pt.max(0.0) / 2.0;
     let width = if bar { plot.line.width_pt.max(0.5) } else { (plot.line.width_pt / 2.0).max(0.5) };
-    let width = plot.error.width_pt.unwrap_or(width);
+    (color, plot.error.width_pt.unwrap_or(width))
+}
+
+fn draw_error_bars(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
+    let plot = pd.plot;
+    let bar = plot.kind.is_bar();
+    let (color, width) = error_bar_style(plot);
+    let half_cap = plot.error.cap_width_pt.max(0.0) / 2.0;
     let dir = plot.error.direction;
     let split = pd.err_minus.is_some();
     let shift = pd.bar.map_or(0.0, |b| b.centre());

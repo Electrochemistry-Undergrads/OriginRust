@@ -31,11 +31,11 @@
 <text x="122.937" y="115.434" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">14</text>
 <text x="122.937" y="87.145" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">16</text>
 <text x="75.417" y="280.581" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle" transform="rotate(-90 75.417 280.581)">Range</text>
-<rect x="557.623" y="86.01" width="89.1" height="74.8" fill="none" stroke="#000000" stroke-width="0.75"/>
-<path d="M586.123 109.11A4.5 4.5 0 1 0 595.123 109.11A4.5 4.5 0 1 0 586.123 109.11Z" fill="#FF0000"/>
-<text x="625.823" y="114.72" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000">A</text>
-<path d="M586.123 137.71A4.5 4.5 0 1 0 595.123 137.71A4.5 4.5 0 1 0 586.123 137.71Z" fill="#00FF00"/>
-<text x="625.823" y="143.32" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000">B</text>
+<rect x="412.423" y="86.01" width="234.3" height="74.8" fill="none" stroke="#000000" stroke-width="0.75"/>
+<path d="M445.423 99.21L445.423 119.01M441.423 99.21L449.423 99.21M441.423 119.01L449.423 119.01" fill="none" stroke="#FF0000" stroke-width="0.5"/>
+<text x="480.623" y="114.72" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000">Mean ± 95% CI</text>
+<path d="M440.923 137.71A4.5 4.5 0 1 0 449.923 137.71A4.5 4.5 0 1 0 440.923 137.71Z" fill="#FF0000"/>
+<text x="480.623" y="143.32" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000">Mean</text>
 </g>
 </g>
 </svg>

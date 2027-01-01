@@ -16,5 +16,6 @@ HANDOFF "Next candidates" C, `docs/tasks/origin-2026-2027-gaps.md` (Graph Maker 
 
 ## Left
 
-- Subgroups by a reference column and "Each Subgroup in Row"; the statistics table on the graph;
+- "Each Subgroup in Row" (subgroups by a reference column are done: Subgroup Column in the dialog, `RunGroups::Column`,
+  graphing 14.30; the order of the subgroups and the labels are not measured); the statistics table on the graph;
   output embedded in a report sheet; Origin's Graph Maker.

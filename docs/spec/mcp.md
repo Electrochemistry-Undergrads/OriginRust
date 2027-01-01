@@ -266,7 +266,7 @@ extension is written as `NAME.xlsx` (the reply says so), headless and attached.
 
 **`list_analysis_tools`** `{}`. Result
 `{tools:[{name, summary, options:[{name, type, default, description, required, choices?}], second_column, bridged?, input_schema?}]}`.
-It names exactly what `analyze` accepts: the 21 hand-mapped tools first, then every other tool of
+It names exactly what `analyze` accepts: the hand-mapped tools first, then every other tool of
 `argos analyze` with `bridged: true` and the JSON Schema of its options in `input_schema`.
 
 **`analyze`**
@@ -281,19 +281,20 @@ It names exactly what `analyze` accepts: the 21 hand-mapped tools first, then ev
 ```
 
 `analyze` reaches every tool of `argos analyze`: the CLI command has more than 100 subcommands and all of them
-are tools here (`peaks` and `stats` are also accepted under their command-line names). Names are the
+are tools here (`peaks`, `stats` and `rowstats` are also accepted under their command-line names). Names are the
 command name with `_` for `-` (`fft_filter`, `reduce_dup`, `column_math`, `mannwhitney`, `anova2`,
 `signal_correlation`); a name with `-` is accepted too, and so is any case. Two kinds:
 
-- **Hand-mapped** (21: integrate, math, column_math, subtract_ref, smooth, differentiate, normalize,
-  baseline, interpolate, find_peaks, statistics, fft, hilbert, envelope, level_crossing,
-  median_filter, decimate, translate, subtract_line, polygon_area, intersect). Their options are
+- **Hand-mapped** (integrate, math, column_math, subtract_ref, smooth, differentiate, normalize,
+  baseline, interpolate, find_peaks, statistics, row_statistics, fft, hilbert, envelope, level_crossing,
+  median_filter, decimate, wavelet_decompose, wavelet_denoise, wavelet_smooth, translate,
+  subtract_line, polygon_area, xyz_area, intersect). Their options are
   those `list_analysis_tools` gives; a column a tool reads besides the Y columns (a reference, a
   second signal) is an option holding a name.
 - **Bridged** (all others, among them convolution, signal_correlation, ifft, fft_filter, iir_filter, iir_apply,
   fir_filter, coherence,
   trace_interp, average, reduce_dup, reduce_x, reduce_group, ttest, vartest, proptest, anova, power, anova2, mannwhitney,
-  signrank, rowstats, rowttest, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
+  signrank, rowttest, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
   discfreq, bin2d, normality, distfit, probplot, qqplot, pca, roc, kmeans, kaplan_meier, graphsummary,
   sort, filter). Their options are generated
   from the command line's own option definitions (`argos_ops::args`, clap), so a new option or

@@ -36,6 +36,19 @@ fn int(name: &'static str, default: u64, description: &'static str) -> OptionDes
     OptionDesc { name, ty: "integer", default: json!(default), description, required: false, choices: &[] }
 }
 
+/// The interpolation rule of `quantile_method` (the same for statistics and row statistics).
+fn quantile_of(o: &Opts) -> Result<analysis::QuantileMethod> {
+    let rule = ["averaging", "nearest", "empirical", "right", "left", "tukey"];
+    Ok(match o.pick("quantile_method", "averaging", &rule)?.as_str() {
+        "nearest" => analysis::QuantileMethod::NearestNeighbor,
+        "empirical" => analysis::QuantileMethod::Empirical,
+        "right" => analysis::QuantileMethod::WeightedRight,
+        "left" => analysis::QuantileMethod::WeightedLeft,
+        "tukey" => analysis::QuantileMethod::Tukey,
+        _ => analysis::QuantileMethod::Averaging,
+    })
+}
+
 fn flag(name: &'static str, default: bool, description: &'static str) -> OptionDesc {
     OptionDesc { name, ty: "boolean", default: json!(default), description, required: false, choices: &[] }
 }
@@ -278,6 +291,28 @@ pub fn registry() -> Vec<ToolDesc> {
         None,
     );
     add(
+        "row_statistics",
+        "Statistics of each worksheet row across the chosen columns; one new column per quantity.",
+        vec![
+            maybe(
+                "add",
+                "[string]",
+                "Further quantities: sem, min, max, n, sum, q1, median, q3, missing, limits, and the statistics keys \
+                 (iqr, variance, skewness, ...) that a row can have.",
+            ),
+            flag("no_mean_sd", false, "Leave out the mean and the standard deviation of each row."),
+            num("level", 0.95, "Confidence level of the limits of the mean."),
+            maybe("percentiles", "[number]", "Percentiles in percent (0 to 100), one column each: P5, P95, ..."),
+            choice(
+                "quantile_method",
+                "averaging",
+                &["averaging", "nearest", "empirical", "right", "left", "tukey"],
+                "Interpolation of the quartiles, median and percentiles (as for statistics).",
+            ),
+        ],
+        None,
+    );
+    add(
         "fft",
         "Fast Fourier transform of each curve into a new sheet.",
         vec![
@@ -425,7 +460,7 @@ pub fn registry() -> Vec<ToolDesc> {
 }
 
 /// The command-line names of tools whose hand-mapped version has another name.
-const ALIASES: [(&str, &str); 2] = [("peaks", "find_peaks"), ("stats", "statistics")];
+const ALIASES: [(&str, &str); 3] = [("peaks", "find_peaks"), ("stats", "statistics"), ("rowstats", "row_statistics")];
 
 /// The options of a bridged tool the server does not take from the tool's `options`: the input,
 /// the selection (`columns`, `book`, `sheet`, `rows`, `x_range` of the call), the files the command
@@ -942,15 +977,7 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
             };
             spec.combined = o.flag("combined", false)?;
             spec.extremes = o.flag("extremes", false)?;
-            let rule = ["averaging", "nearest", "empirical", "right", "left", "tukey"];
-            spec.quantile = match o.pick("quantile_method", "averaging", &rule)?.as_str() {
-                "nearest" => analysis::QuantileMethod::NearestNeighbor,
-                "empirical" => analysis::QuantileMethod::Empirical,
-                "right" => analysis::QuantileMethod::WeightedRight,
-                "left" => analysis::QuantileMethod::WeightedLeft,
-                "tukey" => analysis::QuantileMethod::Tukey,
-                _ => analysis::QuantileMethod::Averaging,
-            };
+            spec.quantile = quantile_of(&o)?;
             let methods = ["direct", "instrumental", "statistical"];
             let method = match o.pick("weight_method", "direct", &methods)?.as_str() {
                 "instrumental" => WeightMethodArg::Instrumental,
@@ -958,6 +985,21 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
                 _ => WeightMethodArg::Direct,
             };
             Job::statistics(spec, o.strings("weights")?, method, o.strings("group")?)?
+        }
+        "row_statistics" => {
+            let no_mean_sd = o.flag("no_mean_sd", false)?;
+            let mut spec = analysis::RowStatsSpec {
+                mean: !no_mean_sd,
+                sd: !no_mean_sd,
+                level: o.num("level", 0.95)?,
+                percentiles: o.numbers("percentiles")?,
+                quantile: quantile_of(&o)?,
+                ..Default::default()
+            };
+            for name in o.strings("add")? {
+                spec.add(&name).map_err(|e| anyhow!(e))?;
+            }
+            Job::Tool(Tool::RowStatistics(spec))
         }
         "fft" => {
             let interval = o.opt_num("interval")?;

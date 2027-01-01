@@ -568,7 +568,6 @@ pub fn import_file_with_excel(
     // A WAV sound file (T647), recognised by its RIFF WAVE header.
     if kind == ImportKind::Auto && wav::looks_like_wav(&bytes) {
         let r = wav::read_wav(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
-        let kind = if r.float { "float" } else { "PCM" };
         return Ok(Imported {
             path: path.to_path_buf(),
             workbook: r.workbook,
@@ -577,7 +576,7 @@ pub fn import_file_with_excel(
             meta: vec![
                 ("Channels".to_string(), r.channels.to_string()),
                 ("Sample rate".to_string(), format!("{} Hz", r.rate)),
-                ("Samples".to_string(), format!("{}-bit {kind}", r.bits)),
+                ("Samples".to_string(), format!("{}-bit {}", r.bits, r.coding)),
             ],
             warnings: r.warnings,
         });

@@ -95,6 +95,7 @@ fn every_cli_analysis_tool_is_listed_and_reachable_and_none_panics_without_optio
         let alias = match snake.as_str() {
             "peaks" => "find_peaks",
             "stats" => "statistics",
+            "rowstats" => "row_statistics",
             other => other,
         };
         assert!(listed.iter().any(|n| n == alias), "{sub} is not listed (as {alias})");

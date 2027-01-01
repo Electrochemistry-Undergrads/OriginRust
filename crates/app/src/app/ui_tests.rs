@@ -12338,6 +12338,44 @@ fn plot_statistics_run_chart_makes_its_workbook_and_graph() {
 }
 
 #[test]
+fn plot_statistics_run_chart_by_a_column_names_the_subgroups() {
+    // T270: the subgroups are named by column t (1 to 4); OK needs a column first.
+    let mut h = start(vec![data_file("run-chart-group")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let graphs = project(&h).graphs().count();
+    let t = project(&h).workbooks().next().unwrap().sheet().columns[0].id;
+    let ctx = h.ctx.clone();
+    let action = menus::resolve(&menus::Cmd::RunChart, &h.state().menu_context()).unwrap();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    let d = h.state_mut().run_chart.as_mut().expect("the Run Chart window is open");
+    d.by_column = true;
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().run_chart.is_some(), "OK waits for a column");
+    assert_eq!(project(&h).graphs().count(), graphs, "and makes no chart without one");
+    h.state_mut().run_chart.as_mut().unwrap().group = Some(t);
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().run_chart.is_none());
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Run Chart"));
+    let book = project(&h).workbooks().find(|b| b.name.starts_with("RunChart")).expect("the RunChart workbook");
+    let group = book.sheet().columns.last().unwrap();
+    assert_eq!(group.short_name, "Group");
+    assert_eq!(group.text().unwrap(), ["1", "2", "3", "4"]);
+    let g = project(&h).graphs().last().unwrap();
+    assert!(matches!(
+        g.layers[0].x_axis.tick_label_source,
+        argos_core::graph::TickLabelSource::Column { column } if column == group.id
+    ));
+    // One Undo takes the workbook and the graph away together.
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).graphs().count(), graphs);
+    assert!(!project(&h).workbooks().any(|b| b.name.starts_with("RunChart")));
+}
+
+#[test]
 fn histogram_probabilities_reports_the_observations_in_the_graph() {
     let mut h = start(vec![data_file("histogram-probabilities-results")]);
     let b = project(&h).workbooks().next().unwrap();

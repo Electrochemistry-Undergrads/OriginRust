@@ -1154,6 +1154,36 @@ impl Default for RowStatsSpec {
     }
 }
 
+impl RowStatsSpec {
+    /// Switches on a quantity by its name (command line and MCP server): `sem`, `min`, `max`, `n`, `sum`, `q1`,
+    /// `median`, `q3`, `missing`, `limits` (also `cl` and `ci`), or a [`StatQuantity::key`] other than the sum of
+    /// weights, which a row has no weights for.
+    pub fn add(&mut self, name: &str) -> Result<(), String> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "limits" | "cl" | "ci" => self.confidence_limits = true,
+            "sem" => self.sem = true,
+            "min" => self.min = true,
+            "max" => self.max = true,
+            "n" => self.n = true,
+            "sum" => self.sum = true,
+            "q1" => self.q1 = true,
+            "median" => self.median = true,
+            "q3" => self.q3 = true,
+            "missing" => self.missing = true,
+            other => match StatQuantity::parse(other) {
+                Some(q) if q != StatQuantity::SumWeights => self.more.set(q, true),
+                _ => {
+                    return Err(format!(
+                        "unknown quantity {other:?}; use sem, min, max, n, sum, q1, median, q3, missing, limits, {}",
+                        StatQuantity::keys().replace("sumweights, ", "")
+                    ));
+                }
+            },
+        }
+        Ok(())
+    }
+}
+
 /// What [`Tool::SignTest`] does: the paired sign test of exactly two columns. `Upper` is Origin's
 /// "F(x) > G(y)".
 #[derive(Debug, Clone, Copy, PartialEq)]

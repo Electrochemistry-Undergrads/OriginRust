@@ -4319,14 +4319,25 @@ column). Origin added it in 2025b (`plot_runchart`, also in 2026's Graph Maker);
 [W: docs.originlab.com/origin-help/run-chart] was the source, and Origin 2016 has no run chart, so
 nothing here is measured.
 
-- **Documented:** subgroups of one column by a size (or by a reference column, or each row of several
-  columns: not built); the mean or median of each subgroup as a Line+Scatter plot over the sequence;
+- **Documented:** subgroups of one column by a size or by a reference column (T270: Subgroup Column, the
+  cells of another column of the sheet name the subgroup of each row; each row of several columns: not
+  built); the mean or median of each subgroup as a Line+Scatter plot over the sequence;
   optional individual data points at their subgroup; a horizontal dashed line at the mean or median of
   the whole input as the reference. Template Runchart; the statistics table on the graph is not built.
 - **Argos's choices** (`crates/core/src/runchart.rs`, window `dialogs/run_chart.rs`): Subgroup Size 1
   by default (each value is its own subgroup), Connect Mean or Median (Mean), Show Individual Data
   Points on. Subgroups are consecutive rows; missing values are left out and an empty subgroup has no
-  point; the last subgroup may be shorter. A new workbook `RunChart<n>` gets Subgroup (X), Mean or
+  point; the last subgroup may be shorter. By a column (T270): each distinct name is a subgroup, in the
+  order of its first row (not measured; Argos's choice); rows without a name are left out, as are
+  missing values, and a name whose rows hold no value has no point; the names are the cells' text
+  as the worksheet shows it (a date column gives its dates, a General number its 5-decimal text, as 0.3
+  for 0.1+0.2; the rows are grouped by the stored value, so 0.1+0.2 and 0.3 make two subgroups that show
+  alike); masked cells are missing
+  values, also for a size, and a masked cell of the group column names no subgroup, so its row is left
+  out (Argos's choice, not measured); no value at all is refused ("the group column names no row that has a
+  value"). The data are the same as for a size. The X axis then shows the names as tick labels (the
+  major tick k is the name of subgroup k), the X title is the group column's name, and the workbook
+  gets a last text column Group (Label). A new workbook `RunChart<n>` gets Subgroup (X), Mean or
   Median (Y) and, with the points, Point Subgroup (X) and Data (Y); the graph `RunChart<n>` shows the
   statistic as black squares joined by a black line, the values as small grey circles, X from 0 to
   the number of subgroups + 1 (a tick per subgroup up to 20), X title "Subgroup", Y title the source

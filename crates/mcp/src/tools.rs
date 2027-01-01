@@ -2612,6 +2612,85 @@ mod tests {
     }
 
     #[test]
+    fn row_statistics_give_the_numbers_of_the_command_line() {
+        // T839: row 1 holds 1, 2 and 6 in A, B and C: mean 3, sum 9, maximum 6 and the P50 (the median) 2, as
+        // `argos analyze rowstats --add sum --add max --percentiles 50` gives.
+        let mut s = sheet_with(3, &["A", "B", "C"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        for (id, row1) in ids.iter().zip([1.0, 2.0, 6.0]) {
+            *s.project.column_mut(*id).unwrap().numeric_mut().unwrap() = [row1, 0.0, 0.0].into();
+        }
+        let request = json!({"tool": "row_statistics", "columns": ["A", "B", "C"], "options": {
+            "add": ["sum", "max"], "percentiles": [50]
+        }});
+        if let Err(e) = analyze(&mut s.ctx(), &request) {
+            panic!("{}", e.message);
+        }
+        let sheet = &s.project.workbooks().next().unwrap().sheets[0];
+        let first = |name: &str| {
+            let c = sheet.columns.iter().find(|c| c.long_name == name).unwrap_or_else(|| panic!("no {name}"));
+            c.numeric().unwrap()[0]
+        };
+        assert_eq!((first("Mean"), first("Sum"), first("Maximum"), first("P50")), (3.0, 9.0, 6.0, 2.0));
+        // Unknown quantities and percentiles outside 0 to 100 are refused by name.
+        let request = json!({"tool": "row_statistics", "columns": ["A"], "options": {"add": ["nope"]}});
+        let e = analyze(&mut s.ctx(), &request).err().expect("refused");
+        assert!(e.message.contains("unknown quantity \"nope\""), "{}", e.message);
+        let request = json!({"tool": "row_statistics", "columns": ["A"], "options": {"percentiles": [101]}});
+        let e = analyze(&mut s.ctx(), &request).err().expect("refused");
+        assert!(e.message.contains("between 0 and 100"), "{}", e.message);
+        let request = json!({"tool": "row_statistics", "columns": ["A"], "options": {"quantile_method": "median"}});
+        assert!(analyze(&mut s.ctx(), &request).is_err());
+    }
+
+    #[test]
+    fn row_statistics_use_the_level_the_quantile_method_and_no_mean_sd() {
+        // T839: row 1 holds 1, 2 and 6: mean 3, SD sqrt(7). P75 by the left weighted average is 3 (averaging gives 6);
+        // the lower 50% limit is 3 - t(0.75, 2) * sqrt(7 / 3) with t(0.75, 2) = sqrt(2 / 3).
+        let mut s = sheet_with(3, &["A", "B", "C"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        for (id, row1) in ids.iter().zip([1.0, 2.0, 6.0]) {
+            *s.project.column_mut(*id).unwrap().numeric_mut().unwrap() = [row1, 0.0, 0.0].into();
+        }
+        let options = json!({
+            "add": ["limits"], "level": 0.5, "percentiles": [75], "quantile_method": "left", "no_mean_sd": true
+        });
+        let request = json!({"tool": "row_statistics", "columns": ["A", "B", "C"], "options": options});
+        if let Err(e) = analyze(&mut s.ctx(), &request) {
+            panic!("{}", e.message);
+        }
+        let sheet = &s.project.workbooks().next().unwrap().sheets[0];
+        let names: Vec<&str> = sheet.columns.iter().map(|c| c.long_name.as_str()).collect();
+        let first = |start: &str| {
+            let c = sheet.columns.iter().find(|c| c.long_name.starts_with(start));
+            c.unwrap_or_else(|| panic!("no {start} in {names:?}")).numeric().unwrap()[0]
+        };
+        assert!((first("P75") - 3.0).abs() < 1e-12, "{}", first("P75"));
+        let lower = 3.0 - (14.0_f64 / 9.0).sqrt();
+        assert!((first("Lower 50%") - lower).abs() < 1e-9, "{}", first("Lower 50%"));
+        assert!(!names.contains(&"Mean") && !names.contains(&"Standard Deviation"), "{names:?}");
+    }
+
+    #[test]
+    fn rowstats_is_the_same_tool_under_its_command_line_name() {
+        // T839: `rowstats` is accepted as a name and is listed once, as row_statistics.
+        let mut s = sheet_with(3, &["A", "B", "C"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        for (id, row1) in ids.iter().zip([1.0, 2.0, 6.0]) {
+            *s.project.column_mut(*id).unwrap().numeric_mut().unwrap() = [row1, 0.0, 0.0].into();
+        }
+        let options = json!({"add": ["sum", "max"], "percentiles": [50]});
+        analyze(&mut s.ctx(), &json!({"tool": "rowstats", "columns": ["A", "B", "C"], "options": options})).unwrap();
+        let sheet = &s.project.workbooks().next().unwrap().sheets[0];
+        let first = |name: &str| sheet.columns.iter().find(|c| c.long_name == name).unwrap().numeric().unwrap()[0];
+        assert_eq!((first("Mean"), first("Sum"), first("Maximum"), first("P50")), (3.0, 9.0, 6.0, 2.0));
+        let mut listed: Vec<String> = crate::analysis_tools::registry().iter().map(|t| t.name.to_string()).collect();
+        listed.extend(crate::analysis_tools::bridged().iter().map(|b| b.name.clone()));
+        assert_eq!(listed.iter().filter(|n| n.as_str() == "row_statistics").count(), 1);
+        assert!(!listed.iter().any(|n| n.as_str() == "rowstats"), "rowstats is not listed twice");
+    }
+
+    #[test]
     fn statistics_combined_and_extremes_answer_the_combined_set() {
         // T839: A holds 1, 2, 4 and B 3, 5, 6: one row of six numbers (mean 3.5), and an Extreme Values sheet.
         let mut s = sheet_with(3, &["A", "B"]);

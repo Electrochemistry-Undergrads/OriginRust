@@ -2943,7 +2943,7 @@ pub fn quick_peaks_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bo
 }
 
 /// The Quick Sigmoidal Fit gadget's menu (T141, measured): Origin's list; New Output, Change Function, Change Data,
-/// Fix ROI Position and Expand work, the rest is not done yet.
+/// Fix ROI Position, Expand and Show Asymptote work, the rest is not done yet.
 /// `function` is the fit's function (ticked in Change Function); `plots` and `plot` are the visible plots of the layer and the one measured.
 /// `asymptotes` is Show Asymptote (T141), on by default; its entry toggles it.
 pub fn sigmoid_gadget_menu(

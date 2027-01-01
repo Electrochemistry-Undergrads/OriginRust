@@ -3361,7 +3361,7 @@ pub struct DataLabels {
     #[serde(default, skip_serializing_if = "is_zero")]
     pub dy_pt: f64,
     /// Decimal places of a number (Origin's Numeric Display Format, only "Decimal Digits" here);
-    /// `None` writes the number as the worksheet does.
+    /// `None` writes the number as the worksheet does, or with `significant` when that is set (T316).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decimals: Option<u8>,
     /// Significant digits of a number when no `decimals` are set (T316: Origin's Pareto cumulative labels, 7);

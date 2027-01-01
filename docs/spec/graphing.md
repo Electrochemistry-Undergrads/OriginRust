@@ -4265,8 +4265,9 @@ outline, left axis "Count" from 0 to 1.1 × the total and no X title, and the cu
 with blue squares at the bar centres (no (0, 0) start), each labelled above, on a right axis "Cumulative Frequency"
 from 0 to 110 with a tick every 20 labelled 0% to 100%. **Still different:** the interval plot's two-entry legend
 (Argos lists one entry per column). The cumulative labels take 7 significant digits in Argos too (T316: the
-Pareto charts set `DataLabels::significant` to 7, for raw and binned; the label's Decimal Digits wins when set; other
-labelled plots keep the full value).
+Pareto charts set `DataLabels::significant` to 7; on a raw Pareto always, on a binned chart only while its cumulative
+column has the General format, so a column format such as one decimal wins there; the label's Decimal Digits wins
+when set; other labelled plots keep the full value).
 
 **Pareto Chart - Binned Data (measured 2026-11-21 in Origin 2016, T319):** `plot_paretobin` takes a Data Input Range
 (the categories) and a Count Input Range, with Recalculate (Auto), Combine Smaller Values (off; By Percent or By Count,
@@ -9119,7 +9120,8 @@ Probed with 20 values in column B, selected alone.
   `PlotDecor::qc_center`, template `qc-xbar-r`):
   - Same workbook, statistics, layers, ranges, lines and labels. The lines are the layers' straight lines;
     the labels are free text labels.
-  - Subgroup sizes are 2 to 10. The prompt also takes Num Sigma (3 by default, from 0.1 to 10, two decimals),
+  - Subgroup sizes are 2 to 10. The prompt also takes Num Sigma (3 by default, typed as text; a number above 0, otherwise the window
+    stays open with "the number of sigmas must be greater than 0"),
     and both charts' limits follow it: X bar +- k sigma for the means. Argos's choice, not measured: for
     k = 3 the range limits are D3 and D4 R bar as Origin's, for other k they are R bar (1 -+ k d3 / d2),
     with the lower limit at 0 when it is below 0. Origin's range limits for other k are not measured.

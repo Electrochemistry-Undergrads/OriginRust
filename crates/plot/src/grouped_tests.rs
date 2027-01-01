@@ -597,3 +597,32 @@ fn pareto_cumulative_labels_have_seven_significant_digits_as_origin() {
     let t = texts(&doc(&svg_of(&s, g)));
     assert!(t.iter().any(|x| x == "0.714285714285714"), "15 digits in {t:?}");
 }
+
+#[test]
+fn a_formatted_cumulative_column_keeps_its_format_in_the_pareto_labels() {
+    // T316: 7 significant digits are Origin's label of a General column. A binned chart's cumulative column
+    // with one decimal (its worksheet format) labels 35.7, as the worksheet shows it.
+    let mut q = Project::new();
+    let b = q.add_workbook("defects");
+    let names = ["b", "a", "c", "d", "e", "f"].map(String::from).to_vec();
+    let d = q.add_column(b, 0, Designation::X, ColumnData::text(names)).unwrap();
+    let c = q.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![5.0, 4.0, 2.0, 1.0, 1.0, 1.0])).unwrap();
+    let g = q.plot_pareto_binned(d, c).unwrap();
+    let cum = q.graph(g).unwrap().layers[1].plots[0].y;
+    q.column_mut(cum).unwrap().format = argos_core::format::NumberFormat::Decimal(1);
+    let t = texts(&doc(&svg_of(&q, g)));
+    for w in ["35.7", "64.3", "100.0"] {
+        assert!(t.iter().any(|s| s == w), "{w} with the column's one decimal in {t:?}");
+    }
+    assert!(!t.iter().any(|s| s == "35.71429"), "the column's format wins over 7 digits: {t:?}");
+
+    // A raw Pareto's Y is the source column: its format does not describe the cumulative percent, so 7 digits.
+    let mut p = Project::new();
+    let b = p.add_workbook("data");
+    let cells = ["b", "b", "b", "b", "b", "a", "a", "a", "a", "c", "c", "d", "e", "f"].map(String::from).to_vec();
+    let y = p.add_column(b, 0, Designation::X, ColumnData::text(cells)).unwrap();
+    p.column_mut(y).unwrap().format = argos_core::format::NumberFormat::Decimal(1);
+    let raw = p.plot_pareto(y).unwrap();
+    let t = texts(&doc(&svg_of(&p, raw)));
+    assert!(t.iter().any(|s| s == "35.71429"), "the raw Pareto keeps 7 digits in {t:?}");
+}

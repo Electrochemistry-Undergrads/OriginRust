@@ -38,9 +38,9 @@ fn num_sigma_of_the_qc_chart_sets_its_limits() {
     let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
     h.state_mut().apply(Action::PlotColumns { book, columns: vec![cols[1]], template: Template::QcXbarR }, &ctx);
     settle(&mut h);
-    assert_eq!(h.state().qc_chart.as_ref().unwrap().sigma, 3.0);
+    assert_eq!(h.state().qc_chart.as_ref().unwrap().sigma_text, "3");
     h.state_mut().qc_chart.as_mut().unwrap().size = 2;
-    h.state_mut().qc_chart.as_mut().unwrap().sigma = 2.0;
+    h.state_mut().qc_chart.as_mut().unwrap().sigma_text = "2".into();
     h.get_by_label("OK").click();
     settle(&mut h);
     let g = project(&h).graphs().last().unwrap().clone();
@@ -55,4 +55,31 @@ fn num_sigma_of_the_qc_chart_sets_its_limits() {
     let want = p.graph(want).unwrap();
     assert_eq!(g.layers[1].straight_lines[0].value, want.layers[1].straight_lines[0].value);
     assert_eq!(g.layers[1].labels[0].text, want.layers[1].labels[0].text);
+}
+
+/// Num Sigma is not clamped by the widget: 0, a negative number and text are refused on OK with the core's
+/// message, the window stays open and nothing is made.
+#[test]
+fn num_sigma_refuses_zero_negative_and_text_and_keeps_the_window_open() {
+    let mut h = start(vec![data_file("qc-chart")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = h.state().books.keys().next().copied().unwrap();
+    let ctx = h.ctx.clone();
+    let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
+    h.state_mut().apply(Action::PlotColumns { book, columns: vec![cols[1]], template: Template::QcXbarR }, &ctx);
+    settle(&mut h);
+    let graphs = project(&h).graphs().count();
+    for typed in ["0", "-2", "abc"] {
+        h.state_mut().qc_chart.as_mut().unwrap().sigma_text = typed.into();
+        h.get_by_label("OK").click();
+        settle(&mut h);
+        assert!(h.state().qc_chart.is_some(), "{typed}: the window stays open");
+        assert!(h.query_by_label_contains("the number of sigmas must be greater than 0").is_some(), "{typed}");
+        assert_eq!(project(&h).graphs().count(), graphs, "{typed}: no chart is made");
+    }
+    h.state_mut().qc_chart.as_mut().unwrap().sigma_text = "2.5".into();
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert!(h.state().qc_chart.is_none());
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
 }

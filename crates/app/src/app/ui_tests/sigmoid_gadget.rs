@@ -208,10 +208,13 @@ fn show_asymptote_hides_and_shows_the_asymptotes_and_changes_nothing_else() {
     assert!(close(shown[0], fit.value("A1"), 1e-12) && close(shown[1], fit.value("A2"), 1e-12));
     assert!(close(shown[0], 0.998, 0.01) && close(shown[1], 7.996, 0.01), "{shown:?}");
     // Show Asymptote is ticked; choosing it hides the asymptotes, and the fit does not change.
+    let red_shown = painted_red_lines(&h);
     gadget_menu(&mut h, graph, "\u{2713} Show Asymptote");
     let off = h.state().graphs[&graph].gadget.expect("the gadget is still open");
     assert!(off.hide_asymptotes);
     assert!(off.asymptotes(&fit).is_empty());
+    // And the two red lines are not painted.
+    assert_eq!(painted_red_lines(&h), red_shown - 2, "the asymptotes are not drawn");
     let refit = off.sigmoid(&x, &y).expect("the fit succeeds");
     assert_eq!(refit.params, fit.params);
     assert_eq!(refit.derived, fit.derived);
@@ -222,4 +225,17 @@ fn show_asymptote_hides_and_shows_the_asymptotes_and_changes_nothing_else() {
     let on = h.state().graphs[&graph].gadget.expect("the gadget is still open");
     assert!(!on.hide_asymptotes);
     assert_eq!(on.asymptotes(&fit), shown);
+    assert_eq!(painted_red_lines(&h), red_shown, "and drawn again");
+}
+
+/// The line segments of pure red in the last frame: the gadget's asymptotes (T141).
+fn painted_red_lines(h: &Harness<'static, ArgosApp>) -> usize {
+    fn count(shape: &egui::Shape) -> usize {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().map(count).sum(),
+            egui::Shape::LineSegment { stroke, .. } if stroke.color == egui::Color32::from_rgb(255, 0, 0) => 1,
+            _ => 0,
+        }
+    }
+    h.output().shapes.iter().map(|s| count(&s.shape)).sum()
 }

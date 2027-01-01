@@ -49,6 +49,8 @@ fn slice_label(pie: &PieData, i: usize, percent: f64) -> Option<String> {
     if s.label_percent {
         parts.push(share_text(percent));
     }
+    // An empty part (a blank category cell) is left out, so that no comma stands alone in the label (T837).
+    parts.retain(|p| !p.is_empty());
     (!parts.is_empty()).then(|| parts.join(", "))
 }
 

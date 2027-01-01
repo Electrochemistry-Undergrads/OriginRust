@@ -2329,10 +2329,14 @@ window is its own, **unmeasured**:
   [--append] [--summary SHEET [--identifier NAME] [--delete-books] [--summary-csv FILE]]` does the same
   run (`Project::batch_process`, shared with the window), reading the files with the usual read
   options; an unreadable file is skipped with a warning, a summary sheet the template lacks is an
-  error before anything is written.
+  error before anything is written. `-t` takes a template file path, or a name: a file of that name in
+  the current folder is used first, else the saved workbook template of that name in `--templates-dir`
+  (else `$ARGOS_TEMPLATES_DIR`, else the settings folder), as `argos plot -t` looks up graph templates.
+  An unknown name is refused with the saved names listed (not measured: Argos's choice).
 - Not done: import filters saved in the template, the graph-window variant that runs a graph template,
   Origin's own summary layout and identifier choices, Minimize/Hide for intermediate books. MCP:
-  `batch_process` (T238, mcp.md).
+  `batch_process` (T238, mcp.md), with the read options of `import_files`; a template by name stays
+  command line only.
 - Tests: `crates/core/src/book_template.rs`, `crates/app/src/app/ui_tests/user_templates.rs`.
 
 ## 13q. Add Column to All Sheets (T359, 2026-11-22, not measured)

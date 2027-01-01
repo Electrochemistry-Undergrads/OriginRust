@@ -17,8 +17,7 @@ pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
         }
         a.output = Some(out);
     }
-    let template = argos_io::user_templates::load_book_file(&a.template)
-        .with_context(|| format!("could not read the workbook template '{}'", a.template.display()))?;
+    let template = batch_template(&a)?;
     if let Some(sheet) = &a.summary
         && !template.book.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(sheet))
     {
@@ -83,4 +82,25 @@ pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
         eprintln!("note: {failed} file(s) could not be read");
     }
     Ok(())
+}
+
+/// The workbook template of `--template`: a file (a path, or a name that is a file in the current
+/// folder), else the saved template of that name in the template folder, as `argos plot -t` finds it.
+fn batch_template(a: &BatchArgs) -> Result<argos_core::BookTemplate> {
+    use argos_io::user_templates::{self, TemplateError};
+    if a.template.exists() || a.template.components().count() > 1 {
+        return user_templates::load_book_file(&a.template)
+            .with_context(|| format!("could not read the workbook template '{}'", a.template.display()));
+    }
+    let name = a.template.to_string_lossy().into_owned();
+    let dir = argos_ops::plot::templates_dir(a.templates_dir.as_deref())
+        .context("there is no folder of saved templates; give --templates-dir")?;
+    match user_templates::load_book(&dir, &name) {
+        Ok(t) => Ok(t),
+        Err(TemplateError::Unknown { available, .. }) => {
+            let saved = if available.is_empty() { "none".to_string() } else { available.join(", ") };
+            bail!("unknown template '{name}'; saved workbook templates: {saved} (or a template file path)")
+        }
+        Err(e) => Err(e.into()),
+    }
 }

@@ -115,3 +115,30 @@ fn bad_requests_change_nothing() {
     let contents = payload(&call(&mut s, "list_contents", json!({})));
     assert!(!contents.to_string().contains("Book"), "nothing was added: {contents}");
 }
+
+#[test]
+fn batch_reads_with_the_settings_of_import_files() {
+    let dir = Dir::new("settings");
+    let template = setup(&dir);
+    std::fs::write(dir.0.join("semi.csv"), "t;v\n1;0,5\n2;1,25\n3;2,0\n").unwrap();
+    let mut s = Server::new(Roots::new(std::slice::from_ref(&dir.0)).unwrap());
+    let files = [dir.0.join("semi.csv").display().to_string()];
+    let ascii = json!({"delimiter": ";", "decimal_comma": true});
+    let r = payload(&call(&mut s, "batch_process", json!({"files": files, "template": template, "ascii": ascii})));
+    assert_eq!(r["books"][0]["filled"], 2, "{r}");
+    let book = r["books"][0]["book"].as_str().unwrap().to_string();
+    let cols = payload(&call(&mut s, "read_columns", json!({"book": book})));
+    assert!(cols.to_string().contains("1.25"), "the decimal commas are read as numbers: {cols}");
+}
+
+#[test]
+fn batch_refuses_an_unknown_format_before_any_book() {
+    let dir = Dir::new("format");
+    let template = setup(&dir);
+    let mut s = Server::new(Roots::new(std::slice::from_ref(&dir.0)).unwrap());
+    let files = [dir.0.join("run1.csv").display().to_string()];
+    let r = call(&mut s, "batch_process", json!({"files": files, "template": template, "format": "xyz"}));
+    assert!(r["isError"] == true && text(&r).contains("format must be one of"), "{r}");
+    let contents = payload(&call(&mut s, "list_contents", json!({})));
+    assert!(!contents.to_string().contains("Batch Summary"), "{contents}");
+}

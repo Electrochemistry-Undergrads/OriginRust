@@ -98,6 +98,7 @@ pub mod multivariate_options;
 pub mod name_cell;
 pub mod op_params;
 pub mod options;
+pub mod pareto_bin;
 pub mod pdf_pages;
 pub mod peak_baseline;
 mod peak_results;

@@ -384,6 +384,43 @@ impl Default for Project {
     }
 }
 
+/// Origin's Combine Smaller Values for a binned Pareto chart (T319): a category whose count is below the value
+/// (`Count`), or whose share of the total is below the percent (`Percent`), is combined. An equal one stays.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ParetoCombine {
+    /// Combine the categories with less than this percent of the total.
+    Percent(f64),
+    /// Combine the categories with a count below this.
+    Count(f64),
+}
+
+/// The categories of a binned Pareto chart with the smaller ones combined (T319). `rows` are sorted by count, most
+/// first; the small ones leave their places and one row "Other" (their sum) goes last, also when it is larger than
+/// the others. "Other" becomes "Other 2", "Other 3" ... when a kept category already has that name. With no small
+/// category the rows come back unchanged. A difference from the threshold within 1e-12 of the total counts as equal
+/// (as in the pivot table), so 4 of 20 is not below 20 %.
+fn combine_smaller(rows: Vec<(String, f64)>, mode: ParetoCombine, total: f64) -> Vec<(String, f64)> {
+    let tolerance = 1e-12 * total.abs().max(1.0);
+    let threshold = match mode {
+        ParetoCombine::Count(c) => c,
+        ParetoCombine::Percent(p) => p / 100.0 * total,
+    };
+    let is_small = |v: f64| v < threshold && (threshold - v).abs() > tolerance;
+    let (small, mut kept): (Vec<(String, f64)>, Vec<(String, f64)>) = rows.into_iter().partition(|r| is_small(r.1));
+    if small.is_empty() {
+        return kept;
+    }
+    let sum: f64 = small.iter().map(|r| r.1).sum();
+    let mut label = "Other".to_string();
+    let mut k = 2;
+    while kept.iter().any(|r| r.0 == label) {
+        label = format!("Other {k}");
+        k += 1;
+    }
+    kept.push((label, sum));
+    kept
+}
+
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProjectError {
     /// Plot > Graph Maker (T640): the slots cannot make a graph.
@@ -596,6 +633,10 @@ pub enum ProjectError {
     IntervalNoRightAxis,
     #[error("a Pareto chart needs exactly one column with cells to count; select one")]
     ParetoNeedsColumn,
+    #[error("Combine Smaller Values needs a number of 0 or more; enter one")]
+    ParetoCombineValue,
+    #[error("Combine Smaller Values by percent needs counts that add up to more than 0")]
+    ParetoCombineTotal,
     #[error("Histogram + Probabilities needs exactly one column of numbers; select one")]
     HistogramProbabilitiesNeedsColumn,
     #[error("a Pareto chart has its own right Y axis (the cumulative percent); use one column and no right axis")]
@@ -2043,6 +2084,18 @@ impl Project {
     /// Cumulative Frequency (their comments the category column's name), and drawn from it as the raw-data Pareto
     /// chart is. Rows without a category or a count are left out (Argos's choice).
     pub fn plot_pareto_binned(&mut self, data: ColumnId, counts: ColumnId) -> Result<WindowId, ProjectError> {
+        self.plot_pareto_binned_with(data, counts, None)
+    }
+
+    /// [`Project::plot_pareto_binned`] with Origin's Combine Smaller Values (T319): with `combine` set, the smaller
+    /// categories become one last bar "Other" (see [`combine_smaller`]). Refused before any sheet is made when the
+    /// threshold is not a number of 0 or more, or when By Percent has counts that do not add up to more than 0.
+    pub fn plot_pareto_binned_with(
+        &mut self,
+        data: ColumnId,
+        counts: ColumnId,
+        combine: Option<ParetoCombine>,
+    ) -> Result<WindowId, ProjectError> {
         let dcol = self.column(data).ok_or(ProjectError::NoSuchColumn(data))?;
         let values = self.numeric(counts).ok_or(ProjectError::ParetoNeedsColumn)?.to_vec();
         let source = dcol.display_name().to_string();
@@ -2057,6 +2110,22 @@ impl Project {
         }
         rows.sort_by(|a, b| b.1.total_cmp(&a.1));
         let total: f64 = rows.iter().map(|r| r.1).sum();
+        if let Some(mode) = combine {
+            let (value, percent) = match mode {
+                ParetoCombine::Percent(p) => (p, true),
+                ParetoCombine::Count(c) => (c, false),
+            };
+            if !(value.is_finite() && value >= 0.0) {
+                return Err(ProjectError::ParetoCombineValue);
+            }
+            if percent && total.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+                return Err(ProjectError::ParetoCombineTotal);
+            }
+        }
+        let rows = match combine {
+            Some(mode) => combine_smaller(rows, mode, total),
+            None => rows,
+        };
         let mut running = 0.0;
         let cumulative: Vec<f64> = rows
             .iter()

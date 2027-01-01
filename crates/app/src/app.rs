@@ -406,6 +406,8 @@ pub struct ArgosApp {
     grouped_hist: Option<crate::dialogs::grouped_hist::GroupedHistDialog>,
     /// Plot > Statistics > Run Chart's window (T270).
     run_chart: Option<crate::dialogs::run_chart::RunChartDialog>,
+    /// Plot > Statistics > Pareto Chart - Binned Data's window (T319).
+    pareto_bin: Option<crate::dialogs::pareto_bin::ParetoBinDialog>,
     function_graph: Option<crate::dialogs::function_graph::FunctionGraphDialog>,
     pub(crate) graph_slicer: Option<crate::dialogs::graph_slicer::GraphSlicerDialog>,
     pub(crate) browser_graph: Option<crate::dialogs::browser_graph::BrowserGraphDialog>,
@@ -666,6 +668,7 @@ impl ArgosApp {
             qc_chart: None,
             grouped_hist: None,
             run_chart: None,
+            pareto_bin: None,
             function_graph: None,
             graph_slicer: None,
             browser_graph: None,
@@ -1433,6 +1436,7 @@ impl ArgosApp {
         self.qc_chart = None;
         self.grouped_hist = None;
         self.run_chart = None;
+        self.pareto_bin = None;
         self.function_graph = None;
         self.graph_slicer = None;
         self.browser_graph = None;
@@ -3915,7 +3919,7 @@ impl ArgosApp {
                     None => self.warn("A grouped histogram needs a numeric column and a group column".to_string()),
                 }
             }
-            Action::ParetoBinned { columns } => self.plot_pareto_binned(&columns),
+            Action::ParetoBinned { columns } => self.open_pareto_bin(&columns),
             Action::RunChart { book, columns } => {
                 let project = self.doc.project();
                 let numeric = |id: &ColumnId| project.column(*id).is_some_and(|c| c.data.is_numeric());
@@ -6034,6 +6038,38 @@ impl ArgosApp {
         match self.doc.edit("Plot columns", |p| p.plot_pareto_binned(data, counts)) {
             Ok(_) => self.say("Plotted a Pareto chart of binned data".to_string()),
             Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+        }
+    }
+
+    /// Plot > Statistics > Pareto Chart - Binned Data (T319): the category and count columns open the window, where
+    /// Combine Smaller Values is chosen; any other selection is refused with a message.
+    fn open_pareto_bin(&mut self, columns: &[ColumnId]) {
+        let [data, counts] = columns[..] else {
+            self.warn("Select the category column, then its count column, for the binned Pareto chart".to_string());
+            return;
+        };
+        let project = self.doc.project();
+        let (Some(d), Some(c)) = (project.column(data), project.column(counts)) else {
+            return;
+        };
+        let names = (d.display_name().to_string(), c.display_name().to_string());
+        self.pareto_bin = Some(crate::dialogs::pareto_bin::ParetoBinDialog::new(data, counts, names));
+    }
+
+    /// The Pareto Chart - Binned Data window (T319): OK makes the ParetoBin sheet and chart, one undo step.
+    fn show_pareto_bin(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::pareto_bin::ParetoBinOutcome;
+        let Some(d) = &mut self.pareto_bin else { return };
+        match d.show(ctx) {
+            ParetoBinOutcome::Open => {}
+            ParetoBinOutcome::Closed => self.pareto_bin = None,
+            ParetoBinOutcome::Make { data, counts, combine } => {
+                self.pareto_bin = None;
+                match self.doc.edit("Plot columns", |p| p.plot_pareto_binned_with(data, counts, combine)) {
+                    Ok(_) => self.say("Plotted a Pareto chart of binned data".to_string()),
+                    Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+                }
+            }
         }
     }
 
@@ -10171,6 +10207,7 @@ impl ArgosApp {
             || self.qc_chart.is_some()
             || self.grouped_hist.is_some()
             || self.run_chart.is_some()
+            || self.pareto_bin.is_some()
             || self.function_graph.is_some()
             || self.graph_slicer.is_some()
             || self.browser_graph.is_some()
@@ -11204,6 +11241,7 @@ impl ArgosApp {
         self.show_qc_chart(ctx);
         self.show_grouped_hist(ctx);
         self.show_run_chart(ctx);
+        self.show_pareto_bin(ctx);
         self.show_function_graph(ctx);
         self.show_graph_slicer(ctx);
         self.show_browser_graph(ctx);

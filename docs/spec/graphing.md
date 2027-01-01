@@ -4298,7 +4298,16 @@ Pareto with two columns selected (the categories, then the counts) does the same
 the menu item Pareto Chart - Binned Data (T319) does the same with the two columns selected, refusing other selections
 with "Select the category column, then its count column, for the binned Pareto chart" (the menu's Alt letters are
 marked by hand so that every item has one);
-rows without a category or a count are left out; Combine Smaller Values is not built.
+rows without a category or a count are left out. Argos's menu item opens a window, Pareto Chart - Binned Data (T319:
+`crates/app/src/dialogs/pareto_bin.rs`), with Combine Smaller Values (off at first), By Percent (start 5 %) or By
+Count (start 5), and OK makes the sheet and chart in one undo step. `Project::plot_pareto_binned_with` combines a
+category when its count is below the count, or below the percent of the total; an equal one stays (within 1e-12 of
+the total). The small categories leave their places and one row "Other" (their sum) goes last, also when larger than
+the others; a kept category already named Other makes it "Other 2" (and so on). With no small category, no Other bar.
+A threshold that is not a number of 0 or more, or By Percent with counts that add up to 0, is refused before any sheet
+is made. Argos's choices, not measured: the rule at the exact threshold follows OriginLab's published reference text
+(quoted by a search, not opened), the window's start values, and the label rule. Recalculation and a command line or
+MCP form are not built.
 
 **What Argos does** (unmeasured unless listed above):
 

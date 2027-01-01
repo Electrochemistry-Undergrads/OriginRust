@@ -92,7 +92,11 @@ pub(super) fn fit_with_unit(name: &str, units: &str, width_in: f64, pt: f64) -> 
     }
     let tail = format!(" ({units})");
     let tail_em = text_em(&tail);
-    if tail_em + STUB_EM <= room {
+    if text_em(name) + tail_em <= room {
+        return format!("{name}{tail}");
+    }
+    // A name shorter than a stub keeps all of itself: the stub is what it would be cut to.
+    if tail_em + text_em(name).min(STUB_EM) <= room {
         return format!("{}{tail}", cut(name, room - tail_em, 0));
     }
     let inside = cut(units, room - text_em(" ()"), 0);
@@ -389,6 +393,22 @@ mod tests {
         // Two columns with the same name have the same label, uncut or cut.
         let same = [name(long, &[]), name(long, &[])];
         assert_eq!(shortened(&same, 1.2, 10.0), ["Total oxygen c...", "Total oxygen c..."]);
+    }
+
+    /// A name with its units stays whole when the whole fits, however short the name is: a one-letter name beside long
+    /// units keeps its name (T794 review: the name was dropped although "T (units)" fitted the panel).
+    #[test]
+    fn a_short_name_keeps_its_name_when_the_whole_title_fits() {
+        assert_eq!(fit_with_unit("T", "degrees Celsius at inlet 1", 2.0, 9.0), "T (degrees Celsius at inlet 1)");
+        assert_eq!(fit_with_unit("B", "micrograms per cubic cm", 2.0, 9.0), "B (micrograms per cubic cm)");
+        // Where the whole does not fit, the name is cut to a stub before the units are given up.
+        let long = fit_with_unit("Northern plant line number one", "mg/L", 2.0, 9.0);
+        assert!(long.starts_with("Northern") && long.ends_with("... (mg/L)"), "{long:?}");
+        // Units too long for even a stub of the name: the units alone, in brackets.
+        assert_eq!(
+            fit_with_unit("B", "micrograms per cubic centimetre of air in the room", 2.0, 9.0).chars().next(),
+            Some('(')
+        );
     }
 
     /// `%(1)` and `\l(1)` of a name are marked as literal text once; other markup and open parentheses stay.

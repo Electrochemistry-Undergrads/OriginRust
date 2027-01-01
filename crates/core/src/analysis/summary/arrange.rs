@@ -546,7 +546,27 @@ pub(super) fn room_step(lo: f64, hi: f64, most: f64, width_in: f64, pt: f64, mar
     let (_, _, own) = crate::autorange::linear_range_edges(lo, hi, margin_pct, true, true);
     let label = label_width_in(lo, hi, own, pt);
     let room = (width_in / (1.15 * label)).max(1.0);
-    tick_step(lo, hi, most.min(room), margin_pct)
+    let mut step = tick_step(lo, hi, most.min(room), margin_pct)?;
+    // A step of its own draws the multiples of the step around the data, not the margined range, so it can put more
+    // intervals under the panel than the margined range did: the step grows until its labels fit those intervals.
+    let limit = 1e3 * lo.abs().max(hi.abs()).max(hi - lo);
+    while step < limit && !fits(lo, hi, step, most, width_in, pt) {
+        step = next_round(step);
+    }
+    Some(step)
+}
+
+/// Whether the labels of the step `step`, at the multiples of it around `lo` to `hi` (as the plot draws them), fit a
+/// panel `width_in` inches wide: at most `most` intervals, each at least 1.15 label widths, unless one interval is left.
+fn fits(lo: f64, hi: f64, step: f64, most: f64, width_in: f64, pt: f64) -> bool {
+    let intervals = (hi / step - 1e-9).ceil() - (lo / step + 1e-9).floor();
+    intervals <= 1.0 || (intervals <= most && width_in / intervals >= 1.15 * label_width_in(lo, hi, step, pt))
+}
+
+/// The next step of the 1, 2, 5 series (and 10 times the last one).
+fn next_round(step: f64) -> f64 {
+    let power = 10f64.powf(step.log10().floor());
+    [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * power).find(|s| *s > step * (1.0 + 1e-9)).unwrap_or(2.0 * step)
 }
 
 /// An X tick step for the panels of one variable, whose numbers reach from `lo` to `hi`, when the axis' own step makes

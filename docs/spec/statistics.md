@@ -2513,9 +2513,11 @@ the report are computed from the data (tests in `graph_summary_arrangements` in 
   height 2) and the median interval (red, height 1), each estimate marked and named, with an end cap on each end.
 - **X linked**: the panels of one variable in a column share its X scale (the layer link to the variable's first row,
   units "Page" so each panel keeps its place). Where the axis' own tick step would leave no room for its labels, the step
-  is a larger round one: the labels of the step (about 0.84 in for "1.23456789x10^8" at 8 pt, estimated from the digits
-  and the exponent) take at most 1.15 times their width each of the panel, and a box chart or an interval plot has at
-  most 6 and 4 labels as before. The histogram has no count limit, only the room. Separate Graphs does the same for its
+  is a larger round one: each label of the step (about 0.84 in for "1.23456789x10^8" at 8 pt, estimated from the digits
+  and the exponent) has at least 1.15 times its estimated width of the panel, and a box chart or an interval plot has
+  at most 6 and 4 labels as before. The room is counted on the range the plot draws, the multiples of the step around
+  the data (which can be wider than the margined range), so the step grows until its labels fit. The histogram has no
+  count limit, only the room. Separate Graphs does the same for its
   two linear panels (11 pt labels). Ordinary numbers keep the axis' own step. Rows of different variables keep their own
   scales, even when their names are the same: the variable's position decides, not its name.
 - **Table numbers**: four decimals (A-squared and P five), no zeros that add nothing. Below 0.1 four decimals are too few

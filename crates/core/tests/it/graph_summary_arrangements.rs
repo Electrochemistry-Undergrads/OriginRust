@@ -937,19 +937,47 @@ fn the_tick_labels_of_the_narrow_panels_have_room() {
 }
 
 /// The X ticks of a panel fit it: the labels of the axis' step, each about `label_in` inches wide, give no more than
-/// the panel's width in all. The range is the axis' own (with its margins), the step the drawn one or the automatic one.
+/// the panel's width in all. The X ticks of a column share one step, so the data are those of all its panels (every
+/// third layer). A step of its own draws the multiples of the step around the data, as the plot does; the automatic
+/// range is the axis' own, with its margins.
 fn assert_ticks_have_room(p: &Project, gr: &Graph, layer: usize, width_in: f64, label_in: f64) {
     let plot_xs = |pl: &argos_core::graph::Plot| {
         pl.x.map(|id| p.column(id).unwrap().numeric().unwrap().to_vec()).unwrap_or_default()
     };
-    let xs: Vec<f64> = gr.layers[layer].plots.iter().flat_map(plot_xs).collect();
+    let xs: Vec<f64> = gr
+        .layers
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| k % 3 == layer % 3)
+        .flat_map(|(_, l)| l.plots.iter().flat_map(plot_xs))
+        .collect();
     let lo = xs.iter().copied().fold(f64::INFINITY, f64::min);
     let hi = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let axis = &gr.layers[layer].x_axis;
-    let (min, max, own) = argos_core::autorange::linear_range_edges(lo, hi, axis.rescale_margin_pct, true, true);
-    let step = axis.major_step.unwrap_or(own);
+    let (min, max, step) = match axis.major_step {
+        Some(step) => ((lo / step + 1e-9).floor() * step, (hi / step - 1e-9).ceil() * step, step),
+        None => argos_core::autorange::linear_range_edges(lo, hi, axis.rescale_margin_pct, true, true),
+    };
     let labels = (max - min) / step;
     assert!(labels * label_in <= width_in, "layer {layer}: step {step} puts {labels:.1} labels in {width_in} in");
+}
+
+#[test]
+fn the_tick_labels_of_a_narrow_span_at_a_large_offset_have_room() {
+    // 123456368.56 to 123456375.99: a step of 5 draws 123456365 to 123456380, three intervals under a panel 2 in wide
+    // (about 0.81 in per label at 8 pt). The margined range alone would have looked as if it fitted.
+    // Three groups, each about one value (with tiny steps): their means and intervals run from the low end to the high.
+    let ends = [368.56, 372.0, 375.99];
+    let y: Vec<f64> = (0..36).map(|i| 123_456_000.0 + ends[i % 3] + 0.01 * f64::from((i / 3) as u32 % 4)).collect();
+    let g: Vec<String> = (0..36).map(|i| ["a", "b", "c"][i % 3].to_string()).collect();
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    let (_r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
+    let gr = p.graph(graphs[0]).unwrap();
+    for b in 0..3 {
+        for (col, width) in [(0, 3.8), (1, 3.0), (2, 2.0)] {
+            assert_ticks_have_room(&p, gr, 3 * b + col, width, 0.84);
+        }
+    }
 }
 
 #[test]

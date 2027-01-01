@@ -903,13 +903,15 @@ pub struct RmAnovaSpec {
     pub between: Option<RmTerm>,
     /// Descriptive statistics of the levels of A, of B (two-way) and of the A*B cells (two-way, with the interaction).
     pub descriptive: Vec<RmTerm>,
-    /// Means comparison methods (the eight of Origin's dialog; Dunnett only in the one-way design).
+    /// Means comparison methods (the eight of Origin's dialog; Dunnett not with the mixed design).
     pub comparisons: Vec<MeansComparison>,
     /// The pairs of cells the two-way comparisons list when the interaction is in the model.
     pub cell_comparison: RmCellComparison,
     /// Dunnett's control level, counted from 0 in the order the levels first appear in the data; ignored by the
-    /// other methods.
+    /// other methods. In the two-way design it is the control of factor A.
     pub control: usize,
+    /// Dunnett's control level of factor B of the two-way design, counted from 0; ignored otherwise.
+    pub control_b: usize,
     pub comparison_alpha: f64,
     /// Significance level (Input tab): the confidence limits of the descriptive statistics and the verdicts.
     pub alpha: f64,
@@ -931,6 +933,7 @@ impl RmAnovaSpec {
             descriptive: if two_way { vec![RmTerm::A, RmTerm::B] } else { vec![RmTerm::A] },
             comparisons: if two_way { Vec::new() } else { vec![MeansComparison::Tukey] },
             control: 0,
+            control_b: 0,
             comparison_alpha: 0.05,
             alpha: 0.05,
             letters: false,

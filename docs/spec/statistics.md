@@ -218,12 +218,13 @@ Table" in the Means Comparison settings of One-Way ANOVA and Two-Way ANOVA.
 in the one-way repeated measures ANOVA ("Grouping Letters (<method>)"; Dunnett gives the note above) and in the two-way repeated
 measures ANOVA for factors A and B ("Grouping Letters (<method>): <factor>"). The cells of the two-way repeated measures design and
 the mixed design get no table, only the note "Grouping letters are not made for the cells." or "... for the mixed design.".
+Dunnett of factor A or B in the two-way design gives the note "Grouping letters need all pairs of means; ..." (section 26).
 The one-way and two-way ANOVA keep their own titles above. Checked: the three-way letters of the brief's data follow Argos's
 Tukey comparison of section 25 (its standard error `sqrt(MSE/2 (1/ni + 1/nj))` is measured in Origin, section 25); the repeated
 measures letters follow the standard Tukey test with error DF 21 (scipy).
 
-**Not built:** letters on a graph; the cells of the two-way repeated measures design; the mixed design; Dunnett for the two-way
-repeated measures ANOVA.
+**Not built:** letters on a graph; the cells of the two-way repeated measures design; the mixed design. (Dunnett of the two-way
+repeated measures ANOVA is built for factors A and B, section 26, T771.)
 
 ### 2.6 Means plot (T840; OriginLab's published help; the layout is Argos's choice, not measured in Origin)
 
@@ -1283,11 +1284,11 @@ refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scrat
   limits is 1e-6 of the SE (Origin's own quantile has about that accuracy); the cases beyond it, such as 1.25e-6 at
   6 DF and alpha 0.001, are listed as known with their gap.
 
-**Two-way window (measured; the comparisons of A and B are built, section 26, T771, Dunnett is not).** Origin offers Dunnett, like the other seven methods, for factor A, factor B
-and the interaction. A main-effect comparison's SE is `sqrt(2 MSE_pooled / (n * levels of the other factor))`, where
-`MSE_pooled` pools the three within-subject error terms (with Interactions off, also the A*B sum of squares and DF),
-while its DF is the factor's own error DF (two designs, each with Interactions on and off). The interaction
-comparisons were not examined.
+**Two-way window (measured; the comparisons of A and B are built, section 26, T771, Dunnett included for A and B; Dunnett of
+the cells is not built, by Argos's choice).** Origin offers Dunnett, like the other seven methods, for factor A, factor B and the interaction.
+A main-effect comparison's SE is `sqrt(2 MSE_pooled / (n * levels of the other factor))`, where `MSE_pooled` pools the
+three within-subject error terms (with Interactions off, also the A*B sum of squares and DF), while its DF is the factor's
+own error DF (two designs, each with Interactions on and off). The interaction comparisons were not examined.
 
 ## 16 Distribution fit (measured against Origin 2016), probability plot and Q-Q plot
 
@@ -2853,11 +2854,12 @@ blocks (to the printed digits; Tukey limits to 3e-4 relative) and the Holm order
 Argos's own, unmeasured: Interactions off in the all-within design simply leaves the A*B rows out (the error terms of A
 and B stay those of the full design); a subject without a number in every cell is left out with a note, a repeated number
 in one subject and cell is refused (the last two as Origin's one-way operation does, 15.4); Dunnett is in the one-way ANOVA
-only, with a control level (15.4); the confidence limits use the Input tab's significance level.
+and, for factors A and B, the all-within two-way design (below; not in the mixed design), with a control level for each
+(15.4); the confidence limits use the Input tab's significance level.
 
 **Two-way means comparisons and multivariate tests (T771, follows OriginLab's published tutorial "Two Way Repeated Measures
 ANOVA"; reproduces the numbers printed there, comparisons and multivariate tests).** The two-way report has a
-multivariate block for every effect. The comparisons (the eight methods without Dunnett) use one error mean square, the
+multivariate block for every effect. The comparisons (the eight methods, Dunnett below) use one error mean square, the
 sum of all within-subjects error sums of squares over the sum of their degrees of freedom, with the degrees of freedom of
 the compared effect's own error. This is also what was measured in Origin for the comparisons of A and B (15.4), there with
 Interactions on and off: with the interaction off, its sum of squares and degrees of freedom join the pooled mean square
@@ -2867,8 +2869,16 @@ within A, A within B, or both, the default), with the interaction error's degree
 Bonferroni and Dunn-Sidak for the cells is all pairs of cells (the printed Bonferroni factor is 15 for 3 x 2). The columns
 are Index, Mean Difference (first level minus second), Std. Error, DF, |t| Value (q Value for Tukey), Prob, Alpha, Sig
 Flag, LCL, UCL. Argos's own: Holm and Holm-Sidak for the cells step down over the listed pairs with the thresholds of the
-number of all pairs of cells (never looser than Holm over the list alone). Dunnett for A, B and the interaction, which
-Origin offers in two ways (15.4), is not built; its main-effect standard error and degrees of freedom are those above.
+number of all pairs of cells (never looser than Holm over the list alone).
+
+**Dunnett in the two-way design (T771; the SE and DF are measured for A and B, 15.4; the control rule and the cells'
+exclusion are Argos's own, not measured in Origin).** Dunnett of factor A is against its control level (`--control`, the
+window's "Control Level of Factor A"), Dunnett of factor B against its own (`--control-b`, "Control Level of Factor B"),
+both counted from 1 on the command line and chosen by name in the window. Each factor's comparison uses the error mean
+square above and the DF of its own error, with `SE = sqrt(2 MSE / (n * levels of the other factor))`; the rows are "level
+control" as in the one-way table, the p-values and simultaneous limits are those of the one-way Dunnett. Argos does not
+compare the cells with Dunnett: with Interactions on the block of the cells is empty and a note says so. Dunnett is not
+offered with the mixed design (a Repeat box unticked), and it has no grouping letters (a note instead).
 
 **Mixed design (T771): one factor with its "Repeat" box unticked (`--between a|b`).** Follows OriginLab's published
 algorithm page (type III) and reproduces the numbers printed in the tutorial "Two-Way Mixed-Design ANOVA" on data built to
@@ -2897,7 +2907,8 @@ command line Dunnett gives a note instead. The two-way design has no means plot;
 note that the cells get none when Interactions is on. The mixed design gets only a note.
 
 Not measured: the reports as drawn (no run of this session saw Origin), the Raw layout (not built), missing values, the
-Holm blocks of the two-way runs, the cell comparisons of both two-way designs, the Plots and Output tabs' graphs, the
+Holm blocks of the two-way runs, the cell comparisons of both two-way designs, Dunnett's control rule and the cells' exclusion
+in the two-way design (Argos's choice), the Plots and Output tabs' graphs, the
 standard errors of the means for unequal groups, the F tests of the all-within design with Interactions off, the whole of
 Interactions off in the mixed design, and the F approximations when the interaction has two or more eigenvalues.
 

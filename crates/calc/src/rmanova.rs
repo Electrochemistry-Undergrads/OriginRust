@@ -533,6 +533,22 @@ impl RmAnova {
         (df, compare_pairs(&pairs, df, k, k * (k - 1) / 2, method, alpha))
     }
 
+    /// Dunnett's comparison of the levels of factor A or B of a two-way design with level `control` (counted from
+    /// 0) as the control, with the same error mean square and degrees of freedom as [`RmAnova::compare_factor`].
+    /// Each level mean is over `n` times the levels of the other factor subjects, so the standard error is
+    /// `sqrt(2 * MSE / (n * levels of the other factor))`. Returns the degrees of freedom and the comparisons
+    /// (`i = control`, `diff = mean(j) - mean(control)`, `stat = |t|`), or none when `control` is not a level.
+    pub fn compare_factor_with_control(&self, term: RmTerm, control: usize, alpha: f64) -> (f64, Vec<Comparison>) {
+        let Some(e) = self.effect(term).filter(|_| self.levels.len() == 2 && term != RmTerm::Ab) else {
+            return (f64::NAN, Vec::new());
+        };
+        let df = e.rows[0].df_error;
+        let k = self.level_count(term);
+        let each = self.levels.iter().product::<usize>() / k * self.n;
+        let levels: Vec<(usize, f64)> = self.level_stats(term, alpha).iter().map(|l| (each, l.mean)).collect();
+        (df, against_control(&levels, control, self.pooled_ms_error, df, alpha))
+    }
+
     /// The levels of one factor (`term` A or B) compared within level `at` of the other one, in the model with the
     /// interaction. The family of the single-step methods is all pairs of cells, as in the printed table; the pairs
     /// are numbered by level of `term`. Returns the degrees of freedom (those of the interaction's error) and
@@ -580,18 +596,7 @@ impl RmAnova {
         let row = e.rows[0];
         let levels: Vec<(usize, f64)> = self.level_stats(RmTerm::A, alpha).iter().map(|l| (self.n, l.mean)).collect();
         if method == MeansComparison::Dunnett {
-            if control >= levels.len() {
-                return Vec::new();
-            }
-            let mut list = compare_to_control(&levels, control, row.mean_sq_error, row.df_error, alpha);
-            for c in &mut list {
-                c.stat = c.stat.abs();
-                // With no error at all (every level the same) Origin prints no statistic and no limits.
-                if c.se == 0.0 {
-                    (c.se, c.stat, c.lcl, c.ucl) = (f64::NAN, f64::NAN, f64::NAN, f64::NAN);
-                }
-            }
-            return list;
+            return against_control(&levels, control, row.mean_sq_error, row.df_error, alpha);
         }
         let mut list = compare_means(&levels, row.mean_sq_error, row.df_error, method, alpha);
         for c in &mut list {
@@ -607,6 +612,23 @@ impl RmAnova {
         }
         list
     }
+}
+
+/// Dunnett's comparisons of the levels with `control` (see [`compare_to_control`]), as the tables of Origin print
+/// them: `stat` is `|t|`, and with no error at all (every level the same) no statistic and no limits. Empty when
+/// `control` is not a level.
+fn against_control(levels: &[(usize, f64)], control: usize, mse: f64, df: f64, alpha: f64) -> Vec<Comparison> {
+    if control >= levels.len() {
+        return Vec::new();
+    }
+    let mut list = compare_to_control(levels, control, mse, df, alpha);
+    for c in &mut list {
+        c.stat = c.stat.abs();
+        if c.se == 0.0 {
+            (c.se, c.stat, c.lcl, c.ucl) = (f64::NAN, f64::NAN, f64::NAN, f64::NAN);
+        }
+    }
+    list
 }
 
 #[cfg(test)]

@@ -5199,12 +5199,18 @@ impl AnalysisDialog {
         if self.kind == AnalysisKind::PeakChain {
             self.chain_more.load(doc.project(), self.columns.first(), self.row_range());
         }
-        if self.kind == AnalysisKind::RmAnova1
+        // The levels of each factor for its Dunnett control list: ids are (factor A[, factor B], data, subject).
+        if matches!(self.kind, AnalysisKind::RmAnova1 | AnalysisKind::RmAnova2)
             && let Ok(ids) = self.rm.picked(&self.sheet_columns)
             && let Some((_, sheet, _)) = doc.project().locate(ids[0])
         {
-            let levels = argos_core::analysis::rm_level_names(sheet, ids[0], ids[1], self.row_range());
-            self.rm.set_levels(levels);
+            let (rows, data) = (self.row_range(), ids[ids.len() - 2]);
+            let levels = argos_core::analysis::rm_level_names(sheet, ids[0], data, rows);
+            self.rm.set_levels(0, levels);
+            if ids.len() == 4 {
+                let levels = argos_core::analysis::rm_level_names(sheet, ids[1], data, rows);
+                self.rm.set_levels(1, levels);
+            }
         }
         let mut open = true;
         let mut pressed: Option<DialogButton> = None;

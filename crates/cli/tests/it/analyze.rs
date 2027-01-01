@@ -4166,6 +4166,17 @@ fn rmanova_two_way_has_an_error_term_per_effect() {
     assert!(out.contains("Bonferroni means comparison, b within a"), "{out}");
     let sheet = std::fs::read_to_string(&export).unwrap();
     assert!(sheet.contains("Multivariate Tests") && sheet.contains("a*b (Roy's Largest Root)"), "{sheet}");
+    // Dunnett's test of each factor against its control: --control for A and --control-b for B; the cells get none.
+    let dunnett =
+        ["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--interaction", "--comparison", "dunnett"];
+    let (ok, out, err) = argos(&[&dunnett[..], &["--control-b", "2"]].concat());
+    assert!(ok, "{err}");
+    assert!(out.contains("Dunnett: every other level of b against the control B2"), "{out}");
+    assert!(out.contains("Dunnett compares the levels of each factor only"), "{out}");
+    let (ok, _, err) = argos(&[&dunnett[..], &["--control-b", "4"]].concat());
+    assert!(!ok && err.contains("factor B"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--control-b", "2"]);
+    assert!(!ok && err.contains("--control-b belongs to the two-way design"), "{err}");
     // One factor not repeated: the mixed design. Each subject here has both levels of a, so it is refused.
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--between", "a"]);
     assert!(!ok && err.contains("two levels of a"), "{err}");

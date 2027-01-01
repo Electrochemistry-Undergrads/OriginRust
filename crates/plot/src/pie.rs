@@ -29,6 +29,29 @@ pub(crate) fn share_text(percent: f64) -> String {
     format!("{s}%")
 }
 
+/// What the label of slice `i` shows (T837, the Labels tab): the ticked parts joined with ", " in the order
+/// category, value, percentage, or `None` when none is ticked. A category longer than 24 characters is cut to 23
+/// and an ellipsis, as the legend cuts it. The order, the separator and the cut are Argos's choice, not measured.
+fn slice_label(pie: &PieData, i: usize, percent: f64) -> Option<String> {
+    let s = &pie.style;
+    let mut parts = Vec::new();
+    if s.label_category {
+        let name = &pie.names[i];
+        parts.push(if name.chars().count() > 24 {
+            format!("{}\u{2026}", name.chars().take(23).collect::<String>())
+        } else {
+            name.clone()
+        });
+    }
+    if s.label_value {
+        parts.push(pie.value_texts[i].clone());
+    }
+    if s.label_percent {
+        parts.push(share_text(percent));
+    }
+    (!parts.is_empty()).then(|| parts.join(", "))
+}
+
 /// The legend's measures: the width of the column (capped to 40% of the frame), the font size and
 /// row height (shrunk so every row fits in the frame's height) and the longest name in characters.
 struct LegendBox {
@@ -398,18 +421,20 @@ pub(crate) fn draw_pie_flat(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeom
         } else {
             Anchor::Middle
         };
-        out.push(Item::Text(TextItem {
-            x,
-            y: y + 0.35 * size,
-            text: share_text(pie.values[i] / total * 100.0),
-            family: pie.label_font.family.clone(),
-            size,
-            bold: pie.label_font.bold,
-            italic: pie.label_font.italic,
-            color: pie.label_font.color,
-            anchor,
-            rotate_ccw: 0.0,
-        }));
+        if let Some(text) = slice_label(pie, i, pie.values[i] / total * 100.0) {
+            out.push(Item::Text(TextItem {
+                x,
+                y: y + 0.35 * size,
+                text,
+                family: pie.label_font.family.clone(),
+                size,
+                bold: pie.label_font.bold,
+                italic: pie.label_font.italic,
+                color: pie.label_font.color,
+                anchor,
+                rotate_ccw: 0.0,
+            }));
+        }
     }
     // The legend: a square and the name of each slice, from the top right corner down.
     let fs = pie.legend_font.size_pt;
@@ -476,6 +501,10 @@ fn place_labels(
     (body, wedges): (&Body, &[Wedge]),
     ell: (f64, f64, f64, f64),
 ) {
+    // With every tick of the Labels tab off there is no label to place (T837).
+    if !(pie.style.label_value || pie.style.label_percent || pie.style.label_category) {
+        return;
+    }
     let size = pie.label_font.size_pt;
     let gap = 1.15 * size;
     let mut ys: Vec<f64> = labels.iter().map(|l| l.2).collect();
@@ -522,18 +551,20 @@ fn place_labels(
             let least = reach + 0.2 * size;
             x = if anchor == Anchor::Start { x.max(body.cx + least) } else { x.min(body.cx - least) };
         }
-        out.push(Item::Text(TextItem {
-            x,
-            y: y + 0.35 * size,
-            text: share_text(span / TAU * 100.0),
-            family: pie.label_font.family.clone(),
-            size,
-            bold: pie.label_font.bold,
-            italic: pie.label_font.italic,
-            color: pie.label_font.color,
-            anchor,
-            rotate_ccw: 0.0,
-        }));
+        if let Some(text) = slice_label(pie, i, span / TAU * 100.0) {
+            out.push(Item::Text(TextItem {
+                x,
+                y: y + 0.35 * size,
+                text,
+                family: pie.label_font.family.clone(),
+                size,
+                bold: pie.label_font.bold,
+                italic: pie.label_font.italic,
+                color: pie.label_font.color,
+                anchor,
+                rotate_ccw: 0.0,
+            }));
+        }
     }
 }
 

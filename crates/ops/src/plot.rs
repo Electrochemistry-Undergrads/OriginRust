@@ -230,6 +230,8 @@ pub struct Style {
     pub pie_explode: Vec<usize>,
     /// Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25).
     pub pie_displacement: Option<f64>,
+    /// Pie plots: what each slice label shows, a list of value, percent and category, or none.
+    pub pie_labels: Option<String>,
     /// Text labels, each "TEXT@X,Y".
     pub label: Vec<String>,
     /// Shapes, each "KIND@X1,Y1,X2,Y2".
@@ -492,14 +494,15 @@ impl PlotSpec {
             || st.pie_view.is_some()
             || st.pie_thickness.is_some()
             || !st.pie_explode.is_empty()
-            || st.pie_displacement.is_some();
+            || st.pie_displacement.is_some()
+            || st.pie_labels.is_some();
         let is_pie = matches!(
             self.template.as_deref().and_then(Template::from_name),
             Some(Template::Pie | Template::Pie3D | Template::PieBw)
         );
         if pie_option && !is_pie {
             bail!(
-                "--pie-start, --pie-ccw, --pie-view, --pie-thickness, --pie-explode and --pie-displacement need -t pie, pie-3d or pie-bw"
+                "--pie-start, --pie-ccw, --pie-view, --pie-thickness, --pie-explode, --pie-displacement and --pie-labels need -t pie, pie-3d or pie-bw"
             );
         }
         if pie_option && (self.panels.is_some() || self.graph.is_some() || self.overlay) {
@@ -1057,6 +1060,23 @@ fn pie_style(s: &Style) -> Result<PieStyle> {
         }
         explode.push(row - 1);
     }
+    // The labels (T837): the ticks of the Labels tab; the percentage is on unless the list leaves it out.
+    let (label_value, label_percent, label_category) = match s.pie_labels.as_deref().map(str::trim) {
+        None => (false, true, false),
+        Some(l) if l.eq_ignore_ascii_case("none") => (false, false, false),
+        Some(l) => {
+            let (mut value, mut percent, mut category) = (false, false, false);
+            for word in l.split(',') {
+                match word.trim().to_ascii_lowercase().as_str() {
+                    "value" => value = true,
+                    "percent" => percent = true,
+                    "category" => category = true,
+                    _ => bail!("--pie-labels {l}: choose value, percent and category, comma-separated, or none"),
+                }
+            }
+            (value, percent, category)
+        }
+    };
     Ok(PieStyle {
         start_azimuth_deg: s.pie_start,
         counter_clockwise: s.pie_ccw,
@@ -1064,6 +1084,9 @@ fn pie_style(s: &Style) -> Result<PieStyle> {
         thickness_pct: s.pie_thickness,
         explode,
         displacement_pct: s.pie_displacement.unwrap_or(25.0),
+        label_value,
+        label_percent,
+        label_category,
     })
 }
 

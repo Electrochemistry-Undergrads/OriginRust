@@ -65,6 +65,23 @@ fn the_wedges_tab_explodes_a_slice_with_undo() {
 }
 
 #[test]
+fn the_labels_tab_ticks_what_each_slice_shows_with_undo() {
+    // T837: the Labels tab of a pie; the percentage is on at first, and Category is added with OK.
+    let mut h = start(vec![pie_file("pie-labels")]);
+    let id = make_pie(&mut h);
+    let pie = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].pie.clone();
+    open_tab(&mut h, id, "Labels");
+    for label in ["Value", "Percentage", "Category"] {
+        assert!(has_label(&h, label), "{label}");
+    }
+    click(&mut h, "Category");
+    click(&mut h, "OK");
+    assert!(pie(&h).label_category && pie(&h).label_percent && !pie(&h).label_value);
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(pie(&h).is_default());
+}
+
+#[test]
 fn the_pie_geometry_boxes_take_typed_values_and_undo_them() {
     let mut h = start(vec![pie_file("pie-typed")]);
     let id = make_pie(&mut h);

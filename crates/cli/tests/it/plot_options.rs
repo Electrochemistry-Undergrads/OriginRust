@@ -217,5 +217,8 @@ fn a_column_without_numbers_is_refused_and_writes_no_file() {
     let other = dir.join("names2.csv");
     std::fs::write(&other, "X,Name,Site,Num\n1,d,p,3\n").unwrap();
     let (ok, _, err) = argos(&["plot", d, other.to_str().unwrap(), "-t", "line", "-y", "Name", "-o", s]);
-    assert!(!ok && err.contains("the columns 'Name', 'Name' have no numbers to plot") && !svg.exists(), "overlay: {err}");
+    assert!(
+        !ok && err.contains("the columns 'Name', 'Name' have no numbers to plot") && !svg.exists(),
+        "overlay: {err}"
+    );
 }

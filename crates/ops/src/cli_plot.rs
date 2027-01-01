@@ -116,6 +116,7 @@ pub fn style_spec(s: &StyleArgs) -> Style {
         pie_thickness: s.pie_thickness,
         pie_explode: s.pie_explode.clone(),
         pie_displacement: s.pie_displacement,
+        pie_labels: s.pie_labels.clone(),
         label: s.label.clone(),
         draw: s.draw.clone(),
         slope: s.slope.clone(),

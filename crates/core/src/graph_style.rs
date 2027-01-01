@@ -1069,10 +1069,28 @@ pub struct PieStyle {
     /// How far an exploded slice moves, in % of the radius (default 25).
     #[serde(default = "displacement_25")]
     pub displacement_pct: f64,
+    /// The label of each slice shows its value (Origin's Labels tab, T837; default off).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub label_value: bool,
+    /// The label shows the share of the slice (default on; a pie without the tick has no percentages).
+    #[serde(default = "label_percent_on", skip_serializing_if = "is_label_percent_on")]
+    pub label_percent: bool,
+    /// The label shows the category, the X cell of the slice (default off).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub label_category: bool,
 }
 
 fn displacement_25() -> f64 {
     25.0
+}
+
+fn label_percent_on() -> bool {
+    true
+}
+
+/// Written only when it is off, so a pie that keeps the percentage is saved as before.
+fn is_label_percent_on(on: &bool) -> bool {
+    *on
 }
 
 impl Default for PieStyle {
@@ -1084,6 +1102,9 @@ impl Default for PieStyle {
             thickness_pct: None,
             explode: Vec::new(),
             displacement_pct: 25.0,
+            label_value: false,
+            label_percent: true,
+            label_category: false,
         }
     }
 }
@@ -1122,10 +1143,28 @@ mod tests {
             thickness_pct: Some(20.0),
             explode: vec![1, 3],
             displacement_pct: 20.0,
+            label_value: true,
+            label_percent: false,
+            label_category: true,
         };
         let json = serde_json::to_string(&p).unwrap();
         assert_eq!(serde_json::from_str::<PieStyle>(&json).unwrap(), p);
         assert!(PieStyle::default().is_default());
+    }
+
+    #[test]
+    fn a_pie_keeps_its_percentage_and_the_label_ticks_are_written_only_when_changed() {
+        // T837: a pie saved before the Labels tab shows the percentage, and the ticks are not written while
+        // they have their default, so such a project is saved byte for byte as before.
+        let old: PieStyle = serde_json::from_str("{}").unwrap();
+        assert!(old.label_percent && !old.label_value && !old.label_category);
+        let json = serde_json::to_string(&old).unwrap();
+        assert!(!json.contains("label_"), "{json}");
+        let value = PieStyle { label_value: true, ..PieStyle::default() };
+        assert!(serde_json::to_string(&value).unwrap().contains(r#""label_value":true"#));
+        let none = PieStyle { label_percent: false, ..PieStyle::default() };
+        assert!(serde_json::to_string(&none).unwrap().contains(r#""label_percent":false"#));
+        assert!(!none.is_default());
     }
 
     #[test]

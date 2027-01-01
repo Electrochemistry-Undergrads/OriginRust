@@ -76,6 +76,8 @@ pub enum DetailTab {
     PieGeometry,
     /// A pie's Wedges tab: the exploded slices and their displacement (T837). Drawn by `dialog_body`.
     PieWedges,
+    /// A pie's Labels tab: whether each slice label shows its value, percentage and category (T837).
+    PieLabels,
     /// A chord diagram's Ring tab: ticks (T598) and names (T599), Argos's own (graphing spec 14.34).
     ChordTicks,
     /// A network plot's Network tab: arrows from source to target (T510, Argos's own; graphing spec 14.33).
@@ -186,6 +188,7 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if matches!(plot.kind, PlotKind::Pie | PlotKind::Pie3D | PlotKind::PieBw) {
                 tabs.push((DetailTab::PieGeometry, "Pie Geometry", true));
                 tabs.push((DetailTab::PieWedges, "Wedges", true));
+                tabs.push((DetailTab::PieLabels, "Labels", true));
             }
             if plot.kind == PlotKind::Chord {
                 tabs.push((DetailTab::ChordTicks, "Ring", true));
@@ -1010,6 +1013,7 @@ fn plot_tab_body(
         }
         // Drawn by `dialog_body`, which has the project.
         DetailTab::PieWedges => {}
+        DetailTab::PieLabels => pie_labels_tab(ui, &mut graph.layers[l].plots[p].pie),
         DetailTab::ChordTicks => chord_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::NetworkEdges => network_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::SankeyFlow => sankey_flow_tab(ui, &mut graph.layers[l].plots[p].sankey),
@@ -2591,6 +2595,15 @@ fn pie_geometry_tab(ui: &mut egui::Ui, kind: PlotKind, s: &mut PieStyle) {
     });
     ui.checkbox(&mut s.counter_clockwise, "Counter Clockwise");
     ui.weak("A view angle of 90 degrees draws the pie flat; a thickness of 0 draws no side band.");
+}
+
+/// The Labels tab (T837): the ticks of what each slice label shows. The labels are read from the sheet at each
+/// drawing, so there is nothing to recalculate; an untouched pie keeps its percentage.
+fn pie_labels_tab(ui: &mut egui::Ui, s: &mut PieStyle) {
+    ui.checkbox(&mut s.label_value, "Value");
+    ui.checkbox(&mut s.label_percent, "Percentage");
+    ui.checkbox(&mut s.label_category, "Category");
+    ui.weak("The ticked parts are written with commas, in the order category, value, percentage; with none ticked the slices have no labels.");
 }
 
 /// The Wedges tab (T837): one row per slice with its Explode check box, name, value and percentage, and the

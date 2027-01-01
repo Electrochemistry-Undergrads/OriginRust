@@ -3606,6 +3606,32 @@ fn pie_variant(template: Template) -> (Project, WindowId) {
 }
 
 #[test]
+fn the_pie_label_ticks_choose_what_each_slice_shows() {
+    // T837: the values 3, 5, 2, 7, 4 (X 1 to 5): the slice of 5 is 5 / 21 = 23.81 %.
+    use argos_core::graph::PieStyle;
+    let ticks = |value, percent, category| PieStyle {
+        label_value: value,
+        label_percent: percent,
+        label_category: category,
+        ..PieStyle::default()
+    };
+    // Value and percentage: the label of the slice reads "5, 23.81%".
+    let (p, g) = pie_with(Template::Pie, ticks(true, true, false));
+    assert!(texts(&doc(&svg_of(&p, g))).iter().any(|x| x == "5, 23.81%"));
+    // Category alone: the X cell "2" is the legend and the label of its slice, so it is there twice.
+    for template in [Template::Pie3D, Template::PieBw] {
+        let (p, g) = pie_with(template, ticks(false, false, true));
+        let t = texts(&doc(&svg_of(&p, g)));
+        assert_eq!(t.iter().filter(|x| *x == "2").count(), 2, "{template:?}: {t:?}");
+        assert!(!t.iter().any(|x| x.ends_with('%')), "{template:?}: {t:?}");
+    }
+    // Every tick off: no share is printed, and the legend stays.
+    let (p, g) = pie_with(Template::Pie, ticks(false, false, false));
+    let t = texts(&doc(&svg_of(&p, g)));
+    assert!(!t.iter().any(|x| x.ends_with('%')) && t.iter().any(|x| x == "5"), "{t:?}");
+}
+
+#[test]
 fn the_3d_pie_is_an_ellipse_as_origin_draws_it_with_a_band_in_the_slice_colours() {
     let (p, g) = pie_variant(Template::Pie3D);
     let svg = svg_of(&p, g);

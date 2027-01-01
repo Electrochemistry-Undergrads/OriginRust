@@ -209,6 +209,8 @@ pub(crate) struct PieData {
     pub values: Vec<f64>,
     /// The legend text of each slice: the X column's cell, or the row number.
     pub names: Vec<String>,
+    /// The text of each slice's value: the Y column's cell, with its number format (T837).
+    pub value_texts: Vec<String>,
     pub colors: Vec<argos_core::Color>,
     /// The font of the percentages and of the legend.
     pub label_font: argos_core::graph::Font,
@@ -893,6 +895,10 @@ pub(crate) fn collect_with<'a>(
                     names: rows
                         .iter()
                         .map(|&r| labels.map_or_else(|| (r + 1).to_string(), |c| c.cell_text(r)))
+                        .collect(),
+                    value_texts: rows
+                        .iter()
+                        .map(|&r| project.column(plot.y).map_or_else(String::new, |c| c.cell_text(r)))
                         .collect(),
                     colors: (0..rows.len()).map(|i| layer.palette.color(i, rows.len())).collect(),
                     label_font: layer.x_axis.tick_font.clone(),

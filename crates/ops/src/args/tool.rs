@@ -2918,7 +2918,8 @@ pub struct Timepivot {
     /// The month (1 to 12) a fiscal year starts in, for months, quarters and years.
     #[arg(long, default_value_t = 1)]
     pub fiscal_start: u32,
-    /// A second grouping within each period: hour, weekday or month (one column per group).
+    /// A second grouping within each period: minute (of the hour), hour, weekday, monthday (day of the month) or month
+    /// (one column per group).
     #[arg(long)]
     pub by: Option<String>,
 }

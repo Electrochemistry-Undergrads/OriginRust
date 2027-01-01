@@ -3093,9 +3093,10 @@ October, quarters are "FY2027 Q1" (October to December 2026) and years "FY2027" 
 months keep their calendar names. The note and the Period column's comment say the group ("12 hours", "fiscal
 quarter (from October)").
 
-A second grouping (T420; `--by hour|weekday|month`; the options window's "Within each period, by"): within each
-period the values are grouped again by the hour of the day (00:00 to 23:00), the day of the week (Mon to Sun) or the
-month of the year (Jan to Dec); each chosen column then gets one result column per group that has values anywhere
+A second grouping (T420; `--by minute|hour|weekday|monthday|month`; the options window's "Within each period, by"): within
+each period the values are grouped again by the minute of the hour (:00 to :59), the hour of the day (00:00 to 23:00),
+the day of the week (Mon to Sun), the day of the month (1 to 31, named as the number) or the month of the year (Jan to
+Dec); each chosen column then gets one result column per group that has values anywhere
 ("Mean of v (Mon)", in group order), missing where a period has no value in that group, and no N columns. The note
 counts the groups.
 

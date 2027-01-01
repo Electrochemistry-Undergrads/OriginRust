@@ -137,42 +137,53 @@ impl PivotStat {
     }
 }
 
-/// A second grouping within each period (T420): the hour of the day, the day of the week or the month of the year.
+/// A second grouping within each period (T420): the minute of the hour, the hour of the day, the day of the week,
+/// the day of the month or the month of the year.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PivotBy {
+    MinuteOfHour,
     HourOfDay,
     DayOfWeek,
+    DayOfMonth,
     MonthOfYear,
 }
 
 impl PivotBy {
-    pub const ALL: [PivotBy; 3] = [PivotBy::HourOfDay, PivotBy::DayOfWeek, PivotBy::MonthOfYear];
+    pub const ALL: [PivotBy; 5] =
+        [PivotBy::MinuteOfHour, PivotBy::HourOfDay, PivotBy::DayOfWeek, PivotBy::DayOfMonth, PivotBy::MonthOfYear];
 
     pub fn name(self) -> &'static str {
         match self {
+            PivotBy::MinuteOfHour => "Minute of Hour",
             PivotBy::HourOfDay => "Hour of Day",
             PivotBy::DayOfWeek => "Day of Week",
+            PivotBy::DayOfMonth => "Day of Month",
             PivotBy::MonthOfYear => "Month of Year",
         }
     }
 
-    /// The group of `v`: 0 to 23 (hour), 0 (Monday) to 6 (Sunday), 0 (January) to 11.
+    /// The group of `v`: 0 to 59 (minute), 0 to 23 (hour), 0 (Monday) to 6 (Sunday), 1 to 31 (day of the month),
+    /// 0 (January) to 11.
     pub fn of(self, v: f64) -> u32 {
         let p = datetime::parts(v);
         match self {
+            PivotBy::MinuteOfHour => p.minute,
             PivotBy::HourOfDay => p.hour,
             PivotBy::DayOfWeek => datetime::weekday(v),
+            PivotBy::DayOfMonth => p.day,
             PivotBy::MonthOfYear => p.month - 1,
         }
     }
 
-    /// How group `g` is written: `14:00`, `Mon`, `Jan`.
+    /// How group `g` is written: `:30`, `14:00`, `Mon`, `5`, `Jan`.
     pub fn label(self, g: u32) -> String {
         const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
         const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
         match self {
+            PivotBy::MinuteOfHour => format!(":{g:02}"),
             PivotBy::HourOfDay => format!("{g:02}:00"),
             PivotBy::DayOfWeek => DAYS.get(g as usize).copied().unwrap_or("?").to_string(),
+            PivotBy::DayOfMonth => g.to_string(),
             PivotBy::MonthOfYear => MONTHS.get(g as usize).copied().unwrap_or("?").to_string(),
         }
     }
@@ -505,6 +516,36 @@ mod tests {
         assert!(t.rows[1].1[2].is_nan(), "no Tuesday in February's data");
         assert_eq!(PivotBy::HourOfDay.label(7), "07:00");
         assert_eq!(PivotBy::MonthOfYear.of(at(2026, 12, 1, 0, 0)), 11);
+        assert_eq!(PivotBy::DayOfMonth.of(at(2026, 1, 31, 0, 0)), 31);
+        assert_eq!(PivotBy::MinuteOfHour.label(5), ":05");
+    }
+
+    #[test]
+    fn a_second_grouping_by_minute_or_by_day_of_the_month_gives_a_column_per_group() {
+        // T420: per day by the minute of the hour (09:00, 10:00 and 09:30), then per month by the day of the month.
+        let mut p = Project::new();
+        let book = p.add_workbook("minutes");
+        let xs = vec![at(2026, 1, 5, 9, 0), at(2026, 1, 5, 10, 0), at(2026, 1, 5, 9, 30)];
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 5.0, 7.0])).unwrap();
+        let spec = TimePivotSpec { by: Some(PivotBy::MinuteOfHour), ..Default::default() };
+        let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::TimePivot(spec) };
+        let out = p.analyze(&request).unwrap();
+        let t = out.table.as_ref().unwrap();
+        assert_eq!(t.headers, ["Period start", "Mean of B (:00)", "Mean of B (:30)"]);
+        assert_eq!((t.rows[0].1[1], t.rows[0].1[2]), (3.0, 7.0), ":00 holds 09:00 and 10:00, :30 holds 09:30");
+
+        let mut q = Project::new();
+        let book = q.add_workbook("days");
+        let xs = vec![at(2026, 1, 5, 9, 0), at(2026, 1, 12, 9, 0), at(2026, 1, 31, 9, 0)];
+        q.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+        let y = q.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0, 8.0])).unwrap();
+        let spec = TimePivotSpec { period: PivotPeriod::Month, by: Some(PivotBy::DayOfMonth), ..Default::default() };
+        let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::TimePivot(spec) };
+        let out = q.analyze(&request).unwrap();
+        let t = out.table.as_ref().unwrap();
+        assert_eq!(t.headers, ["Period start", "Mean of B (5)", "Mean of B (12)", "Mean of B (31)"]);
+        assert_eq!((t.rows[0].1[1], t.rows[0].1[2], t.rows[0].1[3]), (2.0, 4.0, 8.0));
     }
 
     #[test]

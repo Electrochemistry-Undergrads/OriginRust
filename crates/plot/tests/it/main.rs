@@ -9,6 +9,7 @@ mod gage_graphs;
 mod graph_summary;
 mod hairline_pixels;
 mod label_links;
+mod means_comparison;
 mod origin_cases;
 mod picture;
 mod reciprocal_autorange;

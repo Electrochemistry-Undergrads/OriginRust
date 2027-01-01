@@ -1951,6 +1951,9 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
         l.x_axis.special_ticks.clone_from(&look.x_ticks);
         l.x_axis.special_ticks_only = true;
     }
+    if let Some(angle) = look.x_tick_angle {
+        l.x_axis.tick_label_angle_deg = angle;
+    }
     if look.no_legend {
         l.legend.visible = false;
     }

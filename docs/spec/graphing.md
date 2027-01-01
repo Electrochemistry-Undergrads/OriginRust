@@ -9289,7 +9289,7 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
 - **Origin's window (measured):** Input, Grouping Range; Matrix Display (Square, Upper Triangular, Lower
   Triangular); Show in Diagonal Cells (`<None>`, Box Chart, Histogram); Variables in Diagonal Cells (ticked);
   Show Tick and Label (None, All by default, Alternate, Bottom&Left, Bottom&Right, Top&Left, Top&Right); Gap (in %
-  of Page Dimension), 0; Confidence Ellipse and its level 95; Linear Fit; Pearson's r; Adj. R-Square; Exclude
+  of Page Dimension), 0; Confidence Ellipse and its level 95 (T114: built); Linear Fit; Pearson's r; Adj. R-Square; Exclude
   Missing Value Listwise; Graph Templates; Output Results. The graph is named ScatterMatrix1.
 - **Origin's graph (measured; Argos does the same for a square matrix):**
   - The usual landscape page (6432 x 4923). The grid starts 8 % from the left and 5 % from the top, and its cells
@@ -9322,8 +9322,23 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
     diagonal cell, in the middle, or near the top above a histogram.
   - **Gap:** 0 to 10 % of the page between neighbouring cells, 0 by default.
   - Origin's Mixed display, box chart and distribution curves on the diagonal, Show Tick and Label modes,
-    confidence ellipse, significance marks, grouping and listwise missing values are not built. The dialog
-    shows the ellipse and the listwise switch disabled.
+    significance marks, grouping and listwise missing values are not built. The dialog shows the listwise switch
+    disabled.
+  - **Confidence Ellipse (T114):** a switch with the level beside it, Confidence Level (%) (95 by default, above 0
+    and below 100; `ScatterMatrixOptions::ellipse` in percent, CLI `--matrix-ellipse [PCT]` with 95 when the number
+    is left out, MCP `matrix_ellipse`). Ticked, every off-diagonal cell gets the prediction ellipse of its pair
+    (X column on X, Y column on Y) as `PlotDecor::ellipse` (`EllipseLine`: level, black, 1 pt, solid). **Not
+    measured:** which ellipse Origin draws. Argos draws the prediction ellipse, the region a new point of the same
+    normal distribution falls in with the chosen probability, because it is the one that encloses the points. Its
+    boundary is `(p - m)' S^-1 (p - m) = c^2` with the sample means m and covariance S (divisor n - 1), and
+    `c^2 = (n+1)(n-1)/n (a^(-2/(n-2)) - 1)`, a = 1 - level (`argos_calc::ellipse`, checked against numpy).
+    Pairs count when both values are finite and unmasked (a mask in the X column counts as one in the Y column) and
+    the row is shown by the filter and inside the Y column's data range (Set As Begin / Set As End). Fewer than three pairs, a level
+    outside (0, 1), or a column without spread (constant, or equal up to rounding) draws no ellipse; a perfectly
+    correlated pair draws a segment. Each variable's axis range takes in the reach of its ellipses in both roles,
+    so no outline is cut; with Linear Fit the upper Y limit of a row takes in that reach too. The outline is drawn
+    over 200 places through the layer transform, and closed only when all are on the page. No label, legend entry
+    or hit object. The ellipse is computed when the graph is drawn, so it follows the data.
   - **Linear Fit (T313):** a switch on the options window (`ScatterMatrixOptions::linear_fit`, CLI `--matrix-fit`,
     MCP `matrix_fit`). Every off-diagonal cell gets a least-squares line in red, a plot trendline of its pair
     (the cell's X column on X, its Y column on Y), with no equation. Pearson's r (`--matrix-r`, `matrix_r`) and
@@ -9371,13 +9386,16 @@ graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
     template `scatter-matrix`. Plot > Statistics > Scatter Matrix opens the options window. OK makes the graph
     in one undo step.
   - CLI: `argos plot -t scatter-matrix [--matrix-display square|upper|lower] [--matrix-diagonal
-    none|histogram] [--matrix-gap PCT] [--matrix-no-names] [--matrix-fit [--matrix-r] [--matrix-adj-r2]]`.
+    none|histogram] [--matrix-gap PCT] [--matrix-no-names] [--matrix-fit [--matrix-r] [--matrix-adj-r2]]
+    [--matrix-ellipse [PCT]]`.
   - MCP: the `plot` tool's `matrix_*` options.
   - The graph is ordinary scatter, histogram and empty layers with text labels. `.argos` saves the fit lines as
     ordinary trendlines; the new `show_r` and `show_adj_r2` flags are written only when on, so a matrix without them
-    saves as before, and older files load with both off (T313).
+    saves as before, and older files load with both off (T313). The ellipse is `decor.ellipse`, written only when
+    set, so a graph without one saves as before; older files load without it (T114).
   - `.opj` does not hold the fit lines or their values: the save warns that trendlines were not written, and the
-    `.opj.argos` companion keeps them (T313).
+    `.opj.argos` companion keeps them (T313). It does not hold the confidence ellipse either: the save warns that it
+    was not written, and the companion keeps it (T114).
 
 ## 36. Wind rose: Plot > Specialized > Wind Rose - Binned Data, Wind Rose - Raw Data (T113, 2026-11-16; Raw Data measured by T324, 2026-11-21)
 

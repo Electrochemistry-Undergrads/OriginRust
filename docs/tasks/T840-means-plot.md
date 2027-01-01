@@ -131,5 +131,5 @@ Do not change existing columns or numbers. Do not write "measured". Do not add t
 
 ## Left out
 
-Bar Chart, Box Chart, Means Comparison Plot, Residual Plots; the categorical order of levels; letters for cells of the two-way RM and the mixed design;
+Bar Chart, Box Chart, Residual Plots; the Means Comparison Plot of the three-way and repeated measures ANOVA (built for the one-way and two-way ANOVA, `statistics.md` 2.6); the categorical order of levels; letters for cells of the two-way RM and the mixed design;
 Dunnett for the cells of the two-way RM (A and B: built in T771); an ANOVA of numbers beyond 1e150; a separate plot-data sheet.

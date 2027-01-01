@@ -349,3 +349,24 @@ fn a_number_too_large_to_square_keeps_the_one_way_window_open_and_says_so() {
     assert!(has_label(&h, &problem), "the message is shown in the window");
     assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1, "no report sheet");
 }
+
+/// The means comparison plot (T840): ticked on the Plots tab, OK makes one graph, one undo removes it.
+#[test]
+fn the_means_comparison_plot_box_makes_one_graph_and_one_undo_removes_it() {
+    let mut h = start(vec![trees("anova-comparison-plot")]);
+    show_window(&mut h, "Book1 - trees.csv");
+    open(&mut h, "One-Way ANOVA...");
+    tab(&mut h, "Plots");
+    click(&mut h, "Means Comparison Plot");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK runs and closes");
+    let comparison_graphs = |p: &Project| -> Vec<String> {
+        p.graphs().map(|g| g.long_name.clone()).filter(|n| n.starts_with("Means Comparison Plot")).collect()
+    };
+    let graphs = comparison_graphs(project(&h));
+    assert_eq!(graphs.len(), 1, "{graphs:?}");
+    assert!(graphs[0].contains("(Tukey): Factor"), "{graphs:?}");
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert!(comparison_graphs(project(&h)).is_empty(), "the graph is gone");
+}

@@ -30,6 +30,9 @@ pub struct AnovaExtras {
     pub power_alpha: f64,
     /// The grouping letters table of the means comparison (needs all pairs: not Dunnett, not none).
     pub letters: bool,
+    /// The means comparison plot (T840): the difference of the means of every pair with its confidence interval, and
+    /// a line at zero. Needs a means comparison with intervals (not Holm).
+    pub means_comparison_plot: bool,
 }
 
 impl Default for AnovaExtras {
@@ -43,6 +46,7 @@ impl Default for AnovaExtras {
             power_sizes: Vec::new(),
             power_alpha: 0.05,
             letters: false,
+            means_comparison_plot: false,
         }
     }
 }
@@ -344,7 +348,11 @@ impl Project {
 
 /// The one-way report without the assumption of equal variances: Welch's test in the place of the ANOVA table, and the
 /// Games-Howell comparison in the place of the others.
-pub(super) fn welch(spec: &AnovaSpec, inputs: &[Input<'_>], units: &str) -> Result<Output, AnalysisError> {
+pub(super) fn welch(
+    spec: &AnovaSpec,
+    inputs: &[Input<'_>],
+    units: &str,
+) -> Result<(Output, Vec<calc::Comparison>), AnalysisError> {
     if spec.extras.power() {
         return Err(AnalysisError::BadOption(
             "the power is that of the F test with equal variances; switch it off for Welch's ANOVA".into(),
@@ -386,9 +394,11 @@ pub(super) fn welch(spec: &AnovaSpec, inputs: &[Input<'_>], units: &str) -> Resu
         ),
     }];
     let mut comparison_pairs = Vec::new();
+    let mut plot_pairs = Vec::new();
     if spec.comparison.is_some() {
         let pairs = r.games_howell(spec.alpha);
         comparison_pairs = pairs.iter().map(|g| (g.pair.i, g.pair.j)).collect();
+        plot_pairs = pairs.iter().map(|g| g.pair).collect();
         let c = |f: fn(&calc::GamesHowell) -> f64| pairs.iter().map(f).collect::<Vec<f64>>();
         on_sheet.push(label_column(
             "Games-Howell comparison",
@@ -424,5 +434,6 @@ pub(super) fn welch(spec: &AnovaSpec, inputs: &[Input<'_>], units: &str) -> Resu
             );
         }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs, graphs: Vec::new() })
+    let out = Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs, graphs: Vec::new() };
+    Ok((out, plot_pairs))
 }

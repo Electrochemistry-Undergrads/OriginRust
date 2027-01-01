@@ -3815,7 +3815,7 @@ impl AnalysisDialog {
                 ui.weak("Origin 2026b's test; its formulas are not published, so the textbook ones are used.");
             }
             AnalysisKind::Anova => {
-                if !self.anova.tabs(ui, false) {
+                if !self.anova.tabs(ui, false, self.stats.comparison) {
                     return;
                 }
                 let st = &mut self.stats;
@@ -3869,7 +3869,7 @@ impl AnalysisDialog {
                 self.anova.effect_size_box(ui, false);
             }
             AnalysisKind::Anova2 => {
-                if !self.anova.tabs(ui, true) {
+                if !self.anova.tabs(ui, true, self.stats.comparison) {
                     return;
                 }
                 let st = &mut self.stats;

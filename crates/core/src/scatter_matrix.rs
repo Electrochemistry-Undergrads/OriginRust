@@ -18,7 +18,9 @@
 //! shrinking with the number of variables.
 
 use crate::autorange::linear_range;
-use crate::graph::{AxisSide, Frame, HistogramStyle, PlotKind, TextLabel, TickDirection, TrendKind, Trendline};
+use crate::graph::{
+    AxisSide, Dash, EllipseLine, Frame, HistogramStyle, PlotKind, TextLabel, TickDirection, TrendKind, Trendline,
+};
 use crate::ids::{ColumnId, WindowId};
 use crate::panels::{PanelLayout, PanelOrder, PanelPage};
 use crate::project::{Project, ProjectError, Window};
@@ -157,6 +159,9 @@ pub struct ScatterMatrixOptions {
     pub page_width_pt: Option<f64>,
     /// The height of the graph's page in points, as `page_width_pt`.
     pub page_height_pt: Option<f64>,
+    /// Draw the prediction ellipse of every off-diagonal cell at this confidence level in percent (0 to 100 exclusive,
+    /// 95 in Origin's dialog); `None` draws none (T114).
+    pub ellipse: Option<f64>,
 }
 
 impl Default for ScatterMatrixOptions {
@@ -171,6 +176,7 @@ impl Default for ScatterMatrixOptions {
             adj_r2: false,
             page_width_pt: None,
             page_height_pt: None,
+            ellipse: None,
         }
     }
 }
@@ -204,6 +210,11 @@ impl Project {
         }
         if !(0.0..=MAX_GAP_PCT).contains(&options.gap_pct) {
             return Err(ProjectError::ScatterMatrixGap);
+        }
+        if let Some(percent) = options.ellipse
+            && !(percent > 0.0 && percent < 100.0)
+        {
+            return Err(ProjectError::ScatterMatrixEllipse);
         }
         let mut variables: Vec<(String, Vec<f64>)> = Vec::with_capacity(n);
         for &c in columns {
@@ -246,8 +257,26 @@ impl Project {
         g.page.width_pt = options.page_width_pt.unwrap_or(g.page.width_pt);
         g.page.height_pt = options.page_height_pt.unwrap_or(g.page.height_pt);
         let (page_w, page_h) = (g.page.width_pt, g.page.height_pt);
-        let ranges: Vec<Option<(f64, f64, f64)>> =
-            variables.iter().map(|(_, v)| variable_range(v, base.x_axis.rescale_margin_pct)).collect();
+        // The ellipses reach beyond the points, so a variable's range takes in their reach in both its roles.
+        let off_cells: Vec<(usize, usize)> = cells.iter().copied().filter(|(r, c)| r != c).collect();
+        let mut reach: Vec<Vec<f64>> = vec![Vec::new(); n];
+        if let Some(percent) = options.ellipse {
+            // The ellipses leave out masked cells, the rows the worksheet filter hides and those outside the Y
+            // column's data range, so the reach is worked out from the same numbers.
+            let as_x: Vec<Vec<f64>> = columns.iter().map(|&c| self.ellipse_x(c)).collect();
+            let as_y: Vec<Vec<f64>> = columns.iter().map(|&c| self.ellipse_y(c)).collect();
+            for &(r, c) in &off_cells {
+                if let Some([x0, x1, y0, y1]) = ellipse_reach(&as_x[c], &as_y[r], percent) {
+                    reach[c].extend([x0, x1]);
+                    reach[r].extend([y0, y1]);
+                }
+            }
+        }
+        let ranges: Vec<Option<(f64, f64, f64)>> = variables
+            .iter()
+            .zip(&reach)
+            .map(|((_, v), extra)| variable_range_with(v, extra, base.x_axis.rescale_margin_pct))
+            .collect();
         // The outer cells carry the tick labels: the bottom row (X) and the left column (Y) of a square or lower
         // matrix; the top row and the right column of an upper one, whose axes move to the opposite sides.
         let upper = options.display == MatrixDisplay::Upper;
@@ -326,6 +355,18 @@ impl Project {
                         plot.decor.trendlines.push(line);
                     }
                 }
+                if let Some(percent) = options.ellipse {
+                    let outline = EllipseLine {
+                        level: percent / 100.0,
+                        color: crate::Color::rgb(0, 0, 0),
+                        width_pt: 1.0,
+                        dash: Dash::Solid,
+                    };
+                    let layer = self.graph_mut(graph).map(|g| &mut g.layers[k]).expect("just added");
+                    if let Some(plot) = layer.plots.last_mut() {
+                        plot.decor.ellipse = Some(outline);
+                    }
+                }
             }
         }
         if let Some(g) = self.graph_mut(graph) {
@@ -368,7 +409,8 @@ impl Project {
             let size = fit_label_size(cell, l.x_axis.tick_font.size_pt, lines);
             fonts.push((k, size));
             let values = self.column(plot.y).and_then(|c| c.numeric());
-            let range = values.and_then(|v| variable_range(v, l.y_axis.rescale_margin_pct));
+            let extra = self.ellipse_reach_of(g, plot.y);
+            let range = values.and_then(|v| variable_range_with(v, &extra, l.y_axis.rescale_margin_pct));
             if let (Some((_, hi, _)), true) = (range, lines > 0) {
                 let share = fit_label_share(cell.1, size, lines, plot.symbol.size_pt);
                 match rows.iter_mut().find(|r| r.0 == l.frame.top) {
@@ -397,6 +439,46 @@ impl Project {
     }
 }
 
+impl Project {
+    /// The numbers of a column that the ellipse of a cell reads from it as X: masked cells and the rows that the
+    /// worksheet filter hides are missing, at their places. The column's data range does not count: a plot takes its
+    /// rows from its Y column ([`Self::ellipse_y`]). Empty for a column without numbers.
+    fn ellipse_x(&self, id: ColumnId) -> Vec<f64> {
+        let Some((_, sheet, column)) = self.locate(id) else { return Vec::new() };
+        sheet.values_of(column).map_or(Vec::new(), std::borrow::Cow::into_owned)
+    }
+
+    /// As [`Self::ellipse_x`] for a column on Y: the rows outside its data range (Set As Begin / Set As End) are
+    /// missing too.
+    fn ellipse_y(&self, id: ColumnId) -> Vec<f64> {
+        let Some((_, sheet, column)) = self.locate(id) else { return Vec::new() };
+        sheet.values_in_range(column).map_or(Vec::new(), std::borrow::Cow::into_owned)
+    }
+
+    /// The reach of the ellipses of `graph`'s cells on column `id`, in either role: the values
+    /// [`variable_range_with`] takes in with the column's own.
+    fn ellipse_reach_of(&self, graph: &crate::graph::Graph, id: ColumnId) -> Vec<f64> {
+        let mut reach = Vec::new();
+        for plot in graph.layers.iter().flat_map(|l| &l.plots) {
+            let (Some(line), Some(x)) = (plot.decor.ellipse, plot.x) else { continue };
+            let y = plot.y;
+            if x != id && y != id {
+                continue;
+            }
+            let (xs, ys) = (self.ellipse_x(x), self.ellipse_y(y));
+            if let Some([x0, x1, y0, y1]) = ellipse_reach(&xs, &ys, line.level * 100.0) {
+                if x == id {
+                    reach.extend([x0, x1]);
+                }
+                if y == id {
+                    reach.extend([y0, y1]);
+                }
+            }
+        }
+        reach
+    }
+}
+
 /// The width and height of every layer's frame on a page of `page_w` by `page_h` points.
 fn frames_in_points(layers: &[crate::graph::Layer], page_w: f64, page_h: f64) -> Vec<(f64, f64)> {
     layers.iter().map(|l| (l.frame.width * page_w, l.frame.height * page_h)).collect()
@@ -410,13 +492,27 @@ pub const STEPS: f64 = 4.0;
 /// quarter of the range rounded to two significant digits (5.25 gives 1.3, 21 gives 5.3, 1.61 gives 0.4), the ticks
 /// at its multiples. `None` when the variable has no finite value; a constant variable gets one unit either side.
 pub fn variable_range(values: &[f64], margin_pct: f64) -> Option<(f64, f64, f64)> {
-    let finite = values.iter().copied().filter(|v| v.is_finite());
+    variable_range_with(values, &[], margin_pct)
+}
+
+/// [`variable_range`] of `values` taken together with `extra` (the reach of the ellipses of the variable): the range
+/// takes in every finite number of both.
+pub fn variable_range_with(values: &[f64], extra: &[f64], margin_pct: f64) -> Option<(f64, f64, f64)> {
+    let finite = values.iter().chain(extra).copied().filter(|v| v.is_finite());
     let (lo, hi) = finite.fold(None, |acc: Option<(f64, f64)>, v| match acc {
         None => Some((v, v)),
         Some((lo, hi)) => Some((lo.min(v), hi.max(v))),
     })?;
     let (from, to, _) = if hi > lo { linear_range(lo, hi, margin_pct) } else { (lo - 1.0, hi + 1.0, 0.5) };
     Some((from, to, two_digit_step((to - from) / STEPS)))
+}
+
+/// The reach of the prediction ellipse of a cell whose X is `x` and whose Y is `y`, at `percent`: the lowest and
+/// highest X, then the lowest and highest Y of its outline. `None` where the ellipse has none (see
+/// [`argos_calc::ellipse::prediction_ellipse`]).
+pub fn ellipse_reach(x: &[f64], y: &[f64], percent: f64) -> Option<[f64; 4]> {
+    let e = argos_calc::ellipse::prediction_ellipse(x, y, percent / 100.0)?;
+    Some([e.mean_x - e.half_x, e.mean_x + e.half_x, e.mean_y - e.half_y, e.mean_y + e.half_y])
 }
 
 /// `v` rounded to two significant digits.

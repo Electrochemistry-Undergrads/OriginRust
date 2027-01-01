@@ -208,6 +208,8 @@ pub struct Style {
     pub matrix_r: Option<bool>,
     /// Scatter matrices: true writes the adjusted R-square of those lines (needs matrix_fit).
     pub matrix_adj_r2: Option<bool>,
+    /// Scatter matrices: the prediction ellipse of every cell at this confidence level in percent, above 0 and below 100.
+    pub matrix_ellipse: Option<f64>,
     /// Sunburst plots: the start angle in degrees counter-clockwise from 3 o'clock (default 90).
     pub sunburst_start: Option<f64>,
     /// Sunburst plots: the hole as a percentage of the radius, 0 to 90 (default 30).
@@ -457,7 +459,8 @@ impl PlotSpec {
             || st.matrix_names.is_some()
             || st.matrix_fit.is_some()
             || st.matrix_r.is_some()
-            || st.matrix_adj_r2.is_some();
+            || st.matrix_adj_r2.is_some()
+            || st.matrix_ellipse.is_some();
         if special == Some(Template::ScatterMatrix) {
             if !self.y2.is_empty() {
                 bail!("a scatter matrix cannot have a --y2 axis; leave it out");
@@ -469,7 +472,7 @@ impl PlotSpec {
             }
         } else if matrix_option {
             bail!(
-                "--matrix-display, --matrix-diagonal, --matrix-gap, --matrix-no-names, --matrix-fit, --matrix-r and --matrix-adj-r2 need -t scatter-matrix"
+                "--matrix-display, --matrix-diagonal, --matrix-gap, --matrix-no-names, --matrix-fit, --matrix-r and --matrix-adj-r2 need -t scatter-matrix (--matrix-ellipse too)"
             );
         }
         let sunburst_option = st.sunburst_start.is_some()
@@ -983,6 +986,12 @@ fn scatter_matrix_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -
     options.linear_fit = fit;
     options.pearson_r = style.matrix_r.unwrap_or(false);
     options.adj_r2 = style.matrix_adj_r2.unwrap_or(false);
+    if let Some(level) = style.matrix_ellipse {
+        if !(level > 0.0 && level < 100.0) {
+            bail!("--matrix-ellipse {level}: the confidence level is above 0 and below 100 percent");
+        }
+        options.ellipse = Some(level);
+    }
     // The fit labels are sized for the page the graph ends up with.
     options.page_width_pt = style.width.map(|w| w * 72.0);
     options.page_height_pt = style.height.map(|h| h * 72.0);
@@ -2212,5 +2221,24 @@ mod scatter_matrix_fit_tests {
         let err = build_graph(&mut p, &s, Template::Scatter).unwrap_err();
         let text = err.to_string();
         assert!(text.contains("--matrix-fit") && text.contains("need -t scatter-matrix"), "{text}");
+    }
+
+    #[test]
+    fn the_ellipse_level_is_set_on_every_off_diagonal_cell_and_refused_outside_0_to_100() {
+        let mut p = matrix_project();
+        let style = Style { matrix_ellipse: Some(90.0), ..Default::default() };
+        let g = build_graph(&mut p, &spec(style), Template::ScatterMatrix).unwrap();
+        let graph = p.graph(g).unwrap();
+        let levels: Vec<f64> =
+            graph.layers.iter().flat_map(|l| &l.plots).filter_map(|pl| pl.decor.ellipse).map(|e| e.level).collect();
+        let off = graph.layers.iter().filter(|l| !l.plots.is_empty()).count();
+        assert_eq!(levels.len(), off, "one ellipse in every off-diagonal cell");
+        assert!(off > 0);
+        assert!(levels.iter().all(|&l| (l - 0.9).abs() < 1e-12));
+        for bad in [0.0, 100.0] {
+            let style = Style { matrix_ellipse: Some(bad), ..Default::default() };
+            let err = build_graph(&mut matrix_project(), &spec(style), Template::ScatterMatrix).unwrap_err();
+            assert!(err.to_string().contains("above 0 and below 100 percent"), "{err}");
+        }
     }
 }

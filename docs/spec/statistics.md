@@ -252,7 +252,22 @@ the standard error of section 25, which Origin prints (`crates/calc/tests/it/ori
 number differ, their spread (largest minus smallest) is above 1e150, below 1e-150, or overflows. Equal numbers (any size) are
 not refused and give sums of squares 0 and no F; infinite input is not refused (its own handling).
 
-**Not built:** Bar Chart, Box Chart, Means Comparison Plot, Residual Plots; the categorical order of levels; a plot-data sheet of its own.
+**Means Comparison Plot (T840, Argos's layout, not measured in Origin):** the one-way and two-way ANOVA have the box
+"Means Comparison Plot" (`analyze anova --means-comparison-plot`, MCP `means_comparison_plot`), off by default. One
+point per pair at the difference of its means (later minus earlier, the names "LATER - EARLIER"), X at 1, 2, ..., the
+pair names as tick labels, and the confidence interval of the comparison's own table as the error bar (its half width).
+Significant pairs are red and the others black, with a dotted line at zero; the X range is 0.5 to pairs + 0.5 and the
+Y title "Difference of Means" with the unit. Its data are columns after the means plots, one graph per comparison: for
+the one-way ANOVA "Factor", for the two-way ANOVA A, B and A*B. Welch's test gives the Games-Howell comparison. The
+Holm methods have no intervals: a note, no graph. More than 100 pairs: a note, no graph. A comparison is needed: without
+one the option is refused. The differences and limits are checked against scipy's `tukey_hsd` on the reference example of
+`crates/core/tests/it/anova_extras.rs` (P, Q, R). Long labels (pairs times the longest label above 70 characters) turn
+by 90 degrees; more than 25 pairs show every n-th label (n = ceil(pairs / 25)) and leave the others blank, with every
+tick mark kept. These two limits are Argos's choice, not measured: a horizontal label of about 8 pt a character needs the
+slot of a pair, and the slot depends on the width of the graph. **Not built:** the comparison plot of the three-way and
+the repeated measures ANOVA.
+
+**Not built:** Bar Chart, Box Chart, Residual Plots; the categorical order of levels; a plot-data sheet of its own.
 
 ## 3 Frequency counts and histogram
 
@@ -4741,8 +4756,9 @@ Not verified or not done:
   distribution curve on the histogram, normal probability plot) are not copied.
 - No test of equal variance next to the two-sample t-test (the one-way ANOVA has them, section 2.1), no t-test from summary data (the t-tests on rows are section 21.6).
 - Power and sample size: only the t tests and the one-way ANOVA (section 12); no tests of proportions or variances, no power curve.
-- Means plots of the
-  ANOVA (three-way and repeated measures ANOVA and partial correlation are sections 24 to 26), scatter matrices and confidence ellipses, outlier tests other than Grubbs and
+- The means comparison plot of the three-way and repeated measures ANOVA is not built (section 2.6; the other means
+  plots are built, and so are the scatter matrix and its confidence ellipse, graphing.md section 35). Three-way and
+  repeated measures ANOVA and partial correlation are sections 24 to 26. Outlier tests other than Grubbs and
   Dixon, Chen-Shapiro and Cramer-von Mises are not built (the Friedman, median, sign and two-sample
   Kolmogorov-Smirnov tests and the Grubbs and Dixon tests are in section 10).
 - Indexed input and the pairwise comparisons of the rank tests (section 8.1) are not measured. The correlation matrices of Origin's pwks/swks/kwks sheets are inside Argos's one

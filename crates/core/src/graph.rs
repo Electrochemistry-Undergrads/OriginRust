@@ -2969,6 +2969,20 @@ pub struct PlotDecor {
     /// The Distribution tab of a violin plot (T805), shared by the violins of a layer.
     #[serde(default, skip_serializing_if = "crate::violin_style::ViolinStyle::is_default")]
     pub violin: crate::violin_style::ViolinStyle,
+    /// The prediction ellipse drawn over a plot (T114, the scatter matrix's Confidence Ellipse). `None` in files saved
+    /// before and for every plot without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ellipse: Option<EllipseLine>,
+}
+
+/// The outline of a prediction ellipse (T114): its confidence level as a fraction (0.95), and its line.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EllipseLine {
+    pub level: f64,
+    pub color: Color,
+    pub width_pt: f64,
+    #[serde(default)]
+    pub dash: Dash,
 }
 
 pub use argos_calc::trend::TrendKind;
@@ -3781,6 +3795,19 @@ mod tests {
         layer.slopes.push(s);
         let back: Layer = serde_json::from_str(&serde_json::to_string(&layer).unwrap()).unwrap();
         assert_eq!(back.slopes, layer.slopes);
+    }
+
+    /// T114: a plot written without an ellipse has no key and loads as `None`; one with it keeps its line.
+    #[test]
+    fn a_plot_without_an_ellipse_writes_no_key_and_old_files_load() {
+        let plain = PlotDecor::default();
+        let json = serde_json::to_string(&plain).unwrap();
+        assert!(!json.contains("ellipse"));
+        assert!(serde_json::from_str::<PlotDecor>(&json).unwrap().ellipse.is_none());
+        let line = EllipseLine { level: 0.95, color: Color::rgb(0, 0, 0), width_pt: 1.0, dash: Dash::Solid };
+        let with = PlotDecor { ellipse: Some(line), ..Default::default() };
+        let back: PlotDecor = serde_json::from_str(&serde_json::to_string(&with).unwrap()).unwrap();
+        assert_eq!(back.ellipse, Some(line));
     }
 
     fn pal(mode: PaletteMode) -> Palette {

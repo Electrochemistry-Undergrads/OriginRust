@@ -15,6 +15,7 @@ use argos_calc::correlation::{CorrKind, correlation};
 use argos_calc::trend::{self, TrendKind};
 use argos_core::Color;
 use argos_core::graph::{Font, Layer, LineStyle, Trendline};
+use std::collections::BTreeSet;
 
 /// Number of places a fitted curve is evaluated at.
 const SAMPLES: usize = 200;
@@ -25,10 +26,15 @@ const LABEL_MARGIN: f64 = 6.0;
 
 /// The plotted, unmasked, finite points of a plot, as drawn.
 pub(crate) fn points(pd: &PlotData) -> (Vec<f64>, Vec<f64>) {
+    points_but(pd, None)
+}
+
+/// [`points`] without the rows of `left_out`.
+pub(crate) fn points_but(pd: &PlotData, left_out: Option<&BTreeSet<usize>>) -> (Vec<f64>, Vec<f64>) {
     let mut xs = Vec::new();
     let mut ys = Vec::new();
     for r in pd.rows() {
-        if pd.mask.is_some_and(|m| m.contains(&r)) {
+        if [pd.mask, left_out].into_iter().flatten().any(|m| m.contains(&r)) {
             continue;
         }
         let (x, y) = (pd.x_at(r), pd.y_at(r));
@@ -97,16 +103,21 @@ fn clamp(p: (f64, f64)) -> (f64, f64) {
 }
 
 fn has_trendlines(pd: &PlotData) -> bool {
-    !(pd.plot.decor.trendlines.is_empty()
-        || pd.pie.is_some()
-        || pd.boxed.is_some()
-        || !pd.gboxes.is_empty()
-        || pd.violin.is_some()
-        || pd.ridge.is_some()
-        || pd.hex.is_some()
-        || pd.hist_raw.is_some()
-        // a column scatter's X is its column position with a jitter, not data
-        || pd.column_at.is_some())
+    !pd.plot.decor.trendlines.is_empty() && plots_data_pairs(pd)
+}
+
+/// Whether the plot draws its X and Y columns as the pairs of data they are (a scatter, a line, a symbol plot).
+/// Not a pie, box, violin, ridge, hex or histogram plot, and not a column scatter, whose X is its column position with
+/// a jitter. Trendlines and the prediction ellipse are drawn only where this holds.
+pub(crate) fn plots_data_pairs(pd: &PlotData) -> bool {
+    pd.pie.is_none()
+        && pd.boxed.is_none()
+        && pd.gboxes.is_empty()
+        && pd.violin.is_none()
+        && pd.ridge.is_none()
+        && pd.hex.is_none()
+        && pd.hist_raw.is_none()
+        && pd.column_at.is_none()
 }
 
 /// The number of label lines a layer's trendlines write (the layers that share a frame stack their

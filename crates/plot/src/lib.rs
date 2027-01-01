@@ -17,6 +17,7 @@ mod brackets;
 mod break_cut;
 mod dash;
 mod data;
+mod ellipse;
 mod emf;
 mod eps;
 mod field;
@@ -115,6 +116,8 @@ mod dash_tests;
 mod data_range_tests;
 #[cfg(test)]
 mod detail_tests;
+#[cfg(test)]
+mod ellipse_tests;
 #[cfg(test)]
 mod explorer_rescale_tests;
 #[cfg(test)]

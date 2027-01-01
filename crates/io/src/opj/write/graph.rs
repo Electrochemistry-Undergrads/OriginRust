@@ -437,8 +437,12 @@ impl Writer {
             if !p.decor.trendlines.is_empty() {
                 notes.push("trendlines (fitted curves and moving averages with their equation and R-squared labels) were not written; the companion file keeps them".into());
             }
+            if p.decor.ellipse.is_some() {
+                notes.push("the confidence ellipse (the scatter matrix's outline of a pair of columns) was not written; the companion file keeps it".into());
+            }
             let mut other_decor = p.decor.clone();
             other_decor.trendlines.clear();
+            other_decor.ellipse = None;
             if !other_decor.is_default() {
                 notes.push(
                     "drop lines, symbol/line gaps and draw order, fills under curves (with their pattern, transparency and gradient) and data labels were not written (the companion file keeps them)"

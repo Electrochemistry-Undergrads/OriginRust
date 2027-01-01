@@ -5614,3 +5614,35 @@ fn a_numeric_label_column_is_not_analysed_without_y() {
     assert!(!default.is_empty());
     assert_eq!(default, explicit, "the id column is not a variable of the PCA");
 }
+
+#[test]
+fn the_means_comparison_plot_of_the_one_way_anova_from_the_command_line() {
+    // T840: the reference example P, Q, R (scipy's Tukey HSD); the report gets the plot's columns after the table's.
+    let dir = scratch("comparison-plot");
+    let file = dir.join("pqr.csv");
+    std::fs::write(&file, "P,Q,R\n10,12,14\n11,13,15\n12,14,16\n13,15,17.5\n").unwrap();
+    let file = file.to_str().unwrap();
+    let export = dir.join("report.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "anova",
+        file,
+        "--y",
+        "P,Q,R",
+        "--means-comparison-plot",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let sheet = std::fs::read_to_string(&export).unwrap();
+    assert!(sheet.contains("Means Comparison Plot (Tukey): Factor"), "the plot's block is in the report");
+    // Without the option the report has no such block.
+    let plain = dir.join("plain.csv");
+    let (ok, _, err) = argos(&["analyze", "anova", file, "--y", "P,Q,R", "--export", plain.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert!(!std::fs::read_to_string(&plain).unwrap().contains("Means Comparison Plot"));
+    // Without a means comparison there is nothing to plot: refused.
+    let (ok, _, err) =
+        argos(&["analyze", "anova", file, "--y", "P,Q,R", "--comparison", "none", "--means-comparison-plot"]);
+    assert!(!ok && err.contains("the means comparison plot needs a means comparison"), "{err}");
+}

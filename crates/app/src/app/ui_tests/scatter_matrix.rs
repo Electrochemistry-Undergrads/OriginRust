@@ -144,3 +144,32 @@ fn the_fit_labels_of_a_matrix_with_long_tick_labels_fit_its_cells_as_drawn() {
         assert!(22.0 * 0.6 * size <= width - 12.0 + 1e-6, "cell {k}: font {size} pt in {width} pt");
     }
 }
+
+#[test]
+fn the_confidence_ellipse_is_a_tick_with_a_level_and_one_undo_step() {
+    // T114: ticked, the dialog's level (95 % by default) draws an ellipse in every off-diagonal cell.
+    let mut h = start(vec![data_file("scatter-matrix")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = h.state().books.keys().next().copied().unwrap();
+    let ctx = h.ctx.clone();
+    let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
+    let graphs = project(&h).graphs().count();
+    h.state_mut().apply(Action::PlotColumns { book, columns: cols.clone(), template: Template::ScatterMatrix }, &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label_contains("Confidence Level (%)").is_some(), "the level is in the dialog");
+    assert_eq!(h.state().scatter_matrix.as_ref().unwrap().options.ellipse, None, "off by default");
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Confidence Ellipse").click();
+    settle(&mut h);
+    assert_eq!(h.state().scatter_matrix.as_ref().unwrap().options.ellipse, Some(95.0));
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let n = cols.len();
+    let g = project(&h).graphs().last().unwrap();
+    let with_ellipse = g.layers.iter().filter(|l| l.plots.iter().any(|p| p.decor.ellipse.is_some())).count();
+    assert_eq!(with_ellipse, n * n - n, "one ellipse in every off-diagonal cell");
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs, "one undo removes the graph");
+}

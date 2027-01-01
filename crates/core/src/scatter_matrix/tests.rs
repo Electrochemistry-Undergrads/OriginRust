@@ -325,3 +325,135 @@ fn the_tick_step_follows_the_range_that_the_fit_labels_extend_also_when_fitted_a
     p.fit_scatter_matrix_labels(fitted, &cells);
     assert_eq!(check(&p, "fitted back"), first);
 }
+
+/// Two columns with the values of the reference example of `argos_calc::ellipse` (x = 1..8, y = 2 1 4 3 6 5 8 7).
+fn example_pair() -> (Project, Vec<ColumnId>) {
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let x: Vec<f64> = (1..=8).map(f64::from).collect();
+    let y = vec![2.0, 1.0, 4.0, 3.0, 6.0, 5.0, 8.0, 7.0];
+    let cx = p.add_column(b, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+    let cy = p.add_column(b, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+    (p, vec![cx, cy])
+}
+
+#[test]
+fn the_ellipse_is_off_by_default_and_on_every_off_diagonal_cell_when_asked() {
+    let (mut p, cols) = project(3);
+    let plain = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    assert!(p.graph(plain).unwrap().layers.iter().flat_map(|l| &l.plots).all(|pl| pl.decor.ellipse.is_none()));
+    let options = ScatterMatrixOptions { ellipse: Some(95.0), ..Default::default() };
+    let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+    let graph = p.graph(g).unwrap();
+    for r in 0..3 {
+        for c in 0..3 {
+            let layer = &graph.layers[r * 3 + c];
+            match layer.plots.first() {
+                Some(plot) if r != c => {
+                    let line = plot.decor.ellipse.expect("an ellipse in every off-diagonal cell");
+                    assert!((line.level - 0.95).abs() < 1e-12, "the level is a fraction");
+                    assert_eq!(line.color, crate::Color::rgb(0, 0, 0));
+                }
+                None if r == c => {}
+                _ => panic!("cell ({r},{c}): {:?}", layer.plots.first().map(|pl| pl.decor.ellipse)),
+            }
+        }
+    }
+}
+
+#[test]
+fn the_ranges_take_in_the_ellipses_with_and_without_the_fit_labels() {
+    for (linear_fit, pearson_r) in [(false, false), (true, true)] {
+        let (mut p, cols) = example_pair();
+        let options = ScatterMatrixOptions { ellipse: Some(95.0), linear_fit, pearson_r, ..Default::default() };
+        let g = p.plot_scatter_matrix(&cols, &options).unwrap();
+        let graph = p.graph(g).unwrap();
+        // The outline reaches 4.5 +- 9.00035 on both variables (half widths c s_x and c s_y).
+        for layer in graph.layers.iter().filter(|l| !l.plots.is_empty()) {
+            let (xlo, xhi) = (layer.x_axis.min.unwrap(), layer.x_axis.max.unwrap());
+            let (ylo, yhi) = (layer.y_axis.min.unwrap(), layer.y_axis.max.unwrap());
+            assert!(xlo <= -4.5004 && xhi >= 13.5004, "fit {linear_fit}: X {xlo} to {xhi}");
+            assert!(ylo <= -4.5004 && yhi >= 13.5004, "fit {linear_fit}: Y {ylo} to {yhi}");
+        }
+    }
+    let (mut p, cols) = example_pair();
+    let g = p.plot_scatter_matrix(&cols, &ScatterMatrixOptions::default()).unwrap();
+    let layer = &p.graph(g).unwrap().layers[1];
+    assert!(layer.x_axis.max.unwrap() < 10.0, "without the ellipse the range ends near the data");
+}
+
+#[test]
+fn the_ellipse_level_must_be_above_0_and_below_100_percent() {
+    let (mut p, cols) = example_pair();
+    for bad in [0.0, 100.0, -5.0, 120.0, f64::NAN] {
+        let o = ScatterMatrixOptions { ellipse: Some(bad), ..Default::default() };
+        assert!(matches!(p.plot_scatter_matrix(&cols, &o), Err(ProjectError::ScatterMatrixEllipse)), "{bad}");
+    }
+    let ok = ScatterMatrixOptions { ellipse: Some(90.0), ..Default::default() };
+    assert!(p.plot_scatter_matrix(&cols, &ok).is_ok());
+}
+
+/// X = 1, 2, ..., 20 with Y half above and half below X in turn, in one sheet.
+fn twenty_pairs() -> (Project, WindowId, ColumnId, ColumnId) {
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let x: Vec<f64> = (1..=20).map(f64::from).collect();
+    let y: Vec<f64> = x.iter().enumerate().map(|(i, v)| v + if i % 2 == 0 { 0.5 } else { -0.5 }).collect();
+    let cx = p.add_column(b, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+    let cy = p.add_column(b, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+    (p, b, cx, cy)
+}
+
+/// Plots the matrix of [`twenty_pairs`] and checks that the axes take in the outline of its first three pairs.
+fn axes_hold_the_ellipse_of_three_pairs(p: &mut Project, cx: ColumnId, cy: ColumnId, options: &ScatterMatrixOptions) {
+    let g = p.plot_scatter_matrix(&[cx, cy], options).unwrap();
+    let c = (8.0 / 3.0 * (0.05f64.powi(-2) - 1.0)).sqrt();
+    // The reach (low, high) of three values: the mean +- c times the sample standard deviation.
+    let reach = |v: [f64; 3]| {
+        let m = v.iter().sum::<f64>() / 3.0;
+        let sd = (v.iter().map(|a| (a - m).powi(2)).sum::<f64>() / 2.0).sqrt();
+        (m - c * sd, m + c * sd)
+    };
+    let (x_lo, x_hi) = reach([1.0, 2.0, 3.0]);
+    let (y_lo, y_hi) = reach([1.5, 1.5, 3.5]);
+    let graph = p.graph(g).unwrap();
+    let mut cells = 0;
+    for layer in graph.layers.iter().filter(|l| !l.plots.is_empty()) {
+        cells += 1;
+        // The layer's X is its plot's X column: column A (X) or column B (Y).
+        let (want_x, want_y) =
+            if layer.plots[0].x == Some(cx) { ((x_lo, x_hi), (y_lo, y_hi)) } else { ((y_lo, y_hi), (x_lo, x_hi)) };
+        let (xmin, xmax) = (layer.x_axis.min.unwrap(), layer.x_axis.max.unwrap());
+        let (ymin, ymax) = (layer.y_axis.min.unwrap(), layer.y_axis.max.unwrap());
+        assert!(xmin <= want_x.0 && xmax >= want_x.1, "X {xmin} to {xmax}, outline {want_x:?}");
+        assert!(ymin <= want_y.0 && ymax >= want_y.1, "Y {ymin} to {ymax}, outline {want_y:?}");
+    }
+    assert_eq!(cells, 2);
+}
+
+/// The outlines of a filtered sheet are drawn from the rows the filter shows, so the axes must take in their reach
+/// (not the reach of all 20 rows, which would cut them). The filter keeps the first three rows: X = 1, 2, 3 and
+/// Y = 1.5, 1.5, 3.5. With three pairs and 95 % the boundary is c = sqrt(8/3 (0.05^-2 - 1)) = 32.62 standard
+/// deviations from the mean (the sample deviations are 1 and 1.155), so X reaches 2 +- 32.6 and Y 2.17 +- 37.7.
+#[test]
+fn the_axes_of_a_filtered_matrix_take_in_the_ellipses_of_the_rows_shown() {
+    let (mut p, b, cx, cy) = twenty_pairs();
+    p.set_row_filter(b, 0, "col(A) <= 3").unwrap();
+    let options = ScatterMatrixOptions { ellipse: Some(95.0), ..Default::default() };
+    axes_hold_the_ellipse_of_three_pairs(&mut p, cx, cy, &options);
+}
+
+/// The same with Set As End at row 3 on both columns in place of the filter: a plot draws the rows of its Y column's
+/// data range only, and so does its ellipse. With the fit labels the upper Y limits are set a second time.
+#[test]
+fn the_axes_of_a_matrix_with_a_data_range_take_in_the_ellipses_of_that_range() {
+    for linear_fit in [false, true] {
+        let (mut p, _, cx, cy) = twenty_pairs();
+        for id in [cx, cy] {
+            p.column_mut(id).unwrap().data_range = Some(crate::data_range::DataRange { begin: 0, end: Some(2) });
+        }
+        let options =
+            ScatterMatrixOptions { ellipse: Some(95.0), linear_fit, pearson_r: linear_fit, ..Default::default() };
+        axes_hold_the_ellipse_of_three_pairs(&mut p, cx, cy, &options);
+    }
+}

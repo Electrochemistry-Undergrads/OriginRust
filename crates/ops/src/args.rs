@@ -1282,6 +1282,10 @@ pub struct StyleArgs {
     /// Scatter matrices: write the adjusted R-square of the line in its cell (needs --matrix-fit).
     #[arg(long)]
     pub matrix_adj_r2: bool,
+    /// Scatter matrices: the prediction ellipse of every cell at this confidence level in percent, above 0 and below
+    /// 100 (default 95 when given without a number; off when left out).
+    #[arg(long, value_name = "PCT", num_args = 0..=1, default_missing_value = "95")]
+    pub matrix_ellipse: Option<f64>,
     /// Sunburst plots (-t sunburst): where the first wedge starts, in degrees counter-clockwise from 3 o'clock
     /// (default 90: 12 o'clock; the wedges go clockwise).
     #[arg(long, value_name = "DEGREES", allow_hyphen_values = true)]
@@ -1758,6 +1762,10 @@ pub struct AnovaExtraArgs {
     /// measures ANOVA; repeated measures take se only.
     #[arg(long, value_enum, value_delimiter = ',')]
     pub means_plot: Vec<MeansErrorArg>,
+    /// Means comparison plot: the difference of the means of every pair with its confidence interval (needs a
+    /// means comparison with intervals, not Holm).
+    #[arg(long)]
+    pub means_comparison_plot: bool,
 }
 
 /// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison, a two-sample t-test or a rank test

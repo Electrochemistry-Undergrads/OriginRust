@@ -574,6 +574,8 @@ pub enum Cmd {
     GroupedHistogram,
     /// Plot > Statistics > Run Chart... (T270).
     RunChart,
+    /// Plot > Statistics > Pareto Chart - Binned Data (T319): the selected category and count columns.
+    ParetoBinned,
     /// Plot > Line + Symbol > Line Series (T82).
     PlotLineSeries,
     /// Plot > Symbol > Y Error.
@@ -1946,13 +1948,16 @@ fn plot_menu() -> Vec<Entry> {
                     item("Stacked Histograms", Cmd::Plot(Template::StackedHistograms)),
                     item("Grouped Histogram...", Cmd::GroupedHistogram),
                 ],
-                vec![item("Pareto", Cmd::Plot(Template::Pareto))],
+                vec![
+                    item("P&areto", Cmd::Plot(Template::Pareto)),
+                    item("Pareto C&hart - Binned Data", Cmd::ParetoBinned),
+                ],
                 vec![
                     item("Marginal Histograms", Cmd::Plot(Template::MarginalHistograms)),
                     item("Marginal Box Charts", Cmd::Plot(Template::MarginalBoxCharts)),
                 ],
                 vec![item("2D Kernel Density...", Cmd::Plot(Template::Kde2d))],
-                vec![item("QC (X bar R) Chart", Cmd::Plot(Template::QcXbarR)), item("&Run Chart...", Cmd::RunChart)],
+                vec![item("&QC (X bar R) Chart", Cmd::Plot(Template::QcXbarR)), item("&Run Chart...", Cmd::RunChart)],
                 // Every letter of the label was taken; C moves Marginal Box Charts to n.
                 vec![item("S&catter Matrix", Cmd::Plot(Template::ScatterMatrix))],
                 // T151: the same windows as Statistics > Descriptive Statistics.
@@ -4623,6 +4628,10 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Plot(template) => Action::PlotColumns { book: book?, columns: c.selected.to_vec(), template: *template },
         Cmd::GroupedHistogram => Action::GroupedHistogram { book: book?, columns: c.selected.to_vec() },
         Cmd::RunChart => Action::RunChart { book: book?, columns: c.selected.to_vec() },
+        Cmd::ParetoBinned => {
+            book?;
+            Action::ParetoBinned { columns: c.selected.to_vec() }
+        }
         Cmd::SetAs(designation) => {
             book?;
             Action::SetDesignation { columns: some()?, designation: *designation }

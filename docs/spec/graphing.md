@@ -4274,7 +4274,10 @@ tick label "Other") and Output Data. On dent 4, scratch 9, crack 2, chip 4, stai
 book with the columns Data, Count and Cumulative Frequency (comments: the category column's name), sorted by count
 with equal counts in sheet order (scratch 9, dent 4, chip 4, crack 2, stain 1; 45, 65, 85, 95, 100 %), and draws it
 exactly as the raw-data chart (Count 0..22 = 1.1 x the total 20, right axis 0..110 %). Argos: Plot > Statistics >
-Pareto with two columns selected (the categories, then the counts) does the same (`Project::plot_pareto_binned`);
+Pareto with two columns selected (the categories, then the counts) does the same (`Project::plot_pareto_binned`), and
+the menu item Pareto Chart - Binned Data (T319) does the same with the two columns selected, refusing other selections
+with "Select the category column, then its count column, for the binned Pareto chart" (the menu's Alt letters are
+marked by hand so that every item has one);
 rows without a category or a count are left out; Combine Smaller Values is not built.
 
 **What Argos does** (unmeasured unless listed above):

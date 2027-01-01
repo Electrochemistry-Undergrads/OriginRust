@@ -3817,6 +3817,7 @@ impl ArgosApp {
                     None => self.warn("A grouped histogram needs a numeric column and a group column".to_string()),
                 }
             }
+            Action::ParetoBinned { columns } => self.plot_pareto_binned(&columns),
             Action::RunChart { book, columns } => {
                 let project = self.doc.project();
                 let numeric = |id: &ColumnId| project.column(*id).is_some_and(|c| c.data.is_numeric());
@@ -5890,6 +5891,19 @@ impl ArgosApp {
             .collect()
     }
 
+    /// Plot > Statistics > Pareto Chart - Binned Data (T319): the category column, then its count column, makes the
+    /// ParetoBin sheet and its chart; any other selection is refused with a message.
+    fn plot_pareto_binned(&mut self, columns: &[ColumnId]) {
+        let [data, counts] = columns[..] else {
+            self.warn("Select the category column, then its count column, for the binned Pareto chart".to_string());
+            return;
+        };
+        match self.doc.edit("Plot columns", |p| p.plot_pareto_binned(data, counts)) {
+            Ok(_) => self.say("Plotted a Pareto chart of binned data".to_string()),
+            Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+        }
+    }
+
     fn plot_columns(&mut self, book: WindowId, columns: Vec<ColumnId>, template: Template) {
         // An UpSet plot (T403): the selected columns are the sets (else the 0/1 columns of the active sheet).
         if template == Template::UpSet {
@@ -6060,12 +6074,8 @@ impl ArgosApp {
         // A Pareto chart counts the cells of the one selected column, text or numbers (Origin's Raw Data); with
         // two columns selected, the first holds the categories and the second their counts (Binned Data, T319).
         if template == Template::Pareto {
-            if let [data, counts] = columns[..] {
-                match self.doc.edit("Plot columns", |p| p.plot_pareto_binned(data, counts)) {
-                    Ok(_) => self.say("Plotted a Pareto chart of binned data".to_string()),
-                    Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
-                }
-                return;
+            if columns.len() == 2 {
+                return self.plot_pareto_binned(&columns);
             }
             let [column] = columns[..] else {
                 self.warn("Select one column whose values are counted, or a category and a count column, for the Pareto chart".to_string());

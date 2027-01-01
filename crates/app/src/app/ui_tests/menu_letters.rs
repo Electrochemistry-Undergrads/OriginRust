@@ -7,12 +7,17 @@ use argos_core::Designation;
 use argos_io::recent::RecentList;
 
 /// One key press with its modifiers, and the text it types, in one frame; then the release.
-fn press(h: &mut Harness<'static, ArgosApp>, modifiers: egui::Modifiers, key: egui::Key, text: Option<&str>) {
+pub(super) fn press(
+    h: &mut Harness<'static, ArgosApp>,
+    modifiers: egui::Modifiers,
+    key: egui::Key,
+    text: Option<&str>,
+) {
     press_keys(h, modifiers, key, text, false);
 }
 
 /// A key press, or a repeat of it while the key is held (`repeat`).
-fn press_keys(
+pub(super) fn press_keys(
     h: &mut Harness<'static, ArgosApp>,
     modifiers: egui::Modifiers,
     key: egui::Key,
@@ -32,22 +37,22 @@ fn press_keys(
     settle(h);
 }
 
-fn key_of(c: char) -> egui::Key {
+pub(super) fn key_of(c: char) -> egui::Key {
     egui::Key::from_name(&c.to_ascii_uppercase().to_string()).expect("a letter or digit key")
 }
 
 /// A plain letter or digit typed with its key.
-fn type_letter(h: &mut Harness<'static, ArgosApp>, c: char) {
+pub(super) fn type_letter(h: &mut Harness<'static, ArgosApp>, c: char) {
     press(h, egui::Modifiers::NONE, key_of(c), Some(&c.to_string()));
 }
 
 /// Alt and a letter: the key that opens a menu of the bar.
-fn alt_letter(h: &mut Harness<'static, ArgosApp>, c: char) {
+pub(super) fn alt_letter(h: &mut Harness<'static, ArgosApp>, c: char) {
     press(h, egui::Modifiers::ALT, key_of(c), Some(&c.to_string()));
 }
 
 /// The entries at a menu path of the table: `["Column", "Set As"]` is the Set As submenu.
-fn entries_at(kind: WindowKind, path: &[&str]) -> &'static [Entry] {
+pub(super) fn entries_at(kind: WindowKind, path: &[&str]) -> &'static [Entry] {
     let mut entries: &'static [Entry] = &[];
     for (depth, name) in path.iter().enumerate() {
         entries = if depth == 0 {
@@ -66,7 +71,7 @@ fn entries_at(kind: WindowKind, path: &[&str]) -> &'static [Entry] {
 }
 
 /// The letter underlined in the entry (or menu, for a path of one name) at a path of the table.
-fn letter_at(kind: WindowKind, path: &[&str]) -> char {
+pub(super) fn letter_at(kind: WindowKind, path: &[&str]) -> char {
     let (name, parent) = path.split_last().expect("a path");
     if parent.is_empty() {
         let menu = bar(kind).iter().find(|m| plain(&m.label) == *name).unwrap_or_else(|| panic!("no menu {name}"));
@@ -96,17 +101,17 @@ fn letters_of(entries: &[Entry]) -> Vec<char> {
 }
 
 /// A letter that no entry of the level has.
-fn free_letter(entries: &[Entry]) -> char {
+pub(super) fn free_letter(entries: &[Entry]) -> char {
     let used = letters_of(entries);
     ('a'..='z').find(|c| !used.contains(c)).expect("a free letter")
 }
 
 /// The text of the cell being edited, if one is.
-fn editing_text(h: &Harness<'static, ArgosApp>) -> Option<String> {
+pub(super) fn editing_text(h: &Harness<'static, ArgosApp>) -> Option<String> {
     h.state().books.values().next().and_then(|b| b.editing.as_ref().map(|(_, _, text)| text.clone()))
 }
 
-fn designations(h: &Harness<'static, ArgosApp>) -> Vec<Designation> {
+pub(super) fn designations(h: &Harness<'static, ArgosApp>) -> Vec<Designation> {
     project(h).workbooks().next().unwrap().sheet().columns.iter().map(|c| c.designation).collect()
 }
 
@@ -355,7 +360,7 @@ fn escape_closes_a_submenu_opened_by_a_letter_and_opening_again_does_not_show_it
 }
 
 /// Presses a key and keeps it down (no release yet): the frames it is held are repeats.
-fn key_down(h: &mut Harness<'static, ArgosApp>, key: egui::Key, text: &str, repeat: bool) {
+pub(super) fn key_down(h: &mut Harness<'static, ArgosApp>, key: egui::Key, text: &str, repeat: bool) {
     let input = h.input_mut();
     input.events.push(egui::Event::Key {
         key,
@@ -368,7 +373,7 @@ fn key_down(h: &mut Harness<'static, ArgosApp>, key: egui::Key, text: &str, repe
     h.step();
 }
 
-fn key_up(h: &mut Harness<'static, ArgosApp>, key: egui::Key) {
+pub(super) fn key_up(h: &mut Harness<'static, ArgosApp>, key: egui::Key) {
     let input = h.input_mut();
     input.events.push(egui::Event::Key {
         key,

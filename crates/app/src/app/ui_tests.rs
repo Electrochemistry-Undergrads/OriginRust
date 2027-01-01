@@ -87,6 +87,7 @@ mod matrix_special_filter;
 mod matrix_tools;
 mod matrix_wavelet2d;
 mod matrix_window;
+mod menu_arrows;
 mod menu_letters;
 mod multi_y;
 mod multipeak;

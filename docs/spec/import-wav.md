@@ -24,7 +24,7 @@ to the end with a warning; bytes after the last whole frame are dropped with a w
 | Comments | the file's full path | the same |
 | Values | the samples as stored: 16-bit stereo gave 0, 1000, 32767, -32768 ...; 8-bit 128, 0, 255, 192 (unsigned); 32-bit 1, -2147483648 | the same; 24-bit as signed integers, float as stored; A-law and mu-law (8-bit codes) decoded by the G.711 rule to 16-bit values, A-law code 0xD5 to 8, mu-law code 0x80 to 32124 (not measured in Origin: Argos's choice, the rule of ITU-T G.711) |
 | X | a sampling interval on every column: initial 0, increment 1/rate (0.000125 at 8000 Hz), X name Time, units second | the same (Argos's sampling interval, `docs/spec/workbook-model.md`) |
-| Refused | 24-bit PCM, float, A-law, mu-law, extensible and more than two channels (`impWAV` fails) | read (A-law and mu-law: not measured in Origin, see above) |
+| Refused | 24-bit PCM, float, extensible and more than two channels (`impWAV` fails); A-law and mu-law not measured | read (A-law and mu-law: not measured in Origin, see above) |
 
 The import's header facts are the channels, the sample rate and the sample form.
 

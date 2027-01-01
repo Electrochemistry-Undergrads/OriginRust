@@ -22,8 +22,9 @@ use std::path::Path;
 /// The most frames read.
 const MAX_FRAMES: usize = 50_000_000;
 
-/// One G.711 A-law code decoded to its 16-bit sample value (ITU-T G.711, 1988, section 3 and Annex A: the code is
-/// XORed with 0x55, then its 4-bit mantissa and 3-bit segment give the magnitude; the sign bit set means positive).
+/// One G.711 A-law code decoded to its 16-bit sample value: the reconstruction level of ITU-T G.711 (1988) on its
+/// 13-bit A-law scale, times 8, by the procedure of the reference decoder (`alaw2linear` in Sun's g711.c): the code
+/// is XORed with 0x55, then its 4-bit mantissa and 3-bit segment give the magnitude; the sign bit set means positive.
 /// The values are 8 and -8 for the codes 0xD5 and 0x55, and 32256 and -32256 for 0xAA and 0x2A.
 fn alaw(code: u8) -> f64 {
     let a = i32::from(code ^ 0x55);
@@ -37,8 +38,9 @@ fn alaw(code: u8) -> f64 {
     f64::from(if a & 0x80 != 0 { t } else { -t })
 }
 
-/// One G.711 mu-law code decoded to its 16-bit sample value (ITU-T G.711, 1988, section 3 and Annex A: the code is
-/// complemented, then its 4-bit mantissa, biased by 0x84, is shifted by its 3-bit segment). The values are 0 and
+/// One G.711 mu-law code decoded to its 16-bit sample value: the reconstruction level of ITU-T G.711 (1988) on its
+/// 14-bit mu-law scale, times 4, by the procedure of the reference decoder (`ulaw2linear` in Sun's g711.c): the code
+/// is complemented, then its 4-bit mantissa, biased by 0x84, is shifted by its 3-bit segment. The values are 0 and
 /// -32124 for the codes 0xFF and 0x00, and 32124 for 0x80, the largest positive code.
 fn mulaw(code: u8) -> f64 {
     let u = i32::from(!code);

@@ -4258,7 +4258,7 @@ fn rmanova_two_way_has_an_error_term_per_effect() {
     assert!(out.contains("Two-way mixed-design ANOVA of 6 subjects") && out.contains("Error(b)"), "{out}");
     assert!(out.contains("Tukey means comparison, a within b") && !out.contains("comparison, b within a"), "{out}");
     let (ok, _, err) = argos(&[&run[..], &["--comparison", "dunnett"]].concat());
-    assert!(!ok && err.contains("Dunnett"), "{err}");
+    assert!(!ok && err.contains("Dunnett") && err.contains("mixed design"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--cell-comparison", "both"]);
     assert!(!ok && err.contains("--interaction"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,y,s", "--two-way"]);

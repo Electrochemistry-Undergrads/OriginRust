@@ -1998,8 +1998,9 @@ pub enum ComparisonArg {
     HolmBonferroni,
     /// Sidak-Holm step-down (one-way ANOVA only).
     HolmSidak,
-    /// Dunnett: every group against the control group (see --control); one-way ANOVA and one-way repeated
-    /// measures ANOVA. Checked against Origin's repeated measures table (and scipy for unequal group sizes).
+    /// Dunnett: every group against the control group (see --control); one-way ANOVA, one-way repeated measures
+    /// ANOVA, and the two-way repeated measures ANOVA for factors A and B (see --control and --control-b; not with
+    /// --between). Checked against Origin's repeated measures table (and scipy for unequal group sizes).
     Dunnett,
     /// No means comparison.
     None,

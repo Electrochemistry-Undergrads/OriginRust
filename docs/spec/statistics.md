@@ -3689,7 +3689,7 @@ agree exactly with an independent Python implementation of these rules (`tools/f
 response is empty (a blank class, a blank or masked value) is not used to grow the forest, nor for its importance,
 confusion matrix or error: a data set with such rows gives the same results to the digit as without them. The rows are
 predicted with the whole forest and listed after the training rows, with the response and the out-of-bag prediction
-blank; the note says how many there are. A row with a missing predictor is left out and counted in a note, as before.
+blank; the note says how many there are. A row with a missing predictor is left out and counted in a note (the count is new; such rows were skipped without a note before). A row the worksheet filter hides is not a row of the analysis and is not counted.
 Class weights, probability outputs and saved models are not built.
 
 ## 45 Two-level factorial designs and effects (T380, base of Origin 2027's split-plot designs; not measured)

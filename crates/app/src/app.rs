@@ -10971,6 +10971,7 @@ impl ArgosApp {
             }
         }
         let renaming_graph = self.rename.as_ref().is_some_and(|d| self.doc.project().graph(d.window).is_some());
+        let mut go: Option<WindowId> = None;
         if let Some(d) = &mut self.rename {
             let mut open = true;
             let mut done = false;
@@ -10994,17 +10995,35 @@ impl ArgosApp {
                     // T249: Origin's Window Properties have Comments.
                     ui.label("Comments");
                     ui.add(egui::TextEdit::multiline(&mut d.comments).desired_width(320.0).desired_rows(3));
-                    // Dependents (T220): what uses this window, and the books a graph plots.
+                    // Dependents (T220): what uses this window, and the books a graph plots. Each name is a
+                    // link that goes to that window; the caption keeps its plain accessible text.
                     let project = self.doc.project();
-                    let titles = |ids: Vec<WindowId>| -> String {
-                        let names: Vec<String> =
-                            ids.iter().filter_map(|w| project.window(*w).map(|w| w.name().to_string())).collect();
-                        if names.is_empty() { "none".to_string() } else { names.join(", ") }
+                    let linked = |ids: Vec<WindowId>| -> Vec<(WindowId, String)> {
+                        ids.into_iter().filter_map(|w| project.window(w).map(|x| (w, x.name().to_string()))).collect()
                     };
-                    if project.workbook(d.window).is_some() {
-                        ui.label(format!("Dependents: {}", titles(project.dependents(d.window))));
+                    let caption = if project.workbook(d.window).is_some() {
+                        Some(("Dependents:", linked(project.dependents(d.window))))
                     } else if project.graph(d.window).is_some() {
-                        ui.label(format!("Plots data of: {}", titles(project.plotted_books(d.window))));
+                        Some(("Plots data of:", linked(project.plotted_books(d.window))))
+                    } else {
+                        None
+                    };
+                    if let Some((head, names)) = caption {
+                        ui.horizontal_wrapped(|ui| {
+                            if names.is_empty() {
+                                ui.label(format!("{head} none"));
+                            } else {
+                                let full: Vec<&str> = names.iter().map(|(_, n)| n.as_str()).collect();
+                                let text = format!("{head} {}", full.join(", "));
+                                let label = ui.label(head);
+                                label.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &text));
+                                for (w, n) in &names {
+                                    if ui.link(n).on_hover_text("Go to this window").clicked() {
+                                        go = Some(*w);
+                                    }
+                                }
+                            }
+                        });
                     }
                     if let Some(e) = &d.error {
                         ui.colored_label(ui.visuals().error_fg_color, e);
@@ -11056,6 +11075,10 @@ impl ArgosApp {
             if done || !open {
                 self.rename = None;
             }
+        }
+        // T220: a Dependents or Plots link activates that window; the Properties window stays open.
+        if let Some(id) = go {
+            self.focus(id);
         }
         // T309: Add User Parameter Row asks the name of the new row.
         if let Some((book, sheet, name, renaming)) = &mut self.param_row {

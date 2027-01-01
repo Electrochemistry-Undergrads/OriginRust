@@ -2099,6 +2099,28 @@ impl ArgosApp {
             }
             // Quick Fit: Change Function. Its order is kept in `y0` (see `Integrator::fit_order`).
             GadgetOp::FitOrder(n) => g.y0 = f64::from(n.clamp(1, 7)),
+            // Vertical Cursor (T144): one reading at the cursor, a row of the workbook Cursor; nothing is brought forward.
+            GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::VerticalCursor => {
+                let g = *g;
+                let rows = g.cursor_rows(self.doc.project(), graph);
+                if rows.is_empty() {
+                    self.warn("No plot has a value at the cursor".to_string());
+                    return;
+                }
+                let x = g.cursor_x();
+                self.doc.apply("Vertical Cursor", |p| {
+                    crate::gadget_cursor::write_cursor_report(p, graph, g.layer, g.plot, x, &rows)
+                });
+                self.say(format!("The reading was added to {}", crate::gadget_cursor::CURSOR_BOOK));
+            }
+            // Vertical Cursor (T144): the report's sheet for this graph comes forward.
+            GadgetOp::GoToReport if g.kind == crate::gadget::GadgetKind::VerticalCursor => {
+                match crate::gadget_cursor::report_place(self.doc.project(), graph) {
+                    Some((book, sheet)) => self.go_to_report_sheet(book, Some(sheet)),
+                    None => self
+                        .warn("Vertical Cursor: there is no report worksheet yet; use Output Report first".to_string()),
+                }
+            }
             // Rise Time only (`rise_command`).
             GadgetOp::NewOutputLayer | GadgetOp::NewOutputGraph | GadgetOp::GoToReport => {}
             // Differentiate with Keep Derivative Graph ticked (T145): the preview becomes a graph and a workbook, one

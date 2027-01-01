@@ -38,6 +38,7 @@
 //! over the rows used and shows intercept, slope and X intercept.
 
 use crate::actions::Action;
+use crate::buttons::{PushButton as _, push};
 use crate::menus::{self, MenuContext};
 use argos_calc::integrate::{AreaType, IntegrateOptions, IntegrateResult, integrate};
 use argos_core::{Project, WindowId};
@@ -2069,6 +2070,8 @@ impl Integrator {
         // The window.
         let title = format!("Vertical Cursor - X Based on Layer{}", self.layer + 1);
         let gname = project.graph(graph).map(|g| g.name.clone()).unwrap_or_default();
+        let has_report = crate::gadget_cursor::report_place(project, graph).is_some();
+        let (mut output, mut go_to_report) = (false, false);
         egui::Window::new(title).id(state_id.with("window")).collapsible(true).resizable(false).show(ui.ctx(), |w| {
             w.horizontal(|w| {
                 w.label("X =");
@@ -2090,6 +2093,10 @@ impl Integrator {
                     ui_state.editing = false;
                 }
                 w.checkbox(&mut ui_state.hide_labels, "Hide Label");
+            });
+            w.horizontal(|w| {
+                output |= w.push_button("Output Report").clicked();
+                go_to_report |= w.add_enabled(has_report, push(egui::Button::new("Go to Report Worksheet"))).clicked();
             });
             if ui_state.error {
                 w.colored_label(Color32::from_rgb(200, 0, 0), "Input X value is out of range.");
@@ -2119,6 +2126,12 @@ impl Integrator {
             });
         });
         ui.ctx().data_mut(|d| d.insert_temp(state_id, ui_state));
+        if output {
+            actions.push(Action::Gadget { graph, op: GadgetOp::NewOutput });
+        }
+        if go_to_report {
+            actions.push(Action::Gadget { graph, op: GadgetOp::GoToReport });
+        }
         body.context_menu(|ui| {
             let menu = menus::plain_gadget_menu();
             menus::show_context(ui, &menu, c, actions)

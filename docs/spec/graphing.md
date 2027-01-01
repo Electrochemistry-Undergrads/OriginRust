@@ -10130,7 +10130,16 @@ floating window.
   window with the title, the X box (Enter applies; out of range shows "Input X value is out of range." in red), "Hide Label",
   "Snap Cursor to Nearest X" and the table X, Y, Name, Graph, Status with working Status ticks. Dragging the line, snapping
   and the rows across layers work as above. Right-click menu: Delete (Esc) closes the gadget.
-- **Not done / not measured:** Output Report and Go to Report Worksheet, Preferences and its three tabs, Add Tag and Label, the
+- **Output Report and Go to Report Worksheet** (`gadget_cursor.rs`; the two buttons under the X box, the second grey until
+  there is a report): each click appends one row as measured above, as one undo step "Vertical Cursor" (Argos's text). The
+  workbook "Cursor" is made the first time, with the sheet named as the graph. A plot's column is found again by its name
+  and by the comment `[Book1]Sheet1!B, Layer 1` (Argos's choice, so that two plots with the same name stay apart), and a
+  column with the date format of the plot's X is written with it; a plot with no value at the cursor leaves its cell
+  empty, and a reading with no value at all warns and changes nothing. Every row is written, also a plot whose Status is
+  off (Argos's choice: Status only removes the label). The report is an ordinary sheet and is not recalculated; the
+  cursor exists only on screen, so there is no command line or MCP part. Go to Report Worksheet brings the workbook
+  forward at that sheet.
+- **Not done / not measured:** Preferences and its three tabs, Add Tag and Label, the
   font size buttons, Move Cursor to X as a separate button, Link/Unlink, Hide Details, keyboard arrows (not tried), the
   start X rule above, the label font size.
 

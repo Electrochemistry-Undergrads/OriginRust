@@ -1,7 +1,7 @@
 //! Gadgets > Vertical Cursor (T144, graphing "Vertical Cursor gadget").
 
 use super::*;
-use crate::gadget::GadgetKind;
+use crate::gadget::{GadgetKind, GadgetOp};
 
 #[test]
 fn the_vertical_cursor_reads_every_plot_at_its_x() {
@@ -31,4 +31,100 @@ fn the_vertical_cursor_reads_every_plot_at_its_x() {
     (g.x0, g.x1) = (9.0, 9.0);
     assert!(g.cursor_rows(project(&h), graph).is_empty(), "beyond the data");
     assert_eq!(crate::gadget::y_at(&[0.0, 2.0], &[0.0, 4.0], 0.5), Some(1.0));
+}
+
+/// The Vertical Cursor on the sample, its line at `x`, Snap Cursor off.
+fn cursor_at(x: f64) -> (Harness<'static, ArgosApp>, WindowId) {
+    let mut h = start(vec![data_file("cursor-report")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    h.state_mut().apply(Action::StartVerticalCursor { graph }, &ctx);
+    settle(&mut h);
+    set_cursor(&mut h, graph, x);
+    (h, graph)
+}
+
+fn set_cursor(h: &mut Harness<'static, ArgosApp>, graph: WindowId, x: f64) {
+    let g = h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap();
+    g.snap = false;
+    (g.x0, g.x1) = (x, x);
+    settle(h);
+}
+
+fn output(h: &mut Harness<'static, ArgosApp>, graph: WindowId) {
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Gadget { graph, op: GadgetOp::NewOutput }, &ctx);
+    settle(h);
+}
+
+/// The sheet of the report for the graph, in the workbook Cursor.
+fn report_sheet(h: &Harness<'static, ArgosApp>, graph: WindowId) -> Option<argos_core::Worksheet> {
+    let name = project(h).graph(graph)?.name.clone();
+    let book = project(h).workbooks().find(|b| b.long_name == "Cursor")?;
+    book.sheets.iter().find(|s| s.name == name).cloned()
+}
+
+#[test]
+fn output_report_adds_a_row_of_readings_and_each_click_is_one_undo_step() {
+    // up = 2t + 0.5 and down = -10t + 40.5: at 2.5 the readings are 5.5 and 15.5, at 3 they are 6.5 and 10.5.
+    let (mut h, graph) = cursor_at(2.5);
+    output(&mut h, graph);
+    let name = project(&h).graph(graph).unwrap().name.clone();
+    let sheet = report_sheet(&h, graph).expect("the sheet named as the graph");
+    let names: Vec<&str> = sheet.columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["Cursor Location", "B", "C"]);
+    assert_eq!(sheet.columns[0].numeric().unwrap(), [2.5]);
+    assert_eq!(sheet.columns[1].numeric().unwrap(), [5.5]);
+    assert_eq!(sheet.columns[2].numeric().unwrap(), [15.5]);
+    assert_eq!(sheet.columns[2].params.get("Graph"), Some(&name));
+    assert_eq!(h.state().doc.undo_label(), Some("Vertical Cursor"));
+    set_cursor(&mut h, graph, 3.0);
+    output(&mut h, graph);
+    let sheet = report_sheet(&h, graph).unwrap();
+    assert_eq!(sheet.columns.len(), 3, "the same columns again");
+    assert_eq!(sheet.columns[0].numeric().unwrap(), [2.5, 3.0]);
+    assert_eq!(sheet.columns[1].numeric().unwrap(), [5.5, 6.5]);
+    assert_eq!(sheet.columns[2].numeric().unwrap(), [15.5, 10.5]);
+    // One undo takes away the second row only; a second one takes the workbook away.
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert_eq!(report_sheet(&h, graph).unwrap().columns[0].numeric().unwrap(), [2.5]);
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert!(project(&h).workbooks().all(|b| b.long_name != "Cursor"), "the workbook is gone");
+}
+
+#[test]
+fn output_report_with_no_value_at_the_cursor_warns_and_changes_nothing() {
+    let (mut h, graph) = cursor_at(9.0);
+    let label = h.state().doc.undo_label().map(str::to_string);
+    output(&mut h, graph);
+    assert!(project(&h).workbooks().all(|b| b.long_name != "Cursor"));
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), label);
+}
+
+#[test]
+fn a_hidden_plot_leaves_its_cell_empty_and_the_other_column_its_own_value() {
+    let (mut h, graph) = cursor_at(2.5);
+    output(&mut h, graph);
+    edit_graph(&mut h, |g| g.layers[0].plots[0].visible = false);
+    set_cursor(&mut h, graph, 3.0);
+    output(&mut h, graph);
+    let sheet = report_sheet(&h, graph).unwrap();
+    assert!(sheet.columns[1].numeric().unwrap()[1].is_nan(), "up is hidden: its cell is empty");
+    assert_eq!(sheet.columns[2].numeric().unwrap(), [15.5, 10.5]);
+}
+
+#[test]
+fn the_output_report_button_and_go_to_report_worksheet_work_from_the_window() {
+    let (mut h, graph) = cursor_at(2.5);
+    let ctx = h.ctx.clone();
+    assert!(is_disabled(&h, "Go to Report Worksheet"), "no report yet");
+    click(&mut h, "Output Report");
+    assert!(report_sheet(&h, graph).is_some(), "the button makes the reading");
+    assert!(!is_disabled(&h, "Go to Report Worksheet"));
+    let book = project(&h).workbooks().find(|b| b.long_name == "Cursor").unwrap().id;
+    h.state_mut().apply(Action::Gadget { graph, op: GadgetOp::GoToReport }, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().workspace.active(), Some(book), "the report comes forward");
 }

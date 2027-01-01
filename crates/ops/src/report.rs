@@ -43,10 +43,12 @@ pub struct FileReports<'a> {
 
 /// Writes the report for each book a batch made. `made` holds, for each data file in order, the book made
 /// and the file's name; the report is written as `<file stem>.html` (or `.md`). Returns how many reports
-/// were written and the problems met (nothing is written for a book that is gone).
+/// were written and the problems met (nothing is written for a book that is gone). Two files of one name
+/// in a batch would write one report name: the second is not written and the problem says so (T583).
 pub fn write_file_reports(project: &Project, r: &FileReports, made: &[(WindowId, String)]) -> (usize, Vec<String>) {
     let mut problems = Vec::new();
     let mut written = 0;
+    let mut paths: Vec<PathBuf> = Vec::new();
     if let Err(e) = std::fs::create_dir_all(r.folder) {
         problems.push(format!("{}: {e}", r.folder.display()));
     }
@@ -54,6 +56,14 @@ pub fn write_file_reports(project: &Project, r: &FileReports, made: &[(WindowId,
         let Some(book) = project.workbook(*book_id) else { continue };
         let stem = Path::new(title).file_stem().map_or_else(|| title.clone(), |s| s.to_string_lossy().into_owned());
         let path: PathBuf = r.folder.join(format!("{stem}.{}", if r.markdown { "md" } else { "html" }));
+        if paths.contains(&path) {
+            problems.push(format!(
+                "{}: another file of the batch has this name; its report is not written",
+                path.display()
+            ));
+            continue;
+        }
+        paths.push(path.clone());
         let text_for = argos_core::report::rebind_book(r.text, r.book, &book.name);
         match export_report_text(project, title, &text_for, &path) {
             Ok(_) => written += 1,

@@ -2339,7 +2339,8 @@ window is its own, **unmeasured**:
   `.md` (`--report-format`, html by default); `--report-book` defaults to the first book the links name. It needs
   `--append` (the window must be in the project, so an unknown name is refused before anything is written) and
   is refused with `--delete-books`. The report is written after the books are made and the project is saved;
-  the window is not changed (not measured: Argos's choice).
+  the window is not changed (not measured: Argos's choice). Two files of one name would write one report name: the
+  second is not written and a warning names it (an existing report of an earlier run is replaced, as the window does).
 - Not done: import filters saved in the template, the graph-window variant that runs a graph template,
   Origin's own summary layout and identifier choices, Minimize/Hide for intermediate books. MCP:
   `batch_process` (T238, mcp.md), with the read options of `import_files`; a template by name stays

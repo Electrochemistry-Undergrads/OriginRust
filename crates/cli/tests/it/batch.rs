@@ -283,3 +283,35 @@ fn batch_report_needs_append_and_is_not_combined_with_delete_books() {
     assert!(!ok, "the report's books must stay");
     assert!(!folder.exists());
 }
+
+#[test]
+fn batch_report_does_not_overwrite_a_report_of_a_file_with_the_same_name() {
+    let dir = scratch("report-same-name");
+    let (template, run1, _) = setup(&dir);
+    let out = project_with_report(&dir);
+    // A second run1.csv in another folder: its report would have the name of the first one's.
+    std::fs::create_dir_all(dir.join("other")).unwrap();
+    let other = dir.join("other").join("run1.csv");
+    std::fs::write(&other, "t,v\n1,9\n2,9\n").unwrap();
+    let folder = dir.join("reports");
+    let args = [
+        "batch",
+        s(&run1),
+        s(&other),
+        "-t",
+        s(&template),
+        "-o",
+        s(&out),
+        "--append",
+        "--report",
+        "Notes1",
+        "--report-folder",
+        s(&folder),
+    ];
+    let (ok, stdout, stderr) = argos(&args);
+    assert!(ok, "{stdout}{stderr}");
+    assert!(stdout.contains("1 report(s)"), "{stdout}");
+    assert!(stderr.contains("run1.html") && stderr.contains("not written"), "{stderr}");
+    let first = std::fs::read_to_string(folder.join("run1.html")).unwrap();
+    assert!(first.contains("1.2"), "the first file's report is kept: {first}");
+}

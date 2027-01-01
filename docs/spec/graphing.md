@@ -10141,7 +10141,9 @@ Integrate gadget's range, drawn in yellow over the full height of the layer, and
   started new is the straight line.
   **Menus:** Statistics has New Output (O), Change Data, Expand to Full Plot(s) Range and Fix ROI Position working; Go to
   Report Worksheet, Tag Lines, the themes and Preferences are grey. Quick Fit has Change Data, Change Function, Expand to
-  Full Plot(s) Range and Fix ROI Position working; its New Output items, Find X/Y, the themes and Preferences are grey.
+  Full Plot(s) Range and Fix ROI Position working; its New Output items, the themes and Preferences are grey. Find X/Y...
+  opens a window with the two tables of the fit of the range (T779; the window is Argos's choice, not measured in Origin;
+  see fitting-find-xy.md).
   Delete (Esc) closes either gadget.
 - **Not done / not measured:** the settings dialogs, the nonlinear Quick Fit functions (Nonlinear Curve Fit), Quick Fit's
   New Output and Results Log text (not measured: the run that was to read it hung and was stopped), Quick Fit's end-row rule,

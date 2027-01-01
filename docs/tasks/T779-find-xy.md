@@ -1,6 +1,6 @@
 # T779: Find X from Y and Find Y from X (standard curves)
 
-**Status:** done 2026-12-23.
+**Status:** done 2026-12-23; the Quick Fit and Quick Sigmoidal Fit gadgets' Find X/Y... (window of the two tables, sheets of the gadget's range fit) 2027-01-01.
 **Size:** M.
 
 ## Goal
@@ -40,4 +40,4 @@ From OriginLab's published pages, not measured. The rules, the names and the pag
   those within the range and do not depend on the Y value. Argos follows it and says so. One value read in Origin would
   settle it: a line, a Y above the data, 95 % limits.
 - Order and names of several solutions, and the limits near the top of a peak, are Argos's own.
-- Find Z from XY after a surface fit. Find X/Y in the menu of the Quick Fit gadget. Apparent Fit.
+- Find Z from XY after a surface fit. Apparent Fit.

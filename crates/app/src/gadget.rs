@@ -41,7 +41,11 @@ use crate::actions::Action;
 use crate::buttons::{PushButton as _, push};
 use crate::menus::{self, MenuContext};
 use argos_calc::integrate::{AreaType, IntegrateOptions, IntegrateResult, integrate};
+use argos_core::fitting::FitModel;
+use argos_core::fitting::find_xy::SavedCurve;
 use argos_core::{Project, WindowId};
+use argos_fit::bands::FittedParameters;
+use argos_fit::find_xy::DataRange;
 use argos_plot::LayerGeometry;
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke};
 
@@ -622,6 +626,8 @@ pub struct SigmoidFit {
     pub reduced_chi_sqr: f64,
     pub adj_r_squared: f64,
     pub func: argos_fit::nlsf::FitFunction,
+    /// The fit's report, for the Find X/Y table of the gadget (T779).
+    pub report: argos_fit::FitReport,
 }
 
 impl SigmoidFit {
@@ -1027,6 +1033,8 @@ pub enum GadgetOp {
     Preferences,
     /// Quick Sigmoidal Fit: Change Function, the 0-based index in [`SIGMOID_FUNCTIONS`].
     SigmoidFunction(usize),
+    /// Quick Fit and Quick Sigmoidal Fit (T779): Find X/Y... opens the window for the two tables of the fitted curve.
+    FindXY,
     /// Expand to Full Plot(s) Range of the range gadgets (T142): widen the range to take in every row of the plot,
     /// with 4 % of the X extent to spare at each end (in decades on a logarithmic X axis).
     ExpandRange,
@@ -1192,6 +1200,7 @@ impl Integrator {
             reduced_chi_sqr: report.stats.reduced_chi_sqr,
             adj_r_squared: report.stats.adj_r_squared,
             func,
+            report,
         })
     }
 
@@ -1346,6 +1355,41 @@ impl Integrator {
     pub fn fit_order(&self) -> u8 {
         let k = if self.y0.is_finite() { self.y0 as i64 } else { 0 };
         u8::try_from(k).ok().filter(|k| (1..=7).contains(k)).unwrap_or(1)
+    }
+
+    /// The curve that a Find X/Y table of the Quick Fit or Quick Sigmoidal Fit gadget is made from (T779): the fit the
+    /// gadget shows, as a fit saves it, with the range of its points. `None` where the gadget shows no fit (no fit
+    /// with enough points, or one the gadget refuses) and for the other gadgets.
+    pub fn find_curve(&self, x: &[f64], y: &[f64]) -> Option<(FitModel, SavedCurve, DataRange)> {
+        match self.kind {
+            GadgetKind::QuickFit => {
+                // The gadget refuses the fit where it would print it wrong (a high order far from zero); so does Find X/Y.
+                self.quick_fit(x, y)?;
+                let pts = points_in(x, y, self.x0, self.x1);
+                let range = DataRange::of(pts.iter().copied())?;
+                let (xs, ys): (Vec<f64>, Vec<f64>) = pts.into_iter().unzip();
+                let order = usize::from(self.fit_order());
+                if order == 1 {
+                    // The default options of the Fit window's Linear Fit: the same numbers for the same points.
+                    let (_, curve) = argos_fit::linear::fit_linear_with_curve(&xs, &ys, &Default::default()).ok()?;
+                    Some((FitModel::Linear, SavedCurve::Line { curve, weighted: false }, range))
+                } else {
+                    let (_, curve) =
+                        argos_fit::linear::fit_polynomial_with_curve(&xs, &ys, order, &Default::default()).ok()?;
+                    Some((FitModel::Polynomial { order }, SavedCurve::Polynomial(curve), range))
+                }
+            }
+            GadgetKind::Sigmoid => {
+                let fit = self.sigmoid(x, y)?;
+                let (a, b) = rows_in(x, self.x0, self.x1)?;
+                let pts = x[a - 1..b].iter().copied().zip(y[a - 1..b].iter().copied());
+                let range = DataRange::of(pts.filter(|(u, v)| u.is_finite() && v.is_finite()))?;
+                let fitted = FittedParameters::of(&fit.report, true);
+                let model = FitModel::BuiltIn(fit.function.to_string());
+                Some((model.clone(), SavedCurve::Function { model, fitted }, range))
+            }
+            _ => None,
+        }
     }
 
     /// The Quick Fit label: order 1 keeps Origin's three measured items; the higher orders name the function and

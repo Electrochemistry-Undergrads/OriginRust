@@ -5,6 +5,7 @@
 
 use argos_core::analysis_link::LinkTool;
 use argos_core::column::RecalcMode;
+use argos_core::fitting::find_xy::{FindRequest, SavedCurve};
 use argos_core::fitting::{BandChoice, FindOptions, FitModel, FitOutcome, FitRequest, FitWeighting, ParamSetting};
 use argos_core::{ColumnData, ColumnId, Designation, Document, Project};
 
@@ -285,4 +286,38 @@ fn a_global_fit_gives_each_dataset_its_tables() {
         let v = |n: &str| o.report.params.iter().find(|q| q.name == n).unwrap().value;
         assert!((v("y0") + v("A1") * (-x / v("t1")).exp() - 6.0).abs() < 1e-12);
     }
+}
+
+#[test]
+fn add_find_xy_makes_the_sheets_of_a_fitted_curve_and_one_undo_takes_them_away() {
+    // The gadgets' Find X/Y (T779): the curve of a Quick Fit, saved as a fit saves it, gives the fit's own numbers.
+    let (p, y) = project(&X, &Y);
+    let (_, curve) = argos_fit::linear::fit_linear_with_curve(&X, &Y, &Default::default()).unwrap();
+    let range = argos_fit::find_xy::DataRange::of(X.iter().copied().zip(Y.iter().copied())).unwrap();
+    let request = FindRequest {
+        y,
+        model: FitModel::Linear,
+        curve: SavedCurve::Line { curve, weighted: false },
+        range,
+        comment: "Linear fit of B".into(),
+        find_x: find(&[0.5], 1, true),
+        find_y: None,
+    };
+    let mut doc = Document::new(p);
+    let (book, x_sheet, y_sheet) = doc.edit("Find X/Y", |p| p.add_find_xy(&request)).unwrap();
+    assert_eq!(y_sheet, None);
+    let sheets = &doc.project().workbook(book).unwrap().sheets;
+    let x_sheet = x_sheet.expect("the Find X from Y sheet");
+    assert_eq!(sheets[x_sheet].name, "FitLinearFindXfromY1");
+    let c: Vec<Vec<f64>> = sheets[x_sheet].columns.iter().map(|c| c.numeric().unwrap().to_vec()).collect();
+    near(&c[1], &[4.9479086064676245], 1e-11);
+    near(&c[2], &[4.677114213998218], 1e-9);
+    near(&c[3], &[5.218702998937031], 1e-9);
+    // Another request without tables makes nothing; a bad number of X columns is refused and leaves no sheet.
+    let before = doc.project().workbook(book).unwrap().sheets.len();
+    let bad = FindRequest { find_x: find(&[0.5], 0, false), ..request.clone() };
+    assert!(doc.edit("Find X/Y", |p| p.add_find_xy(&bad)).is_err());
+    assert_eq!(doc.project().workbook(book).unwrap().sheets.len(), before);
+    doc.undo();
+    assert_eq!(doc.project().workbook(book).unwrap().sheets.len(), 1);
 }

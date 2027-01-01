@@ -239,3 +239,27 @@ fn painted_red_lines(h: &Harness<'static, ArgosApp>) -> usize {
     }
     h.output().shapes.iter().map(|s| count(&s.shape)).sum()
 }
+
+#[test]
+fn find_xy_of_the_sigmoid_gadget_meets_the_mean_of_its_asymptotes_at_x0() {
+    // Origin's label: A1 = 0.99802, A2 = 7.99585, x0 = 8.99641. Boltzmann meets the mean of A1 and A2 at x0.
+    let (mut h, graph) = open(false);
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().gadget_find.as_ref().expect("the window opens").name, "Boltzmann");
+    h.state_mut().gadget_find.as_mut().unwrap().find_x.values = format!("{}", (0.99802 + 7.99585) / 2.0);
+    h.state_mut().gadget_find.as_mut().unwrap().find_y.on = false;
+    h.state_mut().find_xy_gadget_ok();
+    settle(&mut h);
+    let sheet = project(&h)
+        .workbooks()
+        .next()
+        .unwrap()
+        .sheets
+        .iter()
+        .find(|s| s.name.ends_with("FindXfromY1"))
+        .expect("the sheet");
+    let x = sheet.columns[1].numeric().unwrap()[0];
+    assert!((x - 8.9964).abs() < 2e-4, "{x}");
+}

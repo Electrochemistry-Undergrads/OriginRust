@@ -302,3 +302,45 @@ impl Project {
         Ok(())
     }
 }
+
+/// Find X from Y and Find Y from X for a curve that is already fitted, made by a gadget (T779): the same sheets as
+/// [`Project::fit`] writes for the fit with these options, from the curve and the range of its points.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FindRequest {
+    /// The Y column of the points; its book gets the sheets.
+    pub y: ColumnId,
+    /// The model the curve was fitted with (names the sheets, as for a fit).
+    pub model: FitModel,
+    /// The fitted curve, as a fit saves it.
+    pub curve: SavedCurve,
+    /// X and Y range of the points the curve was fitted to.
+    pub range: DataRange,
+    /// The comment of the computed columns, which says which fit they belong to.
+    pub comment: String,
+    pub find_x: Option<FindOptions>,
+    pub find_y: Option<FindOptions>,
+}
+
+impl Project {
+    /// Adds the sheets of a [`FindRequest`] at the end of the book of its Y column, as one new step of the caller's
+    /// undo. Returns the book and the indices of the Find X from Y and Find Y from X sheets. The curve is kept in the
+    /// sheets, so a later change of the data does not change them.
+    pub fn add_find_xy(
+        &mut self,
+        request: &FindRequest,
+    ) -> Result<(WindowId, Option<usize>, Option<usize>), FitRequestError> {
+        let (book, x_units, y_units) = {
+            let (book, sheet, column) = self.locate(request.y).ok_or(AnalysisError::NoSuchColumn(request.y))?;
+            let x_units =
+                sheet.column_index(request.y).and_then(|i| sheet.x_for(i)).map(|c| c.units.clone()).unwrap_or_default();
+            (book.id, x_units, column.units.clone())
+        };
+        let mut fit = FitRequest::new(request.y, request.model.clone());
+        fit.find_x = request.find_x.clone();
+        fit.find_y = request.find_y.clone();
+        check(&fit)?;
+        let labels = FindLabels { x_units: &x_units, y_units: &y_units, comment: &request.comment };
+        let (x, y) = self.add_find_sheets(book, &fit, Some(request.curve.clone()), request.range, &labels)?;
+        Ok((book, x, y))
+    }
+}

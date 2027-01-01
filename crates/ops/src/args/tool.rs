@@ -1410,6 +1410,9 @@ pub struct Acceptance {
     /// Lot size, for AOQ, AOQL and ATI.
     #[arg(long)]
     pub lot: Option<u64>,
+    /// With --lot: the exact (hypergeometric) numbers for that finite lot instead of the large-lot binomial (T369).
+    #[arg(long, requires = "lot")]
+    pub exact: bool,
     /// Write the OC curve table to this file (CSV or text, by extension).
     #[arg(long)]
     pub export: Option<std::path::PathBuf>,

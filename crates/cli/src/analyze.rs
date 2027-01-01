@@ -133,10 +133,10 @@ fn planning(a: AnalyzeTool) -> Result<()> {
 
 /// `analyze acceptance`: no data file; the plan and its numbers go to the terminal (T369).
 fn acceptance(a: AnalyzeTool) -> Result<()> {
-    let AnalyzeTool::Acceptance(tool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, export, save }) = a else {
+    let AnalyzeTool::Acceptance(tool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, exact, export, save }) = a else {
         unreachable!("called for the acceptance tool only");
     };
-    let spec = argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
+    let spec = argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot, exact_lot: exact };
     let mut project = Project::made_now();
     let report = project.acceptance_sampling(&spec)?;
     let book = project.workbook(report.book).expect("just added");
@@ -144,6 +144,9 @@ fn acceptance(a: AnalyzeTool) -> Result<()> {
     let values = plan.columns[1].numeric().unwrap_or(&[]);
     for (i, v) in values.iter().enumerate() {
         println!("{:<28}  {}", plan.columns[0].shown_text(i), short_number(*v));
+    }
+    for note in &report.notes {
+        println!("{note}");
     }
     if let Some(path) = export {
         write_sheet(&book.sheets[1], &path)?;

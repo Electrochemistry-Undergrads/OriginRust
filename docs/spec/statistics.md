@@ -3359,16 +3359,27 @@ so this is Argos's own, checked against scipy (`tools/acceptance-ref.py`, `crate
 no Origin numbers). Statistics > Statistical Process Control > Acceptance Sampling... (a window that needs no worksheet
 data, one undo step "Acceptance sampling") and `argos analyze acceptance [--aql 0.01] [--ltpd 0.05] [--alpha 0.05]
 [--beta 0.10] [--n N
---c C] [--lot N] [--export oc.csv] [--save p.argos]` (`argos_calc::acceptance`, `Project::acceptance_sampling`):
+--c C] [--lot N [--exact]] [--export oc.csv] [--save p.argos]` (`argos_calc::acceptance`, `Project::acceptance_sampling`):
 
 - **Single sampling plan by attributes**: take `n` items, accept the lot with at most `c` defective. The probability
   of acceptance at a fraction defective `p` is binomial, `Pa(p) = P(X <= c)`, `X ~ B(n, p)` (type B; the lot is
-  treated as large, also when a lot size is given).
+  treated as large, also when a lot size is given, unless "Exact for this lot" is on, below).
 - **Design**: AQL and LTPD as fractions (0 < AQL < LTPD < 1), producer's risk `alpha` and consumer's risk `beta`.
   For `c = 0, 1, ...` the smallest `n` with `Pa(LTPD) <= beta` is found; the first that also has `Pa(AQL) >= 1 -
   alpha` is the plan, which is the smallest sample that meets both risks (a larger `c` needs a larger `n`). Samples
   above 1 000 000 are refused. AQL 1 %, LTPD 5 %, 5 % and 10 % give n = 132, c = 3, as a brute-force search does.
 - **Evaluate**: a plan typed in (`n > c`).
+- **Exact for a finite lot** (T369; off by default, so every number above stays as it was; window checkbox "Exact for
+  this lot (hypergeometric)" under the lot size, CLI `--exact` which needs `--lot`, MCP `exact`): a lot of `N` items
+  with `D` defective items is accepted with the hypergeometric probability `P(X <= c)`, `X` the defectives in a sample
+  of `n` drawn without replacement (`argos_calc::acceptance::accept_probability_lot`, `statrs` Hypergeometric). The
+  AQL and LTPD are whole items, `D1 = round(AQL N)` and `D2 = round(LTPD N)`, so a rounded value may differ from the
+  fraction typed in (the Plan sheet and a note say how many items). The design (`design_lot`) is the same search with
+  these probabilities and the sample at most the lot; the AOQ, ATI and AOQL (`aoq_lot`, `ati_lot`, `aoql_lot`, scanned
+  over every `D` from 0 until `Pa` no longer exceeds the best AOQ) use the same `D / N`. The curve's Fraction Defective
+  X is `D / N`, whole multiples of `1 / N`, at most 101 values from 0 to the first `D` at least `D2` where `Pa` is
+  below 0.001. A sample as large as the lot accepts exactly the lots with at most `c` defective items. The rounding to
+  whole items is Argos's choice, not measured in Origin.
 - **Lot size N** (rectifying inspection, rejected lots sorted completely): `AOQ(p) = p Pa(p) (N - n) / N`, the AOQL
   its largest value (a scan of 2000 points refined by golden-section search) and where it is reached, and `ATI(p) =
   n + (1 - Pa(p)) (N - n)`. A lot smaller than the sample is refused.
@@ -3376,8 +3387,9 @@ data, one undo step "Acceptance sampling") and `argos analyze acceptance [--aql 
   both, producer's and consumer's risk, and with a lot size the lot size, AOQL and its fraction) and sheet `OC
   Curve` (Fraction Defective as X, P(accept), and AOQ and ATI with a lot size; 101 points from 0 to where `Pa` falls
   below 0.001, at least to the LTPD), and a line graph of the OC curve. The plan also goes to the Results Log.
-- Not done: double, multiple and sequential plans, variables plans, hypergeometric (type A) curves, MIL-STD-105E /
-  ISO 2859 tables, and Origin's own layout.
+- Not done: double, multiple and sequential plans, variables plans, MIL-STD-105E / ISO 2859 tables, and Origin's own
+  layout. The hypergeometric numbers have no scipy reference in `tools/acceptance-ref.py` yet; they are checked against
+  exact rationals in `argos_calc`'s tests.
 
 ## 40 Seasonal decomposition (T370, T776, Origin 2024b Time Series Analysis app; not measured)
 

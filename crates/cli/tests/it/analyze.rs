@@ -5045,6 +5045,18 @@ fn acceptance_sampling_designs_and_evaluates_plans_without_a_data_file() {
     assert!(!ok && err.contains("below LTPD"), "{err}");
 }
 
+#[test]
+fn acceptance_sampling_exact_for_a_finite_lot_needs_the_lot() {
+    // T369: --exact with --lot gives the hypergeometric P(accept) (0.27169 at 50 of 1000 items, c 1).
+    let (ok, out, err) =
+        argos(&["analyze", "acceptance", "--n", "50", "--c", "1", "--lot", "1000", "--ltpd", "0.05", "--exact"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("0.27169"), "{out}");
+    assert!(out.contains("Exact (hypergeometric) for a lot of 1000"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "acceptance", "--n", "50", "--c", "1", "--ltpd", "0.05", "--exact"]);
+    assert!(!ok && err.contains("--lot"), "{err}");
+}
+
 /// `analyze mixture-design` (T386): a simplex centroid for two totals with lower bounds.
 #[test]
 fn mixture_design_for_two_totals() {

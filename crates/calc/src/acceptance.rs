@@ -6,11 +6,14 @@
 //! - [`design`] finds the plan with the smallest sample size whose producer's risk (rejecting a lot at the
 //!   acceptable quality level AQL) is at most `alpha` and whose consumer's risk (accepting a lot at the lot
 //!   tolerance percent defective LTPD) is at most `beta`.
+//! - With a lot size `N` the `_lot` functions give the exact (type A) numbers: the sample is drawn without
+//!   replacement, so `X` is hypergeometric for a lot with `D = round(p N)` defective items (T369). The AQL and
+//!   the LTPD are then whole numbers of defective items, `round(AQL N)` and `round(LTPD N)`.
 //! - With a lot size `N` and rectifying inspection (rejected lots are sorted completely), the average
 //!   outgoing quality is `AOQ(p) = p Pa(p) (N - n) / N`, its maximum over `p` is the AOQL, and the average
 //!   total inspection is `ATI(p) = n + (1 - Pa(p)) (N - n)`.
 
-use statrs::distribution::{Binomial, DiscreteCDF};
+use statrs::distribution::{Binomial, DiscreteCDF, Hypergeometric};
 
 /// A single sampling plan: sample size and acceptance number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,9 +67,26 @@ fn check_fraction(name: &str, v: f64) -> Result<(), AcceptanceError> {
     }
 }
 
-/// The smallest `n > c` with `Pa(n, c, p) <= beta`, if one is at most `max_n` (`Pa` falls as `n` grows).
-fn smallest_n(c: u64, p: f64, beta: f64, max_n: u64) -> Option<u64> {
-    let pa = |n: u64| accept_probability(SamplingPlan { n, c }, p);
+/// The probability of accepting a lot of `lot` items with `defective` of them defective: the hypergeometric
+/// `P(X <= c)` for a sample of `n` drawn without replacement (T369, the exact "type A" curve). NaN when the
+/// lot is smaller than the sample or has fewer defective items than it is asked about.
+pub fn accept_probability_lot(plan: SamplingPlan, lot: u64, defective: u64) -> f64 {
+    if lot < plan.n || defective > lot {
+        return f64::NAN;
+    }
+    if plan.c >= plan.n.min(defective) {
+        return 1.0;
+    }
+    Hypergeometric::new(lot, defective, plan.n).map_or(f64::NAN, |h| h.cdf(plan.c))
+}
+
+/// The number of defective items in a lot of `lot` items at the fraction `p`, rounded to a whole item.
+pub fn defectives(lot: u64, p: f64) -> u64 {
+    (p * lot as f64).round() as u64
+}
+
+/// The smallest `n > c` with `Pa(n) <= beta`, if one is at most `max_n` (`Pa` falls as `n` grows).
+fn smallest_n(c: u64, beta: f64, max_n: u64, pa: impl Fn(u64) -> f64) -> Option<u64> {
     let mut hi = c + 1;
     while pa(hi) > beta {
         if hi >= max_n {
@@ -82,11 +102,7 @@ fn smallest_n(c: u64, p: f64, beta: f64, max_n: u64) -> Option<u64> {
     Some(hi)
 }
 
-/// The single sampling plan with the smallest sample size that accepts a lot at `aql` with probability at
-/// least `1 - alpha` and one at `ltpd` with probability at most `beta`. For each acceptance number from 0
-/// up, the smallest sample meeting the consumer's risk is taken; the first that also meets the producer's
-/// risk is the plan (a larger acceptance number needs a larger sample).
-pub fn design(aql: f64, ltpd: f64, alpha: f64, beta: f64) -> Result<SamplingPlan, AcceptanceError> {
+fn check_design(aql: f64, ltpd: f64, alpha: f64, beta: f64) -> Result<(), AcceptanceError> {
     check_fraction("AQL", aql)?;
     check_fraction("LTPD", ltpd)?;
     check_fraction("the producer's risk", alpha)?;
@@ -94,15 +110,50 @@ pub fn design(aql: f64, ltpd: f64, alpha: f64, beta: f64) -> Result<SamplingPlan
     if aql >= ltpd {
         return Err(AcceptanceError::Bad(format!("AQL ({aql}) must be below LTPD ({ltpd})")));
     }
-    for c in 0..MAX_SAMPLE {
-        let Some(n) = smallest_n(c, ltpd, beta, MAX_SAMPLE) else {
-            return Err(AcceptanceError::TooLarge(MAX_SAMPLE));
+    Ok(())
+}
+
+/// The shared search of [`design`] and [`design_lot`]: for each acceptance number from 0 up, the smallest
+/// sample (at most `max_n`) meeting the consumer's risk is taken; the first that also meets the producer's
+/// risk is the plan. `pa(plan, at_ltpd)` is the probability of acceptance at the AQL or the LTPD.
+fn search(
+    pa: &dyn Fn(SamplingPlan, bool) -> f64,
+    alpha: f64,
+    beta: f64,
+    max_n: u64,
+) -> Result<SamplingPlan, AcceptanceError> {
+    for c in 0..max_n {
+        let Some(n) = smallest_n(c, beta, max_n, |n| pa(SamplingPlan { n, c }, true)) else {
+            return Err(AcceptanceError::TooLarge(max_n));
         };
-        if accept_probability(SamplingPlan { n, c }, aql) >= 1.0 - alpha {
+        if pa(SamplingPlan { n, c }, false) >= 1.0 - alpha {
             return Ok(SamplingPlan { n, c });
         }
     }
-    Err(AcceptanceError::TooLarge(MAX_SAMPLE))
+    Err(AcceptanceError::TooLarge(max_n))
+}
+
+/// The single sampling plan with the smallest sample size that accepts a lot at `aql` with probability at
+/// least `1 - alpha` and one at `ltpd` with probability at most `beta` (a "type B" plan, the lot is large).
+pub fn design(aql: f64, ltpd: f64, alpha: f64, beta: f64) -> Result<SamplingPlan, AcceptanceError> {
+    check_design(aql, ltpd, alpha, beta)?;
+    let pa = |plan: SamplingPlan, at_ltpd: bool| accept_probability(plan, if at_ltpd { ltpd } else { aql });
+    search(&pa, alpha, beta, MAX_SAMPLE)
+}
+
+/// [`design`] for a finite lot of `lot` items (T369, exact): the AQL and the LTPD are `defectives(lot, ..)`
+/// defective items, and the sample is at most the lot. Fails when both round to the same number of items.
+pub fn design_lot(aql: f64, ltpd: f64, alpha: f64, beta: f64, lot: u64) -> Result<SamplingPlan, AcceptanceError> {
+    check_design(aql, ltpd, alpha, beta)?;
+    let (d_aql, d_ltpd) = (defectives(lot, aql), defectives(lot, ltpd));
+    if d_aql == d_ltpd {
+        return Err(AcceptanceError::Bad(format!(
+            "AQL and LTPD are the same number of defective items in a lot of {lot}"
+        )));
+    }
+    let pa =
+        |plan: SamplingPlan, at_ltpd: bool| accept_probability_lot(plan, lot, if at_ltpd { d_ltpd } else { d_aql });
+    search(&pa, alpha, beta, lot)
 }
 
 /// Checks a plan given by hand.
@@ -114,6 +165,72 @@ pub fn check_plan(plan: SamplingPlan) -> Result<(), AcceptanceError> {
         )));
     }
     Ok(())
+}
+
+/// Average outgoing quality with rectifying inspection for a lot of `lot` items with `defective` defective
+/// items (T369, exact): `p Pa (N - n) / N` with `p = defective / N`.
+pub fn aoq_lot(plan: SamplingPlan, lot: u64, defective: u64) -> f64 {
+    if lot < plan.n {
+        return f64::NAN;
+    }
+    let p = defective as f64 / lot as f64;
+    p * accept_probability_lot(plan, lot, defective) * (lot - plan.n) as f64 / lot as f64
+}
+
+/// Average total inspection per lot with `defective` defective items (T369, exact).
+pub fn ati_lot(plan: SamplingPlan, lot: u64, defective: u64) -> f64 {
+    if lot < plan.n {
+        return f64::NAN;
+    }
+    plan.n as f64 + (1.0 - accept_probability_lot(plan, lot, defective)) * (lot - plan.n) as f64
+}
+
+/// The AOQL of a finite lot (T369, exact) and the fraction defective where it is reached. Every number of
+/// defective items is tried from 0 up. AOQ is at most Pa, and Pa falls as the defective items grow, so the
+/// scan stops once Pa is no larger than the best AOQ found.
+pub fn aoql_lot(plan: SamplingPlan, lot: u64) -> (f64, f64) {
+    let (mut best, mut at) = (f64::NEG_INFINITY, 0u64);
+    for d in 0..=lot {
+        if accept_probability_lot(plan, lot, d) <= best {
+            break;
+        }
+        let v = aoq_lot(plan, lot, d);
+        if v > best {
+            (best, at) = (v, d);
+        }
+    }
+    (best, at as f64 / lot as f64)
+}
+
+/// The numbers of defective items at which an exact OC curve of a lot of `lot` items is drawn: from 0 to the
+/// first number, at least `at_least` (the LTPD's), where the probability of acceptance is below 0.001 (at
+/// most `lot`). At most 101 values, evenly spread and rounded; the whole range when it is short enough.
+pub fn curve_defectives(plan: SamplingPlan, lot: u64, at_least: u64) -> Vec<u64> {
+    const THRESHOLD: f64 = 0.001;
+    let pa = |d: u64| accept_probability_lot(plan, lot, d);
+    let mut lo = at_least.min(lot);
+    let mut hi = lo;
+    let mut step = 1u64;
+    while hi < lot && pa(hi) >= THRESHOLD {
+        lo = hi;
+        hi = (hi + step).min(lot);
+        step = step.saturating_mul(2);
+    }
+    let end = if pa(hi) >= THRESHOLD {
+        lot
+    } else {
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if pa(mid) < THRESHOLD { hi = mid } else { lo = mid }
+        }
+        hi
+    };
+    if end < 100 {
+        return (0..=end).collect();
+    }
+    let mut out: Vec<u64> = (0..=100u64).map(|i| (end as f64 * i as f64 / 100.0).round() as u64).collect();
+    out.dedup();
+    out
 }
 
 /// Average outgoing quality at `p` with rectifying inspection of lots of `lot` items.
@@ -208,5 +325,83 @@ mod tests {
         assert!(p > 0.0 && p < 0.2);
         assert_eq!(ati(plan, 1000, 0.0), 50.0);
         assert!((ati(plan, 1000, 1.0) - 1000.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_exact_curve_matches_hand_counts_and_the_exact_fractions() {
+        // 10 items, 4 defective, sample 3, accept at most 1 defective: (C(4,0) C(6,3) + C(4,1) C(6,2)) / C(10,3).
+        let hand = (20.0 + 60.0) / 120.0;
+        assert!((accept_probability_lot(SamplingPlan { n: 3, c: 1 }, 10, 4) - hand).abs() < 1e-12);
+        // Exact values, from the fractions sum C(D,i) C(N-D,n-i) / C(N,n) (checked with exact rationals).
+        let cases = [
+            (50, 5, 10, 1, 0.7418999792331363),
+            (100, 10, 20, 1, 0.3630494342076572),
+            (200, 2, 50, 0, 0.5615577889447236),
+            (500, 25, 125, 3, 0.09051223122009004),
+            (1000, 50, 50, 1, 0.27169117580505153),
+        ];
+        for (lot, d, n, c, want) in cases {
+            let got = accept_probability_lot(SamplingPlan { n, c }, lot, d);
+            assert!((got - want).abs() <= 1e-9 * want, "N {lot} D {d} n {n} c {c}: {got} vs {want}");
+        }
+    }
+
+    #[test]
+    fn the_exact_curve_is_stable_for_a_million_items_and_close_to_the_binomial() {
+        let plan = SamplingPlan { n: 132, c: 3 };
+        let exact = accept_probability_lot(plan, 1_000_000, 50_000);
+        assert!(exact.is_finite() && (0.0..=1.0).contains(&exact));
+        assert!((exact - accept_probability(plan, 0.05)).abs() < 1e-3, "{exact}");
+        assert!((accept_probability_lot(plan, 1_000_000, 10_000) - accept_probability(plan, 0.01)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_sample_as_large_as_the_lot_accepts_exactly_up_to_c() {
+        let plan = SamplingPlan { n: 100, c: 3 };
+        for d in 0..=100 {
+            let want = if d <= 3 { 1.0 } else { 0.0 };
+            assert_eq!(accept_probability_lot(plan, 100, d), want, "D {d}");
+        }
+        assert!(
+            accept_probability_lot(SamplingPlan { n: 101, c: 3 }, 100, 1).is_nan(),
+            "the sample is larger than the lot"
+        );
+    }
+
+    #[test]
+    fn the_lot_design_meets_both_risks_and_is_no_larger_than_the_large_lot_plan() {
+        let lot = 500;
+        let plan = design_lot(0.01, 0.05, 0.05, 0.10, lot).unwrap();
+        assert!(plan.n <= design(0.01, 0.05, 0.05, 0.10).unwrap().n, "{plan:?}");
+        assert!(accept_probability_lot(plan, lot, defectives(lot, 0.01)) >= 0.95);
+        assert!(accept_probability_lot(plan, lot, defectives(lot, 0.05)) <= 0.10);
+        let smaller = SamplingPlan { n: plan.n - 1, c: plan.c };
+        assert!(accept_probability_lot(smaller, lot, defectives(lot, 0.05)) > 0.10);
+        // AQL and LTPD that round to the same number of items cannot be told apart.
+        assert!(design_lot(0.001, 0.002, 0.05, 0.10, 100).is_err());
+    }
+
+    #[test]
+    fn the_exact_aoql_is_the_largest_aoq_over_every_number_of_defectives() {
+        let plan = SamplingPlan { n: 50, c: 1 };
+        let (q, at) = aoql_lot(plan, 200);
+        let brute = (0..=200).map(|d| aoq_lot(plan, 200, d)).fold(f64::NEG_INFINITY, f64::max);
+        assert!((q - brute).abs() < 1e-15, "{q} vs {brute}");
+        assert!(at > 0.0 && at < 0.2, "{at}");
+        // Inspection: with no defective item every lot is accepted, with all defective none is.
+        assert_eq!(ati_lot(plan, 200, 0), 50.0);
+        assert!((ati_lot(plan, 200, 200) - 200.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_exact_curve_points_are_whole_numbers_of_items_up_to_the_threshold() {
+        let plan = SamplingPlan { n: 50, c: 1 };
+        let d = curve_defectives(plan, 1000, 50);
+        assert_eq!(d[0], 0);
+        assert!(d.len() <= 101 && d.windows(2).all(|w| w[0] < w[1]));
+        let end = *d.last().unwrap();
+        assert!((50..=1000).contains(&end));
+        assert!(accept_probability_lot(plan, 1000, end) < 0.001 + 1e-12);
+        assert_eq!(curve_defectives(SamplingPlan { n: 3, c: 2 }, 5, 1), [0, 1, 2, 3, 4, 5]);
     }
 }

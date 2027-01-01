@@ -16,7 +16,16 @@ new workbook and an OC graph. Checked against scipy, not measured in Origin.
 - `crates/cli/tests/analyze.rs`: `acceptance_sampling_designs_and_evaluates_plans_without_a_data_file`.
 - `crates/app/src/app/ui_tests.rs`: `acceptance_sampling_designs_a_plan_into_a_new_book_with_its_oc_graph`.
 
+## Exact curve for a finite lot (T369 design 084)
+
+- `crates/calc/src/acceptance.rs`: `accept_probability_lot` against exact fractions (five cases to 1e-9), a hand count
+  (10 items, 4 defective, n 3, c 1 = 2/3), N = 1 000 000 close to the binomial, a sample as large as the lot,
+  `design_lot` meets both risks and is no larger than `design`, `aoql_lot` equals a brute-force maximum (N 200),
+  `curve_defectives` whole and bounded.
+- `crates/core/src/analysis/acceptance.rs`: `an_exact_curve_is_hypergeometric_for_a_finite_lot`.
+- `crates/cli/tests/it/analyze.rs`: `acceptance_sampling_exact_for_a_finite_lot_needs_the_lot`.
+
 ## Left
 
-- Double, multiple, sequential and variables plans; hypergeometric (type A) curves; ISO 2859 / MIL-STD-105E
-  tables; Origin's own layout. (MCP: `analyze` with tool `acceptance` puts the book and graph in the session project.)
+- Double, multiple, sequential and variables plans; ISO 2859 / MIL-STD-105E tables; Origin's own layout.
+- `tools/acceptance-ref.py` has no scipy hypergeometric list yet (scipy is not installed here). (MCP: `analyze` with tool `acceptance` puts the book and graph in the session project.)

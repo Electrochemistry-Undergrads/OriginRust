@@ -6147,8 +6147,12 @@ impl ArgosApp {
                     project.column(*id).is_some_and(|c| !c.data.is_numeric() || c.designation == Designation::Group)
                 })
                 .collect();
-            let ys: Vec<ColumnId> =
-                columns.iter().copied().filter(|id| !groups.contains(id) && project.numeric(*id).is_some()).collect();
+            // The Y columns are those the ungrouped plot takes (Y, Z or Disregard), so an X column is no data.
+            let ys: Vec<ColumnId> = self
+                .plot_y_columns(book, columns.clone(), template)
+                .into_iter()
+                .filter(|id| !groups.contains(id))
+                .collect();
             if groups.len() > 1 {
                 self.warn("Select one group column for a grouped marginal plot".to_string());
                 return;

@@ -16,6 +16,8 @@ has no linked reports).
   values have no data until Recalculate.
 - A calculated column with random numbers (`rnd()`) is calculated once more when the edit ends, and its linked analyses
   are not: they keep the results of the numbers before (`input_changed` sees no change in a column that is new).
+- A formula that reads a Manual analysis of a volatile cell (`rnd()`, `now()`) can stand in the batch summary with its
+  value of one round before; the books themselves catch up when the edit ends.
 
 ## Tests
 

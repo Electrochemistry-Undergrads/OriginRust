@@ -270,16 +270,20 @@ fn surface_graph(t: Template, flat: bool) -> (Project, WindowId) {
     (p, g)
 }
 
-/// The fills of the colour scale's blocks: the rectangles right of the frame with a fill.
-fn block_fills(scene: &scene::Scene, f: Rect) -> Vec<argos_core::Color> {
+/// The colour scale's blocks, the rectangles right of the frame with a fill: their top edges and fills.
+fn blocks_at(scene: &scene::Scene, f: Rect) -> Vec<(f64, argos_core::Color)> {
     scene.layers[0]
         .overlay
         .iter()
         .filter_map(|it| match it {
-            scene::Item::Rect { rect, fill: Some(c), .. } if rect.x >= f.x + f.w => Some(*c),
+            scene::Item::Rect { rect, fill: Some(c), .. } if rect.x >= f.x + f.w => Some((rect.y, *c)),
             _ => None,
         })
         .collect()
+}
+
+fn block_fills(scene: &scene::Scene, f: Rect) -> Vec<argos_core::Color> {
+    blocks_at(scene, f).into_iter().map(|(_, c)| c).collect()
 }
 
 #[test]
@@ -293,9 +297,11 @@ fn a_colour_map_surface_gets_a_colour_scale_of_its_smooth_z_range() {
         add(&mut p, g, LayerScaleKind::Color);
         let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
         assert!(scene.layers[0].objects.iter().any(|o| o.kind == scene::ObjectKind::Scale(0)), "{t:?}");
-        let fills = block_fills(&scene, frame(&p, g));
-        assert_eq!(fills.len(), 64, "{t:?}: 64 smooth blocks");
-        assert!(fills.contains(&blue) && fills.contains(&red), "{t:?}: the ramp's ends");
+        let mut blocks = blocks_at(&scene, frame(&p, g));
+        assert_eq!(blocks.len(), 64, "{t:?}: 64 smooth blocks");
+        // From the top of the page down: the largest Z is red, the smallest blue.
+        blocks.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!((blocks[0].1, blocks[63].1), (red, blue), "{t:?}: the ramp's top and bottom");
         // Labels every eighth of the Z range 0 to 4, not the rounded levels of a symbol plot.
         let labels = texts(&doc(&svg_of(&p, g)));
         for label in ["0.5000", "2.000", "4.000"] {

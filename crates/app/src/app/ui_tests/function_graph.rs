@@ -728,6 +728,10 @@ fn file_new_parametric_function_plot_draws_a_circle_in_one_undo_step() {
     let y = project(&h).numeric(plot.y).unwrap().to_vec();
     assert_eq!(x.len(), 100);
     assert!(x.iter().zip(&y).all(|(a, b)| (a * a + b * b - 1.0).abs() < 1e-12));
+    // Once round: t takes its own range 0 to 2 pi, not the X axis From and To (0 to 10 would end at (-0.84, -0.54)).
+    for i in [0, 99] {
+        assert!((x[i] - 1.0).abs() < 1e-12 && y[i].abs() < 1e-12, "row {i}: ({}, {})", x[i], y[i]);
+    }
     menu(&mut h, "Edit", "Undo New function plot");
     assert_eq!(project(&h).graphs().count(), 0, "one undo removes the graph");
     assert_eq!(project(&h).workbooks().count(), 0, "and its worksheet");

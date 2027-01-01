@@ -86,7 +86,8 @@ pub(crate) enum Ramp {
     Smooth,
 }
 
-/// Blocks of the smooth ramp: 64 joined (eight labels, at every eighth), 8 when separated.
+/// Blocks of the smooth ramp: 64 joined (nine labels, k = 0 to 8, at every eighth), 8 when separated (eight labels,
+/// each block's lower bound).
 const SMOOTH_JOINED: usize = 64;
 const SMOOTH_SEPARATED: usize = 8;
 const SMOOTH_LABELS: usize = 8;
@@ -212,7 +213,7 @@ pub(crate) fn draw(
         };
         let (lo, hi) = range;
         // Levels: a label at each level, the first block (below the levels) skipped when head and tail are hidden.
-        // Smooth: eight labels, at every eighth of the joined blocks, from the smallest to the largest value.
+        // Smooth: nine labels (k = 0 to 8), at every eighth of the joined blocks, from the smallest to the largest value.
         let (first, stride, n) = match ramp {
             Ramp::Levels => (usize::from(!settings.hide_head_tail), 1, SYMBOL_LEVELS.len()),
             Ramp::Smooth => (0, SMOOTH_JOINED / SMOOTH_LABELS, SMOOTH_LABELS),

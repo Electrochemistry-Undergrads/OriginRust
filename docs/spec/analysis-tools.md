@@ -943,7 +943,8 @@ Analysis Using Theme... (11.1). Neither window was measured; Argos's are its own
   integration and fit) as a named theme in `peak-themes.json` in the settings folder
   (`argos_io::peak_themes`). Names are trimmed and white space collapsed; a theme of the same name
   (letter case ignored) is replaced in its place. A theme this version cannot read is kept in the file
-  and hides no other.
+  and hides no other. A region limit that is not finite (`5:inf`) is refused by the window, as the file cannot
+  hold it.
 - **Load Theme** (the same row, a list of the saved names, read only while it is open; `(none)` when there
   is none): the theme's settings fill the window, the inverse of Save as Theme, so that they can be seen,
   changed and run. The data selection and the graph stay. A theme is loaded without its peak centres (the

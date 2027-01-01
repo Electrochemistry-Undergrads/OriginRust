@@ -1543,7 +1543,12 @@ fn parse_regions(text: &str) -> Result<Vec<(f64, f64)>, String> {
         .map(|p| {
             let (a, b) = p.split_once(':').ok_or_else(|| format!("write the region '{p}' as FROM:TO"))?;
             let num = |t: &str| t.trim().parse::<f64>().map_err(|_| format!("'{t}' in region '{p}' is not a number"));
-            Ok((num(a)?, num(b)?))
+            let (from, to) = (num(a)?, num(b)?);
+            // "inf" and "nan" are numbers to Rust, but a saved theme cannot hold them.
+            if !from.is_finite() || !to.is_finite() {
+                return Err(format!("write the region '{p}' with finite numbers"));
+            }
+            Ok((from, to))
         })
         .collect()
 }
@@ -5767,6 +5772,10 @@ mod region_text_tests {
         assert_eq!(parse_regions("1:2; 3:4").unwrap(), [(1.0, 2.0), (3.0, 4.0)]);
         assert!(parse_regions("2-8").unwrap_err().contains("FROM:TO"));
         assert!(parse_regions("a:3").unwrap_err().contains("not a number"));
+        // T169: a saved theme cannot hold these.
+        for text in ["5:inf", "-inf:5", "nan:5", "1:2, 5:1e999"] {
+            assert!(parse_regions(text).unwrap_err().contains("finite numbers"), "{text}");
+        }
     }
 }
 

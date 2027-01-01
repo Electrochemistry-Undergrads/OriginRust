@@ -611,7 +611,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T460](T460-notes-matrices-layouts.md) | Sticky notes on matrix books and layout pages (rest of T421) | S | done 2026-11-25 (notes-window.md) |
 | [T462](T462-cell-formula-rows.md) | Formula cells move with their rows on insert, delete and sort (rest of T448) | S | done 2026-11-25 (workbook-model 13u) |
 | [T463](T463-pdf-tables.md) | Import PDF Tables (Origin 2021 App): text PDFs into one sheet per page, rows by baseline, columns by overlap; Argos's own reader | M | done 2026-11-25 (import-pdf.md) |
-| [T464](T464-excel-cell-formulas.md) | Excel per-cell formulas import as cell formulas (rest of T417, with T448) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: COUNT, AND, OR, NOT (with T499)). done 2026-11-25 (import-excel.md) |
+| [T464](T464-excel-cell-formulas.md) | Excel per-cell formulas import as cell formulas (rest of T417, with T448) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: COUNT, AND, OR, NOT, with T499). done 2026-11-25 (import-excel.md) |
 | [T465](T465-repeat-last-plot.md) | Plot > Repeat Last Plot: the last Plot-menu command on the current selection | S | done 2026-11-25 (recent-lists.md) |
 | [T466](T466-browser-sort-edit.md) | Project Browser: sort by a column header, edit Long Name/Units/Comments in place (rest of T433) | S | done 2026-11-25 (workbook-model 13s) |
 | [T467](T467-slicer-plot-scope.md) | Graph Slicer plot scope (rest of T406/T444) | S | done 2026-11-25 (graphing "Graph Slicer") |

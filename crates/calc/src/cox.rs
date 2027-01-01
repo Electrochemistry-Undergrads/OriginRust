@@ -444,7 +444,7 @@ fn invert_information(info: &[Vec<f64>], floor: f64) -> Option<Vec<Vec<f64>>> {
 ///
 /// The result is the weights of each orthogonal column (of unit length) on the scaled ones, and the smallest share
 /// left of any column, 1 for covariates that are orthogonal as they are.
-fn orthogonal_weights(
+pub(crate) fn orthogonal_weights(
     x: &[Vec<f64>],
     scaled: &[Vec<f64>],
     sizes: &[f64],

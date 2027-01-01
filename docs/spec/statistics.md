@@ -3789,8 +3789,15 @@ censored time `ln G(z)`, `z = (ln t - x'b) / sigma`, so without covariates the f
 37. It is maximized by Newton's method on `(b, ln sigma)` with the analytic gradient and a central-difference Hessian
 (only uphill steps, else a gradient step, halving until the likelihood rises), from the least-squares line of the
 failures' log times. Standard errors come from the inverse of the observed information, z = b / SE with normal
-two-sided probabilities, and the scale's error by the delta method. The result sheet `LifeRegN` has one row per term
-(Intercept, each covariate, Scale (sigma)) with Coefficient, Standard error, z and Prob>|z|; the notes give the
+two-sided probabilities, and the scale's error by the delta method.
+Covariates that are nearly redundant are fitted on orthogonal columns made within the cases, as Cox does (section 52;
+T830, Argos's own, not measured in Origin): the model and its numbers are the same, and a covariate that is a linear
+combination of the others, or constant, is refused with Argos's own message (LifeRegError::Redundant, as Cox's: "a covariate
+is constant, or it is (very nearly) a combination of the others: leave one out, or for large values such as years or dates
+subtract a constant first"); with fewer failures than parameters the message is "N failures are too few for this model",
+which comes first. The result
+sheet `LifeRegN` has one row per term (Intercept, each covariate, Scale (sigma)) with Coefficient, Standard error, z and
+Prob>|z|; the notes give the
 log-likelihood, AIC and, for the Weibull, the shape. **Percentiles** (T437): at the covariate means (or the values of
 `--at`, the window's "at covariates") the `p` percentile life `exp(x'b + sigma w_p)` (`w_p = ln(-ln(1 - p))` for
 Weibull and exponential, the normal quantile for lognormal) with the interval `exp(log -+ z se)`, `se^2 = g' C g`, `C`
@@ -4123,11 +4130,12 @@ proportional-hazards test off by more than rounding allows, or missing):
 | seconds to microseconds, polynomials, strata that shift | 223 / 55 / 22 | 245 / 55 / 0 |
 | ordinary data (1 to 4 covariates, ties, strata) | 277 / 23 / 0 | 277 / 23 / 0, the same bits |
 
-Found by a probe, not fixed here (Argos's own, not measured in Origin): the life regression (`argos_calc::lifereg`) has
-the same fault. With a year, its square and its cube (300 sets of 100 cases) against the fit in centred powers, the
-Weibull and exponential fits are wrong in 300 sets (log-likelihood off by up to 23) and the lognormal in 290 (up to
-1.0), none refused or warned. A year and its square, two times in microseconds and ordinary data were right. Argos
-has no logistic or probit regression. See the "Left" of `docs/tasks/T830-cox-stalled.md`.
+The life regression (`argos_calc::lifereg`, section 48) had the same fault: with a year, its square and its cube (300 sets
+of 100 cases) the Weibull and exponential fits were wrong in 300 sets (log-likelihood off by up to 23) and the lognormal in
+290 (up to 1.0), none refused or warned. It is fixed in the same way (T830, Argos's own, not measured in Origin): the
+covariates are made orthogonal as here, and a covariate that is a combination of the others is refused. A year and its
+square, two times in microseconds and ordinary data were right and keep their numbers. Argos has no logistic or probit
+regression.
 
 ## 53 Turnbull nonparametric estimate with arbitrary censoring (T409, Origin 2026b; not measured)
 

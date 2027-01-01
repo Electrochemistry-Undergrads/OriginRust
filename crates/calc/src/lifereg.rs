@@ -10,6 +10,12 @@
 //! information; the scale's from the delta method. Checked against scipy in `crates/calc/tests/it/lifereg_reference.rs`
 //! (made by `tools/lifereg-ref.py`).
 //!
+//! **Nearly redundant covariates** (T830, `docs/spec/statistics.md` section 48): when the smallest share left of a
+//! covariate after the others is below `1e-3`, the fit is made on the orthogonal columns of [`crate::cox::orthogonal_weights`]
+//! (the model is the same; the maximum is found from well-conditioned columns) and the coefficients, covariance and
+//! predictions are turned back. A covariate that is a combination of the others, or constant, is refused
+//! ([`LifeRegError::Redundant`]); fewer failures than parameters are reported first.
+//!
 //! **Arbitrary censoring** (T515): rows may also be left-censored (failed before `t`: `ln F(z)`) or interval-censored
 //! (failed between `a` and `b`: `ln(G(z_a) - G(z_b))`), with analytic gradients; the start is the least-squares line of
 //! the uncensored-like log times (exact times, interval midpoints, half the left-censored times).
@@ -43,10 +49,13 @@ pub struct LifeRegression {
 }
 
 /// The fit on the covariates minus their means and over their sizes: predictions far from 0 keep their digits there.
+/// When the covariates are nearly redundant they are also made orthogonal (T830): `weights[i][j]` is the weight of the
+/// standardized covariate `i` in the fitted column `j`, and `theta` and `cov` are in those columns.
 #[derive(Debug, Clone, PartialEq)]
 struct Centred {
     means: Vec<f64>,
     sizes: Vec<f64>,
+    weights: Option<Vec<Vec<f64>>>,
     /// `(b, ln sigma)` and its covariance.
     theta: Vec<f64>,
     cov: Vec<Vec<f64>>,
@@ -55,8 +64,12 @@ struct Centred {
 impl Centred {
     /// `1` and the covariates `x` in this frame.
     fn row(&self, x: &[f64]) -> Vec<f64> {
-        let near = x.iter().zip(&self.means).zip(&self.sizes).map(|((v, m), s)| (v - m) / s);
-        std::iter::once(1.0).chain(near).collect()
+        let near: Vec<f64> = x.iter().zip(&self.means).zip(&self.sizes).map(|((v, m), s)| (v - m) / s).collect();
+        let fitted: Vec<f64> = match &self.weights {
+            None => near,
+            Some(w) => (0..near.len()).map(|j| (0..near.len()).map(|i| near[i] * w[i][j]).sum()).collect(),
+        };
+        std::iter::once(1.0).chain(fitted).collect()
     }
 
     /// The fitted log time (location) at a row of [`Centred::row`].
@@ -126,6 +139,8 @@ pub enum LifeRegError {
     TooFewFailures(usize),
     NormalNotAllowed,
     NoConvergence,
+    /// A covariate is constant, or a combination of the others as far as the values can tell (T830).
+    Redundant,
 }
 
 impl std::fmt::Display for LifeRegError {
@@ -139,6 +154,10 @@ impl std::fmt::Display for LifeRegError {
                 f.write_str("life-data regression takes Weibull, lognormal or exponential")
             }
             LifeRegError::NoConvergence => f.write_str("the fit did not converge (the information matrix is singular)"),
+            LifeRegError::Redundant => f.write_str(
+                "a covariate is constant, or it is (very nearly) a combination of the others: leave one out, or for \
+                 large values such as years or dates subtract a constant first and use powers of the centred values",
+            ),
         }
     }
 }
@@ -407,19 +426,40 @@ fn maximize(data: &Data<'_>, mut theta: Vec<f64>) -> Option<(Vec<f64>, f64, Vec<
 /// turned back at the end.
 fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression, LifeRegError> {
     let (scaled, means, sizes) = crate::util::standard_columns(data.x);
-    if sizes.iter().any(|v| *v <= 0.0) {
-        return Err(LifeRegError::NoConvergence);
-    }
-    let data = Data { x: &scaled, ..data };
-    let (x, dist) = (data.x, data.dist);
     let n = data.lt.len();
-    let p = x[0].len();
+    let p = sizes.len();
+    // Too few failures comes before any check on the covariates: with no more rows than covariates the columns are
+    // always dependent (and constant with one row), and that is not what is wrong with the data (T830).
     let k = p + 1;
     let failures = used.iter().filter(|f| **f).count();
-    let free = if dist == LifeDist::Exponential { k } else { k + 1 };
+    let free = if data.dist == LifeDist::Exponential { k } else { k + 1 };
     if failures < free {
         return Err(LifeRegError::TooFewFailures(failures));
     }
+    if sizes.iter().any(|v| *v <= 0.0) {
+        return Err(LifeRegError::Redundant);
+    }
+    // Nearly redundant covariates (T830) are fitted on orthogonal columns, as Cox does: the same model, but the
+    // maximum is found from well-conditioned columns. A covariate that is a combination of the others is refused.
+    let (fitted, weights) = if p >= 2 {
+        let everything = vec![((0..n).collect::<Vec<usize>>(), Vec::new())];
+        let (orth, least) =
+            crate::cox::orthogonal_weights(data.x, &scaled, &sizes, &everything).ok_or(LifeRegError::Redundant)?;
+        if least >= 1e-3 {
+            (scaled, None)
+        } else {
+            let root = (n as f64).sqrt();
+            let w: Vec<Vec<f64>> = (0..p).map(|i| (0..p).map(|j| orth[j][i] * root).collect()).collect();
+            let q: Vec<Vec<f64>> =
+                scaled.iter().map(|r| (0..p).map(|j| (0..p).map(|i| r[i] * w[i][j]).sum()).collect()).collect();
+            (q, Some(w))
+        }
+    } else {
+        (scaled, None)
+    };
+    let data = Data { x: &fitted, ..data };
+    let (x, dist) = (data.x, data.dist);
+    let k = p + 1;
     // Start: least squares of the failures' log times (all rows when that is singular).
     let rows: Vec<usize> = (0..n).filter(|&r| used[r]).collect();
     let ls_fit = |rows: &[usize]| -> Option<(Vec<f64>, f64)> {
@@ -460,13 +500,17 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
     };
     let (near_theta, ll, near) =
         climb(ls_fit(&rows).or_else(|| ls_fit(&all))).or_else(|| climb(flat())).ok_or(LifeRegError::NoConvergence)?;
-    // b_j = g_j / s_j and b_0 = g_0 - sum g_j m_j / s_j.
+    // The weight of standardized covariate r in fitted column j (the identity without orthogonal columns).
+    let w_at = |r: usize, j: usize| weights.as_ref().map_or(f64::from(u8::from(r == j)), |w| w[r][j]);
+    // The fitted coefficients g_j on the columns: the covariate coefficients are b_r = sum_j w_rj g_j / s_r and the
+    // intercept is b_0 = g_0 - sum_r m_r b_r.
     let back: Vec<Vec<f64>> = (0..free)
         .map(|i| {
             (0..free)
                 .map(|j| match (i, j) {
-                    (0, j) if j > 0 && j < k => -means[j - 1] / sizes[j - 1],
-                    (i, j) if i == j && i > 0 && i < k => 1.0 / sizes[i - 1],
+                    (0, 0) => 1.0,
+                    (0, j) if j < k => -(0..p).map(|r| means[r] * w_at(r, j - 1) / sizes[r]).sum::<f64>(),
+                    (i, j) if i < k && j < k && i > 0 && j > 0 => w_at(i - 1, j - 1) / sizes[i - 1],
                     (i, j) => f64::from(u8::from(i == j)),
                 })
                 .collect()
@@ -500,7 +544,7 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
         n,
         failures,
         cov,
-        centred: Centred { means, sizes, theta: near_theta, cov: near },
+        centred: Centred { means, sizes, weights, theta: near_theta, cov: near },
     })
 }
 

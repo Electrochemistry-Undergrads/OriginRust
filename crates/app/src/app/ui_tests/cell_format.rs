@@ -1,6 +1,7 @@
 use super::*;
+use crate::dialogs::cell_format::CellFormatDialog;
 use argos_core::Frozen;
-use argos_core::cellformat::{CellFormat, FormatTarget, HAlign, LabelKind};
+use argos_core::cellformat::{CellFormat, FormatTarget, HAlign, LabelKind, VAlign};
 use argos_core::color::Color;
 use argos_core::condformat;
 
@@ -491,4 +492,95 @@ fn duplicating_a_sheet_and_deleting_columns_keep_the_formats_on_the_right_column
     assert_eq!(sheet(&h).cell_formats.len(), 1, "only the label format of A is left");
     h.state_mut().doc.undo();
     assert_eq!(sheet(&h).cell_formats.len(), 2);
+}
+
+#[test]
+fn strikeout_and_top_are_set_in_one_undo_step() {
+    let mut h = start_book("cfmt-strike");
+    let before = h.state().doc.undo_label().map(str::to_string);
+    open_from_cell(&mut h, "4.5");
+    click(&mut h, "Strikeout");
+    click(&mut h, "Top");
+    click(&mut h, "OK");
+    assert!(h.state().cell_format.is_none());
+    let b = col_id(&h, "B");
+    assert_eq!(h.state().doc.undo_label(), Some("Format cells"));
+    let f = sheet(&h).cell_format_at(b, 1);
+    assert!(f.strikeout);
+    assert_eq!(f.v_align, Some(VAlign::Top));
+    let drawn = runs(&h, "4.5");
+    assert!(!drawn.is_empty() && drawn.iter().all(|(_, f)| f.strikethrough.width > 0.0), "struck out on screen");
+    // One undo clears both; the cell is plain again.
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    let f = sheet(&h).cell_format_at(b, 1);
+    assert!(!f.strikeout && f.v_align.is_none());
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), before);
+}
+
+#[test]
+fn untick_strikeout_and_choose_middle_on_a_formatted_cell() {
+    let mut h = start_book("cfmt-unstrike");
+    let b = col_id(&h, "B");
+    h.state_mut().doc.apply("seed", |p| {
+        let book = p.workbooks().next().unwrap().id;
+        let s = p.workbook_mut(book).unwrap().sheet_mut();
+        s.apply_cell_format(
+            FormatTarget::cells(vec![b], 1, None),
+            CellFormat { strikeout: Some(true), v_align: Some(VAlign::Top), ..Default::default() },
+        );
+    });
+    settle(&mut h);
+    open_from_cell(&mut h, "4.5");
+    click(&mut h, "Strikeout");
+    click(&mut h, "Middle");
+    click(&mut h, "OK");
+    let f = sheet(&h).cell_format_at(b, 1);
+    assert!(!f.strikeout);
+    assert_eq!(f.v_align, Some(VAlign::Middle));
+}
+
+#[test]
+fn only_bold_on_a_struck_out_cell_leaves_strikeout_and_top_as_they_were() {
+    let mut h = start_book("cfmt-mixed");
+    let b = col_id(&h, "B");
+    h.state_mut().doc.apply("seed", |p| {
+        let book = p.workbooks().next().unwrap().id;
+        let s = p.workbook_mut(book).unwrap().sheet_mut();
+        s.apply_cell_format(
+            FormatTarget::cells(vec![b], 1, None),
+            CellFormat { strikeout: Some(true), v_align: Some(VAlign::Top), ..Default::default() },
+        );
+    });
+    settle(&mut h);
+    open_from_cell(&mut h, "4.5");
+    click(&mut h, "Bold");
+    click(&mut h, "OK");
+    let f = sheet(&h).cell_format_at(b, 1);
+    assert!(f.bold && f.strikeout, "Bold added, Strikeout kept");
+    assert_eq!(f.v_align, Some(VAlign::Top), "Top kept");
+}
+
+#[test]
+fn vertical_is_not_offered_on_a_label_cell() {
+    let mut h = start_book("cfmt-label-vertical");
+    // The same matchers find the Vertical row on a data cell, so the absence below means something.
+    open_from_cell(&mut h, "4.5");
+    assert_eq!(h.query_all(By::new().role(egui::accesskit::Role::Label).value("Vertical")).count(), 1);
+    assert_eq!(h.query_all(By::new().label("Top")).count(), 1, "a Top choice on a data cell");
+    click(&mut h, "Cancel");
+    let book = h.state().doc.project().workbooks().next().unwrap().id;
+    let a = col_id(&h, "A");
+    let dialog =
+        CellFormatDialog::new(&h.state().doc, book, FormatTarget::label_rows(vec![a], vec![LabelKind::LongName]))
+            .expect("a dialog for the label cell");
+    h.state_mut().cell_format = Some(dialog);
+    settle(&mut h);
+    h.get_by_label("Strikeout");
+    assert_eq!(
+        h.query_all(By::new().role(egui::accesskit::Role::Label).value("Vertical")).count(),
+        0,
+        "no Vertical row on a label cell"
+    );
+    assert_eq!(h.query_all(By::new().label("Top")).count(), 0, "no Top choice on a label cell");
 }

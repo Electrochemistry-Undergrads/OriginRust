@@ -600,8 +600,9 @@ selected and reading the clipboard (`tools/origin-ref/origin-dialog.ps1 -NoDialo
 
 A cell format also holds, each optional and saved only when set, `read_only` (typing and the cell editor skip the cell; Delete, Paste and scripts do not), `ellipsis` (None, Dots, Hashes; unset is Hashes) and `number` (a `NumberFormat` over the column's for numeric cells outside date, time, month and weekday columns). They merge, clear and persist like the other properties (measured rules: GUI 3, T59).
 
-Manual formatting of data cells and label cells: bold, italic, underline, font, size, text colour,
-fill colour, horizontal alignment (`crates/core/src/cellformat.rs`, `Worksheet.cell_formats`).
+Manual formatting of data cells and label cells: bold, italic, underline, strikeout, font, size, text colour,
+fill colour, horizontal alignment and vertical alignment (Top or Middle; T826) (`crates/core/src/cellformat.rs`,
+`Worksheet.cell_formats`).
 Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on Windows
 (2026-11-15, GUI 3 Cell formatting). The model rules, dialog scope, conditional precedence and
 `.opj` storage below remain Argos's choices unless explicitly stated otherwise.
@@ -798,14 +799,16 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   edit clears individual width settings and supplies the width of new
   columns. A later Standard point-size edit restores automatic body sizes.
   The grid, print and worksheet images use these settings.
-- **Vertical alignment.** The 2016 selected-A1 Format Cells and Worksheet Properties Data
-  Format/Size probes (GUI 3, 2026-11-16) found no vertical text-alignment control in those
-  inspected routes. Other routes and mutation semantics remain unestablished; this probe
-  does not justify adding a new per-range field. Existing placement remains in use.
+- **Vertical alignment.** Argos stores `v_align` per range (`CellFormat.v_align`), set by an Excel
+  import (T826) or by Format Cells, which offers Top or Middle for data cells only. An unset cell and
+  Middle look the same, so Middle undoes Top; the grid and print draw Top. Bottom is not offered (open).
+  The 2016 selected-A1 Format Cells and Worksheet Properties Data Format/Size probes (GUI 3,
+  2026-11-16) found no vertical text-alignment control in those inspected routes. This is Argos's
+  own choice, not measured in Origin; other routes and mutation semantics remain unestablished.
   The documentation scope audit in GUI 3 distinguishes the later Data Info/tooltip
   table controls from worksheet ranges; it does not supply the missing worksheet route.
 - **Conditional formats.** Conditional fill and text colour override manual ones; bold, italic,
-  underline, font, size and alignment stay manual.
+  underline, strikeout, font, size and alignment (horizontal and vertical) stay manual.
 - **Maintenance.** Row insert/delete shift, grow, shrink or drop spans of the affected columns
   (a range that covers other columns is split first). Sorts and other row permutations move
   formats with their rows, like cell notes (whole-column formats are unchanged; rows an order

@@ -172,8 +172,62 @@ enum Token {
     Mark { stars: usize, open: bool, close: bool, matched: Option<bool> },
 }
 
-/// The spans of one line: `**bold**` and `*italic*`, where the opening mark is followed by, and the closing
-/// mark preceded by, a character that is not a space. An unmatched mark stays as typed; `\*` is a star.
+/// Whether emphasis can begin at `i`: the start of the text, or after a space, an opening bracket or quote or a
+/// long dash. A straight quote, a hyphen or a star counts only where it begins a word itself, so `f'*g` and
+/// `run-*` do not open.
+fn starts_word(chars: &[char], i: usize) -> bool {
+    let Some(&before) = i.checked_sub(1).and_then(|p| chars.get(p)) else { return true };
+    match before {
+        '"' | '\'' | '-' | '*' => starts_word(chars, i - 1),
+        _ => before.is_whitespace() || "([{\u{201c}\u{2018}\u{201e}\u{ab}\u{2013}\u{2014}".contains(before),
+    }
+}
+
+/// Whether emphasis can end before `i`: the end of the text, a space, closing punctuation, a quote or a long dash.
+fn ends_word(chars: &[char], i: usize) -> bool {
+    chars
+        .get(i)
+        .is_none_or(|&c| c.is_whitespace() || ".,;:!?)]}\"'\u{201d}\u{2019}\u{bb}\u{2026}\u{2013}\u{2014}".contains(c))
+}
+
+/// Whether the `\*` at `i` is a folder separator and a star of a Windows path (`C:\runs\*.csv`), not an escaped
+/// star. It is one when its word is a path already (a drive, or a `\` before something else than a star), and
+/// after a plain word when the star begins a file pattern (`runs\*.csv`) or is a whole folder (`runs\*\raw`).
+fn path_star(chars: &[char], i: usize) -> bool {
+    let breaks = |c: &char| c.is_whitespace() || "\"'([{".contains(*c);
+    let word = chars[..i].iter().rposition(breaks).map_or(0, |p| p + 1);
+    let drive = i == word + 2 && chars[word].is_ascii_alphabetic() && chars[word + 1] == ':';
+    let folder = |k: usize| chars[k] == '\\' && chars.get(k + 1).is_some_and(|&c| c != '*');
+    let pattern = chars.get(i + 2) == Some(&'.') && chars.get(i + 3).is_some_and(|&c| c.is_alphabetic() || c == '*');
+    let whole = i + 2 < chars.len() && folder(i + 2);
+    drive || (word..i).any(folder) || (i > word && (pattern || whole))
+}
+
+/// Whether the run of `run` stars at `i` can open and can close emphasis. An allow list: an opener stands where a
+/// word starts and a closer where one ends, so a star inside a formula (`a*x`, `[m]*[s]`) is neither. A star alone
+/// between brackets or quotes, in a file pattern (`*.csv`, `*.*`, `run_*`) or as a whole folder (`data/*/raw`) is
+/// neither too.
+fn mark_sides(chars: &[char], i: usize, run: usize) -> (bool, bool) {
+    let before = i.checked_sub(1).map(|p| chars[p]);
+    let end = i + run;
+    let after = chars.get(end).copied();
+    let quote = |c: Option<char>| matches!(c, Some('"' | '\''));
+    let pattern = run == 1
+        && (after == Some('.') && chars.get(end + 1).is_some_and(|&e| e.is_alphanumeric() || e == '*')
+            || i >= 2 && chars[i - 2..i] == ['*', '.']);
+    if pattern || quote(before) && quote(after) {
+        return (false, false);
+    }
+    let folder = after == Some('/') || after == Some('\\') && chars.get(end + 1) != Some(&'*');
+    let (starts, ends) = (starts_word(chars, i), ends_word(chars, end));
+    // Bold text can begin with a dot (`**.NET**`) and any emphasis with a quote.
+    let open = starts && !folder && (!ends || quote(after) || after == Some('.'));
+    let close = ends && !starts && !matches!(before, Some('_' | '/'));
+    (open, close)
+}
+
+/// The spans of one line: `**bold**` and `*italic*`; [`mark_sides`] says where a mark can stand. An unmatched mark
+/// stays as typed; `\*` is a star, except in a Windows path ([`path_star`]).
 /// Text inside `%(...)` and `$(...)` links is not read for marks.
 pub fn spans(line: &str, resolve: &dyn Fn(&str) -> String) -> Vec<Span> {
     let chars: Vec<char> = line.chars().collect();
@@ -183,6 +237,9 @@ pub fn spans(line: &str, resolve: &dyn Fn(&str) -> String) -> Vec<Span> {
     while i < chars.len() {
         let c = chars[i];
         if c == '\\' && chars.get(i + 1) == Some(&'*') {
+            if path_star(&chars, i) {
+                text.push('\\');
+            }
             text.push('*');
             i += 2;
         } else if matches!(c, '%' | '$') && chars.get(i + 1) == Some(&'(') {
@@ -193,26 +250,13 @@ pub fn spans(line: &str, resolve: &dyn Fn(&str) -> String) -> Vec<Span> {
         } else if c == '*' {
             // A run of one or two stars is a mark; longer runs stay as typed.
             let run = chars[i..].iter().take_while(|&&s| s == '*').count();
-            let before = i.checked_sub(1).map(|p| chars[p]);
-            let after = chars.get(i + run).copied();
             if run > 2 {
                 text.extend(&chars[i..i + run]);
             } else {
                 if !text.is_empty() {
                     tokens.push(Token::Text(std::mem::take(&mut text)));
                 }
-                // A star inside a word or a formula (`a*x`, `x**2`, `run_*.csv`) is no mark: an opener does not
-                // follow a letter, digit, `_` or `)`, and a closer does not follow `_` or precede a letter, digit
-                // or `_`. A single star before an extension (`*.csv`, `data/*.txt`, `*.*`) is always text.
-                let glob = run == 1
-                    && after == Some('.')
-                    && chars.get(i + 2).is_some_and(|&e| e.is_alphanumeric() || e == '*');
-                let open = !glob
-                    && after.is_some_and(|a| !a.is_whitespace())
-                    && before.is_none_or(|b| !(b.is_alphanumeric() || matches!(b, '_' | ')')));
-                let close = !glob
-                    && before.is_some_and(|b| !b.is_whitespace() && b != '_')
-                    && after.is_none_or(|a| !(a.is_alphanumeric() || a == '_'));
+                let (open, close) = mark_sides(&chars, i, run);
                 tokens.push(Token::Mark { stars: run, open, close, matched: None });
             }
             i += run;
@@ -395,6 +439,52 @@ mod tests {
         }
         // Emphasis still works next to punctuation and at a line end.
         assert_eq!(shown(&plain("(*x*) and **y**.")), "(_x_) and **y**.");
+    }
+
+    #[test]
+    fn a_star_in_a_formula_or_a_file_name_stays_as_typed() {
+        for text in [
+            "data/*/raw and logs/*/raw",
+            "*/raw and logs/*",
+            "[m]*[s] and [kg]*[m]",
+            "speed = d[m]*(1/t) + v[0]*(2)",
+            "|x|*|y| + |z|*|w|",
+            "f'*g and h'*k, f'*",
+            "a*x + b*x",
+            "x**2 + y**2",
+            "run_*.csv data_*.csv",
+            "run-*_a and run-*",
+            "*a and *.*",
+            "p < 0.05 (*), p < 0.01 (*)",
+            r#"the signs "*" and "*""#,
+            "***both***",
+        ] {
+            assert_eq!(shown(&plain(text)), text);
+        }
+    }
+
+    #[test]
+    fn emphasis_stands_at_the_edges_of_words() {
+        for (text, want) in [
+            ("**bold**, *it*.", "**bold**, _it_."),
+            ("(*x*) [*y*] \"*z*\"", "(_x_) [_y_] \"_z_\""),
+            ("*\"quoted\"* and **\"*both*\"**", "_\"quoted\"_ and **\"****_both_****\"**"),
+            ("**Note**\u{2014}*see* **.NET**", "**Note**\u{2014}_see_ **.NET**"),
+            ("*see data/*.csv or data/* first*", "_see data/*.csv or data/* first_"),
+        ] {
+            assert_eq!(shown(&plain(text)), want);
+        }
+    }
+
+    #[test]
+    fn a_windows_path_keeps_its_backslash_before_a_star() {
+        for path in [r"C:\runs\*.csv", r"C:\*\*.csv", r"(D:\runs\*)", r"runs\*.csv", r"runs\*\raw", r"\\server\runs\*"]
+        {
+            assert_eq!(shown(&plain(path)), path);
+        }
+        for (escaped, want) in [(r"\*.csv", "*.csv"), (r"a\*\*2", "a**2"), (r"2\*.5", "2*.5"), (r"B\*", "B*")] {
+            assert_eq!(shown(&plain(escaped)), want);
+        }
     }
 
     #[test]

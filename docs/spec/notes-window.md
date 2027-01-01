@@ -97,11 +97,8 @@ Origin 2016's Notes window has no links. In Argos a Notes window's text is the r
   written into the chosen Folder as `<file name>.html` (or `.md`, with its figures beside it as above), one per file.
   The Notes window itself is not changed. Delete Intermediate Books is off and greyed while a report is chosen, as
   the reports read those books. The status line counts the reports written.
-- **Rich text (T439, Argos's choice, not measured):** the Preview and the HTML show `**bold**` and `*italic*` (the
-  opening mark followed by, the closing mark preceded by, a character that is not a space, and an opening mark not
-  after a letter, digit, `_` or `)`, a closing mark not after `_` and not before a letter, digit or `_`; a single
-  star before a file extension, as in `*.csv`, `data/*.txt` and `*.*`, is never a mark; an unmatched mark stays
-  as typed; `\*` is a star; `2 * 3`, `a*x + b*x`, `x**2` and `run_*.csv` stay), also in headings, bullet lists `- ` or `* `, numbered
+- **Rich text (T439, Argos's choice, not measured):** the Preview and the HTML show `**bold**` and `*italic*`,
+  also in headings, bullet lists `- ` or `* `, numbered
   lists `N. ` (the number typed on the first item, the next ones counting on, as the HTML `start`; Argos's choice),
   and pipe tables (a line with `|` and a separator line of `-` and `:` cells; `\|` is a pipe inside a cell; short
   rows are filled, long rows cut). One level only. Structure is read from the text as typed, before links are
@@ -109,5 +106,13 @@ Origin 2016's Notes window has no links. In Argos a Notes window's text is the r
   the text as typed with the values (`core/report_text.rs`). In the Preview a blank line between blocks shows as one
   line of space, a list item wraps, and a table cell is not wrapped so that its header stays whole; a table
   wider than the window scrolls sideways.
+- **Which stars are marks (T439, Argos's choice, not measured):** a mark opens only at the start of the text, line or
+  cell, or after a space, `(`, `[`, `{`, an opening quote or a long dash (a straight quote or a hyphen only where it
+  begins a word itself); it closes only at the end, or before a space, `. , ; : ! ? ) ] }`, a quote or a long dash. So
+  a star in a formula stays: `2 * 3`, `a*x + b*x`, `x**2`, `[m]*[s]`, `|x|*|y|`. Also never a mark: a star alone between
+  brackets or quotes, one of a file pattern (`*.csv`, `*.*`, `run_*`), one that is a whole folder (`data/*/raw`), and three or more
+  stars together. An unmatched mark stays as typed. `\*` is a star, but in a Windows path both characters stay: after a
+  drive or another folder (`C:\runs\*`), and after a plain word when the star begins a file pattern (`runs\*.csv`) or is a
+  whole folder before another (`runs\*\raw`).
 - **Not done:** links by fit-report name, metadata links.
 

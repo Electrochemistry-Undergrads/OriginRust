@@ -144,6 +144,8 @@ fn a_deleted_graph_leaves_no_picture_in_its_cell_and_undo_brings_it_back() {
 fn a_deleted_graphs_cell_menu_still_removes_the_graph_from_the_cell() {
     let (mut h, book, graph, _) = setup("redraw-deleted-menu");
     let time = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("t").unwrap().id;
+    // A text that is only in this cell (a row number is "1" as well).
+    set_cell(&mut h, time, "77");
     edit(&mut h, |p| {
         p.workbook_mut(book).unwrap().sheet_mut().set_cell_graph(time, 0, Some(graph));
     });
@@ -152,15 +154,9 @@ fn a_deleted_graphs_cell_menu_still_removes_the_graph_from_the_cell() {
     });
     // The cell keeps its reference to the deleted graph, so the cell menu still offers Remove Graph (T827).
     assert_eq!(project(&h).workbook(book).unwrap().sheets[0].cell_graph(time, 0), Some(graph));
-    let menu = menus::cell_menu_for((time, 0), menus::CellState { graph: true, ..Default::default() });
-    let remove = menu.iter().find_map(|e| match e {
-        menus::Entry::Item(i) if i.label == "Remove Graph" => i.cmd.clone(),
-        _ => None,
-    });
-    let action = menus::resolve(&remove.expect("Remove Graph"), &h.state().menu_context()).unwrap();
-    let ctx = h.ctx.clone();
-    h.state_mut().apply(action, &ctx);
-    settle(&mut h);
+    // The real menu of the cell in the grid, which decides itself whether the cell has a graph.
+    right_click_text(&mut h, "77");
+    menu_path(&mut h, &["Remove Graph"]);
     assert_eq!(project(&h).workbook(book).unwrap().sheets[0].cell_graph(time, 0), None);
 }
 

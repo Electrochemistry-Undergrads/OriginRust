@@ -93,7 +93,8 @@ fn an_empty_folder_opens_nothing() {
     });
     settle(&mut h);
     right_click(&mut h, "Empty");
-    click(&mut h, "Send Graphs to PowerPoint...");
+    // The item is there, disabled: a folder without graphs has nothing to send.
+    assert!(h.get_by_label("Send Graphs to PowerPoint...").accesskit_node().is_disabled());
     assert!(h.state().send_ppt.is_none(), "no graph, no window");
 }
 

@@ -274,7 +274,7 @@ columns (3; short names continue C, D, ..., no labels). A column is numeric when
 non-marker data cell is a number or a date; a bad row is a data row with a text cell (a marker does not
 count) in a numeric column. The header lines stay with the first part; a warning says how many rows
 were cut out. Window: Miscellaneous > "Text in a numeric column"; CLI `--non-numeric
-text|stop|new-sheet|new-columns`. Origin's 4 (new hidden workbook) is not built.
+text|stop|new-sheet|new-columns`. Origin's 4 (new hidden workbook) is not built. MCP `import_files` takes the same two options in `ascii`: `non_numeric` (text, stop, new-sheet, new-columns; other values are refused with the choices named) and `comments_to` (the last comments line, with `comments_line`).
 
 ### What Argos implements (crates/io/src/ascii.rs)
 

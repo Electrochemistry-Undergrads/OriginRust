@@ -401,12 +401,26 @@ fn build_defs() -> Vec<Def> {
             ("long_name_line", t("integer", "Header line with the long names.")),
             ("units_line", t("integer", "Header line with the units.")),
             ("comments_line", t("integer", "Header line with the comments.")),
+            (
+                "comments_to",
+                t(
+                    "integer",
+                    "Delimited text: last header line of the comments; the lines from comments_line to this one are joined.",
+                ),
+            ),
             ("decimal_comma", b("Numbers use a decimal comma.")),
             ("thousands", en(&["auto", "off", "comma", "dot", "space", "apostrophe"], "Thousands separator.")),
             ("skip_rows", t("integer", "Data rows to skip at the start.")),
             ("max_rows", t("integer", "Read at most this many data rows (0: all).")),
             ("dates", en(&["detect", "text"], "Read dates as dates or keep them as text.")),
             ("date_order", en(&["mdy", "dmy"], "Order of day and month in dates.")),
+            (
+                "non_numeric",
+                en(
+                    &["text", "stop", "new-sheet", "new-columns"],
+                    "Delimited text: what a text cell in a numeric column does: keep it as text (default), stop the import there, or put the rows after it in a new sheet or in new columns.",
+                ),
+            ),
         ],
         &[],
     );

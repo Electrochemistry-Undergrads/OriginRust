@@ -4,7 +4,7 @@
 
 use crate::buttons::{PushButton as _, push};
 use argos_core::ColumnId;
-use argos_core::analysis::{BaselineStat, ChainBaseline, FindMethod, PeakChainSpec};
+use argos_core::analysis::{BaselineStat, ChainBaseline, FindMethod, PeakChainSpec, PeakShape};
 use argos_core::format::format_general;
 use argos_io::peak_themes::PeakTheme;
 use eframe::egui::{self, RichText};
@@ -64,9 +64,19 @@ pub fn theme_summary(spec: &PeakChainSpec) -> Vec<String> {
         lines.push(format!("Regions: {}", regions.join("; ")));
     }
     lines.push(format!("Integration: {}", if spec.integrate { "yes" } else { "no" }));
-    let fit = spec.fit.as_ref().map_or("none", |f| f.shape.name());
+    let fit = spec.fit.as_ref().map_or("none".to_string(), |f| fit_shapes(f.shape, &f.shapes));
     lines.push(format!("Fit: {fit}"));
     lines
+}
+
+/// The shape of the fitted peaks in words (T352): the one shape, or, when the window set a function
+/// per peak that differs from it, those functions in the order found and the shape of the others.
+fn fit_shapes(shape: PeakShape, shapes: &[PeakShape]) -> String {
+    if shapes.iter().all(|s| *s == shape) {
+        return shape.name().to_string();
+    }
+    let named: Vec<&str> = shapes.iter().map(|s| s.name()).collect();
+    format!("{}; other peaks {}", named.join(", "), shape.name())
 }
 
 /// What the window asks for.
@@ -156,7 +166,7 @@ impl BatchPeaksDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use argos_core::analysis::ChainOptions;
+    use argos_core::analysis::{ChainOptions, FitBaseline, PeakFitSpec};
 
     fn plain() -> PeakChainSpec {
         PeakChainSpec {
@@ -182,6 +192,22 @@ mod tests {
         assert!(text.contains("on the Fourier self-deconvolved curve (width 2, factor 3)"), "{text}");
         assert!(text.contains("Regions: 1 to 5; 6 to 9"), "{text}");
         assert!(text.contains("Fit: none") && text.contains("Integration: no"), "{text}");
+    }
+
+    #[test]
+    fn the_summary_names_a_function_per_peak_that_differs_from_the_fit_shape() {
+        let mut spec = plain();
+        let fit = PeakFitSpec {
+            shapes: vec![PeakShape::Lorentz],
+            ..PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant)
+        };
+        spec.fit = Some(fit);
+        let text = theme_summary(&spec).join("\n");
+        assert!(text.contains("Fit: Lorentz; other peaks Gauss"), "{text}");
+        if let Some(f) = spec.fit.as_mut() {
+            f.shapes = vec![PeakShape::Gauss];
+        }
+        assert!(theme_summary(&spec).contains(&"Fit: Gauss".to_string()), "the same shape everywhere is named once");
     }
 
     #[test]

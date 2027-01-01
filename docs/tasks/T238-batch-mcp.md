@@ -16,6 +16,8 @@ the app it is one undo step.
 
 ## Left
 
-- Nothing. Read options (format, ASCII, CHI, Excel) are as in `import_files`; `argos batch -t NAME`
-  takes a saved template by name (`--templates-dir`). A template by name stays out of MCP on purpose:
-  the template folder is outside the allowed roots.
+- Only the first sheet read from each file fills the template: rows on a second sheet (`non_numeric`
+  `new-sheet`) and the further sheets of `excel.sheets` are not used. The reader's warnings (rows cut out)
+  are listed per book. Read options (format, ASCII, CHI, Excel) are as in `import_files`; `argos batch -t NAME`
+  takes a saved template by name (`--templates-dir`), and a folder of that name does not hide it. A template
+  by name stays out of MCP on purpose: the template folder is outside the allowed roots.

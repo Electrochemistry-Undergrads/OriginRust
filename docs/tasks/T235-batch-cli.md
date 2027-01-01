@@ -26,4 +26,4 @@ the project (`-o`, `.argos` or `.opj`, `--append`) and/or writes the summary as 
 
 ## Left
 
-- A template given by name from the template folder. (MCP access: T238.)
+- Nothing. `-t` takes a saved template's name since 2027-01-01 (T238).

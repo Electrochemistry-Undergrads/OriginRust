@@ -966,7 +966,8 @@ Analysis Using Theme... (11.1). Neither window was measured; Argos's are its own
   end points, picked anchors, lowest points, minimum, maximum, mean or median, 2nd derivative anchors, asymmetric
   least squares, weighted end points, straight line, minimum or maximum, XPS), `Peaks:` (the search in words, or
   the number of given centres; with `fsd`, "on the Fourier self-deconvolved curve (width W, factor K)"),
-  `Regions:` only with regions (`1 to 5; 6 to 9`), `Integration:` yes or no, `Fit:` the shape's name or none.
+  `Regions:` only with regions (`1 to 5; 6 to 9`), `Integration:` yes or no, `Fit:` the shape's name or none (with a function per peak that differs from it, the
+functions in order and then `other peaks` and the shape: `Lorentz; other peaks Gauss`).
   A theme file holding a theme this version cannot read says so under the list. Not done: Origin's per-dataset summary options, running
   on several books or files (use File > Batch Processing, workbook-model 13p).
 

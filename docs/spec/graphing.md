@@ -4523,8 +4523,8 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
   or 5 times a power of ten, at least 1), so a count of 3 gives 0, 1, 2, 3 and 1000 gives 0, 500, 1000; the largest
   bar still fills the bar area. Ticks are thinned when their labels would not fit, and only the first is kept when
   no second fits. The set axis, with its numbers and title, is left out when the set bars are too short for its
-  title and widest number. The name column is widened so that the zero of the set axis and the intersection ticks
-  stay apart. Plots made before this field existed keep their look (no axes). Argos's own choice; not measured in Origin.
+  title and widest number. The name column is widened so that the zero of the set axis stays clear of
+  the intersection ticks and of the title "Intersection Size". Plots made before this field existed keep their look (no axes). Argos's own choice; not measured in Origin.
 - Plot Details has an Intersections tab (T507, `DetailTab::UpSet`; the only tab of an UpSet plot beside the
   usual ones): Order (by size, by number of sets, by set order), Intersections Shown (All, up to 40, or 1 to 40)
   and the two colourings. One Undo step. Origin's own UpSet dialog was not measured; its layout is Argos's.

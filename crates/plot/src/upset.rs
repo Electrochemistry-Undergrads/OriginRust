@@ -125,12 +125,13 @@ fn label_stride(lengths: &[f64], room: f64) -> usize {
 }
 
 /// The width of the name column when the count axes are on (T403): the zero of the set axis, centred under the
-/// set names, must stay clear of the intersection ticks, which end at the matrix's left edge.
+/// set names, must stay clear of the intersection ticks, which end at the matrix's left edge, and of the turned
+/// title left of their numbers, which reaches down to the set axis when the intersection bars are low.
 fn axis_name_room(ud: &UpSetData, m: &dyn TextMeasurer) -> f64 {
     let (font, size) = (&ud.font, ud.font.size_pt);
     let max_count = ud.upset.intersections.iter().map(|c| c.count).max().unwrap_or(0);
     let widest = count_ticks(max_count).iter().map(|t| m.width(&t.to_string(), font, size)).fold(0.0, f64::max);
-    widest + m.width("0", font, size) / 2.0 + 10.0
+    widest + m.width("0", font, size) / 2.0 + (ASCENT + DESCENT) * size + 12.0
 }
 
 fn dot(out: &mut Vec<Item>, (cx, cy): (f64, f64), r: f64, fill: Color) {
@@ -443,6 +444,22 @@ mod tests {
         let w = FixedMetrics.width("0", &argos_core::graph::Font::new("Arial", 8.0), set.3);
         let (set_right, int_left) = (set.1 + w / 2.0, int.1 - w);
         assert!(set_right + 2.0 <= int_left, "{set_right} and {int_left} leave no gap");
+    }
+
+    #[test]
+    fn narrow_set_names_keep_the_intersection_title_off_the_set_axis() {
+        use crate::{FixedMetrics, TextMeasurer};
+        let mut p = Project::new();
+        let g = two_sets_named(&mut p, "i", "l");
+        // So low that the turned title reaches down to the numbers of the set axis.
+        p.graph_mut(g).unwrap().page = argos_core::graph::Page::inches(10.0, 5.0);
+        let svg = crate::render_svg_with(&p, g, &FixedMetrics).unwrap();
+        let l = labels(&svg);
+        let title = l.iter().find(|e| e.0 == "Intersection Size").unwrap();
+        let zero = l.iter().find(|e| e.0 == "0" && !e.4).unwrap();
+        let w = FixedMetrics.width("0", &argos_core::graph::Font::new("Arial", 8.0), zero.3);
+        let (title_left, zero_right) = (title.1 - crate::text::ASCENT * title.3, zero.1 + w / 2.0);
+        assert!(zero_right + 2.0 <= title_left, "{zero_right} and {title_left} leave no gap");
     }
 
     #[test]

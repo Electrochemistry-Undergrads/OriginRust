@@ -103,7 +103,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T111](T111-qc-chart.md) | Plot > Statistics: QC (X bar R) Chart | M | done 2026-11-16 (graphing 33); left: hatched band, statistics table; Num Sigma 2027-01-01 |
 | [T112](T112-zoom-plot.md) | Plot > Specialized > Zoom | M | done 2026-11-16 (graphing 34); curve drawn over the region 2026-12-31 |
 | [T113](T113-wind-rose.md) | Plot > Specialized > Wind Rose (Binned Data, Raw Data) | M | done 2026-11-16 (graphing 36), not measured (Origin COM unregistered); left: measure and match |
-| [T114](T114-scatter-matrix.md) | Plot > Statistics > Scatter Matrix (B4 slice) | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: confidence ellipse). done 2026-11-16 (`scatter-matrix`, graphing 35, measured by T313); left: Mixed display, box/distribution diagonals, tick modes, ellipse, grouping, listwise missing |
+| [T114](T114-scatter-matrix.md) | Plot > Statistics > Scatter Matrix (B4 slice) | M | done 2026-11-16 (`scatter-matrix`, graphing 35, measured by T313); confidence ellipse 2027-01-01; left: Mixed display, box/distribution diagonals, tick modes, grouping, listwise missing |
 | [T115](T115-smith-chart.md) | Plot > Specialized > Smith Chart | M | done 2026-11-16 (graphing 37), measured by T385 (Origin COM unregistered); left: measure and match |
 | [T116](T116-kernel-density-2d.md) | Plot > Statistics > 2D Kernel Density | M | done 2026-11-16 (graphing 38); grid and bandwidths measured and matched by T289; left: contour drawing, points shown, method choice |
 | [T117](T117-piper.md) | Plot > Specialized > Piper | M | done 2026-11-16 (graphing 39), measured by T389 (Origin COM unregistered); left: measure and match |
@@ -443,7 +443,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T837](T837-pie-geometry.md) | Pie charts: starting azimuth, direction, view angle, thickness and exploded slices | M | done 2026-12-27, not measured; pie labels 2027-01-01 |
 | [T838](T838-distfit-discrete.md) | Distribution Fit: Binomial and Poisson, Descriptive Statistics and Quantiles tables | M | done 2026-12-27, not measured |
 | [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | done 2026-12-27, not measured; Statistics on Rows for AI assistants 2027-01-01 |
-| [T840](T840-means-plot.md) | Means Plot of the ANOVAs; Grouping Letters for three-way and repeated measures ANOVA; numbers too large to square are refused | M | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: means comparison plot). done 2026-12-27, not measured |
+| [T840](T840-means-plot.md) | Means Plot of the ANOVAs; Grouping Letters for three-way and repeated measures ANOVA; numbers too large to square are refused | M | done 2026-12-27, not measured; means comparison plot 2027-01-01 |
 | [T841](T841-peak-fit-control.md) | Multiple peak fit: shared widths and shapes, fixed parameters, start value and bounds of single parameters | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T842](T842-date-patterns.md) | Date and time patterns: typed patterns and a type per column in the ASCII import, Custom Display of date columns | M | claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T843](T843-column-mask-bars.md) | Column and Mask toolbars, also masking on a graph | M | done 2026-12-27, not measured; hidden toolbars remembered 2026-12-31 |
@@ -454,7 +454,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |
-| [T753](T753-cell-wrap-text.md) | Set Data Style > Wrap Text for worksheet cells (B5 slice); Float now runs on over empty cells | S | done 2026-12-22, not measured (gui-look Set Data Style) |
+| [T753](T753-cell-wrap-text.md) | Set Data Style > Wrap Text for worksheet cells (B5 slice); Float now runs on over empty cells | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: wrapped text in the column label rows). done 2026-12-22, not measured (gui-look Set Data Style) |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |
@@ -581,7 +581,7 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T38](T38-recent-files.md) | Recent Projects and Recent Imports (File menu lists that survive a restart) | M | done, merged 2026-11-15 (`docs/spec/recent-files.md`); left: Origin measurements, Recent Books/Graphs/Exports |
 | [T39](T39-plot-sort-x.md) | Line plots connected in X order without sorting the sheet | M | done 2026-11-15 (graphing 18.9, `plot-sort-x`, macOS); left: Origin's effect on symbols, fills, missing values, ties and splines unmeasured |
 | [T385](T385-smith-measure.md) | Measure Smith Chart against Origin (grid, labels, line plot) | S | done 2026-11-22 (graphing 37) |
-| [T389](T389-piper-measure.md) | Measure Piper diagram against Origin (grids, side labels, titles, sample symbols) | S | done 2026-11-23 (graphing 39) |
+| [T389](T389-piper-measure.md) | Measure Piper diagram against Origin (grids, side labels, titles, sample symbols) | S | claimed 2027-01-01 (`claude/brave-mccarthy-duh05r`: sample legend of the Piper diagram). done 2026-11-23 (graphing 39) |
 | [T390](T390-markers-measure.md) | Measure graph Data > Mark Data Range against Origin (red lines across the layer) | S | done 2026-11-23 (graphing 40) |
 | [T395](T395-table-measure.md) | Measure Graph > New Table against Origin (5 x 8 default, up to 9) | S | done 2026-11-23 (graphing Tables) |
 | [T399](T399-polar-contour-measure.md) | Measure Polar Contour against Origin (north clockwise, no lines, reversed rainbow, closed circle) | S | done 2026-11-23 (matrices 7k) |

@@ -173,8 +173,18 @@ pub(crate) fn draw_marginal(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeom
                 .filter(|(_, p)| p.0.is_finite() && p.1.is_finite())
                 .collect();
             if let (Some(&(x0, _)), Some(&(x1, _))) = (pts.first(), pts.last()) {
-                // The filled area: along the curve, back along the base line at density 0; no stroke.
-                let (b0, b1) = (at(x0, 0.0), at(x1, 0.0));
+                // The base line at density 0. On a log density axis 0 has no place, so the frame's edge stands in.
+                let frame = geom.frame;
+                let base = |v: f64| {
+                    let p = at(v, 0.0);
+                    if top {
+                        (p.0, if p.1.is_finite() { p.1 } else { frame.y + frame.h })
+                    } else {
+                        (if p.0.is_finite() { p.0 } else { frame.x }, p.1)
+                    }
+                };
+                // The filled area: along the curve, back along the base line; no stroke.
+                let (b0, b1) = (base(x0), base(x1));
                 let mut d = String::new();
                 scene::move_to(&mut d, b0.0, b0.1);
                 for (_, p) in &pts {

@@ -165,3 +165,18 @@ fn a_constant_x_column_has_no_top_curve_but_the_right_margin_has_one() {
     assert!(fills(&s, 1).is_empty(), "no spread, no curve");
     assert_eq!(fills(&s, 2).len(), 1);
 }
+
+#[test]
+fn on_a_logarithmic_density_axis_the_fill_still_stands_on_the_frame_edge() {
+    // The density axis of the top margin is a log axis: density 0 has no place on it, so the base
+    // of the fill must be the frame's lower edge, not a point at page coordinate 0.
+    let (mut p, g) = project(Template::MarginalDensityCurves);
+    p.graph_mut(g).unwrap().layers[1].y_axis.scale = argos_core::graph::ScaleKind::Log10;
+    let geoms = geometries(&p, g);
+    let s = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    let top = fills(&s, 1);
+    assert_eq!(top.len(), 1);
+    let bottom = geoms[1].frame.y + geoms[1].frame.h;
+    assert!(top[0].iter().all(|p| p.1 > 1.0), "a point at the page's top edge: {:?}", top[0]);
+    assert!(top[0].iter().any(|p| (p.1 - bottom).abs() < 0.01), "base at {bottom}: {:?}", top[0]);
+}

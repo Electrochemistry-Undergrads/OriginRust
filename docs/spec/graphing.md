@@ -10017,7 +10017,8 @@ curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
   Full Plot(s) Range and Fix ROI Position work (T142, below), and Show Asymptote (T141, Argos's choice, not
   measured): on when the gadget opens, a tick mark and the red asymptote lines (A1, A2 and Vmax where the function
   has them, as drawn); choosing it again hides them and choosing it once more shows them. The fit, the label and
-  the output do not change, and the switch is a view setting of the gadget, not an undo step. The rest is grey.
+  the output do not change, and the switch is a view setting of the gadget, not an undo step. Find X/Y... (T779, Argos's
+  window, not measured in Origin; see fitting-find-xy.md) works. The rest is grey.
   New Output adds the two fit curve columns to the plot's sheet and the report to the Results Log (one undo step
   "Quick Sigmoidal Fit"). Delete (Esc) closes the gadget.
 - **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, the

@@ -510,3 +510,36 @@ fn find_xy_is_a_live_entry_of_the_quick_fit_and_sigmoid_menus() {
     assert!(has(crate::menus::quick_fit_gadget_menu(&plots, 0, 1, false)));
     assert!(has(crate::menus::sigmoid_gadget_menu("Boltzmann", &plots, 0, false, true)));
 }
+
+#[test]
+fn find_xy_window_follows_the_order_and_closes_with_its_fit() {
+    let mut h = start(vec![data_file("quick-find-xy-live")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().gadget_find.as_ref().unwrap().name, "Linear");
+    // The window is not modal: the order changes while it is open, and its label follows.
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FitOrder(2) }, &ctx);
+    settle(&mut h);
+    let find = h.state().gadget_find.as_ref().expect("the window stays open");
+    assert_eq!((find.name.as_str(), find.line), ("Polynomial, order 2", false));
+    // Another kind of gadget on the same graph has no Find X/Y: the window closes.
+    h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap().kind = GadgetKind::Integrate;
+    settle(&mut h);
+    assert!(h.state().gadget_find.is_none());
+}
+
+#[test]
+fn find_xy_ok_names_the_sheets_it_added() {
+    let mut h = start(vec![data_file("quick-find-xy-names")]);
+    let ctx = h.ctx.clone();
+    let graph = project(&h).graphs().next().unwrap().id;
+    open_with_range(&mut h, graph, GadgetKind::QuickFit, (0.5, 4.5));
+    h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::FindXY }, &ctx);
+    settle(&mut h);
+    h.state_mut().find_xy_gadget_ok();
+    settle(&mut h);
+    assert_eq!(h.state().status, "Find X/Y: added FitLinearFindXfromY1, FitLinearFindYfromX1");
+}

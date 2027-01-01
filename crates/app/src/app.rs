@@ -8661,8 +8661,6 @@ impl ArgosApp {
         }
     }
 
-    /// The Integrate gadget's Preferences window (T357): X From and To, the baseline and the area type; OK applies
-    /// them to the gadget (a view setting, not an undo step).
     /// The curve the Find X/Y window of a Quick Fit or Quick Sigmoidal Fit gadget is made from: the fit of the
     /// gadget's range, with the Y column of its plot. `None` where the gadget shows no fit.
     fn gadget_fit_source(
@@ -8686,16 +8684,10 @@ impl ArgosApp {
     /// Without a fit (too few rows, or one the gadget refuses) it says so and opens nothing.
     fn open_gadget_find(&mut self, graph: WindowId) {
         let Some(g) = self.graphs.get(&graph).and_then(|s| s.gadget) else { return };
-        let name_and_line = match self.gadget_fit_source(graph) {
+        match self.gadget_fit_source(graph) {
             Some((model, _, _, _)) => {
-                let line = matches!(model, argos_core::fitting::FitModel::Linear);
-                let name = match &model {
-                    argos_core::fitting::FitModel::Linear => "Linear".to_string(),
-                    argos_core::fitting::FitModel::Polynomial { order } => format!("Polynomial, order {order}"),
-                    argos_core::fitting::FitModel::BuiltIn(name) => name.clone(),
-                    _ => "fit".to_string(),
-                };
-                (name, line)
+                let (name, line) = Self::find_name_and_line(&model);
+                self.gadget_find = Some(crate::dialogs::gadget_find_xy::GadgetFind::new(graph, name, line));
             }
             None => {
                 let what = match g.kind {
@@ -8703,11 +8695,36 @@ impl ArgosApp {
                     _ => "Quick Fit",
                 };
                 self.warn(format!("{what}: no fit in the range, so there is nothing to find"));
-                return;
             }
+        }
+    }
+
+    /// The name the Find X/Y window shows for a fitted function, and whether it is a straight line.
+    fn find_name_and_line(model: &argos_core::fitting::FitModel) -> (String, bool) {
+        let line = matches!(model, argos_core::fitting::FitModel::Linear);
+        let name = match model {
+            argos_core::fitting::FitModel::Linear => "Linear".to_string(),
+            argos_core::fitting::FitModel::Polynomial { order } => format!("Polynomial, order {order}"),
+            argos_core::fitting::FitModel::BuiltIn(name) => name.clone(),
+            _ => "fit".to_string(),
         };
-        self.gadget_find =
-            Some(crate::dialogs::gadget_find_xy::GadgetFind::new(graph, name_and_line.0, name_and_line.1));
+        (name, line)
+    }
+
+    /// The function a Quick Fit or Quick Sigmoidal Fit gadget of `graph` fits, read from its settings alone: the
+    /// sigmoid fit is too slow to repeat every frame. `None` for any other gadget.
+    fn gadget_model(&self, graph: WindowId) -> Option<argos_core::fitting::FitModel> {
+        let g = self.graphs.get(&graph)?.gadget?;
+        match g.kind {
+            crate::gadget::GadgetKind::QuickFit => Some(match g.fit_order() {
+                1 => argos_core::fitting::FitModel::Linear,
+                order => argos_core::fitting::FitModel::Polynomial { order: usize::from(order) },
+            }),
+            crate::gadget::GadgetKind::Sigmoid => {
+                Some(argos_core::fitting::FitModel::BuiltIn(g.sigmoid_function().to_string()))
+            }
+            _ => None,
+        }
     }
 
     /// The OK of the Find X/Y window: the two tables for the fit of the range as it is now, as one undo step.
@@ -8743,11 +8760,14 @@ impl ArgosApp {
             find_y,
         };
         match self.doc.edit("Find X/Y", |p| p.add_find_xy(&request)) {
-            Ok((_, x, yy)) => {
+            Ok((book, x, yy)) => {
                 self.gadget_find = None;
-                let made: Vec<&str> =
-                    [x.map(|_| "Find X from Y"), yy.map(|_| "Find Y from X")].into_iter().flatten().collect();
-                self.say(format!("Find X/Y: {} sheet(s) added", made.len()));
+                let names: Vec<String> = [x, yy]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|i| self.doc.project().workbook(book)?.sheets.get(i).map(|s| s.name.clone()))
+                    .collect();
+                self.say(format!("Find X/Y: added {}", names.join(", ")));
             }
             Err(e) => {
                 if let Some(f) = self.gadget_find.as_mut() {
@@ -8757,13 +8777,18 @@ impl ArgosApp {
         }
     }
 
-    /// The Find X/Y window of a gadget (T779). It closes with its gadget.
+    /// The Find X/Y window of a gadget (T779). It closes with its gadget, and when the gadget stops fitting a curve
+    /// (another kind, or a gadget started on the same graph); the name it shows follows the gadget's function.
     fn gadget_find_frame(&mut self, ctx: &egui::Context) {
-        let Some(find) = &mut self.gadget_find else { return };
-        if self.graphs.get(&find.graph).and_then(|s| s.gadget).is_none() {
+        let Some(graph) = self.gadget_find.as_ref().map(|f| f.graph) else { return };
+        let Some(model) = self.gadget_model(graph) else {
             self.gadget_find = None;
             return;
-        }
+        };
+        let (name, line) = Self::find_name_and_line(&model);
+        let Some(find) = &mut self.gadget_find else { return };
+        find.name = name;
+        find.line = line;
         let (done, open) = crate::dialogs::gadget_find_xy::show(ctx, find);
         match done {
             Some(crate::dialogs::frame::DialogButton::Ok) => self.find_xy_gadget_ok(),
@@ -8773,6 +8798,8 @@ impl ArgosApp {
         }
     }
 
+    /// The Integrate gadget's Preferences window (T357): X From and To, the baseline and the area type; OK applies
+    /// them to the gadget (a view setting, not an undo step).
     fn gadget_prefs_frame(&mut self, ctx: &egui::Context) {
         use crate::gadget::GadgetKind;
         let kind = self.gadget_prefs.and_then(|p| self.graphs.get(&p.graph).and_then(|s| s.gadget)).map(|g| g.kind);

@@ -234,6 +234,83 @@ fn time_series_explorer_steps_and_plays_from_the_bar() {
     assert_eq!(h.state().doc.undo_label(), Some("Explorer Rescale Y"));
 }
 
+/// The 50-point Time Series Explorer of the tests below.
+fn explorer_of_50_points(h: &mut Harness<'static, ArgosApp>) -> argos_core::WindowId {
+    let mut graph = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        let v = (0..50).map(|i| f64::from(i).sin()).collect();
+        let y = p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap();
+        graph = p.plot_columns(argos_core::template::Template::TimeSeriesExplorer, &[y]).unwrap();
+    });
+    settle(h);
+    graph
+}
+
+#[test]
+fn a_click_in_the_upper_layer_shows_its_interval() {
+    // T416: a click in the upper layer shows the interval at its X, in one undo step with the bar's steps.
+    let mut h = start(Vec::new());
+    let graph = explorer_of_50_points(&mut h);
+    let current = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().explorer.unwrap().current;
+    let frame = argos_plot::layout_geometry(project(&h), graph).unwrap()[0].frame;
+    // Near the top of the frame, at a fraction of its width.
+    let at = |h: &Harness<'static, ArgosApp>, fx: f64| {
+        graph_ui(h).page_point(frame.x + frame.w * fx, frame.y + frame.h * 0.1).unwrap()
+    };
+    let p75 = at(&h, 0.75);
+    click_at(&mut h, p75);
+    settle(&mut h);
+    assert_eq!(current(&h), 7);
+    assert_eq!(h.state().doc.undo_label(), Some("Explore Interval"));
+    // A second click in the same layer (already active) shows its interval too.
+    let p25 = at(&h, 0.25);
+    click_at(&mut h, p25);
+    settle(&mut h);
+    assert_eq!(current(&h), 2);
+    // Both clicks are one undo step.
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(current(&h), 0);
+    // With another tool on (the data reader) the click is not an interval's.
+    h.state_mut().graphs.values_mut().next().unwrap().reader = true;
+    settle(&mut h);
+    let p90 = at(&h, 0.9);
+    click_at(&mut h, p90);
+    settle(&mut h);
+    assert_eq!(current(&h), 0, "the undo left interval 0, the click did not move it");
+}
+
+#[test]
+fn explorer_plays_at_the_chosen_speed() {
+    // T416: the seconds each interval shows while playing; the default is one second.
+    let mut h = start(Vec::new());
+    let graph = explorer_of_50_points(&mut h);
+    let current = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().explorer.unwrap().current;
+    let secs = |h: &mut Harness<'static, ArgosApp>, s: Option<f64>| {
+        h.state_mut().graphs.values_mut().next().unwrap().explorer_secs = s;
+    };
+    // Tenth of a second: the next interval comes within 0.4 s of harness time (steps of 0.02 s).
+    secs(&mut h, Some(0.1));
+    h.get_by_label("Play").click();
+    let mut steps = 0;
+    while current(&h) == 0 && steps < 20 {
+        h.run_steps(1);
+        steps += 1;
+    }
+    assert_eq!(current(&h), 1);
+    h.get_by_label("Pause").click();
+    settle(&mut h);
+    // The default: the same 0.4 s of harness time does not reach the next interval.
+    secs(&mut h, None);
+    h.get_by_label("Play").click();
+    h.run_steps(20);
+    assert_eq!(current(&h), 1);
+    h.get_by_label("Pause").click();
+    settle(&mut h);
+}
+
 #[test]
 fn sticky_notes_pin_to_a_sheet_take_text_and_collapse() {
     // T421: Window > Sticky Note on Sheet, typing, a colour, Collapse and Delete Note.

@@ -10690,8 +10690,14 @@ steps or plays through successive intervals. Origin 2016 has none, so nothing he
   the axis's Rescale Margin as an automatic axis is (half a unit each way when they are equal). Off keeps the whole Y
   range so intervals compare on one scale. One undo step ("Explorer Rescale Y"); `SeriesExplorer::rescale_y`,
   `Project::set_explorer_rescale_y`, saved with the project.
-- **Not built:** overlapping steps, the playback speed, and picking an
-  interval by clicking the upper layer.
+- **Click (T416):** a click on the empty part of the upper layer (or on its curve) shows the interval at that X, as
+  a step does: the fraction of the frame's width gives the interval, the last one may be shorter (`Graph::explorer_interval_at`). Nothing happens for a click outside the frame, with another tool on (Shift or Ctrl, the data
+  reader, a gadget, a data tool) or when the interval shown is the one clicked. Consecutive clicks and steps make one
+  undo step ("Explore Interval").
+- **Playback speed (T416):** a field "Seconds each" beside Play sets the seconds each interval shows while playing,
+  0.1 to 60, one second at first. It is a setting of the open window, not saved with the project. Playback stops when
+  the graph is closed or has no explorer. Without Play nothing is redrawn for the explorer.
+- **Not built:** overlapping steps.
 
 ## LaTeX math in graph text (T436, 2026-11-24; Origin 2023b's built-in equation rendering, slice 1, Argos's own)
 

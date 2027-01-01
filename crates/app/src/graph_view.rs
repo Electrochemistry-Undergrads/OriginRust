@@ -271,6 +271,9 @@ pub struct GraphUi {
     pub zoom: Zoom,
     /// Time Series Explorer (T416): playing, with the time (seconds) of the last step.
     pub explorer_play: Option<f64>,
+    /// Time Series Explorer (T416): the seconds each interval shows while playing; `None` is one second. A setting
+    /// of this window, not saved with the project.
+    pub explorer_secs: Option<f64>,
     /// The window rectangle and the page size (points) of the last frame, for the view commands.
     frame: Option<(Rect, Vec2)>,
     /// What the Data menu tool is dragging.
@@ -819,6 +822,8 @@ enum MenuTarget {
 pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut GraphUi, actions: &mut Vec<Action>) {
     let Some(graph) = doc.project().graph(graph_id) else {
         ui.label("This graph no longer exists.");
+        // Playback stops with the graph (T416).
+        state.explorer_play = None;
         return;
     };
     let layers = graph.layers.len();
@@ -861,6 +866,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                 state.explorer_play = Some(now);
             }
             ui.label(e.caption());
+            // The seconds each interval shows while playing (T416).
+            let mut secs = state.explorer_secs.unwrap_or(EXPLORER_STEP_SECS);
+            ui.label("Seconds each");
+            if ui.add(egui::DragValue::new(&mut secs).speed(0.1).range(0.1..=60.0)).changed() {
+                state.explorer_secs = Some(secs);
+            }
             ui.label("Intervals");
             let mut n = e.intervals;
             let count = egui::DragValue::new(&mut n).range(2..=1000);
@@ -890,8 +901,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                 }
             }
         });
+        let step = state.explorer_secs.unwrap_or(EXPLORER_STEP_SECS);
         if let Some(t) = state.explorer_play {
-            if now - t >= EXPLORER_STEP_SECS {
+            if now - t >= step {
                 if last {
                     state.explorer_play = None;
                 } else {
@@ -899,7 +911,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                     state.explorer_play = Some(now);
                 }
             }
-            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(EXPLORER_STEP_SECS));
+            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(step));
         }
     } else {
         state.explorer_play = None;
@@ -1994,6 +2006,30 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         }
         if let Some(layer) = layer_of(hit) {
             actions.push(Action::ActivateLayer { graph: graph_id, layer });
+        }
+    }
+    // Time Series Explorer (T416): a click in the upper layer shows the interval at its X, as the bar's steps do.
+    // This is its own block: a click on the active layer's empty part is taken by the layer drag above.
+    if response.clicked()
+        && graph.explorer.is_some()
+        && state.tool() == GraphTool::Pointer
+        && !state.reader
+        && !slope_took_input
+        && !zoom_took_input
+        && state.gadget.is_none()
+        && state.data_tool.is_none()
+        && !clicked_handle
+        && !ui.input(|i| i.modifiers.shift || i.modifiers.ctrl)
+        && let Some(pos) = response.interact_pointer_pos()
+        && matches!(pick_raw(pos), Hit::Layer(0) | Hit::Object { layer: 0, kind: ObjectKind::Plot(_) })
+        && let Some(f) = t.geometry.first().map(|g| g.frame).filter(|f| f.w > 0.0)
+    {
+        let (px, py) = to_page(pos);
+        if (f.y..=f.y + f.h).contains(&py)
+            && let Some(k) = graph.explorer_interval_at((px - f.x) / f.w)
+            && graph.explorer.is_some_and(|e| e.current != k)
+        {
+            actions.push(Action::ExploreInterval { graph: graph_id, to: k });
         }
     }
     if response.double_clicked()

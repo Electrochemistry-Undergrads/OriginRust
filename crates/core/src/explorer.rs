@@ -39,15 +39,30 @@ impl SeriesExplorer {
 }
 
 impl Graph {
-    /// Puts the region band of an explorer graph on its current interval.
-    fn place_explorer_band(&mut self) {
-        let Some(e) = self.explorer else { return };
-        let Some(k) = self.layers.get(1).and_then(|l| l.zoom) else { return };
-        // The part of the frame one interval takes: a length over the X extent, else an equal part.
-        let width = match (e.length, self.layers.first().map(|l| (l.x_axis.min, l.x_axis.max))) {
+    /// The part of the frame one interval takes: a length over the X extent, else an equal part (T416).
+    fn explorer_width(&self) -> Option<f64> {
+        let e = self.explorer?;
+        Some(match (e.length, self.layers.first().map(|l| (l.x_axis.min, l.x_axis.max))) {
             (Some(len), Some((Some(lo), Some(hi)))) if hi > lo && len > 0.0 => len / (hi - lo),
             _ => 1.0 / e.intervals.max(1) as f64,
-        };
+        })
+    }
+
+    /// The interval under `fraction` of the frame's width (T416): a click in the upper layer shows it. `None`
+    /// without an explorer or outside the frame (`fraction` not in 0..=1). The last interval may be shorter.
+    pub fn explorer_interval_at(&self, fraction: f64) -> Option<usize> {
+        let e = self.explorer?;
+        if !(0.0..=1.0).contains(&fraction) {
+            return None;
+        }
+        let width = self.explorer_width()?;
+        Some(((fraction / width + 1e-9).floor() as usize).min(e.intervals.max(1) - 1))
+    }
+
+    /// Puts the region band of an explorer graph on its current interval.
+    fn place_explorer_band(&mut self) {
+        let (Some(e), Some(width)) = (self.explorer, self.explorer_width()) else { return };
+        let Some(k) = self.layers.get(1).and_then(|l| l.zoom) else { return };
         if let Some(r) = self.layers.first_mut().and_then(|l| l.shapes.get_mut(k)) {
             let start = e.current as f64 * width;
             (r.x1, r.x2) = (start.min(1.0), (start + width).min(1.0));
@@ -205,5 +220,31 @@ mod tests {
         // A plain Zoom graph is no explorer.
         let z = p.plot_columns(Template::Zoom, &[y]).unwrap();
         assert!(p.explore_interval(z, 0).is_err());
+    }
+
+    /// T416: a click at a fraction of the frame gives the interval under it, equal parts or a set length.
+    #[test]
+    fn a_click_gives_the_interval_under_it() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric((0..=100).map(f64::from).collect())).unwrap();
+        let y = p
+            .add_column(b, 0, Designation::Y, ColumnData::numeric((0..=100).map(|i| f64::from(i).sin()).collect()))
+            .unwrap();
+        let g = p.plot_columns(Template::TimeSeriesExplorer, &[y]).unwrap();
+        let at = |p: &Project, f: f64| p.graph(g).unwrap().explorer_interval_at(f);
+        assert_eq!(at(&p, 0.35), Some(3));
+        assert_eq!(at(&p, 0.0), Some(0));
+        assert_eq!(at(&p, 1.0), Some(9));
+        assert_eq!(at(&p, 0.3), Some(3), "the edge of an interval belongs to the one it starts");
+        assert_eq!(at(&p, -0.1), None);
+        assert_eq!(at(&p, 1.1), None);
+        // Intervals of 30 X units: four, the last one 10 long, so the last tenth of the frame is interval 3.
+        p.set_explorer_length(g, Some(30.0)).unwrap();
+        assert_eq!(at(&p, 0.95), Some(3));
+        assert_eq!(at(&p, 0.5), Some(1));
+        // A plain Zoom graph is no explorer.
+        let z = p.plot_columns(Template::Zoom, &[y]).unwrap();
+        assert_eq!(p.graph(z).unwrap().explorer_interval_at(0.5), None);
     }
 }

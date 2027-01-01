@@ -11,8 +11,8 @@ has none).
 
 ## Left
 
-- A detail Y axis that rescales to each interval, overlapping steps, playback speed, picking an interval by clicking
-  the upper layer. (Intervals of a set length: T453.)
+- Overlapping steps. (Done: a detail Y axis that rescales to each interval, playback speed, picking an interval by
+  clicking the upper layer. Intervals of a set length: T453.)
 
 ## Tests
 

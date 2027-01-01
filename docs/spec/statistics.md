@@ -3291,7 +3291,7 @@ parameters, and the binomial and Poisson capability analyses are not built.
 
 Origin 2026b's Distribution Overview plot is not part of Origin 2016, so this is Argos's own. Statistics > Survival
 Analysis > Distribution Overview Plot... (`Tool::LifeDist`, `argos analyze lifedist --y TIME,CENSOR [--distribution
-weibull|lognormal|exponential|normal] [--censor 1] [--no-graph]`): the chosen columns are the time and the censor
+weibull|lognormal|exponential|normal] [--censor 1] [--no-graph] [--band [--confidence 95]]`): the chosen columns are the time and the censor
 column, as for the Kaplan-Meier estimator (a case is right-censored when its censor cell equals the censoring value;
 masked censor cells and missing times leave the case out). The distribution is fitted by maximum likelihood with right
 censoring (a failure adds `ln f(t)`, a censored case `ln S(t)`): the exponential mean is `sum t / r` (`r` failures);
@@ -3308,8 +3308,23 @@ and exponential on a Weibull percent axis against log time, lognormal on a norma
 normal on a probability axis against time), the fitted density, the fitted survival in percent with the Kaplan-Meier
 points, and the fitted hazard. Checked against scipy (`tools/lifedata-ref.py`, `crates/calc/tests/it/lifedata_reference.rs`:
 Weibull by brentq, normal and lognormal by a root of the score, all also against scipy's own `fit(CensoredData)` to
-1e-3) to 1e-8. Arbitrary (interval and left) censoring, frequency columns, confidence bands, other distributions and
-regression with life data are not built.
+1e-3) to 1e-8. Arbitrary (interval and left) censoring, frequency columns, other distributions and regression with
+life data are not built in this section.
+
+**Confidence limits of the percentiles** (T366; `--band`, window checkbox "Confidence limits on the probability plot"
+with the level in percent; off by default). The limits are those of the life-data regression with no covariates
+(`calc::lifedata::percentile_limits`): the `p` percentile time is `exp(eta + sigma w_p)` with its interval
+`exp(log -+ z se)`, `se` from the observed information on log time, the way `argos_calc::lifereg` gives them. For the
+normal distribution the times are first standardized, `y = exp((t - m) / s)` with their mean `m` and standard
+deviation `s`, and the lognormal regression of `y` is used; a location-scale fit makes the limits `m + s ln(limit)`
+exactly. On the probability plot, at the probabilities of the fitted curve (0.001 % to 99.999 %), two dotted lines
+"95% limits" draw the lower and upper time limits against the percent failed (columns "Lower limit (95%)", "Percent
+failed (lower limit)", and the same for the upper limit; both in the fitted line's colour). Limits not above 0 are left
+out on a logarithmic time axis. A fit that fails, or a level outside 0 to 100 %, gives the note "The confidence limits
+could not be calculated." (or a refusal for the level). Checked by closed forms, not scipy: the exponential limits are
+`theta q exp(-+ z / sqrt(r))` with `q = -ln(1 - p)` and `r` the failures, the normal median limits are `mean -+ z s_ml /
+sqrt(n)` for complete data (`crates/calc/src/lifedata.rs`). Weibull and lognormal limits against scipy are not yet
+done (scipy is not installed here).
 
 ## 38 Stability study and shelf life, ICH Q1E (T368, Origin 2027 Quality app; not measured)
 
@@ -3359,16 +3374,32 @@ so this is Argos's own, checked against scipy (`tools/acceptance-ref.py`, `crate
 no Origin numbers). Statistics > Statistical Process Control > Acceptance Sampling... (a window that needs no worksheet
 data, one undo step "Acceptance sampling") and `argos analyze acceptance [--aql 0.01] [--ltpd 0.05] [--alpha 0.05]
 [--beta 0.10] [--n N
---c C] [--lot N] [--export oc.csv] [--save p.argos]` (`argos_calc::acceptance`, `Project::acceptance_sampling`):
+--c C] [--lot N [--exact]] [--export oc.csv] [--save p.argos]` (`argos_calc::acceptance`, `Project::acceptance_sampling`):
 
 - **Single sampling plan by attributes**: take `n` items, accept the lot with at most `c` defective. The probability
   of acceptance at a fraction defective `p` is binomial, `Pa(p) = P(X <= c)`, `X ~ B(n, p)` (type B; the lot is
-  treated as large, also when a lot size is given).
+  treated as large, also when a lot size is given, unless "Exact for this lot" is on, below).
 - **Design**: AQL and LTPD as fractions (0 < AQL < LTPD < 1), producer's risk `alpha` and consumer's risk `beta`.
   For `c = 0, 1, ...` the smallest `n` with `Pa(LTPD) <= beta` is found; the first that also has `Pa(AQL) >= 1 -
   alpha` is the plan, which is the smallest sample that meets both risks (a larger `c` needs a larger `n`). Samples
   above 1 000 000 are refused. AQL 1 %, LTPD 5 %, 5 % and 10 % give n = 132, c = 3, as a brute-force search does.
 - **Evaluate**: a plan typed in (`n > c`).
+- **Exact for a finite lot** (T369; off by default, so every number above stays as it was; window checkbox "Exact for
+  this lot (hypergeometric)" under the lot size, CLI `--exact` which needs `--lot`, MCP `exact`): a lot of `N` items
+  with `D` defective items is accepted with the hypergeometric probability `P(X <= c)`, `X` the defectives in a sample
+  of `n` drawn without replacement (`argos_calc::acceptance::accept_probability_lot`, `statrs` Hypergeometric). The
+  AQL and LTPD are whole items, `D1 = round(AQL N)` and `D2 = round(LTPD N)`, so a rounded value may differ from the
+  fraction typed in (the Plan sheet has the rows "Defective items at AQL" and "Defective items at LTPD", and the
+  note says how many items). The design (`design_lot`) is the same search with these probabilities and the sample at
+  most the lot and 5000 (`MAX_EXACT_SAMPLE`); the AOQ, ATI and AOQL (`aoq_lot`, `ati_lot`, `aoql_lot`: the largest of
+  2000 evenly spaced `D`, every `D` for a lot up to 2000 items, then a ternary search between its neighbours) use the
+  same `D / N`. The exact numbers are refused above a lot of 100000000 items (`MAX_EXACT_LOT`; the log-factorials lose
+  their digits beyond it, and at 1e12 a probability comes out above 1) and above a sample of 5000 items, with a
+  message. The terminal (CLI) prints the exact note only with `--exact`; without it the output is as before. The curve's Fraction Defective
+  X is `D / N`, whole multiples of `1 / N`, at most 101 values from 0 to the first `D` at least `D2` where `Pa` is
+  below 0.001. An AQL or LTPD outside 0 to 1 is refused, also with a plan typed in. A sample as large as the lot
+  accepts exactly the lots with at most `c` defective items. The rounding to
+  whole items is Argos's choice, not measured in Origin.
 - **Lot size N** (rectifying inspection, rejected lots sorted completely): `AOQ(p) = p Pa(p) (N - n) / N`, the AOQL
   its largest value (a scan of 2000 points refined by golden-section search) and where it is reached, and `ATI(p) =
   n + (1 - Pa(p)) (N - n)`. A lot smaller than the sample is refused.
@@ -3376,8 +3407,9 @@ data, one undo step "Acceptance sampling") and `argos analyze acceptance [--aql 
   both, producer's and consumer's risk, and with a lot size the lot size, AOQL and its fraction) and sheet `OC
   Curve` (Fraction Defective as X, P(accept), and AOQ and ATI with a lot size; 101 points from 0 to where `Pa` falls
   below 0.001, at least to the LTPD), and a line graph of the OC curve. The plan also goes to the Results Log.
-- Not done: double, multiple and sequential plans, variables plans, hypergeometric (type A) curves, MIL-STD-105E /
-  ISO 2859 tables, and Origin's own layout.
+- Not done: double, multiple and sequential plans, variables plans, MIL-STD-105E / ISO 2859 tables, and Origin's own
+  layout. The hypergeometric numbers have no scipy reference in `tools/acceptance-ref.py` yet; they are checked against
+  exact rationals in `argos_calc`'s tests.
 
 ## 40 Seasonal decomposition (T370, T776, Origin 2024b Time Series Analysis app; not measured)
 

@@ -7,13 +7,16 @@ UpSet plot was not measured.
 ## What it does
 
 An UpSet plot can order its intersections by size (default), degree or set order and show at most N of them (the
-largest), saved with the plot; CLI `argos plot -t upset --upset-sort degree --upset-limit 10`.
+largest), saved with the plot; CLI `argos plot -t upset --upset-sort degree --upset-limit 10`. Plot Details has an
+Intersections tab with the same order and limit (0: All, up to 40) and the two colourings (graphing 14.35).
 
 ## Tests
 
 - `crates/calc/src/upset.rs`: `intersections_are_limited_by_size_and_ordered_as_asked`.
 - `crates/cli/tests/sankey.rs`: `an_upset_plot_takes_the_flag_columns_or_the_named_ones` (the saved settings).
+- `crates/app/src/app/ui_tests.rs`: `an_upset_plots_details_have_an_intersections_tab_for_order_limit_and_colours`
+  (Plot Details' Intersections tab: order, limit, colours, one Undo step).
 
 ## Left
 
-- The choices in Plot Details (no UpSet page yet), list-style input, colours by set or degree, axes for the bars.
+- List-style input (a column of members per set), axes with ticks for the two bar charts.

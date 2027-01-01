@@ -16,4 +16,4 @@ from the layer palette; saved with the plot; CLI `argos plot -t upset --upset-co
 
 ## Left
 
-- Colours by set, a Plot Details page for the UpSet choices.
+- Nothing: the colours by set are T512, and Plot Details' Intersections tab has the choices (T507).

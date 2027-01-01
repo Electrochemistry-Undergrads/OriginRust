@@ -1672,8 +1672,9 @@ fn analyze_bridged(
         return Ok(ToolOut::json(report_json(s.project, &report)));
     }
     // Acceptance sampling (T369) needs no data either: its book and OC graph go into the session project.
-    if let AnalyzeTool::Acceptance(tool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, .. }) = parsed.tool {
-        let spec = argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
+    if let AnalyzeTool::Acceptance(tool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, exact, .. }) = parsed.tool {
+        let spec =
+            argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot, exact_lot: exact };
         let report = s.project.acceptance_sampling(&spec).map_err(|e| ToolError::new(e.to_string()))?;
         return Ok(ToolOut::json(report_json(s.project, &report)));
     }

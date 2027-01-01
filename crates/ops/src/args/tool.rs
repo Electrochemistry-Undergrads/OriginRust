@@ -1410,6 +1410,9 @@ pub struct Acceptance {
     /// Lot size, for AOQ, AOQL and ATI.
     #[arg(long)]
     pub lot: Option<u64>,
+    /// With --lot: the exact (hypergeometric) numbers for that finite lot instead of the large-lot binomial (T369).
+    #[arg(long, requires = "lot")]
+    pub exact: bool,
     /// Write the OC curve table to this file (CSV or text, by extension).
     #[arg(long)]
     pub export: Option<std::path::PathBuf>,
@@ -2563,6 +2566,12 @@ pub struct Lifedist {
     /// The last --y column holds each row's frequency (count).
     #[arg(long)]
     pub frequency: bool,
+    /// Draw the confidence limits of the percentile times on the probability plot (T366).
+    #[arg(long)]
+    pub band: bool,
+    /// Level of those confidence limits, in percent.
+    #[arg(long, default_value_t = 95.0)]
+    pub confidence: f64,
 }
 
 #[derive(Args, Debug)]

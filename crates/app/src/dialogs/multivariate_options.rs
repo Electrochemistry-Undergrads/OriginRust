@@ -833,6 +833,15 @@ impl MultiOptions {
                     }
                 });
                 ui.checkbox(&mut s.graph, "Probability, density, survival and hazard graphs");
+                // T366: the limits of the percentile times, dotted on the probability plot.
+                ui.horizontal(|ui| {
+                    ui.label("Confidence level (%)");
+                    let mut pct = s.confidence * 100.0;
+                    if ui.add_enabled(s.graph, egui::DragValue::new(&mut pct).speed(0.1).range(1.0..=99.99)).changed() {
+                        s.confidence = pct / 100.0;
+                    }
+                });
+                ui.add_enabled(s.graph, egui::Checkbox::new(&mut s.band, "Confidence limits on the probability plot"));
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
             }
             AnalysisKind::Stability => {

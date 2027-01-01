@@ -19,6 +19,8 @@ pub struct AcceptanceDialog {
     pub c: u64,
     pub use_lot: bool,
     pub lot: u64,
+    /// With a lot size: the exact hypergeometric numbers for that lot (T369). Off by default.
+    pub exact: bool,
     problem: Option<String>,
     undo_token: u64,
 }
@@ -39,6 +41,7 @@ impl Default for AcceptanceDialog {
             c: 1,
             use_lot: false,
             lot: 1000,
+            exact: false,
             problem: None,
             undo_token: crate::dialogs::analysis::next_undo_token(),
         }
@@ -51,6 +54,7 @@ impl AcceptanceDialog {
         AcceptanceSpec {
             plan: self.by_hand.then_some((self.n, self.c)),
             lot: self.use_lot.then_some(self.lot),
+            exact_lot: self.use_lot && self.exact,
             ..self.spec.clone()
         }
     }
@@ -94,7 +98,16 @@ impl AcceptanceDialog {
                 ui.add_enabled(self.use_lot, DragValue::new(&mut self.lot).range(1..=100_000_000));
                 ui.end_row();
             });
-            ui.weak("Binomial operating characteristic: a lot is accepted with at most c defectives in the sample.");
+            ui.add_enabled(self.use_lot, egui::Checkbox::new(&mut self.exact, "Exact for this lot (hypergeometric)"));
+            if self.use_lot && self.exact {
+                ui.weak(
+                    "Hypergeometric operating characteristic: the sample is drawn from the lot without replacement.",
+                );
+            } else {
+                ui.weak(
+                    "Binomial operating characteristic: a lot is accepted with at most c defectives in the sample.",
+                );
+            }
             if let Some(p) = &self.problem {
                 ui.colored_label(ui.visuals().error_fg_color, p);
             }

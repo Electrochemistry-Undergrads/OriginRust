@@ -2033,7 +2033,15 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Lifedist(tool::Lifedist { target, distribution, censor, no_graph, frequency }) => {
+        AnalyzeTool::Lifedist(tool::Lifedist {
+            target,
+            distribution,
+            censor,
+            no_graph,
+            frequency,
+            band,
+            confidence,
+        }) => {
             let dist = match distribution.to_ascii_lowercase().as_str() {
                 "weibull" => analysis::LifeDist::Weibull,
                 "lognormal" => analysis::LifeDist::Lognormal,
@@ -2041,7 +2049,15 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 "normal" => analysis::LifeDist::Normal,
                 other => bail!("--distribution takes weibull, lognormal, exponential or normal, not {other:?}"),
             };
-            (target, Job::Tool(Tool::LifeDist(analysis::LifeDistSpec { dist, censor, graph: !no_graph, frequency })))
+            let spec = analysis::LifeDistSpec {
+                dist,
+                censor,
+                graph: !no_graph,
+                frequency,
+                band,
+                confidence: confidence / 100.0,
+            };
+            (target, Job::Tool(Tool::LifeDist(spec)))
         }
         AnalyzeTool::Stability(tool::Stability { target, lsl, usl, confidence, alpha, no_graph }) => (
             target,

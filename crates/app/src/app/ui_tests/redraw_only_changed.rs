@@ -124,6 +124,23 @@ fn cell_graphs_and_layout_pages_are_drawn_again_only_for_what_they_show() {
 }
 
 #[test]
+fn a_deleted_graph_leaves_no_picture_in_its_cell_and_undo_brings_it_back() {
+    let (mut h, book, graph, _) = setup("redraw-deleted");
+    let time = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("t").unwrap().id;
+    edit(&mut h, |p| {
+        p.workbook_mut(book).unwrap().sheet_mut().set_cell_graph(time, 0, Some(graph));
+    });
+    assert!(h.state().books[&book].cell_graph_picture(graph).is_some(), "the graph in the cell");
+    edit(&mut h, |p| {
+        p.remove_window(graph);
+    });
+    assert!(h.state().books[&book].cell_graph_picture(graph).is_none(), "a deleted graph shows no picture");
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert!(h.state().books[&book].cell_graph_picture(graph).is_some(), "Undo brings the picture back");
+}
+
+#[test]
 fn graph_sheets_and_report_figures_are_drawn_again_only_for_what_they_show() {
     let (mut h, book, graph, unused) = setup("redraw-sheet");
     let up = plotted(&h);

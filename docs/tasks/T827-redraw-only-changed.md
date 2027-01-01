@@ -65,13 +65,11 @@ linked to a cell: noting what a graph was drawn from 0.17 ms (once per redraw); 
   after each, every kept picture equals a freshly drawn one, pixel for pixel.
 - `crates/app/src/app/ui_tests/redraw_only_changed.rs`: the graph window, graphs in cells, layout items, the
   graph sheet and the Notes figure count their redraws. A graph sheet moved or deleted shows its own
-  graph, and a Notes figure is as sharp at another interface scale.
+  graph, and a Notes figure is as sharp at another interface scale. A graph in a cell that is deleted shows no
+  picture there, and Undo brings it back.
 
 ## Left
 
 The pictures in dialogs (Printing, Graph Maker, Merge Graphs, Simulate, Text Object previews) are still drawn
 again after any change; they only show while their dialog is open. While Actively Update Plots holds a picture, the
 comparison runs once per change, on top of the one T816 makes. Not measured: a real window with a graphics card.
-
-A graph shown in a worksheet cell whose window is deleted leaves its last picture in the cell while the workbook is open
-(older than this task).

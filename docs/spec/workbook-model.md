@@ -2396,6 +2396,12 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   pattern of your examples?", with the formula and the first three values. **Fill Suggested Rows** writes them as
   Fill Values does, in one undo step ("Flash Fill"); **No Thanks** or Escape closes it, and the next cell edit
   replaces it. One example, number examples and arithmetic rules raise nothing (use Column > Flash Fill...).
+- **Read from (T430):** with two or more source columns (the non-empty columns to the left of the target, as
+  `Project::flash_fill_sources` gives them), a tick for each one says which columns the rule may read; all are ticked
+  at first. A change searches again on the ticked columns (`Project::flash_fill_from`), and the rule, the preview and
+  the formula that Keep Formula writes name only those. With no column ticked the window says there is no rule and
+  Fill Values and Keep Formula are off until one is ticked again. The ticks are not saved; nothing is written until
+  Fill Values or Keep Formula. The list scrolls when there are very many columns. Argos's choice, not measured.
 - **The window "Flash Fill":** the rule as a formula ("cannot be written as a formula" when its fixed text holds a
   `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results,
   the examples as typed; a row with no source text stays empty. A number or date column stays one when every other

@@ -353,7 +353,8 @@ and `cellfmts:=0` changes no value that is read back (section 2). **Not measured
 Origin takes over and how each looks. Everything below is Argos's choice [S].
 
 - **Setting.** `ExcelOptions::cell_formats`, on by default: the Import Cell Formats box on the
-  Miscellaneous page, `--no-cell-formats` on the command line, kept in import themes (an older theme,
+  Miscellaneous page, `--no-cell-formats` on the command line, `excel.cell_formats: false` in MCP's
+  `import_files` (default true), kept in import themes (an older theme,
   which lacks it, reads as on). `.xlsx` and `.xlsm` only; an `.xls` gives values as before and the box
   is grey when no chosen file is a zip workbook. The values, dates and column types do not depend on it.
 - **Read** (`crates/io/src/excel/styles.rs`: `styles.xml`, the theme and the sheet XML):
@@ -536,7 +537,7 @@ files, and `~$` lock files are skipped.
   or text file converts to `.xlsx`). Renamed sheets and values Excel cannot hold are printed as
   warnings. A target that is not an `.xlsx` workbook is never replaced; the command fails and the
   file is untouched.
-- MCP: `import_files` takes `excel: {sheets: [...], include_hidden}` next to `ascii` (hidden sheets
+- MCP: `import_files` takes `excel: {sheets: [...], include_hidden, cell_formats}` next to `ascii` (hidden sheets
   are read whether `include_hidden` is given or not; MCP has no switch to leave them out yet; its header
   and row settings apply to Excel too); `export_data` writes `.xlsx` for a path ending in `.xlsx` or
   `format: "xlsx"`, with `all_sheets`. The `plot`, `fit` and `analyze` tools work on the project, so

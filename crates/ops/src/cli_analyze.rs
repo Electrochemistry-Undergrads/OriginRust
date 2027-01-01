@@ -2683,10 +2683,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Timepivot(tool::Timepivot { target, period, stat, every, fiscal_start, by }) => {
             let by = match by.as_deref().map(|b| b.trim().to_ascii_lowercase()) {
                 None => None,
+                Some(b) if b == "minute" => Some(analysis::PivotBy::MinuteOfHour),
                 Some(b) if b == "hour" => Some(analysis::PivotBy::HourOfDay),
                 Some(b) if b == "weekday" || b == "day" => Some(analysis::PivotBy::DayOfWeek),
+                Some(b) if b == "monthday" => Some(analysis::PivotBy::DayOfMonth),
                 Some(b) if b == "month" => Some(analysis::PivotBy::MonthOfYear),
-                Some(other) => bail!("--by must be hour, weekday or month (got \"{other}\")"),
+                Some(other) => {
+                    bail!("--by must be minute, hour, weekday, monthday or month (got \"{other}\")")
+                }
             };
             if every == 0 {
                 bail!("--every must be at least 1");

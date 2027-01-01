@@ -1212,6 +1212,11 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
 
     // Graphs in cells (T194): their pictures are drawn again when what they show changed (T827).
     for cg in &sheet.cell_graphs {
+        // A deleted graph shows nothing in its cell (T827); Undo brings it back and it is drawn again.
+        if doc.project().graph(cg.graph).is_none() {
+            state.cell_graph_pictures.remove(&cg.graph);
+            continue;
+        }
         let fresh = state.cell_graph_pictures.get_mut(&cg.graph).is_some_and(|(rev, from, _)| from.current(rev, doc));
         if fresh {
             continue;
@@ -3082,8 +3087,11 @@ fn body_cell(
         ui.with_layout(layout, one_line);
     }
     // A graph in the cell (T194): its picture over the cell; a double click opens the graph.
+    // The cell keeps its graph reference even after the graph window is deleted, so its menu can still remove it (T827).
     let cell_graph = sheet.cell_graph(column.id, r);
-    if let Some((.., tex)) = cell_graph.and_then(|g| state.cell_graph_pictures.get(&g)) {
+    // A double click opens the graph only while its picture is shown (T827); else the cell is edited.
+    let shown_graph = cell_graph.filter(|g| state.cell_graph_pictures.contains_key(g));
+    if let Some((.., tex)) = shown_graph.and_then(|g| state.cell_graph_pictures.get(&g)) {
         let size = tex.size_vec2();
         let room = rect.shrink(1.0);
         let k = (room.width() / size.x).min(room.height() / size.y);
@@ -3140,7 +3148,7 @@ fn body_cell(
         }
     }
     if response.double_clicked()
-        && let Some(g) = cell_graph
+        && let Some(g) = shown_graph
     {
         actions.push(Action::Focus(g));
     } else if response.double_clicked() && !column.is_locked() && !look_of_cell.read_only {

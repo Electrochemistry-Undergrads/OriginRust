@@ -111,14 +111,15 @@ companion and the reason, and `structuredContent` has `{companion, refusal}`.
            "skip_rows": 0, "max_rows": 0, "dates": "detect|text", "date_order": "mdy|dmy"},
  "chi": {"split_scans": true, "split_segments": true, "add_milliamp": true,
          "add_charge": true, "invert_current": false, "exact_time": true},
- "excel": {"sheets": ["Name or 1-based position"], "include_hidden": false},
+ "excel": {"sheets": ["Name or 1-based position"], "include_hidden": false, "cell_formats": true},
  "plot": false}
 ```
 
 `files` takes files, folders and wildcards. `layout` defaults to `books` (one workbook per file);
 `sheets` puts each file in a sheet of one workbook. `format` and the option defaults are those of
 `argos import`. An Excel file (`.xls`, `.xlsx`, `.xlsm`) becomes one workbook with a sheet per Excel
-sheet; `excel.sheets` picks sheets, `excel.include_hidden` adds hidden ones, and the header and row
+sheet; `excel.sheets` picks sheets, `excel.include_hidden` adds hidden ones, `excel.cell_formats` (default true) turns off
+Import Cell Formats when false, and the header and row
 settings of `ascii` apply too (see `docs/spec/import-excel.md`). `plot` adds a default graph per book. Result
 `{imported:[{file, book, format, suggested_template, warnings}], errors:[string], graphs:[string]}`.
 A file that fails is listed in `errors` and the others are imported; the call is a tool error only

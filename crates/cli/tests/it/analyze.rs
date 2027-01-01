@@ -2403,8 +2403,13 @@ fn time_series_pivot_runs_from_the_command_line() {
         ok && out.contains("Mean of v (Mon)") && out.contains("(Sun)") && out.contains("3 group(s)"),
         "{err} {out}"
     );
+    // By the day of the month (T420): 5 and 6 January, 1 February; by the minute of the hour: all at :00.
+    let (ok, out, err) = argos(&["analyze", "timepivot", file, "--y", "v", "--period", "month", "--by", "monthday"]);
+    assert!(ok && out.contains("Mean of v (5)") && out.contains("(6)") && out.contains("(1)"), "{err} {out}");
+    let (ok, out, err) = argos(&["analyze", "timepivot", file, "--y", "v", "--by", "minute"]);
+    assert!(ok && out.contains("Mean of v (:00)") && out.contains("1 group(s)"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "timepivot", file, "--y", "v", "--by", "fortnight"]);
-    assert!(!ok && err.contains("--by"), "{err}");
+    assert!(!ok && err.contains("--by") && err.contains("monthday"), "{err}");
 }
 
 /// Manhattan plot (spec `statistics.md` section 33, T362).

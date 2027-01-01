@@ -422,6 +422,12 @@ fn build_defs() -> Vec<Def> {
                 "include_hidden",
                 b("Excel files: read hidden sheets when sheets is not given (they are read by default)."),
             ),
+            (
+                "cell_formats",
+                b(
+                    "Excel files: also read the look of the cells: fonts, fills, alignment, number formats, column widths and row heights (default true).",
+                ),
+            ),
         ],
         &[],
     );

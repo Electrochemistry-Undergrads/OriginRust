@@ -124,6 +124,43 @@ fn cell_graphs_and_layout_pages_are_drawn_again_only_for_what_they_show() {
 }
 
 #[test]
+fn a_deleted_graph_leaves_no_picture_in_its_cell_and_undo_brings_it_back() {
+    let (mut h, book, graph, _) = setup("redraw-deleted");
+    let time = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("t").unwrap().id;
+    edit(&mut h, |p| {
+        p.workbook_mut(book).unwrap().sheet_mut().set_cell_graph(time, 0, Some(graph));
+    });
+    assert!(h.state().books[&book].cell_graph_picture(graph).is_some(), "the graph in the cell");
+    edit(&mut h, |p| {
+        p.remove_window(graph);
+    });
+    assert!(h.state().books[&book].cell_graph_picture(graph).is_none(), "a deleted graph shows no picture");
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert!(h.state().books[&book].cell_graph_picture(graph).is_some(), "Undo brings the picture back");
+}
+
+#[test]
+fn a_deleted_graphs_cell_menu_still_removes_the_graph_from_the_cell() {
+    let (mut h, book, graph, _) = setup("redraw-deleted-menu");
+    let time = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("t").unwrap().id;
+    // A text that is only in this cell (a row number is "1" as well).
+    set_cell(&mut h, time, "77");
+    edit(&mut h, |p| {
+        p.workbook_mut(book).unwrap().sheet_mut().set_cell_graph(time, 0, Some(graph));
+    });
+    edit(&mut h, |p| {
+        p.remove_window(graph);
+    });
+    // The cell keeps its reference to the deleted graph, so the cell menu still offers Remove Graph (T827).
+    assert_eq!(project(&h).workbook(book).unwrap().sheets[0].cell_graph(time, 0), Some(graph));
+    // The real menu of the cell in the grid, which decides itself whether the cell has a graph.
+    right_click_text(&mut h, "77");
+    menu_path(&mut h, &["Remove Graph"]);
+    assert_eq!(project(&h).workbook(book).unwrap().sheets[0].cell_graph(time, 0), None);
+}
+
+#[test]
 fn graph_sheets_and_report_figures_are_drawn_again_only_for_what_they_show() {
     let (mut h, book, graph, unused) = setup("redraw-sheet");
     let up = plotted(&h);

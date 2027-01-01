@@ -6,13 +6,13 @@ list (Matlab, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`argos_io::matlab` reads level 5 MAT-files (plain or zlib-compressed elements, either byte order) as Origin 2016's
+`argos_io::matlab` reads level 4 and level 5 MAT-files (level 4: 20-byte matrix headers, sparse triplets; level 5: plain or zlib-compressed elements, either byte order) as Origin 2016's
 Matlab filter laid out scipy-written files: one sheet Sheet1, each variable in file order adding a column per matrix
 column named `<variable> <j>`, character codes for text, the real part of complex arrays, the first column X.
 
 ## Left
 
-- Cells, structures, objects, sparse and 3-D arrays; MATLAB 7.3 (HDF5) and level 4 files.
+- Cells, structures, objects, sparse and 3-D arrays; MATLAB 7.3 (HDF5) sparse and complex arrays.
 
 ## Tests
 

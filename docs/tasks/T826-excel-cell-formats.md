@@ -3,7 +3,8 @@
 **Status:** done 2026-12-25, **not measured** in Origin (only that `cellfmts` exists, is 1 by default and
 does not change the values). An `.xlsx` or `.xlsm` import brings fonts, fill colours, alignment, wrap
 text, simple number formats, column widths and row heights (Import Cell Formats, on by default;
-`--no-cell-formats`; kept in import themes); the Excel export writes row heights and column widths.
+`--no-cell-formats`; kept in import themes); the Excel export writes row heights and column widths. Format Cells has Strikeout and, for data cells, a Top or
+Middle choice (Argos's own; not measured in Origin), so an imported struck-out or top-aligned cell can be changed.
 **Size:** M. **Source:** Origin's Excel import setting `cellfmts`.
 **Spec:** `docs/spec/import-excel.md` 7b (and 8, 9, 11).
 
@@ -22,7 +23,8 @@ without formats took 2.0 s and is taken as load from other work.
 **Left:**
 - Measure in Origin which formats it takes over (fills, alignment, widths, header rows).
 - Borders, percent and currency formats, rich text inside a cell, conditional formats, table styles.
-- The Format Cells window has no strikeout or vertical alignment; an imported one can only be cleared.
+- Format Cells has no Bottom vertical alignment: only Top and Middle (T826 follow-up, Argos's own). Bottom would
+  need a new value in the grid, print and Excel code.
 - A width or height that came from the file does not follow a later change of it on Re-Import.
 - Long Name, Units and Comments cells are drawn on one line: an imported Wrap Text or vertical alignment is
   kept there but not shown.

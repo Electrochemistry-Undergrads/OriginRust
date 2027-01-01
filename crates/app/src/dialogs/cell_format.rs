@@ -1,6 +1,7 @@
 //! Format Cells: the window that sets the look of the selected data cells, or of a selected label
 //! cell (T59). The text controls and Display/Digits follow Origin's window; Bold, Italic,
-//! Underline, Horizontal and Clear Formats are Argos's own. See docs/spec/gui-look.md (T59).
+//! Underline, Horizontal, Strikeout, Vertical (Top or Middle, data cells only) and Clear Formats are Argos's own, as
+//! imported Excel cells carry them. See docs/spec/gui-look.md (T59, T826).
 //!
 //! The window starts from the look of the first selected cell and applies only what the user
 //! changed, so a mixed selection keeps what it had. OK and Apply are one undo step each; Cancel
@@ -12,7 +13,9 @@ mod data_controls;
 use super::frame::{DialogButton, ok_cancel_apply};
 use super::graph_props::color_button;
 use crate::buttons::PushButton as _;
-use argos_core::cellformat::{CellFormat, Ellipsis, FormatTarget, HAlign, MAX_CELL_PT, MIN_CELL_PT, ResolvedStyle};
+use argos_core::cellformat::{
+    CellFormat, Ellipsis, FormatTarget, HAlign, MAX_CELL_PT, MIN_CELL_PT, ResolvedStyle, VAlign,
+};
 use argos_core::color::Color;
 use argos_core::format::NumberFormat;
 use argos_core::{Document, WindowId};
@@ -32,9 +35,12 @@ struct Edit {
     bold: bool,
     italic: bool,
     underline: bool,
+    strikeout: bool,
     text: Option<Color>,
     fill: Option<Color>,
     align: HAlign,
+    /// Vertical: the top of the cell (`false` is the middle, which is what an unset cell has).
+    top: bool,
     rich_text: bool,
     float: bool,
     read_only: bool,
@@ -51,9 +57,11 @@ impl Edit {
             bold: style.bold,
             italic: style.italic,
             underline: style.underline,
+            strikeout: style.strikeout,
             text: style.text_color,
             fill: style.fill,
             align: style.h_align.unwrap_or(HAlign::Auto),
+            top: style.v_align == Some(VAlign::Top),
             rich_text: style.rich_text,
             float: style.float,
             read_only: style.read_only,
@@ -79,8 +87,9 @@ impl Edit {
             read_only: (self.read_only != from.read_only).then_some(self.read_only),
             ellipsis: (self.ellipsis != from.ellipsis).then_some(self.ellipsis),
             number: self.number.filter(|_| self.number != from.number),
-            strikeout: None,
-            v_align: None,
+            strikeout: (self.strikeout != from.strikeout).then_some(self.strikeout),
+            // Middle is what an unset cell looks like, so it also undoes Top.
+            v_align: (self.top != from.top).then_some(if self.top { VAlign::Top } else { VAlign::Middle }),
         }
     }
 }
@@ -246,6 +255,7 @@ impl CellFormatDialog {
                         ui.checkbox(&mut self.shown.bold, "Bold");
                         ui.checkbox(&mut self.shown.italic, "Italic");
                         ui.checkbox(&mut self.shown.underline, "Underline");
+                        ui.checkbox(&mut self.shown.strikeout, "Strikeout");
                     });
                     ui.end_row();
                     ui.label("Text Color");
@@ -276,6 +286,14 @@ impl CellFormatDialog {
                         ui.radio_value(&mut self.shown.align, HAlign::Right, "Right");
                     });
                     ui.end_row();
+                    if data {
+                        ui.label("Vertical");
+                        ui.horizontal(|ui| {
+                            ui.radio_value(&mut self.shown.top, true, "Top");
+                            ui.radio_value(&mut self.shown.top, false, "Middle");
+                        });
+                        ui.end_row();
+                    }
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {

@@ -1589,11 +1589,13 @@ Argos knowingly differs. Wrapped, floating and rich cells were not measured; all
 
 Argos's **Format Cells** window (cell/column/row menus, Format > Cell..., Set Data Style > More...)
 retains its existing manual-style subset: Font, Size (0 = Default), Bold/Italic/Underline,
-text/fill colour, horizontal alignment, Clear Formats, OK, Cancel and Apply. It starts from the
+text/fill colour, horizontal alignment, Strikeout, a Vertical choice of Top or Middle (data cells only; T826),
+Clear Formats, OK, Cancel and Apply. It starts from the
 first selected cell and applies only changed properties. The layout and choices of that subset
 remain Argos's policy; Origin's text-control and per-cell numeric-display features are not supplied
-by this window. Vertical alignment, named/project palettes and remaining dialog/precedence
-measurements remain open.
+by this window. Bottom vertical alignment, named/project palettes and remaining dialog/precedence
+measurements remain open. Strikeout and the Top/Middle choice (T826) are Argos's own, as imported Excel cells
+carry them; not measured in Origin. Middle is the unset cell, so it also undoes Top.
 **Vertical alignment probe (Origin 2016, 2026-11-16).** A numeric data cell A1 was
 selected before Format > Cell; the dialog reported `[Book1]Sheet1!A[1:1]`. Its Text
 controls include font/size and text/fill colour, with no top/middle/bottom text-alignment
@@ -1623,8 +1625,9 @@ concerns Data Info and point-tooltip layouts. Their
 [current column settings](https://docs.originlab.com/origin-help/data-info-tool/#columns-settings)
 apply vertical alignment to the whole report table. Those controls are a different
 target from worksheet cells and cannot establish worksheet-range mutation rules.
-Per-range vertical alignment remains deferred until a supported worksheet route
-and its behavior are established; no CellFormat field or live control is added.
+Per-range vertical alignment remains deferred as an Origin route until a supported worksheet route
+and its behavior are established. Argos's own Top/Middle choice (T826) uses the existing CellFormat
+field and a live control for data cells; it makes no claim about Origin.
 
 Model and persistence rules: workbook-model.md 13b.
 

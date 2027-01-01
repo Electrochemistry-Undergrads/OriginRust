@@ -23,16 +23,11 @@ pub fn report_place(project: &Project, graph: WindowId) -> Option<(WindowId, usi
     Some((book, sheet_named(project, book, &name)?))
 }
 
-/// `A`, `B`, ... `Z`, `AA` for a 0-based column index.
-fn letters(index: usize) -> String {
-    let mut n = index + 1;
-    let mut s = String::new();
-    while n > 0 {
-        let r = (n - 1) % 26;
-        s.insert(0, char::from(b'A' + r as u8));
-        n = (n - 1) / 26;
-    }
-    s
+/// The worksheet column as a comment names it: `[Book]Sheet!B`, by its short name, which does not change when another
+/// column is deleted or moved.
+fn column_ref(p: &Project, id: ColumnId) -> Option<String> {
+    let (b, s, c) = p.locate(id)?;
+    Some(format!("[{}]{}!{}", b.name, s.name, c.short_name))
 }
 
 /// The column of the sheet with this long name and comment, or a new one at the end, empty above.
@@ -58,10 +53,11 @@ fn find_or_add(p: &mut Project, book: WindowId, sheet: usize, long: &str, commen
 /// Output Report (measured layout, Argos's rules): one row in the sheet named as the graph, in the workbook "Cursor"
 /// (made the first time). Column Cursor Location holds `x`, the cursor's X in the gadget's layer, with the date format
 /// of its plot if it has one. Each plot with a value at the cursor has a Y column named as the row's name, with the
-/// graph in its "Graph" label, and the comment `[Book]Sheet!B, Layer 1` (Argos's choice) that says which worksheet
-/// column it reads; a later reading finds that column by name and comment, never by its position. A plot without a
-/// value leaves its cell empty. Every numeric column of the sheet grows by the row, empty where it has no value.
-/// Returns the workbook.
+/// graph in its "Graph" label, and the comment `[Book]Sheet!B, Layer 1, X [Book]Sheet!A` (Argos's choice) that says
+/// which worksheet columns it reads, Y and X, by short name; a later reading finds that column by name and comment,
+/// never by its position, and two plots of one Y against different X get two columns. A plot without a value leaves
+/// its cell empty. Every numeric column of the sheet grows by the row, empty where it has no value; the text cells of
+/// a Text & Numeric column are kept. Returns the workbook.
 pub fn write_cursor_report(
     p: &mut Project,
     graph: WindowId,
@@ -101,15 +97,18 @@ pub fn write_cursor_report(
     let row = p.workbook(book).and_then(|b| b.sheets.get(sheet)).map_or(0, |s| s.row_count());
     let mut values: Vec<(ColumnId, f64)> = vec![(location, x)];
     for r in rows {
-        let Some(y_column) =
-            p.graph(graph).and_then(|g| g.layers.get(r.layer)).and_then(|l| l.plots.get(r.plot)).map(|pl| pl.y)
+        let Some((y_column, x_column)) =
+            p.graph(graph).and_then(|g| g.layers.get(r.layer)).and_then(|l| l.plots.get(r.plot)).map(|pl| (pl.y, pl.x))
         else {
             continue;
         };
-        // The worksheet column the plot reads, as Origin's comment names it.
-        let Some((b, s, _)) = p.locate(y_column) else { continue };
-        let index = s.column_index(y_column).unwrap_or(0);
-        let comment = format!("[{}]{}!{}, Layer {}", b.name, s.name, letters(index), r.layer + 1);
+        // The worksheet columns the plot reads, Y and then X, as the comment names them.
+        let Some(mut comment) = column_ref(p, y_column) else { continue };
+        comment.push_str(&format!(", Layer {}", r.layer + 1));
+        if let Some(x) = x_column {
+            let Some(x_ref) = column_ref(p, x) else { continue };
+            comment.push_str(&format!(", X {x_ref}"));
+        }
         let Some(id) = find_or_add(p, book, sheet, &r.name, &comment, true) else { continue };
         if values.iter().any(|(c, _)| *c == id) {
             continue;
@@ -125,28 +124,13 @@ pub fn write_cursor_report(
         .map_or(Vec::new(), |s| s.columns.iter().map(|c| c.id).collect());
     for id in ids {
         let Some(c) = p.column_mut(id) else { continue };
-        if let Some(numbers) = c.numeric() {
-            let mut v = numbers.to_vec();
-            v.resize(row + 1, f64::NAN);
+        // In place: a Text & Numeric column keeps its text cells (the rows above `row` are not touched).
+        if let Some(numbers) = c.numeric_mut() {
+            numbers.resize(row + 1, f64::NAN);
             if let Some((_, value)) = values.iter().find(|(c, _)| *c == id) {
-                v[row] = *value;
+                numbers[row] = *value;
             }
-            c.data = ColumnData::numeric(v);
         }
     }
     book
-}
-
-#[cfg(test)]
-mod tests {
-    use super::letters;
-
-    #[test]
-    fn column_letters_follow_the_worksheet_headings() {
-        assert_eq!(letters(0), "A");
-        assert_eq!(letters(1), "B");
-        assert_eq!(letters(25), "Z");
-        assert_eq!(letters(26), "AA");
-        assert_eq!(letters(27), "AB");
-    }
 }

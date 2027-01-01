@@ -118,13 +118,82 @@ fn a_hidden_plot_leaves_its_cell_empty_and_the_other_column_its_own_value() {
 #[test]
 fn the_output_report_button_and_go_to_report_worksheet_work_from_the_window() {
     let (mut h, graph) = cursor_at(2.5);
-    let ctx = h.ctx.clone();
     assert!(is_disabled(&h, "Go to Report Worksheet"), "no report yet");
     click(&mut h, "Output Report");
     assert!(report_sheet(&h, graph).is_some(), "the button makes the reading");
     assert!(!is_disabled(&h, "Go to Report Worksheet"));
     let book = project(&h).workbooks().find(|b| b.long_name == "Cursor").unwrap().id;
-    h.state_mut().apply(Action::Gadget { graph, op: GadgetOp::GoToReport }, &ctx);
+    // The user is back at the graph's window; the button brings the report forward.
+    h.state_mut().workspace.activate(graph);
+    settle(&mut h);
+    assert_ne!(h.state().workspace.active(), Some(book));
+    click(&mut h, "Go to Report Worksheet");
     settle(&mut h);
     assert_eq!(h.state().workspace.active(), Some(book), "the report comes forward");
+}
+
+/// The column of the report sheet with this long name.
+fn report_column(h: &Harness<'static, ArgosApp>, graph: WindowId, long: &str) -> argos_core::Column {
+    let sheet = report_sheet(h, graph).expect("the report sheet");
+    sheet.columns.iter().find(|c| c.long_name == long).cloned().expect("the column")
+}
+
+#[test]
+fn a_text_cell_of_the_report_sheet_survives_the_next_reading() {
+    let (mut h, graph) = cursor_at(2.5);
+    output(&mut h, graph);
+    // The user turns the reading column "B" into Text & Numeric and types a note in row 2, the next row's place.
+    let id = report_column(&h, graph, "B").id;
+    h.state_mut().doc.apply("Test note", move |p| {
+        let c = p.column_mut(id).unwrap();
+        let numbers = c.numeric().unwrap().to_vec();
+        c.data = argos_core::ColumnData::mixed(numbers, [(1, "peak".to_string())].into_iter().collect());
+    });
+    settle(&mut h);
+    set_cursor(&mut h, graph, 3.0);
+    output(&mut h, graph);
+    let col = report_column(&h, graph, "B");
+    assert_eq!(col.data.text_cell(1), Some("peak"), "the note is still there");
+    assert!(matches!(col.data, argos_core::ColumnData::Mixed { .. }), "the column keeps its type");
+    assert_eq!(col.numeric().unwrap()[2], 6.5, "the new reading");
+    assert_eq!(col.numeric().unwrap()[0], 5.5, "the first reading");
+}
+
+#[test]
+fn two_plots_of_one_y_against_different_x_each_keep_their_own_reading() {
+    let (mut h, graph) = cursor_at(2.5);
+    // A second X column, 2, 4, 6, 8: plotting up (B) against it gives 3 at the cursor, not 5.5.
+    let book = project(&h).workbooks().find(|b| b.long_name != "Cursor").unwrap().id;
+    h.state_mut().doc.apply("Test X", move |p| {
+        p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![2.0, 4.0, 6.0, 8.0]))
+            .unwrap();
+    });
+    settle(&mut h);
+    let x2 = project(&h).workbooks().find(|b| b.long_name != "Cursor").unwrap().sheets[0].columns.last().unwrap().id;
+    edit_graph(&mut h, move |g| {
+        let mut plot = g.layers[0].plots[0].clone();
+        plot.x = Some(x2);
+        g.layers[0].plots.push(plot);
+    });
+    set_cursor(&mut h, graph, 2.5);
+    output(&mut h, graph);
+    let sheet = report_sheet(&h, graph).unwrap();
+    // up against A (5.5), down (15.5), up against the new X (3): the two "B" columns are different.
+    assert_eq!(sheet.columns.len(), 4, "{:?}", sheet.columns.iter().map(|c| &c.comments).collect::<Vec<_>>());
+    assert_eq!(sheet.columns[1].numeric().unwrap(), [5.5]);
+    assert_eq!(sheet.columns[3].numeric().unwrap(), [3.0]);
+    assert_ne!(sheet.columns[1].comments, sheet.columns[3].comments);
+}
+
+#[test]
+fn the_comment_names_the_source_columns_by_their_short_names() {
+    let (mut h, graph) = cursor_at(2.5);
+    let up = project(&h).graphs().next().unwrap().layers[0].plots[0].y;
+    h.state_mut().doc.apply("Test short name", move |p| p.column_mut(up).unwrap().short_name = "Q".to_string());
+    settle(&mut h);
+    output(&mut h, graph);
+    let book = project(&h).workbooks().find(|b| b.long_name != "Cursor").unwrap();
+    let (b, s) = (book.name.clone(), book.sheets[0].name.clone());
+    let expect = format!("[{b}]{s}!Q, Layer 1, X [{b}]{s}!A");
+    assert_eq!(report_column(&h, graph, "Q").comments, expect);
 }

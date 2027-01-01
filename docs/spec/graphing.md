@@ -10133,8 +10133,9 @@ floating window.
 - **Output Report and Go to Report Worksheet** (`gadget_cursor.rs`; the two buttons under the X box, the second grey until
   there is a report): each click appends one row as measured above, as one undo step "Vertical Cursor" (Argos's text). The
   workbook "Cursor" is made the first time, with the sheet named as the graph. A plot's column is found again by its name
-  and by the comment `[Book1]Sheet1!B, Layer 1` (Argos's choice, so that two plots with the same name stay apart), and a
-  column with the date format of the plot's X is written with it; a plot with no value at the cursor leaves its cell
+  and by the comment `[Book1]Sheet1!B, Layer 1, X [Book1]Sheet1!A` (Argos's choice: the Y and X columns by their short
+  names, so that two plots with the same name, or one Y against two X columns, stay apart; a text cell of a Text &
+  Numeric column is kept), and a column with the date format of the plot's X is written with it; a plot with no value at the cursor leaves its cell
   empty, and a reading with no value at all warns and changes nothing. Every row is written, also a plot whose Status is
   off (Argos's choice: Status only removes the label). The report is an ordinary sheet and is not recalculated; the
   cursor exists only on screen, so there is no command line or MCP part. Go to Report Worksheet brings the workbook

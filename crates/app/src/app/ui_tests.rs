@@ -12351,7 +12351,9 @@ fn plot_statistics_run_chart_by_a_column_names_the_subgroups() {
     let d = h.state_mut().run_chart.as_mut().expect("the Run Chart window is open");
     d.by_column = true;
     settle(&mut h);
+    click(&mut h, "OK");
     assert!(h.state().run_chart.is_some(), "OK waits for a column");
+    assert_eq!(project(&h).graphs().count(), graphs, "and makes no chart without one");
     h.state_mut().run_chart.as_mut().unwrap().group = Some(t);
     settle(&mut h);
     click(&mut h, "OK");

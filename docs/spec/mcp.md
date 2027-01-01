@@ -265,7 +265,7 @@ extension is written as `NAME.xlsx` (the reply says so), headless and attached.
 
 **`list_analysis_tools`** `{}`. Result
 `{tools:[{name, summary, options:[{name, type, default, description, required, choices?}], second_column, bridged?, input_schema?}]}`.
-It names exactly what `analyze` accepts: the 21 hand-mapped tools first, then every other tool of
+It names exactly what `analyze` accepts: the hand-mapped tools first, then every other tool of
 `argos analyze` with `bridged: true` and the JSON Schema of its options in `input_schema`.
 
 **`analyze`**
@@ -284,9 +284,10 @@ are tools here (`peaks`, `stats` and `rowstats` are also accepted under their co
 command name with `_` for `-` (`fft_filter`, `reduce_dup`, `column_math`, `mannwhitney`, `anova2`,
 `signal_correlation`); a name with `-` is accepted too, and so is any case. Two kinds:
 
-- **Hand-mapped** (22: integrate, math, column_math, subtract_ref, smooth, differentiate, normalize,
+- **Hand-mapped** (integrate, math, column_math, subtract_ref, smooth, differentiate, normalize,
   baseline, interpolate, find_peaks, statistics, row_statistics, fft, hilbert, envelope, level_crossing,
-  median_filter, decimate, translate, subtract_line, polygon_area, intersect). Their options are
+  median_filter, decimate, wavelet_decompose, wavelet_denoise, wavelet_smooth, translate,
+  subtract_line, polygon_area, xyz_area, intersect). Their options are
   those `list_analysis_tools` gives; a column a tool reads besides the Y columns (a reference, a
   second signal) is an option holding a name.
 - **Bridged** (all others, among them convolution, signal_correlation, ifft, fft_filter, iir_filter, iir_apply,

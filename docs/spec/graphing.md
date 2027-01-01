@@ -4331,7 +4331,8 @@ nothing here is measured.
   as the worksheet shows it (a date column gives its dates, a General number its 5-decimal text, as 0.3
   for 0.1+0.2; the rows are grouped by the stored value, so 0.1+0.2 and 0.3 make two subgroups that show
   alike); masked cells are missing
-  values, also for a size (Argos's choice, not measured); no value at all is refused ("the group column names no row that has a
+  values, also for a size, and a masked cell of the group column names no subgroup, so its row is left
+  out (Argos's choice, not measured); no value at all is refused ("the group column names no row that has a
   value"). The data are the same as for a size. The X axis then shows the names as tick labels (the
   major tick k is the name of subgroup k), the X title is the group column's name, and the workbook
   gets a last text column Group (Label). A new workbook `RunChart<n>` gets Subgroup (X), Mean or

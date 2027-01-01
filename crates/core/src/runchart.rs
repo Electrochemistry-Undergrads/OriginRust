@@ -155,9 +155,12 @@ impl Project {
             RunGroups::Column(column) => {
                 let (_, sheet, _) = self.locate(y).ok_or(ProjectError::NoSuchColumn(y))?;
                 let named = sheet.column(column).ok_or(ProjectError::NoSuchColumn(column))?;
-                let names: Vec<Option<String>> = (0..values.len()).map(|r| indexed::level_text(named, r)).collect();
+                // A masked group cell names no subgroup, as in Statistics on Columns with a group column.
+                let masked = |r: usize| named.active_mask().is_some_and(|m| m.contains(&r));
+                let names: Vec<Option<String>> =
+                    (0..values.len()).map(|r| if masked(r) { None } else { indexed::level_text(named, r) }).collect();
                 let (keys, d) = run_chart_groups(&values, &names, stat).ok_or(ProjectError::RunChartGroups)?;
-                // The label of a subgroup is its first row as the worksheet shows it (dates, rounding).
+                // The label of a subgroup is its first row that is not masked, as the worksheet shows it (dates, rounding).
                 let mut shown: HashMap<&str, String> = HashMap::new();
                 for (r, key) in names.iter().enumerate() {
                     if let Some(key) = key {
@@ -385,6 +388,18 @@ mod tests {
         assert_eq!(l.straight_lines[0].value, 1.5);
         let (rb2, _) = p.plot_run_chart(y, RunGroups::Size(3), RunStat::Mean, false).unwrap();
         assert_eq!(p.workbook(rb2).unwrap().sheet().columns[1].numeric().unwrap(), [1.5]);
+        // The same row with its group cell masked instead of its value: the row belongs to no subgroup.
+        p.column_mut(y).unwrap().mask.clear();
+        p.column_mut(g).unwrap().mask.insert(2);
+        let (rb3, gr3) = p.plot_run_chart(y, RunGroups::Column(g), RunStat::Mean, true).unwrap();
+        let ws3 = p.workbook(rb3).unwrap().sheet();
+        assert_eq!(ws3.columns[1].numeric().unwrap(), [1.5]);
+        assert_eq!(ws3.columns[3].numeric().unwrap(), [1.0, 2.0], "the row without a name is not drawn");
+        assert_eq!(p.graph(gr3).unwrap().layers[0].straight_lines[0].value, 1.5);
+        // With masking switched off the row counts again.
+        p.column_mut(g).unwrap().mask_disabled = true;
+        let (rb4, _) = p.plot_run_chart(y, RunGroups::Column(g), RunStat::Mean, false).unwrap();
+        assert_eq!(p.workbook(rb4).unwrap().sheet().columns[1].numeric().unwrap(), [103.0 / 3.0]);
     }
 
     fn lots(names: &[&str]) -> Vec<String> {

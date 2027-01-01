@@ -9,7 +9,8 @@ files written from the published CDF Internal Format Description by `crates/io/t
 
 ## 1. File
 
-Magic numbers `CDF30001` and `0000FFFF` (uncompressed), then internal records, each with an 8-byte size and a 4-byte
+Magic numbers `CDF30001` and `0000FFFF` (uncompressed) or `CCCC0001` (compressed as a whole), then internal records,
+each with an 8-byte size and a 4-byte
 type and big-endian fields: the CDF descriptor (data encoding, single-file flag), the global descriptor (heads of the
 rVariable, zVariable and attribute lists, the rVariables' dimensions), one variable descriptor per variable (data type,
 element count, last record, record variance, number, name, dimensions, head of its index records), index records
@@ -17,8 +18,16 @@ element count, last record, record variance, number, name, dimensions, head of i
 records, attribute descriptors (scope, name) with their entries. Values follow the encoding: little-endian for the
 IBM PC, DEC and ARM-little encodings, big-endian for network, Sun, SGi, IBM RS, PPC, HP, NeXT and ARM-big. Types:
 8- to 64-bit integers, 4- and 8-byte floats, EPOCH (milliseconds) and TT2000 as numbers, EPOCH16 as picoseconds folded
-into seconds, CHAR and UCHAR as text. Records an index does not cover are missing. Compressed files or variables,
-multi-file sets and VAX encodings are refused with the reason.
+into seconds, CHAR and UCHAR as text. Records an index does not cover are missing.
+
+Compression (T670): a file compressed as a whole (its CCR record after the magic numbers, unpacked first and then read
+as the plain file) and variables compressed per block (CVVR records, flag 4 of the variable, its CPR) are read for
+GZIP (kind 5; gzip or zlib data) and zero run-length (kind 1: a 0 and a count c stand for c + 1 zeros). Huffman and
+adaptive Huffman (kinds 2 and 3) are refused by name. A block that unpacks to other than its announced size, a cut
+block, an offset outside the file and a file that announces more than 400 MB of values are refused with the reason,
+never read past their bounds. Multi-file sets and VAX encodings are refused with the reason. GZIP output was checked
+against cdflib 1.3.17 (whole-file and per-variable, 30 and 300 records); run-length is checked only against the
+encoder of the tests, not against an independent writer (not measured).
 
 ## 2. Workbook (as Origin 2016)
 

@@ -6,15 +6,15 @@ list (CDF, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`argos_io::cdf` reads version 3 CDF files (single file, uncompressed, any IEEE encoding, rVariables and zVariables of
+`argos_io::cdf` reads version 3 CDF files (single file, uncompressed or compressed with GZIP or zero run-length, whole or per variable, any IEEE encoding, rVariables and zVariables of
 the numeric and character types) with Origin 2016's `impCDF` layout: one sheet named after the last variable, a
 column per variable (its name as long name and comment, the `UNITS` entry as units, the first column X), the file's
 path as the book's long name.
 
 ## Left
 
-- Compressed files and variables, multi-file sets, VAX encodings and CDF 2.x files.
+- Huffman and adaptive Huffman compression (refused by name), multi-file sets, VAX encodings and CDF 2.x files.
 
 ## Tests
 
-- `crates/io/src/cdf.rs` (4 tests on `crates/io/tests/fixtures/cdf_probe_*.cdf`), `crates/cli/tests/import_cdf.rs`.
+- `crates/io/src/cdf.rs` (4 tests on `crates/io/tests/fixtures/cdf_probe_*.cdf`; 8 more for compression: whole and per-variable GZIP and run-length, Huffman, cut and hostile blocks, offsets, loops), `crates/cli/tests/import_cdf.rs`.

@@ -1,7 +1,8 @@
-//! NASA Common Data Format files (`.cdf`, version 3, single file, uncompressed) as workbooks (T670;
-//! `docs/spec/import-cdf.md`). The layout is the one Origin 2016's CDF filter (`impCDF`) gave hand-made files.
+//! NASA Common Data Format files (`.cdf`, version 3, single file) as workbooks (T670; `docs/spec/import-cdf.md`).
+//! The layout is the one Origin 2016's CDF filter (`impCDF`) gave hand-made files.
 //!
-//! After two magic numbers (`CDF30001`, then `0000FFFF` for an uncompressed file) come internal records, each with
+//! After two magic numbers (`CDF30001`, then `0000FFFF` for an uncompressed file, `CCCC0001` for a file compressed
+//! as a whole) come internal records, each with
 //! an 8-byte size and a 4-byte type, their fields big-endian: the CDF descriptor (the data encoding), the global
 //! descriptor (heads of the rVariable, zVariable and attribute lists), a variable descriptor per variable (type,
 //! element count, last record, dimensions, name, head of its index records), index records (VXR: first and last
@@ -11,13 +12,16 @@
 //! As Origin: one sheet, a column per variable in file order (rVariables, then zVariables) with the variable's name
 //! as long name and comment and its `UNITS` entry as units, the first column X and the others Y; the book's long
 //! name is the file's path and the sheet is named after the last variable. Text variables are text columns; a
-//! variable with dimensions gives one column of its values in stored order.
+//! variable with dimensions gives one column of its values in stored order. GZIP and zero run-length compression
+//! (whole file or per variable) are unpacked; Huffman is refused by name.
 
 use crate::error::IoError;
 use argos_core::ColumnId;
 use argos_core::column::{Column, ColumnData, Designation, default_short_name};
 use argos_core::worksheet::ImportSource;
 use argos_core::{WindowId, Workbook, Worksheet};
+use std::borrow::Cow;
+use std::io::Read;
 use std::path::Path;
 
 /// The most values read.
@@ -115,6 +119,90 @@ fn number(kind: i32, b: &[u8], little: bool) -> f64 {
     }
 }
 
+/// Unpacks one compressed block to exactly `size` bytes: GZIP (kind 5; zlib data is read too) or zero run-length
+/// (kind 1). Huffman (kinds 2 and 3) is refused. Nothing is reserved from `size`, which comes from the file.
+fn unpack(kind: i32, data: &[u8], size: usize) -> Result<Vec<u8>, String> {
+    if size > MAX_VALUES * 8 {
+        return Err("a compressed block would unpack to too much data".into());
+    }
+    let mut out = Vec::new();
+    match kind {
+        5 => {
+            // one byte more than announced, so that a longer block shows
+            let limit = size as u64 + 1;
+            let read = if data.starts_with(&[0x1F, 0x8B]) {
+                flate2::read::GzDecoder::new(data).take(limit).read_to_end(&mut out)
+            } else {
+                flate2::read::ZlibDecoder::new(data).take(limit).read_to_end(&mut out)
+            };
+            read.map_err(|e| format!("the GZIP data is damaged ({e})"))?;
+        }
+        1 => {
+            let mut i = 0;
+            while i < data.len() && out.len() <= size {
+                if data[i] != 0 {
+                    out.push(data[i]);
+                    i += 1;
+                } else {
+                    let Some(&count) = data.get(i + 1) else {
+                        return Err("the run-length data is cut short".into());
+                    };
+                    out.resize(out.len() + usize::from(count) + 1, 0);
+                    i += 2;
+                }
+            }
+        }
+        2 | 3 => return Err("Huffman compression is not read".into()),
+        _ => return Err(format!("compression type {kind} is not read")),
+    }
+    if out.len() != size {
+        return Err(format!("the data unpacks to {} bytes, not the {size} announced", out.len()));
+    }
+    Ok(out)
+}
+
+/// The compression type of the CPR record (kind 11) at `cpr`.
+fn method(r: &Records, cpr: u64) -> Option<i32> {
+    if r.kind(cpr)? != 11 {
+        return None;
+    }
+    r.i32(cpr + 12)
+}
+
+/// The plain file inside one compressed as a whole (second magic number `CCCC0001`): the CCR record at 8 holds the
+/// compressed file after its 8 magic bytes, and the CPR record it points to gives the method.
+fn decompress_file(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let r = Records(bytes);
+    let damaged = "the compressed file is damaged";
+    if r.kind(8) != Some(10) {
+        return Err(damaged.into());
+    }
+    let ccr_size = r.i64(8).and_then(|v| u64::try_from(v).ok()).ok_or(damaged)?;
+    let cpr = r.off(8 + 12).ok_or(damaged)?;
+    let plain_size = r.i64(8 + 20).and_then(|v| usize::try_from(v).ok()).ok_or(damaged)?;
+    let end = 8u64.checked_add(ccr_size).filter(|&e| e >= 40 && e <= bytes.len() as u64).ok_or(damaged)?;
+    let method = method(&r, cpr).ok_or("the compressed file's compression record is missing")?;
+    let body = unpack(method, &bytes[40..end as usize], plain_size)?;
+    let mut plain = vec![0xCD, 0xF3, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xFF];
+    plain.extend_from_slice(&body);
+    Ok(plain)
+}
+
+/// The values of a compressed variable's block of `records` records (the CVVR at `at`), `size` bytes each.
+fn compressed_values(
+    r: &Records,
+    at: u64,
+    method: Option<i32>,
+    records: usize,
+    size: usize,
+) -> Result<Vec<u8>, String> {
+    let method = method.ok_or("the compression record is missing")?;
+    let total = records.checked_mul(size).ok_or("the values are too many")?;
+    let csize = r.i64(at + 16).and_then(|v| usize::try_from(v).ok()).ok_or("the compressed record is cut short")?;
+    let data = r.bytes(at + 24, csize).ok_or("the compressed record is cut short")?;
+    unpack(method, data, total)
+}
+
 struct Variable {
     name: String,
     kind: i32,
@@ -134,8 +222,12 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
     if !looks_like_cdf(bytes) {
         return Err(fail("the file is not a version 3 CDF file (magic number CDF30001)".into()));
     }
+    if bytes[4..8] == [0xCC, 0xCC, 0x00, 0x01] {
+        let plain = decompress_file(bytes).map_err(fail)?;
+        return read_cdf(&plain, source);
+    }
     if bytes[4..8] != [0x00, 0x00, 0xFF, 0xFF] {
-        return Err(fail("compressed CDF files are not read".into()));
+        return Err(fail("this CDF file's second magic number is not one that is read".into()));
     }
     let r = Records(bytes);
     let bad = || fail("the file's records are cut short or damaged".into());
@@ -197,6 +289,8 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
             } else {
                 1
             };
+            // The compression record of a compressed variable (flag 4); its values are in CVVR blocks.
+            let var_method = if vflags & 4 != 0 { r.off(at + 72).and_then(|cpr| method(&r, cpr)) } else { None };
             at = next;
             // Origin 2016 puts a variable with dimensions in one column, its values in stored order (2 records
             // of 3 gave 6 rows).
@@ -213,7 +307,7 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
             }
             let item = if text { w * elems } else { w };
             let size = item * per_record;
-            let mut cells: Vec<Option<&[u8]>> = vec![None; records];
+            let mut cells: Vec<Option<Cow<[u8]>>> = vec![None; records];
             // Walk the index records, nested ones too.
             let mut stack = vec![vxr];
             let mut steps = 0;
@@ -238,11 +332,24 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
                                         else {
                                             continue;
                                         };
-                                        *slot = r.bytes(off + 12 + (k * size) as u64, size);
+                                        *slot = r.bytes(off + 12 + (k * size) as u64, size).map(Cow::Borrowed);
                                     }
                                 }
                                 6 => stack.push(off),
-                                13 => return Err(fail(format!("variable {name} is compressed, which is not read"))),
+                                13 => {
+                                    // the records first to last in one block, unpacked to their values
+                                    let n =
+                                        usize::try_from(i64::from(last) - i64::from(first) + 1).map_err(|_| bad())?;
+                                    let plain = compressed_values(&r, off, var_method, n, size)
+                                        .map_err(|e| fail(format!("variable {name} is compressed: {e}")))?;
+                                    for (k, rec) in (first..=last).enumerate() {
+                                        let Some(slot) = usize::try_from(rec).ok().and_then(|i| cells.get_mut(i))
+                                        else {
+                                            continue;
+                                        };
+                                        *slot = Some(Cow::Owned(plain[k * size..(k + 1) * size].to_vec()));
+                                    }
+                                }
                                 _ => return Err(bad()),
                             }
                         }
@@ -251,8 +358,9 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
                 }
             }
             // Each record's bytes split into its values; a record no index covers is missing.
-            let items =
-                cells.iter().flat_map(|c| (0..per_record).map(move |k| c.map(|b| &b[k * item..(k + 1) * item])));
+            let items = cells
+                .iter()
+                .flat_map(|c| (0..per_record).map(move |k| c.as_deref().map(|b| &b[k * item..(k + 1) * item])));
             let (values, texts) = if text {
                 let t = items
                     .map(|c| {
@@ -342,6 +450,7 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     // Hand-made files (crates/io/tests/fixtures/cdf_probe_make.py, from the published internal format) that Origin 2016 read.
     const A: &[u8] = include_bytes!("../tests/fixtures/cdf_probe_a.cdf");
@@ -399,5 +508,165 @@ mod tests {
         v[8 + 28..8 + 32].copy_from_slice(&3i32.to_be_bytes());
         assert!(read_cdf(&v, "v.cdf").unwrap_err().to_string().contains("VAX"));
         assert!(read_cdf(&A[..400], "cut.cdf").is_err());
+    }
+
+    /// A CPR record (28 bytes) of `method` with one parameter, as cdflib writes it.
+    fn cpr(method: i32, level: i32) -> Vec<u8> {
+        let mut c = 28i64.to_be_bytes().to_vec();
+        for word in [11i32, method, 0, 1, level] {
+            c.extend_from_slice(&word.to_be_bytes());
+        }
+        c
+    }
+
+    /// A file compressed as a whole: magic, the CCR (announcing `announced` bytes after the magic numbers, its CPR
+    /// after it), the packed data, the CPR.
+    fn whole_file(announced: i64, method: i32, packed: &[u8]) -> Vec<u8> {
+        let ccr_size = 32 + packed.len();
+        let mut f = vec![0xCD, 0xF3, 0x00, 0x01, 0xCC, 0xCC, 0x00, 0x01];
+        f.extend_from_slice(&(ccr_size as i64).to_be_bytes());
+        f.extend_from_slice(&10i32.to_be_bytes());
+        f.extend_from_slice(&((8 + ccr_size) as i64).to_be_bytes());
+        f.extend_from_slice(&announced.to_be_bytes());
+        f.extend_from_slice(&0i32.to_be_bytes());
+        f.extend_from_slice(packed);
+        f.extend(cpr(method, 6));
+        f
+    }
+
+    fn whole_file_of_a(method: i32, packed: &[u8]) -> Vec<u8> {
+        whole_file((A.len() - 8) as i64, method, packed)
+    }
+
+    fn gzip(data: &[u8]) -> Vec<u8> {
+        let mut z = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        z.write_all(data).unwrap();
+        z.finish().unwrap()
+    }
+
+    /// Zero run-length encoding as the CDF format has it: a 0 and a count c for c + 1 zeros.
+    fn rle(data: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < data.len() {
+            if data[i] != 0 {
+                out.push(data[i]);
+                i += 1;
+            } else {
+                let run = data[i..].iter().take(256).take_while(|&&b| b == 0).count();
+                out.extend_from_slice(&[0, (run - 1) as u8]);
+                i += run;
+            }
+        }
+        out
+    }
+
+    /// The bytes of volt's values in A (its VVR at 1224, 4 doubles).
+    const VOLT: std::ops::Range<usize> = 1236..1268;
+
+    /// A with volt's values in one compressed block (a CVVR of `packed` and the CPR of `method`) instead of its VVR:
+    /// volt's flags get 4, its CPR offset and its index entry point at the new records.
+    fn with_compressed_volt(method: i32, packed: &[u8]) -> Vec<u8> {
+        let mut f = A.to_vec();
+        let cvvr = f.len();
+        let cpr_at = cvvr + 24 + packed.len();
+        f.extend_from_slice(&((24 + packed.len()) as i64).to_be_bytes());
+        f.extend_from_slice(&13i32.to_be_bytes());
+        f.extend_from_slice(&0i32.to_be_bytes());
+        f.extend_from_slice(&(packed.len() as i64).to_be_bytes());
+        f.extend_from_slice(packed);
+        f.extend(cpr(method, 6));
+        // volt's VDR at 836 (flags at +44, CPR offset at +72), its VXR at 1180 (entry offset at 1216)
+        f[836 + 44..836 + 48].copy_from_slice(&5i32.to_be_bytes());
+        f[836 + 72..836 + 80].copy_from_slice(&(cpr_at as i64).to_be_bytes());
+        f[1216..1224].copy_from_slice(&(cvvr as i64).to_be_bytes());
+        f
+    }
+
+    /// The columns of an import as (name, numbers).
+    fn columns(r: &CdfImport) -> Vec<(String, Vec<f64>)> {
+        r.workbook.sheets[0].columns.iter().map(|c| (c.long_name.clone(), numbers(c))).collect()
+    }
+
+    fn volt_is_as_in_a() -> Vec<f64> {
+        vec![1.25, -2.5, 3.0, 4.75]
+    }
+
+    #[test]
+    fn a_whole_file_compressed_with_gzip_or_run_length_reads_as_the_plain_file() {
+        let plain = read_cdf(A, "a.cdf").unwrap();
+        let gz = read_cdf(&whole_file_of_a(5, &gzip(&A[8..])), "a.cdf").unwrap();
+        assert_eq!(columns(&gz), columns(&plain));
+        assert_eq!(numbers(&gz.workbook.sheets[0].columns[1]), volt_is_as_in_a());
+        let z = read_cdf(&whole_file_of_a(1, &rle(&A[8..])), "a.cdf").unwrap();
+        assert_eq!(columns(&z), columns(&plain));
+        assert!(z.warnings.is_empty());
+    }
+
+    #[test]
+    fn a_compressed_variable_reads_its_values() {
+        let gz = read_cdf(&with_compressed_volt(5, &gzip(&A[VOLT])), "v.cdf").unwrap();
+        let s = &gz.workbook.sheets[0];
+        assert_eq!(numbers(&s.columns[1]), volt_is_as_in_a());
+        assert_eq!(numbers(&s.columns[0]), [0.0, 0.5, 1.0, 1.5]);
+        let z = read_cdf(&with_compressed_volt(1, &rle(&A[VOLT])), "v.cdf").unwrap();
+        assert_eq!(columns(&z), columns(&gz));
+    }
+
+    #[test]
+    fn huffman_is_refused_by_name() {
+        let whole = read_cdf(&whole_file_of_a(2, &[1, 2, 3]), "h.cdf").unwrap_err().to_string();
+        assert!(whole.contains("Huffman"), "{whole}");
+        let var = read_cdf(&with_compressed_volt(3, &[1, 2, 3]), "h.cdf").unwrap_err().to_string();
+        assert!(var.contains("Huffman") && var.contains("volt"), "{var}");
+    }
+
+    #[test]
+    fn cut_or_wrong_compressed_data_is_an_error_not_a_panic() {
+        let gz = gzip(&A[8..]);
+        assert!(read_cdf(&whole_file_of_a(5, &gz[..gz.len() / 2]), "cut.cdf").is_err());
+        let vz = gzip(&A[VOLT]);
+        let cut = read_cdf(&with_compressed_volt(5, &vz[..vz.len() - 4]), "cut.cdf").unwrap_err().to_string();
+        assert!(cut.contains("volt is compressed"), "{cut}");
+        assert!(read_cdf(&with_compressed_volt(5, b"not gzip at all"), "bad.cdf").is_err());
+    }
+
+    #[test]
+    fn blocks_that_unpack_to_other_than_they_announce_are_refused() {
+        // announced one byte less than the data holds, and more than a block may hold
+        let gz = gzip(&A[8..]);
+        let short = read_cdf(&whole_file((A.len() - 9) as i64, 5, &gz), "s.cdf").unwrap_err().to_string();
+        assert!(short.contains("unpacks to"), "{short}");
+        let z = rle(&A[8..]);
+        assert!(read_cdf(&whole_file((A.len() - 9) as i64, 1, &z), "s.cdf").is_err());
+        let huge = read_cdf(&whole_file(i64::MAX, 5, &gz), "h.cdf").unwrap_err().to_string();
+        assert!(huge.contains("too much"), "{huge}");
+        // a run-length block of 64 KiB of zeros, announced as 32 bytes
+        let bomb = rle(&vec![0u8; 65536]);
+        assert!(read_cdf(&whole_file(32, 1, &bomb), "b.cdf").is_err());
+    }
+
+    #[test]
+    fn offsets_outside_the_file_and_loops_in_the_records_are_errors() {
+        let mut f = whole_file_of_a(5, &gzip(&A[8..]));
+        f[20..28].copy_from_slice(&(1i64 << 40).to_be_bytes());
+        let msg = read_cdf(&f, "o.cdf").unwrap_err().to_string();
+        assert!(msg.contains("compression record is missing"), "{msg}");
+        let mut v = with_compressed_volt(5, &gzip(&A[VOLT]));
+        v[836 + 72..836 + 80].copy_from_slice(&(1i64 << 40).to_be_bytes());
+        assert!(read_cdf(&v, "o.cdf").unwrap_err().to_string().contains("volt"));
+        // volt's index record points to itself as its next: the walk ends, the values stay as in A
+        let mut l = A.to_vec();
+        l[1180 + 12..1180 + 20].copy_from_slice(&1180i64.to_be_bytes());
+        assert_eq!(numbers(&read_cdf(&l, "l.cdf").unwrap().workbook.sheets[0].columns[1]), volt_is_as_in_a());
+    }
+
+    #[test]
+    fn zlib_blocks_are_read_as_well() {
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        z.write_all(&A[VOLT]).unwrap();
+        let packed = z.finish().unwrap();
+        assert_eq!(unpack(5, &packed, 32).unwrap(), &A[VOLT]);
+        assert!(unpack(5, &packed, 31).is_err());
     }
 }

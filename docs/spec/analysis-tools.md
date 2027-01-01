@@ -944,7 +944,8 @@ Analysis Using Theme... (11.1). Neither window was measured; Argos's are its own
   (`argos_io::peak_themes`). Names are trimmed and white space collapsed; a theme of the same name
   (letter case ignored) is replaced in its place. A theme this version cannot read is kept in the file
   and hides no other. A region limit that is not finite (`5:inf`) is refused by the window, as the file cannot
-  hold it.
+  hold it. Any other number that is not finite (a Constant baseline of `inf`) makes Save as Theme say
+  `a theme cannot hold a number that is not finite`; nothing is written and an older theme of that name stays.
 - **Load Theme** (the same row, a list of the saved names, read only while it is open; `(none)` when there
   is none): the theme's settings fill the window, the inverse of Save as Theme, so that they can be seen,
   changed and run. The data selection and the graph stay. A theme is loaded without its peak centres (the

@@ -102,3 +102,36 @@ fn a_saved_theme_loads_back_into_a_new_peak_analyzer() {
     let loaded = h.state().analysis.as_ref().expect("the Peak Analyzer is open").tool();
     assert_eq!(loaded, Ok(argos_core::analysis::Tool::PeakChain(saved)));
 }
+
+#[test]
+fn a_theme_with_an_infinite_number_is_refused_and_the_window_says_so() {
+    use argos_core::analysis::{ChainBaseline, Tool};
+    let file = peak_file("infinite-theme");
+    let themes = file.parent().unwrap().join("peak-themes.json");
+    let startup = Startup { paths: vec![file], peak_themes_path: Some(themes.clone()), ..Default::default() };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 900.0))
+        .with_step_dt(0.02)
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
+    h.state_mut().panels.set_pinned(PanelId::Explorer, true);
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    let book = project(&h).workbooks().next().unwrap().id;
+    let a = project(&h).workbook(book).unwrap().sheets[0].columns[1].id;
+    h.state_mut().apply(Action::Analyze { book, columns: vec![a], kind: AnalysisKind::PeakChain }, &ctx);
+    settle(&mut h);
+
+    // An older theme of the name, then Baseline Mode Constant, Custom = inf under the same name.
+    let Ok(Tool::PeakChain(mut spec)) = h.state().analysis.as_ref().unwrap().tool() else { panic!("a peak chain") };
+    argos_io::peak_themes::save(&themes, "Two peaks", &spec).unwrap();
+    let before = std::fs::read(&themes).unwrap();
+    spec.chain.baseline = ChainBaseline::Constant(f64::INFINITY);
+    h.state_mut().analysis.as_mut().unwrap().load_peak_chain(&spec);
+    h.query_all_by_role(egui::accesskit::Role::TextInput).last().expect("the theme name box").focus();
+    settle(&mut h);
+    h.event(egui::Event::Text("Two peaks".into()));
+    settle(&mut h);
+    click(&mut h, "Save as Theme");
+    assert!(h.query_by_label("a theme cannot hold a number that is not finite").is_some(), "the window says why");
+    assert_eq!(std::fs::read(&themes).unwrap(), before, "the older theme stays");
+}

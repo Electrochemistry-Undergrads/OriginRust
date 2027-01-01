@@ -85,6 +85,9 @@ pub fn load(path: &Path, name: &str) -> Option<PeakTheme> {
     list(path).into_iter().find(|t| t.name.to_lowercase() == key)
 }
 
+/// The message of [`save`] for settings with an infinity or NaN.
+const NOT_FINITE: &str = "a theme cannot hold a number that is not finite";
+
 fn write(path: &Path, store: &Store) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -97,13 +100,18 @@ fn write(path: &Path, store: &Store) -> Result<(), String> {
 
 /// Saves `spec` under `name` (cleaned). A theme of the same name (letter case does not matter) is
 /// replaced in its place and takes the new spelling. Returns the stored name and whether one was
-/// replaced. Themes this version cannot read are kept in the file as they are.
+/// replaced. Themes this version cannot read are kept in the file as they are. Settings that the file
+/// cannot give back (a number that is not finite) are an error, and nothing is written.
 pub fn save(path: &Path, name: &str, spec: &PeakChainSpec) -> Result<(String, bool), String> {
     let name = clean_name(name).ok_or("a theme needs a name")?;
     let mut store = read(path);
     let key = name.to_lowercase();
     let value =
         serde_json::to_value(PeakTheme { name: name.clone(), spec: spec.clone() }).map_err(|e| e.to_string())?;
+    // JSON has no infinity and no NaN: they become null, which does not read back, or reads back as Auto.
+    if !serde_json::from_value::<PeakTheme>(value.clone()).is_ok_and(|back| back.spec == *spec) {
+        return Err(NOT_FINITE.to_string());
+    }
     let same = |v: &serde_json::Value| v.get("name").and_then(|n| n.as_str()).is_some_and(|n| n.to_lowercase() == key);
     let replaced = match store.themes.iter().position(same) {
         Some(i) => {
@@ -136,7 +144,10 @@ pub fn delete(path: &Path, name: &str) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use argos_core::analysis::{ChainBaseline, ChainOptions, FindMethod, LimitMode};
+    use argos_core::analysis::{
+        ChainBaseline, ChainOptions, FindMethod, FitBaseline, LimitMode, PeakBounds, PeakFilter, PeakFitSpec,
+        PeakProperties, PeakShape, XpsMethod, XpsOptions, XpsRange, XpsStart,
+    };
 
     fn scratch(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("argos-io-peak-themes-{tag}-{}", std::process::id()));
@@ -174,6 +185,69 @@ mod tests {
         assert!(!delete(&path, "xps scans").unwrap());
         assert_eq!(names(&path), ["RAMAN"]);
         assert!(save(&path, "   ", &spec(1)).is_err());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap().parent().unwrap());
+    }
+
+    fn on(baseline: ChainBaseline) -> PeakChainSpec {
+        let mut s = spec(3);
+        s.chain.baseline = baseline;
+        s
+    }
+
+    fn xps(final_height: Option<f64>, to: Option<f64>) -> ChainBaseline {
+        ChainBaseline::Xps(XpsOptions {
+            method: XpsMethod::Shirley { final_height },
+            range: XpsRange::Energy(Some(0.1), to),
+            start: XpsStart::Auto,
+            snap: false,
+        })
+    }
+
+    #[test]
+    fn a_number_that_is_not_finite_is_refused_and_the_older_theme_stays() {
+        let path = scratch("infinite");
+        save(&path, "Mine", &spec(4)).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        for bad in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+            for baseline in [
+                ChainBaseline::Constant(bad),
+                // Here null would read back as the ticked Auto box.
+                ChainBaseline::Line { intercept: Some(bad), slope: None },
+                ChainBaseline::Line { intercept: Some(1.0), slope: Some(bad) },
+                xps(Some(bad), None),
+                xps(None, Some(bad)),
+            ] {
+                for name in ["mine", "Other"] {
+                    let result = save(&path, name, &on(baseline.clone()));
+                    assert_eq!(result, Err(NOT_FINITE.to_string()), "{name}: {baseline:?}");
+                    assert_eq!(std::fs::read(&path).unwrap(), before, "the file is untouched: {name}, {baseline:?}");
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(path.parent().unwrap().parent().unwrap());
+    }
+
+    #[test]
+    fn awkward_finite_numbers_save_and_load_equal() {
+        let path = scratch("finite");
+        for v in [0.1, 0.1 + 0.2, 1.0 / 3.0, 1e-300, 5e-324, f64::MIN_POSITIVE, f64::MAX, -f64::MAX, -0.0, 1e23] {
+            let mut full = on(ChainBaseline::Anchors(vec![(v, 1.0), (2.0, v)], Default::default()));
+            full.regions = vec![(v, 5.0)];
+            full.centers = vec![v];
+            full.chain.find.min_fwhm = v;
+            full.chain.find.filter = PeakFilter::Height(v);
+            full.chain.limits = LimitMode::Fixed { left: v, right: v };
+            full.fit = Some(PeakFitSpec {
+                bounds: Some(Box::new(PeakBounds { center: Some((v, v)), ..Default::default() })),
+                properties: Box::new(PeakProperties { width_at: Some(v), ..Default::default() }),
+                ..PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant)
+            });
+            let line = on(ChainBaseline::Line { intercept: Some(v), slope: None });
+            for s in [full, on(ChainBaseline::Constant(v)), line, on(xps(Some(v), None))] {
+                save(&path, "Mine", &s).unwrap_or_else(|e| panic!("{v:e}: {e}"));
+                assert_eq!(load(&path, "Mine").unwrap().spec, s, "{v:e}");
+            }
+        }
         let _ = std::fs::remove_dir_all(path.parent().unwrap().parent().unwrap());
     }
 

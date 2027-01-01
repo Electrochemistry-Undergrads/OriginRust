@@ -440,6 +440,8 @@ pub enum ProjectError {
     LineSeriesNeedsTwoColumns(usize),
     #[error("the columns of a Line Series must all be of one sheet")]
     LineSeriesOneSheet,
+    #[error("a Line Series cannot have a right Y axis; leave out --y2 or choose another template")]
+    LineSeriesNoRightAxis,
     #[error("the graph has no layer {0}")]
     NoSuchLayer(usize),
     #[error("the layer has no plot {0}")]
@@ -1600,6 +1602,9 @@ impl Project {
         if matches!(template, Template::WindRoseBinned | Template::WindRoseRaw) {
             return self.plot_wind_rose(template, ys);
         }
+        if template == Template::LineSeries {
+            return self.plot_line_series(ys);
+        }
         if template == Template::Zoom {
             return self.plot_zoom(ys);
         }
@@ -2519,6 +2524,9 @@ impl Project {
         if template == Template::Lollipop {
             return Err(ProjectError::LollipopNoRightAxis);
         }
+        if template == Template::LineSeries {
+            return Err(ProjectError::LineSeriesNoRightAxis);
+        }
         if template.is_violin() || template.is_split_violin() {
             return Err(ProjectError::ViolinNoRightAxis);
         }
@@ -3106,6 +3114,15 @@ mod tests {
         let mut part = plot;
         part.rows = Some((1, 3));
         assert_eq!(p.plot_data_name(&part), format!("[Book1]{sheet}! A(X), B(Y) [2:3]"));
+    }
+
+    #[test]
+    fn a_line_series_is_refused_a_right_y_axis() {
+        let (mut p, _, _, y) = sample();
+        let graphs = p.graphs().count();
+        let r = p.plot_columns_double_y(crate::template::Template::LineSeries, &[y], &[y]);
+        assert!(matches!(r, Err(ProjectError::LineSeriesNoRightAxis)));
+        assert_eq!(p.graphs().count(), graphs, "no graph is left behind");
     }
 
     #[test]

@@ -11,8 +11,11 @@ use crate::{Color, ColumnId, Project, WindowId, Worksheet};
 
 impl Project {
     /// Makes the Line Series graph of the given Y columns (at least two, all of one sheet): one undoable change of
-    /// the project when called through the document's edit. The helper sheet is added to the source workbook.
+    /// the project when called through the document's edit. The helper sheet is added to the source workbook. Text
+    /// columns are left out before counting, as the app's menu leaves them out of a selection.
     pub fn plot_line_series(&mut self, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        let ys: Vec<ColumnId> =
+            ys.iter().copied().filter(|y| self.column(*y).is_none_or(|c| c.data.is_numeric())).collect();
         if ys.len() < 2 {
             return Err(ProjectError::LineSeriesNeedsTwoColumns(ys.len()));
         }
@@ -21,7 +24,7 @@ impl Project {
         let mut cols: Vec<(String, Vec<f64>)> = Vec::with_capacity(k);
         {
             let ws = &self.workbook(book).expect("located").sheets[sheet];
-            for &y in ys {
+            for &y in &ys {
                 let c = ws.column(y).ok_or(ProjectError::LineSeriesOneSheet)?;
                 cols.push((c.display_name().to_string(), c.numeric().map(<[f64]>::to_vec).unwrap_or_default()));
             }
@@ -137,5 +140,35 @@ mod tests {
         assert_eq!(l.x_axis.title.as_deref(), Some("Series"));
         assert_eq!(l.y_axis.title.as_deref(), Some("Values"));
         assert_eq!(l.x_axis.tick_label_source, TickLabelSource::Column { column: s.columns[2].id });
+    }
+
+    #[test]
+    fn the_template_makes_the_same_graph_as_the_menu_call() {
+        let (mut by_menu, _, ys) = book();
+        let g1 = by_menu.plot_line_series(&ys).unwrap();
+        let (mut by_template, _, ys2) = book();
+        let g2 = by_template.plot_columns(Template::LineSeries, &ys2).unwrap();
+        assert_eq!(by_menu.graph(g1).unwrap(), by_template.graph(g2).unwrap());
+    }
+
+    #[test]
+    fn the_template_refuses_one_column_as_the_menu_call_does() {
+        let (mut p, _, ys) = book();
+        let err = p.plot_columns(Template::LineSeries, &ys[..1]).unwrap_err();
+        assert!(matches!(err, ProjectError::LineSeriesNeedsTwoColumns(1)));
+    }
+
+    #[test]
+    fn text_columns_are_left_out_and_not_counted() {
+        let (mut p, b, mut ys) = book();
+        let text = ColumnData::text(vec!["p".to_string(), "q".to_string()]);
+        ys.insert(1, p.add_column(b, 0, Designation::Y, text).unwrap());
+        let err = p.plot_line_series(&ys[..2]).unwrap_err();
+        assert!(matches!(err, ProjectError::LineSeriesNeedsTwoColumns(1)));
+        assert_eq!(p.workbook(b).unwrap().sheets.len(), 1);
+
+        p.plot_line_series(&ys).unwrap();
+        let names = &p.workbook(b).unwrap().sheets[1].columns[2];
+        assert_eq!(names.text().unwrap(), ["B", "C", "D"]);
     }
 }

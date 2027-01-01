@@ -2270,6 +2270,9 @@ pub struct FactorialEffects {
     /// Do not make the graph.
     #[arg(long)]
     pub no_graph: bool,
+    /// Also draw a half-normal plot of the effects, with the active ones named.
+    #[arg(long)]
+    pub half_normal: bool,
 }
 
 #[derive(Args, Debug)]

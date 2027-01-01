@@ -3171,6 +3171,22 @@ fn factorial_design_and_effects_run_from_the_command_line() {
     );
     let (ok, out, err) = argos(&["analyze", "factorial-effects", file, "--y", "a,b,c,y"]);
     assert!(ok && out.contains("8 runs, 6 term(s), 1 residual df"), "{err} {out}");
+    // T380: --half-normal adds a half-normal plot with the active effects named, saved with the project.
+    let project = dir.join("hn.argos");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "factorial-effects",
+        file,
+        "--y",
+        "a,b,c,y",
+        "--half-normal",
+        "--save",
+        project.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert!(info.contains("Absolute effect") && info.contains("Effect name") && info.contains("PSE line"), "{info}");
     let (ok, _, err) = argos(&["analyze", "factorial-design", file, "--y", "y", "--factors", "9", "--fraction", "3"]);
     assert!(!ok && err.contains("no 2^(9-3) design"), "{err}");
 }

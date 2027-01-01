@@ -1096,6 +1096,7 @@ impl MultiOptions {
             AnalysisKind::FactorialEffects => {
                 ui.label("The chosen columns are the factors (two levels each) and, last, the response.");
                 ui.checkbox(&mut self.factorial.graph, "Effects graph with Lenth's margin of error");
+                ui.checkbox(&mut self.factorial.half_normal, "Half-normal plot of the effects");
             }
             AnalysisKind::RandomForest => {
                 ui.label("The chosen columns are the predictors (numbers) and, last, the response.");

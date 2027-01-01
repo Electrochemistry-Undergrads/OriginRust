@@ -2,8 +2,9 @@
 //! and the X cells stay, and one undo step brings the values back.
 
 use super::*;
-use argos_core::RecalcMode;
+use argos_core::graph::{PlotKind, Stack, StatPlot};
 use argos_core::shape::{Shape, ShapeKind};
+use argos_core::{ColumnData, Designation, RecalcMode};
 
 /// y = x for 0 to 10 on axes 0 to 10, a rectangle over data 2.5 to 6.5 by 2 to 7 (the points 3, 4, 5 and 6) and,
 /// with `two`, an ellipse over data 7.5 to 9.5 (the points 8 and 9 only).
@@ -12,7 +13,8 @@ fn region_graph(tag: &str, two: bool) -> Harness<'static, ArgosApp> {
     for k in 0..=10 {
         text.push_str(&format!("{k},{k}\n"));
     }
-    let data = csv_file("region-delete", tag, &text);
+    // A folder of its own: the tests run in parallel, and csv_file clears the folder it is given.
+    let data = csv_file(&format!("region-delete-{tag}"), tag, &text);
     let mut h = start(vec![data]);
     show_window(&mut h, &format!("Graph1 - {tag}"));
     let gid = graph(&h).id;
@@ -114,4 +116,118 @@ fn delete_data_in_all_regions_is_only_offered_with_two_or_more_regions() {
     assert!(h.query_by_label("Delete Data in All Regions").is_none());
     h.key_press(egui::Key::Escape);
     settle(&mut h);
+}
+
+/// The status bar's text.
+fn status_text(h: &Harness<'static, ArgosApp>) -> String {
+    h.state().status.clone()
+}
+
+/// The reason a plot of another kind is left alone, as the status bar says it.
+const KIND_NOTE: &str = "only points of line, scatter and line-and-symbol plots can be deleted";
+
+#[test]
+fn delete_data_in_region_refuses_a_column_plot_with_the_reason() {
+    // A column plot has points inside the region, but it draws bars: its values are not deleted, and no step is made.
+    let mut h = region_graph("column", false);
+    let (y, gid) = (values(&h, 1), graph(&h).id);
+    h.state_mut().doc.apply("Column", |p| p.graph_mut(gid).unwrap().layers[0].plots[0].kind = PlotKind::Column);
+    settle(&mut h);
+    let before = h.state().doc.undo_label().map(str::to_string);
+    pick_on_shape(&mut h, 0, "Delete Data in Region");
+    settle(&mut h);
+    assert_eq!(values(&h, 1), y, "the values stay");
+    assert!(status_text(&h).contains(KIND_NOTE), "{}", status_text(&h));
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), before, "no undo step");
+}
+
+#[test]
+fn delete_data_in_region_refuses_a_statistic_with_the_reason() {
+    // A histogram's cumulative curve is a line plot too, but its points are counts, not the raw values at their rows.
+    let mut h = region_graph("statistic", false);
+    let (y, gid) = (values(&h, 1), graph(&h).id);
+    let statistic = StatPlot::HistogramCumulative;
+    h.state_mut().doc.apply("Statistic", |p| p.graph_mut(gid).unwrap().layers[0].plots[0].stat = Some(statistic));
+    settle(&mut h);
+    let before = h.state().doc.undo_label().map(str::to_string);
+    pick_on_shape(&mut h, 0, "Delete Data in Region");
+    settle(&mut h);
+    assert_eq!(values(&h, 1), y, "the values stay");
+    assert!(status_text(&h).contains(KIND_NOTE), "{}", status_text(&h));
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), before, "no undo step");
+}
+
+#[test]
+fn delete_data_in_region_is_refused_on_a_stacked_layer() {
+    // A stacked layer draws its points at offset places, which the search does not read: nothing is deleted.
+    let mut h = region_graph("stacked", false);
+    let (y, gid) = (values(&h, 1), graph(&h).id);
+    h.state_mut().doc.apply("Stack", |p| p.graph_mut(gid).unwrap().layers[0].stack = Stack::Cumulative);
+    settle(&mut h);
+    pick_on_shape(&mut h, 0, "Delete Data in Region");
+    settle(&mut h);
+    assert_eq!(values(&h, 1), y, "the values stay");
+    assert!(status_text(&h).contains("stacked layer"), "{}", status_text(&h));
+}
+
+#[test]
+fn delete_data_in_region_deletes_a_masked_point_once_the_mask_is_disabled() {
+    // Row 4 is masked, Hide Masked Points is on, then Disable Masking: the point is drawn as an ordinary point and is
+    // deleted with the others (the mask in force decides, as the graph draws it).
+    let mut h = region_graph("mask", false);
+    let c = project(&h).workbooks().next().unwrap().sheet().columns[1].id;
+    h.state_mut().doc.apply("Mask", |p| {
+        p.hide_masked = true;
+        p.column_mut(c).unwrap().mask.insert(4);
+        p.set_masking_disabled(true);
+    });
+    settle(&mut h);
+    pick_on_shape(&mut h, 0, "Delete Data in Region");
+    settle(&mut h);
+    assert_eq!(missing(&values(&h, 1)), [3, 4, 5, 6]);
+}
+
+#[test]
+fn delete_data_in_region_says_what_it_deleted_and_what_it_left_alone() {
+    // A second curve of the same points is calculated by a formula: its cells stay, and one status line reports the
+    // four points deleted beside the column left alone.
+    let mut h = region_graph("both", false);
+    let (book, a, gid) = {
+        let p = project(&h);
+        let w = p.workbooks().next().unwrap();
+        (w.id, w.sheet().columns[0].id, graph(&h).id)
+    };
+    let mut z = None;
+    h.state_mut().doc.apply("Second curve", |p| {
+        let id = p.add_column(book, 0, Designation::Y, ColumnData::numeric((0..=10).map(f64::from).collect())).unwrap();
+        p.add_plot(gid, 0, id).unwrap();
+        p.graph_mut(gid).unwrap().layers[0].plots[1].x = Some(a);
+        z = Some(id);
+    });
+    let z = z.unwrap();
+    h.state_mut().doc.edit("Formula", |p| p.set_column_values_with(z, "col(A)", None, RecalcMode::Auto)).unwrap();
+    settle(&mut h);
+    pick_on_shape(&mut h, 0, "Delete Data in Region");
+    settle(&mut h);
+    assert_eq!(missing(&values(&h, 1)), [3, 4, 5, 6]);
+    assert_eq!(
+        status_text(&h),
+        "Deleted 4 data point(s) in the region; 1 column(s) calculated from a formula were left alone"
+    );
+}
+
+#[test]
+fn delete_data_in_region_refuses_an_interval_plot_with_the_reason() {
+    // An interval plot draws the mean of its column with an interval: the raw values are not the points drawn.
+    let mut h = region_graph("interval", false);
+    let (y, gid) = (values(&h, 1), graph(&h).id);
+    let interval = StatPlot::Interval { error: argos_core::graph::IntervalError::Ci, level: 0.95 };
+    h.state_mut().doc.apply("Interval", |p| p.graph_mut(gid).unwrap().layers[0].plots[0].stat = Some(interval));
+    settle(&mut h);
+    let before = h.state().doc.undo_label().map(str::to_string);
+    pick_on_shape(&mut h, 0, "Delete Data in Region");
+    settle(&mut h);
+    assert_eq!(values(&h, 1), y, "the values stay");
+    assert!(status_text(&h).contains(KIND_NOTE), "{}", status_text(&h));
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), before, "no undo step");
 }

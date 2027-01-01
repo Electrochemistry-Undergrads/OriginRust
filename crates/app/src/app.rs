@@ -8378,52 +8378,82 @@ impl ArgosApp {
     }
 
     /// Delete Data in Region (T422, T355): the Y cells of the points inside the drawn objects become missing values
-    /// and the rows stay, in one undo step named "Delete data in region". Only points of a line, scatter or
+    /// and the rows stay, in one undo step named "Delete data in region". Only the raw points of a line, scatter or
     /// line-and-symbol plot are deleted, and only those the plot shows: `points_in_shapes` skips the rows a filter,
-    /// the slicer or Set As Begin / End leaves out, and a masked point is kept while Hide Masked Points is on.
-    /// Cells of a formula column are left alone, with a warning.
+    /// the slicer or Set As Begin / End leaves out, and a masked point is kept while Hide Masked Points is on, as is
+    /// the mask in force (a column with Disable Masking has none). A statistic or another kind of plot is left alone,
+    /// and so is a stacked or 3D layer, whose points are drawn at places the search does not read. Cells of a
+    /// formula column are left alone too; all of this is said in the status bar.
     fn delete_region_data(&mut self, graph: WindowId, layer: usize, shapes: Vec<usize>) {
+        const KIND_NOTE: &str = "only points of line, scatter and line-and-symbol plots can be deleted";
         let project = self.doc.project();
+        let Some(l) = project.graph(graph).and_then(|g| g.layers.get(layer)) else { return };
+        if l.stack != argos_core::graph::Stack::None {
+            return self
+                .warn("Delete Data in Region does not work on a stacked layer: its points are drawn at offset places");
+        }
+        if !matches!(l.coords, argos_core::graph::Coords::Cartesian) {
+            return self.warn("Delete Data in Region works on Cartesian layers only");
+        }
         let found = match argos_plot::region::points_in_shapes(project, graph, layer, &shapes) {
             Ok(Some(found)) => found,
             Ok(None) => return self.warn("Only a rectangle or an ellipse marks a region"),
             Err(e) => return self.warn(e.to_string()),
         };
-        let Some(l) = project.graph(graph).and_then(|g| g.layers.get(layer)) else { return };
         let mut cells = Vec::new();
+        let mut refused = false;
         for f in &found {
             let plot = &l.plots[f.plot];
-            if !matches!(
-                plot.kind,
-                argos_core::graph::PlotKind::Line
-                    | argos_core::graph::PlotKind::Scatter
-                    | argos_core::graph::PlotKind::LineSymbol
-            ) {
+            // A statistic (a histogram's cumulative curve, an interval plot's means) or a bar, box or other kind of
+            // plot does not draw the raw values at their rows: its points are refused, with a reason.
+            if plot.stat.is_some()
+                || !matches!(
+                    plot.kind,
+                    argos_core::graph::PlotKind::Line
+                        | argos_core::graph::PlotKind::Scatter
+                        | argos_core::graph::PlotKind::LineSymbol
+                )
+            {
+                refused = true;
                 continue;
             }
-            let column = project.column(plot.y);
+            let active = project.column(plot.y).and_then(|c| c.active_mask());
             for &r in &f.rows {
-                let masked = column.is_some_and(|c| c.mask.contains(&r));
+                let masked = active.is_some_and(|m| m.contains(&r));
                 if !(project.hide_masked && masked) {
                     cells.push(argos_core::DataCell::new(plot.y, r));
                 }
             }
         }
         if cells.is_empty() {
+            if refused {
+                return self.warn(KIND_NOTE);
+            }
             return self.say("No data points inside the object".to_string());
         }
-        match self.doc.clear_points("Delete data in region", &cells) {
-            Ok(report) => {
-                if report.changed > 0 {
-                    self.say(format!("Deleted {} data point(s) in the region", report.changed));
-                } else if report.locked == 0 {
-                    self.say("Nothing to change".to_string());
-                }
-                if report.locked > 0 {
-                    self.warn("That column is calculated from a formula; change the formula in Set Column Values");
-                }
+        let report = match self.doc.clear_points("Delete data in region", &cells) {
+            Ok(report) => report,
+            Err(e) => return self.warn(format!("Could not change the data: {e}")),
+        };
+        // One status line says everything that happened, so that a warning does not hide the count (T422).
+        let mut notes = Vec::new();
+        if report.locked > 0 {
+            notes.push(format!("{} column(s) calculated from a formula were left alone", report.locked));
+        }
+        if refused {
+            notes.push(KIND_NOTE.to_string());
+        }
+        if report.changed > 0 {
+            let mut text = format!("Deleted {} data point(s) in the region", report.changed);
+            for note in &notes {
+                text.push_str("; ");
+                text.push_str(note);
             }
-            Err(e) => self.warn(format!("Could not change the data: {e}")),
+            self.say(text);
+        } else if notes.is_empty() {
+            self.say("Nothing to change".to_string());
+        } else {
+            self.warn(format!("Nothing deleted: {}", notes.join("; ")));
         }
     }
 

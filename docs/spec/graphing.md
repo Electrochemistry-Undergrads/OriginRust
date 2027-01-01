@@ -5945,9 +5945,13 @@ points inside missing, the rows and X cells staying, as Data > Remove Bad Data P
 ("Delete data in region"). Only points of a line, scatter or line-and-symbol plot are deleted, and only those the plot
 shows: a hidden plot is not searched, a row that a worksheet filter or the slicer hides and a row outside the Y column's
 Set As Begin / End are left out, and with Hide Masked Points on a masked point is kept. Cells of a column that a formula
-keeps up to date are left alone with the status warning; a region with nothing to change makes no undo step. The search
-of Extract and Mask uses the same rows shown (`points_in_shapes`; the module's own rule), so a hidden row is no longer copied
-or masked by them.
+keeps up to date are left alone. A statistic (a histogram's cumulative curve, an interval plot's means), a plot of another
+kind (a column, area or bar plot) and a stacked or 3D layer are refused with the reason in the status bar, and nothing is
+deleted there: their drawn points are not the raw values at their rows. A masked point is kept only while its mask is in
+force, so Disable Masking lets it be deleted. One status line gives the points deleted and what was left alone (not measured:
+the wording is Argos's). A region with nothing to change makes no undo step. The search of Extract and Mask uses the same rows
+shown (`points_in_shapes`; the module's own rule), so a hidden row is no longer copied or masked by them. Extract and Mask
+do not have the stacked-layer refusal yet: on a stacked layer they still read the raw places.
 
 Several regions (T422): when the layer has two or more drawn rectangles or ellipses, the menu of each also has
 Extract Data in All Regions, Mask Data in All Regions, Unmask Data in All Regions and Delete Data in All Regions, which

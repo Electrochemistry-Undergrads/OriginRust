@@ -627,6 +627,19 @@ impl Expr {
         self.column_refs(false, true)
     }
 
+    /// Columns whose formula text is read, as `col(C)[O]$` does.
+    pub fn formula_text_columns(&self) -> Vec<ColumnRef> {
+        let mut out = Vec::new();
+        self.root.walk(&mut |n| {
+            if let Kind::Label { r, label: ColumnLabel::Formula, .. } = &n.kind
+                && !out.contains(r)
+            {
+                out.push(r.clone());
+            }
+        });
+        out
+    }
+
     /// Whether this resolved expression reads user parameter rows.
     pub fn reads_parameters(&self) -> bool {
         let mut found = false;

@@ -11,6 +11,7 @@
 //!   it where a column with a row range goes, `mean(Name)` meaning `mean(col(A)[first:last])`; on its own it
 //!   is refused, as it is not one value.
 
+use crate::column::Column;
 use crate::formula::column_expr;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
@@ -93,15 +94,20 @@ enum Kind {
 /// The tokens of a formula as (kind, text): quoted text, `[Book]` prefixes and row subscripts' text as they come,
 /// words of letters, digits and underscores, spaces, and other characters one by one. A `[` after a column
 /// reference such as `col(A)` starts a row subscript, not a book (T434). Inside quotes each `%( ... )` is code and
-/// is tokenised as a formula.
+/// is tokenised as a formula, and so is the condition text of `countif` and the like.
 fn tokens(f: &str) -> Vec<(Kind, &str)> {
+    tokens_quoted_by(f, '"')
+}
+
+/// [`tokens`] of a text whose quotes are `quote`: in a condition, texts stand in single quotes.
+fn tokens_quoted_by(f: &str, quote: char) -> Vec<(Kind, &str)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < f.len() {
         let c = f[i..].chars().next().unwrap_or_default();
         let len = c.len_utf8();
-        if c == '"' {
-            i = quoted(f, i, &mut out);
+        if c == quote {
+            i = condition(f, i, &mut out).unwrap_or_else(|| quoted(f, i, quote, &mut out));
             continue;
         }
         let (kind, end) = if c == '[' && !after_column(&out) {
@@ -126,9 +132,49 @@ fn after_column(out: &[(Kind, &str)]) -> bool {
     out.iter().rev().find(|t| t.0 != Kind::Space).is_some_and(|t| t.0 == Kind::Other(')'))
 }
 
-/// Pushes the quoted text that starts at `start` (a `"`) and returns the end of the quote. Each `%( ... )` inside
+/// Pushes the quoted condition of `countif` and the like that starts at `start` and returns the end of the quote.
+/// `None`, with nothing pushed, when the quote is not such an argument or its text has no code. The column of a
+/// short form (`>F`) stays quoted text.
+fn condition<'a>(f: &'a str, start: usize, out: &mut Vec<(Kind, &'a str)>) -> Option<usize> {
+    if !is_condition_argument(out) {
+        return None;
+    }
+    let first = start + 1;
+    let end = first + f[first..].find('"')?;
+    // `%%` is one percent sign; a space in place of its second character keeps the positions.
+    let text = f[first..end].replace("%%", "% ");
+    if text.contains("%(") {
+        return None;
+    }
+    let code = first + argos_expr::condition_code(&text)?;
+    out.push((Kind::Quoted, &f[start..code]));
+    out.extend(tokens_quoted_by(&f[code..end], '\''));
+    out.push((Kind::Quoted, &f[end..end + 1]));
+    Some(end + 1)
+}
+
+/// Whether what follows the tokens is the condition argument of `countif` and the like.
+fn is_condition_argument(toks: &[(Kind, &str)]) -> bool {
+    let (mut depth, mut commas) = (0usize, 0usize);
+    let mut before = toks.iter().rev().filter(|t| t.0 != Kind::Space);
+    while let Some((kind, _)) = before.next() {
+        match kind {
+            Kind::Other(')' | ']') => depth += 1,
+            Kind::Other('(' | '[') if depth > 0 => depth -= 1,
+            Kind::Other('(') => {
+                let function = before.next().filter(|t| t.0 == Kind::Word);
+                return function.is_some_and(|t| argos_expr::condition_argument(t.1) == Some(commas));
+            }
+            Kind::Other(',') if depth == 0 => commas += 1,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Pushes the quoted text that starts at `start` (a `quote`) and returns the end of the quote. Each `%( ... )` inside
 /// is code: its parts are tokenised as a formula, so a name read there is found (T434).
-fn quoted<'a>(f: &'a str, start: usize, out: &mut Vec<(Kind, &'a str)>) -> usize {
+fn quoted<'a>(f: &'a str, start: usize, quote: char, out: &mut Vec<(Kind, &'a str)>) -> usize {
     let mut seg = start;
     let mut i = start + 1;
     while i < f.len() {
@@ -149,7 +195,7 @@ fn quoted<'a>(f: &'a str, start: usize, out: &mut Vec<(Kind, &'a str)>) -> usize
             }
             i = close + 1;
             seg = i.min(f.len());
-        } else if rest.starts_with('"') {
+        } else if rest.starts_with(quote) {
             out.push((Kind::Quoted, &f[seg..i + 1]));
             return i + 1;
         } else {
@@ -205,8 +251,8 @@ fn is_read(toks: &[(Kind, &str)], k: usize, old: &str, keep: &[String]) -> bool 
 }
 
 /// `f` with each read of the name `old` changed to `new` (T434). A read is a whole word equal to `old` (letter case
-/// ignored) outside quotes and `[Book]` prefixes, but also in a row subscript and in a `%( )` of a quote; see
-/// [`is_read`]. `keep` holds the parameter row names of the workbook.
+/// ignored) outside quotes and `[Book]` prefixes, but also in a row subscript, in a `%( )` of a quote and in the
+/// condition of `countif` and the like; see [`is_read`]. `keep` holds the parameter row names of the workbook.
 pub fn rename_in_formula(f: &str, old: &str, new: &str, keep: &[String]) -> String {
     let toks = tokens(f);
     let mut out = String::with_capacity(f.len());
@@ -228,31 +274,47 @@ fn uses_word(f: &str, word: &str) -> bool {
     tokens(f).iter().any(|t| t.0 == Kind::Word && t.1.eq_ignore_ascii_case(word))
 }
 
+/// The names of a workbook that only have another spelling in `new` than in `old`, at the same cells: (old, new).
+pub(crate) fn respelled_names<'a>(old: &'a [NamedCell], new: &'a [NamedCell]) -> Vec<(&'a str, &'a str)> {
+    let has = |list: &[NamedCell], name: &str| list.iter().any(|n| n.name.eq_ignore_ascii_case(name));
+    let same_cells = |o: &NamedCell, n: &NamedCell| {
+        (o.column, o.last_column, o.row, o.last) == (n.column, n.last_column, n.row, n.last)
+    };
+    old.iter()
+        .zip(new)
+        .filter(|(o, n)| o.name != n.name && same_cells(o, n))
+        .filter(|(o, n)| o.name.eq_ignore_ascii_case(&n.name) || (!has(new, &o.name) && !has(old, &n.name)))
+        .map(|(o, n)| (o.name.as_str(), n.name.as_str()))
+        .collect()
+}
+
 /// The names of a workbook whose meaning changed from `old` to `new` (T434): a name that is new, gone or now refers
 /// to other cells. A rename at the same place (the same cells under another name) is no change, as the formulas
 /// that read it read the same cells.
 pub(crate) fn moved_names(old: &[NamedCell], new: &[NamedCell]) -> Vec<String> {
     let target = |n: &NamedCell| (n.column, n.last_column, n.row, n.last);
     let has = |list: &[NamedCell], name: &str| list.iter().any(|n| n.name.eq_ignore_ascii_case(name));
-    let renamed_at = |i: usize| match (old.get(i), new.get(i)) {
-        (Some(o), Some(n)) => target(o) == target(n) && !has(new, &o.name) && !has(old, &n.name),
-        _ => false,
-    };
+    let respelled = respelled_names(old, new);
     let mut moved = Vec::new();
-    for (i, o) in old.iter().enumerate() {
+    for o in old {
         match new.iter().find(|n| n.name.eq_ignore_ascii_case(&o.name)) {
             Some(n) if target(n) != target(o) => moved.push(o.name.clone()),
             Some(_) => {}
-            None if !renamed_at(i) => moved.push(o.name.clone()),
+            None if !respelled.iter().any(|r| r.0 == o.name) => moved.push(o.name.clone()),
             None => {}
         }
     }
-    for (i, n) in new.iter().enumerate() {
-        if !has(old, &n.name) && !renamed_at(i) {
+    for n in new {
+        if !has(old, &n.name) && !respelled.iter().any(|r| r.1 == n.name) {
             moved.push(n.name.clone());
         }
     }
     moved
+}
+
+/// Whether the formula of a column or its scripts read the name `name`.
+fn column_reads(c: &Column, name: &str) -> bool {
+    column_expr(c).is_ok_and(|e| e.variables().iter().any(|v| v.eq_ignore_ascii_case(name)))
 }
 
 /// The cell `text` (`B2`, a column's short name and a 1-based row) of `sheet` as (column, 0-based row). A short
@@ -280,12 +342,19 @@ fn parse_cell(sheet: &Worksheet, text: &str) -> Result<(ColumnId, usize), String
 impl Workbook {
     /// Whether `name` may be the new name of a name of this workbook (T434, a rename): [`check_name`], and not a
     /// word the formulas give a meaning: a function, the constant `e`, `col` or `wcol`, a column's short name or a
-    /// cell of one (`B2`), or a word that a formula or script of the workbook already uses (a script's local `k`).
+    /// cell of one (`B2`), what a row subscript reads as a header (`L`, a parameter row), or a word that a formula or script of the workbook already uses (a script's local `k`).
     pub(crate) fn check_new_name(&self, name: &str) -> Result<(), String> {
         check_name(name)?;
         let same = |word: &str| name.eq_ignore_ascii_case(word);
         if ["e", "col", "wcol"].iter().any(|w| same(w)) || argos_expr::is_function_name(name) {
             return Err(format!("{name:?} means a function or constant in formulas"));
+        }
+        // `col(B)[L]` is the Long Name of B, whatever a name L stands for.
+        if argos_expr::ColumnLabel::from_code(name).is_some() {
+            return Err(format!("{name:?} means a header row in formulas, as in col(B)[{name}]"));
+        }
+        if self.parameter_rows().iter().any(|p| same(p)) {
+            return Err(format!("{name:?} means a parameter row in formulas, as in col(B)[{name}]"));
         }
         for c in self.sheets.iter().flat_map(|s| &s.columns) {
             let short = c.short_name.as_str();
@@ -305,9 +374,11 @@ impl Workbook {
         Ok(())
     }
 
-    /// The parameter row names of the columns: a lone word of a row subscript that names one is not a read of a name.
-    fn parameter_rows(&self) -> Vec<String> {
-        self.sheets.iter().flat_map(|s| &s.columns).flat_map(|c| c.params.keys().cloned()).collect()
+    /// The parameter row names of the columns, and `D1`, `D2`, ... for them: a lone word of a row subscript that
+    /// names one is not a read of a name.
+    pub(crate) fn parameter_rows(&self) -> Vec<String> {
+        let rows = self.sheets.iter().map(Worksheet::parameter_names);
+        rows.flat_map(|names| (1..=names.len()).map(|k| format!("D{k}")).chain(names).collect::<Vec<_>>()).collect()
     }
 
     /// The named cell called `name` (letter case ignored).
@@ -420,8 +491,8 @@ impl Project {
     }
 
     /// Checks a reference typed for the name `name` of `book` and gives what it stands for (T434). Refused: a
-    /// reference that is not a cell or block of the workbook, and one whose cells lie in a column whose formula
-    /// reads the name (the name would then be one of its own inputs).
+    /// reference that is not a cell or block of the workbook, and one that makes the name one of its own inputs,
+    /// through the formulas of columns or of cells.
     fn resolve_name_reference(&self, book: WindowId, name: &str, text: &str) -> Result<Span, ProjectError> {
         let w = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
         let (a, b, r1, r2) = w.parse_name_reference(text).map_err(ProjectError::BadName)?;
@@ -438,25 +509,28 @@ impl Project {
         let short =
             |id: ColumnId| sheet.columns.iter().find(|c| c.id == id).map_or_else(String::new, |c| c.short_name.clone());
         let refuse = |target: ColumnId, reader: ColumnId| {
-            let (t, r) = (short(target), short(reader));
-            let how =
-                if t == r { "whose formula reads".to_string() } else { format!("through {r}, whose formula reads") };
+            let t = short(target);
+            let how = if target == reader {
+                "whose formula reads".to_string()
+            } else {
+                format!("through {}, whose formula reads", self.label_from(sheet, reader))
+            };
             ProjectError::BadName(format!("{name} cannot refer to the cells of {t}, {how} {name}"))
         };
         // The name is one of its own inputs when a formula that keeps running reads it, directly or through the
-        // columns it reads; a column that is only data reads nothing (T434).
+        // columns it reads, also those of other workbooks, where the same word is another name. A column that is
+        // only data reads nothing (T434).
         let mut pending: Vec<(ColumnId, ColumnId)> = sheet.columns[lo..=hi].iter().map(|c| (c.id, c.id)).collect();
         let mut seen = std::collections::HashSet::new();
         while let Some((id, target)) = pending.pop() {
             if !seen.insert(id) {
                 continue;
             }
-            let Some(c) = self.column(id) else { continue };
+            let Some((of, _, c)) = self.locate(id) else { continue };
             if !c.is_locked() {
                 continue;
             }
-            let reads = column_expr(c).map(|e| e.variables()).unwrap_or_default();
-            if reads.iter().any(|r| r.eq_ignore_ascii_case(name)) {
+            if of.id == book && column_reads(c, name) {
                 return Err(refuse(target, id));
             }
             pending.extend(self.formula_sources(id).into_iter().map(|s| (s, target)));
@@ -473,12 +547,64 @@ impl Project {
             }
         }
         let (left, right) = (sheet.columns[lo].id, sheet.columns[hi].id);
-        Ok(Span {
+        let span = Span {
             column: left,
             last_column: (left != right).then_some(right),
             row: first,
             last: (last > first).then_some(last),
-        })
+        };
+        if let Some((column, row)) = self.circle_of_name(book, name, span) {
+            let cell = format!("{}{}", self.label_from(sheet, column), row + 1);
+            let reads = self.cell_formula(column, row).is_some_and(|f| reads_name(f, name, &keep));
+            let how = if reads && self.locate(column).is_some_and(|(b, _, _)| b.id == book) {
+                format!("through {cell}, whose formula reads {name}")
+            } else {
+                format!("through {cell}, which reads {name} back")
+            };
+            return Err(ProjectError::BadName(format!("{name} cannot refer to {}, {how}", text.trim())));
+        }
+        Ok(span)
+    }
+
+    /// The short name of a column as somebody in `sheet` reads it, with its sheet's name when that is another one.
+    fn label_from(&self, sheet: &Worksheet, column: ColumnId) -> String {
+        match self.locate(column) {
+            Some((_, of, c)) if std::ptr::eq(of, sheet) => c.short_name.clone(),
+            Some((_, of, c)) => format!("{}!{}", of.name, c.short_name),
+            None => String::new(),
+        }
+    }
+
+    /// A cell with a formula or a link that reads itself once the name `name` of `book` stands for `span`, and did
+    /// not before; one whose formula reads the name if there is one (T434). It is worked out cell by cell, so a
+    /// formula elsewhere in a column that is read is no circle.
+    fn circle_of_name(&self, book: WindowId, name: &str, span: Span) -> Option<(ColumnId, usize)> {
+        if !self.has_cell_formulas() && !self.has_cell_links() {
+            return None;
+        }
+        let mut now = self.clone();
+        // Analyses keep their results here, and Manual columns count as what they will be once calculated.
+        now.analysis_links.clear();
+        let locked: Vec<ColumnId> =
+            self.sheets().flat_map(|s| &s.columns).filter(|c| c.is_locked()).map(|c| c.id).collect();
+        for c in locked {
+            let c = now.column_mut(c)?;
+            c.recalc = crate::column::RecalcMode::Auto;
+            c.formula_state = crate::column::FormulaState::Current;
+        }
+        let mut then = now.clone();
+        then.set_name_span(book, name, span).ok()?;
+        let circles = crate::solve::cells_in_circles(&then);
+        if circles.is_empty() {
+            return None;
+        }
+        let old = crate::solve::cells_in_circles(&now);
+        let keep = self.workbook(book)?.parameter_rows();
+        let reads = |(column, row): (ColumnId, usize)| {
+            self.locate(column).is_some_and(|(b, _, _)| b.id == book)
+                && self.cell_formula(column, row).is_some_and(|f| reads_name(f, name, &keep))
+        };
+        circles.difference(&old).copied().min_by_key(|at| (!reads(*at), *at))
     }
 
     /// Sets what the name `name` of `book` stands for, keeping its place in the list.
@@ -900,9 +1026,12 @@ mod tests {
         let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.0])).unwrap();
         p.define_name("Rate", a, 0).unwrap();
         p.column_mut(c).unwrap().before_formula = Some("k = 10".into());
+        p.column_mut(a).unwrap().params.insert("Temp".into(), "300".into());
         p.column_mut(c).unwrap().formula = Some("col(A)*k*Rate".into());
         let before = p.clone();
-        for taken in ["k", "e", "E", "mean", "B", "b", "B2", "col", "A1"] {
+        // `L`, `U`, `G`, `O` are header rows in `col(B)[L]`; `Temp` is a parameter row and `D1` its other name.
+        for taken in ["k", "e", "E", "mean", "B", "b", "B2", "col", "A1", "L", "u", "G", "O", "C", "Temp", "temp", "D1"]
+        {
             let err = p.rename_name(book, "Rate", taken).unwrap_err();
             assert!(matches!(err, ProjectError::BadName(_)), "{taken}: {err:?}");
         }
@@ -910,8 +1039,148 @@ mod tests {
         // A name of the formulas reason is given, and a fresh spelling is still allowed.
         let ProjectError::BadName(reason) = p.rename_name(book, "Rate", "k").unwrap_err() else { panic!() };
         assert!(reason.contains("formulas"), "{reason}");
+        let ProjectError::BadName(reason) = p.rename_name(book, "Rate", "L").unwrap_err() else { panic!() };
+        assert!(reason.contains("header row"), "{reason}");
+        let ProjectError::BadName(reason) = p.rename_name(book, "Rate", "Temp").unwrap_err() else { panic!() };
+        assert!(reason.contains("parameter row"), "{reason}");
         p.rename_name(book, "Rate", "Speed").unwrap();
         assert_eq!(p.column(c).unwrap().formula.as_deref(), Some("col(A)*k*Speed"));
+    }
+
+    /// Columns A, B, ... of sheet 1 of a new workbook with these numbers.
+    fn book_of(p: &mut Project, columns: &[&[f64]]) -> (WindowId, Vec<ColumnId>) {
+        let book = p.add_workbook("");
+        let add = |v: &&[f64]| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+        (book, columns.iter().map(add).collect())
+    }
+
+    fn auto(p: &mut Project, column: ColumnId, formula: &str) {
+        p.set_column_values_with(column, formula, None, crate::column::RecalcMode::Auto).unwrap();
+    }
+
+    #[test]
+    fn a_read_in_a_condition_text_is_renamed() {
+        let renamed = |f: &str| rename_in_formula(f, "Rate", "Speed", &[]);
+        for (from, to) in [
+            (r#"countif(col(A), "col(A)>Rate")"#, r#"countif(col(A), "col(A)>Speed")"#),
+            (r#"SumIf(col(A)[1:3], " >2*rate")+Rate"#, r#"SumIf(col(A)[1:3], " >2*Speed")+Speed"#),
+            // A bare word after the leading sign is a column; the names after it are not.
+            (r#"countif(col(A), ">Rate")"#, r#"countif(col(A), ">Rate")"#),
+            (r#"countif(col(A), ">Rate && col(B)<Rate")"#, r#"countif(col(A), ">Rate && col(B)<Speed")"#),
+            // Texts to be equal to, and texts in single quotes.
+            (r#"countif(col(A), "Rate")"#, r#"countif(col(A), "Rate")"#),
+            (r#"countif(col(A), "=Rate limit")"#, r#"countif(col(A), "=Rate limit")"#),
+            (r#"countif(col(A), "='Rate' || col(B)>Rate")"#, r#"countif(col(A), "='Rate' || col(B)>Speed")"#),
+            (r#"countif(col(A), "i%%2==Rate")"#, r#"countif(col(A), "i%%2==Speed")"#),
+            // Other texts of the same look are no conditions.
+            (r#"len("col(A)>Rate")"#, r#"len("col(A)>Rate")"#),
+            (r#"countif(col("x>Rate"), ">1")"#, r#"countif(col("x>Rate"), ">1")"#),
+        ] {
+            assert_eq!(renamed(from), to);
+        }
+        assert!(uses_word(r#"countif(col(A), "col(A)>k")"#, "k"));
+    }
+
+    #[test]
+    fn a_name_in_the_condition_of_countif_and_sumif_keeps_its_cell() {
+        let mut p = Project::new();
+        let (book, c) = book_of(&mut p, &[&[1.0, 2.0, 3.0], &[2.0], &[]]);
+        p.define_name("Rate", c[1], 0).unwrap();
+        auto(&mut p, c[2], r#"countif(col(A), "col(A)>=Rate") + 10*sumif(col(A), ">Rate+0") + 0*col(A)"#);
+        assert_eq!(p.numeric(c[2]).unwrap(), [32.0; 3]);
+        p.rename_name(book, "Rate", "Speed").unwrap();
+        let before = p.clone();
+        p.column_mut(c[1]).unwrap().numeric_mut().unwrap()[0] = 3.0;
+        assert!(p.recalculate_since(&before).is_empty(), "the formula still finds its name");
+        assert_eq!(p.numeric(c[2]).unwrap(), [1.0; 3]);
+    }
+
+    #[test]
+    fn a_reference_that_cell_formulas_read_back_is_refused() {
+        // A2 is B1, and B1 reads the name.
+        let mut p = Project::new();
+        let (book, c) = book_of(&mut p, &[&[1.0, 2.0, 3.0], &[0.0, 7.0, 0.0], &[]]);
+        p.define_name("Rate", c[0], 0).unwrap();
+        p.set_cell_formula(c[0], 1, "B1").unwrap();
+        p.set_cell_formula(c[1], 0, "Rate*2").unwrap();
+        let before = p.clone();
+        let err = p.redefine_name(book, "Rate", "Sheet1!A2").unwrap_err().to_string();
+        assert!(err.contains("through B1, whose formula reads Rate"), "{err}");
+        assert_eq!(p, before);
+        // B2 is a number: that another cell of B reads the name makes no circle.
+        p.set_cell_formula(c[0], 2, "B2").unwrap();
+        p.redefine_name(book, "Rate", "Sheet1!A3").unwrap();
+
+        // C is the values of B, also when it waits for Recalculate or has random numbers.
+        for (formula, mode) in [
+            ("col(B)", crate::column::RecalcMode::Auto),
+            ("col(B)", crate::column::RecalcMode::Manual),
+            ("col(B)+rnd()", crate::column::RecalcMode::Auto),
+        ] {
+            p.set_column_values_with(c[2], formula, None, mode).unwrap();
+            let err = p.redefine_name(book, "Rate", "Sheet1!C1").unwrap_err().to_string();
+            assert!(err.contains("through B1"), "{formula}: {err}");
+            assert!(p.redefine_name(book, "Rate", "Sheet1!C2").is_ok(), "{formula}: C2 is B2");
+        }
+    }
+
+    #[test]
+    fn the_same_name_in_another_workbook_makes_no_circle() {
+        let mut p = Project::new();
+        let (one, a) = book_of(&mut p, &[&[1.0, 2.0], &[1.0, 2.0], &[]]);
+        let (two, b) = book_of(&mut p, &[&[1.0, 2.0], &[]]);
+        p.define_name("Rate", a[0], 0).unwrap();
+        p.define_name("Rate", b[0], 1).unwrap();
+        auto(&mut p, b[1], "col(A)*Rate");
+        let other = p.workbook(two).unwrap().name.clone();
+        auto(&mut p, a[2], &format!("[{other}]Sheet1!col(B)"));
+        p.redefine_name(one, "Rate", "Sheet1!C1").unwrap();
+        // Back through the other workbook it is a circle: its column reads B here, which reads the name here.
+        p.redefine_name(one, "Rate", "Sheet1!A1").unwrap();
+        auto(&mut p, a[1], "col(A)*Rate");
+        let here = p.workbook(one).unwrap().name.clone();
+        auto(&mut p, b[1], &format!("[{here}]Sheet1!col(B)"));
+        let err = p.redefine_name(one, "Rate", "Sheet1!C1").unwrap_err().to_string();
+        assert!(err.contains("through B, whose formula reads Rate"), "{err}");
+    }
+
+    #[test]
+    fn a_circle_through_another_sheet_names_that_sheet() {
+        let mut p = Project::new();
+        let (book, a) = book_of(&mut p, &[&[1.0, 2.0], &[]]);
+        p.workbook_mut(book).unwrap().sheets.push(Worksheet::new("Data"));
+        let d = p.add_column(book, 1, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+        p.define_name("Rate", a[0], 0).unwrap();
+        auto(&mut p, d, "Sheet1!col(A)*Rate");
+        auto(&mut p, a[1], "Data!col(A)");
+        let err = p.redefine_name(book, "Rate", "Sheet1!B1").unwrap_err().to_string();
+        assert!(err.contains("the cells of B, through Data!A, whose formula reads Rate"), "{err}");
+    }
+
+    #[test]
+    fn a_rename_leaves_the_columns_that_read_a_renamed_formula_alone() {
+        use crate::column::{FormulaState, RecalcMode};
+        let mut p = Project::new();
+        let (book, c) = book_of(&mut p, &[&[1.0, 2.0, 3.0], &[], &[], &[], &[]]);
+        p.define_name("Rate", c[0], 1).unwrap();
+        auto(&mut p, c[1], "col(A)*Rate");
+        p.set_column_values_with(c[2], "col(B)*2", None, RecalcMode::Manual).unwrap();
+        auto(&mut p, c[3], "col(B)+rnd()");
+        // The text of B's formula and its Long Name.
+        auto(&mut p, c[4], "col(B)[O]$");
+        let random = p.numeric(c[3]).unwrap().to_vec();
+        let before = p.clone();
+        p.rename_name(book, "Rate", "Speed").unwrap();
+        p.recalculate_since(&before);
+        assert_eq!(p.column(c[2]).unwrap().formula_state, FormulaState::Current);
+        assert_eq!(p.numeric(c[3]).unwrap(), random, "no new random numbers");
+        let ColumnData::Mixed { texts, .. } = &p.column(c[4]).unwrap().data else { panic!("the formula is a text") };
+        assert_eq!(texts[&0], "col(A)*Speed");
+        // Another formula in B is a change, as before.
+        let before = p.clone();
+        p.column_mut(c[1]).unwrap().formula = Some("col(A)*Speed*1".into());
+        p.recalculate_since(&before);
+        assert_eq!(p.column(c[2]).unwrap().formula_state, FormulaState::Pending);
     }
 
     #[test]

@@ -16,7 +16,11 @@ Edit (T434, rest) renames a name, rewriting the formulas of its workbook that re
 - `crates/core/src/named.rs`: `a_read_of_the_name_is_renamed_and_nothing_else`,
   `a_name_is_renamed_in_its_formulas_and_keeps_its_place`, `a_reference_is_read_back_as_the_name_stands_for`,
   `a_name_moved_to_other_cells_recalculates_the_formulas_that_read_it`,
-  `a_change_of_name_and_reference_is_checked_before_anything_changes`.
+  `a_change_of_name_and_reference_is_checked_before_anything_changes`,
+  `a_name_in_the_condition_of_countif_and_sumif_keeps_its_cell`,
+  `a_reference_that_cell_formulas_read_back_is_refused`, `the_same_name_in_another_workbook_makes_no_circle`,
+  `a_circle_through_another_sheet_names_that_sheet`,
+  `a_rename_leaves_the_columns_that_read_a_renamed_formula_alone`.
 - `crates/app/src/app/ui_tests.rs`: `name_manager_edit_renames_a_name_and_changes_what_it_refers_to`.
 
 ## Left

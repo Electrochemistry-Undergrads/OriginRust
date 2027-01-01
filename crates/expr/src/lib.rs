@@ -47,7 +47,8 @@ pub use curve::{Curve, Read};
 pub use decimal::round_decimals;
 pub use error::ExprError;
 pub use eval::{Compiled, CompiledValues, Host, SimpleHost};
-pub use funcs::is_function_name;
+pub use funcs::{condition_argument, is_function_name};
+pub use parser::condition_code;
 pub use rows::RowReads;
 pub use text::{Value, token, tokens};
 

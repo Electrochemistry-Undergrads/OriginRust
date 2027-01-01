@@ -963,6 +963,20 @@ fn assert_ticks_have_room(p: &Project, gr: &Graph, layer: usize, width_in: f64, 
 }
 
 #[test]
+fn short_labels_under_an_interval_plot_keep_the_step_of_ten() {
+    // Means from 157 to 191: a step of 10 draws 150 to 200, five intervals of 0.4 in for labels about 0.19 in wide.
+    let ends = [157.0, 174.0, 190.9];
+    let y: Vec<f64> = (0..36).map(|i| ends[i % 3] + 0.01 * f64::from((i / 3) as u32 % 4)).collect();
+    let g: Vec<String> = (0..36).map(|i| ["a", "b", "c"][i % 3].to_string()).collect();
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    let (_r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
+    let gr = p.graph(graphs[0]).unwrap();
+    for b in 0..3 {
+        assert_eq!(gr.layers[3 * b + 2].x_axis.major_step, Some(10.0), "row {b}");
+    }
+}
+
+#[test]
 fn the_tick_labels_of_a_narrow_span_at_a_large_offset_have_room() {
     // 123456368.56 to 123456375.99: a step of 5 draws 123456365 to 123456380, three intervals under a panel 2 in wide
     // (about 0.81 in per label at 8 pt). The margined range alone would have looked as if it fitted.

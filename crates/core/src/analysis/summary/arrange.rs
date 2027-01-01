@@ -537,8 +537,9 @@ fn label_width_in(lo: f64, hi: f64, step: f64, pt: f64) -> f64 {
     text_em(&text) * pt / 72.0
 }
 
-/// An X tick step for numbers from `lo` to `hi` in a panel `width_in` inches wide at `pt` points: the axis' own step
-/// unless its labels would run into each other, with at most `most` labels and room of 1.15 label widths each.
+/// An X tick step for numbers from `lo` to `hi` in a panel `width_in` inches wide at `pt` points: the step of
+/// `tick_step` for `most` labels (none: the axis' own), and a larger one only where the labels of that step would run
+/// into each other, with less than 1.15 label widths each.
 pub(super) fn room_step(lo: f64, hi: f64, most: f64, width_in: f64, pt: f64, margin_pct: f64) -> Option<f64> {
     if !(lo.is_finite() && hi.is_finite()) {
         return None;
@@ -546,21 +547,22 @@ pub(super) fn room_step(lo: f64, hi: f64, most: f64, width_in: f64, pt: f64, mar
     let (_, _, own) = crate::autorange::linear_range_edges(lo, hi, margin_pct, true, true);
     let label = label_width_in(lo, hi, own, pt);
     let room = (width_in / (1.15 * label)).max(1.0);
-    let mut step = tick_step(lo, hi, most.min(room), margin_pct)?;
+    let mut step = tick_step(lo, hi, most, margin_pct).or_else(|| tick_step(lo, hi, room, margin_pct))?;
     // A step of its own draws the multiples of the step around the data, not the margined range, so it can put more
     // intervals under the panel than the margined range did: the step grows until its labels fit those intervals.
     let limit = 1e3 * lo.abs().max(hi.abs()).max(hi - lo);
-    while step < limit && !fits(lo, hi, step, most, width_in, pt) {
+    while step < limit && !fits(lo, hi, step, width_in, pt) {
         step = next_round(step);
     }
     Some(step)
 }
 
 /// Whether the labels of the step `step`, at the multiples of it around `lo` to `hi` (as the plot draws them), fit a
-/// panel `width_in` inches wide: at most `most` intervals, each at least 1.15 label widths, unless one interval is left.
-fn fits(lo: f64, hi: f64, step: f64, most: f64, width_in: f64, pt: f64) -> bool {
+/// panel `width_in` inches wide: each interval at least 1.15 label widths, unless one interval is left. The count of
+/// labels is not limited here: `tick_step` has done that on the margined range.
+fn fits(lo: f64, hi: f64, step: f64, width_in: f64, pt: f64) -> bool {
     let intervals = (hi / step - 1e-9).ceil() - (lo / step + 1e-9).floor();
-    intervals <= 1.0 || (intervals <= most && width_in / intervals >= 1.15 * label_width_in(lo, hi, step, pt))
+    intervals <= 1.0 || width_in / intervals >= 1.15 * label_width_in(lo, hi, step, pt)
 }
 
 /// The next step of the 1, 2, 5 series (and 10 times the last one).
@@ -809,6 +811,30 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The step of the count limit stays where its labels have room, also when it draws one interval more than the limit.
+    #[test]
+    fn a_tick_step_changes_only_where_its_labels_collide() {
+        // Drawn as 0 to 50 and as 150 to 200: five short labels under an interval plot.
+        assert_eq!(room_step(9.0, 41.0, 4.0, 2.0, 8.0, 8.0), Some(10.0));
+        assert_eq!(room_step(157.0, 191.0, 4.0, 2.0, 8.0, 8.0), Some(10.0));
+        // The axis' own step 0.5 has longer labels (1.2345675x10^6) than the step 1 of the count limit, which has room.
+        assert_eq!(room_step(1_234_567.05, 1_234_568.95, 4.0, 2.0, 8.0, 8.0), Some(1.0));
+        // Long labels: the step of the count limit, 5, draws three intervals of 0.67 in for labels 0.8 in wide.
+        assert_eq!(tick_step(123_456_368.56, 123_456_375.99, 4.0, 8.0), Some(5.0));
+        assert!(room_step(123_456_368.56, 123_456_375.99, 4.0, 2.0, 8.0, 8.0).unwrap() > 5.0);
+    }
+
+    /// Ordinary whole numbers from 0 to 300: every step is the one of the count limit alone.
+    #[test]
+    fn ordinary_numbers_keep_their_tick_step() {
+        for (most, width) in [(6.0, 3.0), (4.0, 2.0)] {
+            for (lo, span) in (0..200).flat_map(|lo| (5..100).map(move |span| (f64::from(lo), f64::from(span)))) {
+                let hi = lo + span;
+                assert_eq!(room_step(lo, hi, most, width, 8.0, 8.0), tick_step(lo, hi, most, 8.0), "{lo} to {hi}");
+            }
+        }
+    }
 
     /// Printed cells: readable at any size, no zeros that add nothing, exponent form for very small and very large
     /// numbers and for a P-value below 0.001.

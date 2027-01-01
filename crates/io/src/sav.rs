@@ -11,6 +11,9 @@
 //! A zlib-compressed file (`$FL3`, compression 2, T659) has the same dictionary; its cases are bytecode inside zlib
 //! blocks that a trailer lists. The blocks inflate to one stream that is read as the bytecode of an uncompressed-bytecode file.
 //!
+//! A string longer than 255 bytes is stored as several string variables (segments); extension record 7, subtype 14,
+//! gives its true width (T659), and the segments are read as one text column.
+//!
 //! As Origin: one sheet named after the file, a column per variable in order with the variable's label (not its name)
 //! as long name, the first column X and the others Y; string variables are text columns; the system-missing value is
 //! an empty cell.
@@ -156,6 +159,28 @@ fn zlib_cases(
     Ok(out)
 }
 
+/// The very long strings of extension record 7, subtype 14: `NAME=WIDTH` pieces (WIDTH in decimal, NUL padded) separated
+/// by tabs. Only widths over 255 are kept; a piece that does not parse is ignored.
+fn very_long_widths(data: &[u8]) -> Vec<(String, usize)> {
+    data.split(|&b| b == b'\t')
+        .filter_map(|piece| {
+            let piece: Vec<u8> = piece.iter().copied().filter(|&b| b != 0).collect();
+            let text = String::from_utf8_lossy(&piece);
+            let (name, width) = text.trim().split_once('=')?;
+            let width: usize = width.trim().parse().ok()?;
+            (width > 255).then(|| (name.trim().to_string(), width))
+        })
+        .collect()
+}
+
+/// How many variables, from the first of `vars`, hold a string of `width` bytes: a very long string takes
+/// `width.div_ceil(252)` segments, as SPSS writes them (readstat's writer and the files it reads: 300 bytes are a 255
+/// and a 48 segment, 510 bytes a 255, a 255 and a 6 segment). `None` when the variables run out or one is not a string.
+fn segments(vars: &[Variable], width: usize) -> Option<usize> {
+    let count = width.div_ceil(252);
+    vars.get(..count)?.iter().all(|v| v.width > 0).then_some(count)
+}
+
 /// Reads the bytes of an SPSS system file; `source` is its path.
 pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
     let path = Path::new(source);
@@ -185,6 +210,8 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
     }
     c.at = HEADER;
     let mut variables: Vec<Variable> = Vec::new();
+    // The true widths of the very long strings (extension record 7, subtype 14), by the first segment's name.
+    let mut very_long: Vec<(String, usize)> = Vec::new();
     loop {
         match c.i32().ok_or_else(bad)? {
             2 => {
@@ -222,10 +249,13 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
                 c.take(80 * n).ok_or_else(bad)?;
             }
             7 => {
-                let _subtype = c.i32().ok_or_else(bad)?;
+                let subtype = c.i32().ok_or_else(bad)?;
                 let size = c.count().ok_or_else(bad)?;
                 let n = c.count().ok_or_else(bad)?;
-                c.take(size.checked_mul(n).ok_or_else(bad)?).ok_or_else(bad)?;
+                let data = c.take(size.checked_mul(n).ok_or_else(bad)?).ok_or_else(bad)?;
+                if subtype == 14 {
+                    very_long.extend(very_long_widths(data));
+                }
             }
             999 => {
                 c.take(4).ok_or_else(bad)?;
@@ -238,6 +268,36 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
         return Err(fail("the file has no variables".into()));
     }
     let units_per_case: usize = variables.iter().map(Variable::units).sum();
+    let mut warnings = Vec::new();
+    // The columns: (first variable, number of segments, width). A very long string is its segments in a row.
+    let mut groups: Vec<(usize, usize, usize)> = Vec::new();
+    let mut v = 0;
+    while v < variables.len() {
+        let long = very_long.iter().find(|(name, _)| name.eq_ignore_ascii_case(&variables[v].name)).map(|l| l.1);
+        if let Some(width) = long.filter(|_| variables[v].width > 0) {
+            match segments(&variables[v..], width) {
+                Some(count) => {
+                    groups.push((v, count, width));
+                    v += count;
+                    continue;
+                }
+                None => warnings.push(format!(
+                    "the very long string {} ({width} bytes) has missing segments; it is read as its first segment",
+                    variables[v].name
+                )),
+            }
+        }
+        groups.push((v, 1, variables[v].width));
+        v += 1;
+    }
+    let offsets: Vec<usize> = variables
+        .iter()
+        .scan(0, |at, v| {
+            let o = *at;
+            *at += v.units();
+            Some(o)
+        })
+        .collect();
     // The 8-byte units of the cases, in order; `None` is the system-missing value.
     let mut units: Vec<Option<[u8; 8]>> = Vec::new();
     let limit = if n_cases >= 0 { n_cases as usize * units_per_case } else { usize::MAX };
@@ -285,7 +345,6 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
         }
     }
     let cases = units.len() / units_per_case;
-    let mut warnings = Vec::new();
     if n_cases >= 0 && cases < n_cases as usize {
         warnings.push(format!("the file holds {cases} of {n_cases} cases"));
     }
@@ -293,29 +352,40 @@ pub fn read_sav(bytes: &[u8], source: &str) -> Result<SavImport, IoError> {
         let name: String = stem.chars().take(31).collect();
         if name.trim().is_empty() { "Sheet1".to_string() } else { name }
     });
-    let mut first = 0;
-    for v in &variables {
-        let cells = (0..cases).map(|k| &units[k * units_per_case + first..k * units_per_case + first + v.units()]);
+    for &(first, count, width) in &groups {
+        let v = &variables[first];
         let data = if v.width == 0 {
-            ColumnData::numeric(cells.map(|u| u[0].map_or(f64::NAN, |b| c.f64_of(&b))).collect())
+            ColumnData::numeric(
+                (0..cases)
+                    .map(|k| units[k * units_per_case + offsets[first]].map_or(f64::NAN, |b| c.f64_of(&b)))
+                    .collect(),
+            )
         } else {
             ColumnData::text(
-                cells
-                    .map(|u| {
-                        let raw: Vec<u8> = u.iter().flat_map(|b| b.unwrap_or(*b"        ")).take(v.width).collect();
+                (0..cases)
+                    .map(|k| {
+                        let mut raw: Vec<u8> = Vec::new();
+                        for j in first..first + count {
+                            // A segment holds its first 255 bytes (its 256th byte is padding); a string that is not
+                            // segmented is kept whole.
+                            let keep = if count == 1 { width } else { variables[j].width.min(255) };
+                            let at = k * units_per_case + offsets[j];
+                            let units = &units[at..at + variables[j].units()];
+                            raw.extend(units.iter().flat_map(|b| b.unwrap_or(*b"        ")).take(keep));
+                        }
+                        raw.truncate(width);
                         text(&raw)
                     })
                     .collect(),
             )
         };
-        first += v.units();
         let at = sheet.columns.len();
         let designation = if at == 0 { Designation::X } else { Designation::Y };
         let mut col = Column::new(ColumnId(at as u64 + 1), default_short_name(at), designation, data);
         col.long_name = v.label.clone();
         sheet.columns.push(col);
     }
-    let names: Vec<&str> = variables.iter().map(|v| v.name.as_str()).collect();
+    let names: Vec<&str> = groups.iter().map(|&(first, _, _)| variables[first].name.as_str()).collect();
     let header = vec![
         ("File label".to_string(), label),
         ("Variables".to_string(), names.join(", ")),
@@ -577,6 +647,70 @@ mod tests {
         assert!(read_sav(&huge, "z.sav").unwrap_err().to_string().contains("cut short or damaged"));
         // A cut file, in the trailer, is an error too.
         assert!(read_sav(&good[..good.len() - 3], "z.sav").is_err());
+    }
+
+    /// Extension record 7 with `data` (size 1 per byte, one item).
+    fn extension(subtype: i32, data: &[u8]) -> Vec<u8> {
+        let mut r = 7i32.to_le_bytes().to_vec();
+        for x in [subtype, 1, data.len() as i32] {
+            r.extend(x.to_le_bytes());
+        }
+        r.extend(data);
+        r
+    }
+
+    /// A file with ID (number), LONGS (width 255, label `Note`), LONGS0 (width 48) and TAIL (number): the segments of a
+    /// 300-byte string, with `record` before the end of the dictionary, and two cases, the first a 300-character string
+    /// and the second `short`.
+    fn long_string_file(record: Option<Vec<u8>>) -> Vec<u8> {
+        let mut f = header(40, 2, 0);
+        f.extend(var("ID", 0, None));
+        f.extend(var("LONGS", 255, Some("Note")));
+        f.extend(var("LONGS0", 48, None));
+        f.extend(var("TAIL", 0, None));
+        if let Some(r) = record {
+            f.extend(r);
+        }
+        f.extend(end());
+        let long: String = (0..300).map(|i| char::from(b'A' + (i % 26) as u8)).collect();
+        for (id, text, tail) in [(1.0, long.as_str(), 42.5), (2.0, "short", -1.0)] {
+            let bytes = text.as_bytes();
+            f.extend(f64::to_le_bytes(id));
+            // The first segment: 255 bytes and one padding byte (a '#' that must not be read).
+            let first = &bytes[..bytes.len().min(255)];
+            f.extend(first);
+            f.extend(vec![b' '; 255 - first.len()]);
+            f.push(b'#');
+            // The second segment: the rest, padded to its width 48.
+            let rest = bytes.get(255..).unwrap_or(b"");
+            f.extend(rest);
+            f.extend(vec![b' '; 48 - rest.len()]);
+            f.extend(f64::to_le_bytes(tail));
+        }
+        f
+    }
+
+    #[test]
+    fn a_very_long_string_is_one_text_column() {
+        let record = extension(14, b"LONGS=00300\0\t");
+        let r = read_sav(&long_string_file(Some(record)), "long.sav").unwrap();
+        let s = &r.workbook.sheets[0];
+        assert_eq!(s.columns.len(), 3, "ID, the long string, TAIL");
+        let long: String = (0..300).map(|i| char::from(b'A' + (i % 26) as u8)).collect();
+        assert_eq!(s.columns[1].data.text_cell(0), Some(long.as_str()));
+        assert_eq!(s.columns[1].data.text_cell(1), Some("short"));
+        assert_eq!(s.columns[1].long_name, "Note");
+        assert_eq!(numbers(&s.columns[0]), [1.0, 2.0]);
+        assert_eq!(numbers(&s.columns[2]), [42.5, -1.0]);
+        assert_eq!(r.header[1].1, "ID, LONGS, TAIL", "the segments are listed by their first name");
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+        // Without the record the segments are read as they are, as before.
+        let r = read_sav(&long_string_file(None), "long.sav").unwrap();
+        assert_eq!(r.workbook.sheets[0].columns.len(), 4);
+        // A string whose segments the file does not hold is read as its first segment, with a warning.
+        let r = read_sav(&long_string_file(Some(extension(14, b"LONGS=00600\0\t"))), "long.sav").unwrap();
+        assert_eq!(r.workbook.sheets[0].columns.len(), 4);
+        assert!(r.warnings[0].contains("LONGS"), "{:?}", r.warnings);
     }
 
     #[test]

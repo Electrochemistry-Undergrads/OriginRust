@@ -34,3 +34,10 @@ against Origin). A file that ends early keeps its whole cases with a warning.
 - The first column is X, the others Y. A string variable is a text column; Origin kept the spaces that pad a value to
   its 8 bytes (`alpha   `), Argos drops trailing spaces.
 - The system-missing value is an empty (missing) cell.
+- A string longer than 255 bytes is stored as segments: extension record 7, subtype 14, names each long string with its
+  true width (`LONGS=00300`). A string of width W takes `ceil(W / 252)` segments, in a row, as SPSS writes them (the
+  files of readstat's writer: 300 bytes are a 255 and a 48 segment, 510 bytes a 255, a 255 and a 6 segment). The text
+  of a segment is its first 255 bytes (the 256th is padding) or its width; the joined text is cut to W. Argos makes
+  one text column of the segments, named by its first segment (`LONGS`), with the first segment's label, and lists
+  only the first names in the import notes. If the segments are missing, the variable is read alone with a warning.
+  Origin's handling is not measured; the 252 rule and the 255-byte segments come from readstat's output.

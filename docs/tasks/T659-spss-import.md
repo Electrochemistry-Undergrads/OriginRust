@@ -1,6 +1,6 @@
 # T659: Import SPSS system files
 
-**Status:** done 2026-12-08 (Claude Windows "claude:gmail", `docs/spec/import-spss.md`). From Origin 2016's importer
+**Status:** done 2026-12-08 (Claude Windows "claude:gmail", `docs/spec/import-spss.md`); zlib-compressed `.zsav` and very long strings (segments joined) added later (T659 follow-up, `docs/spec/import-spss.md`). From Origin 2016's importer
 list (SPSS, `docs/spec/ui-command-map.md` B3).
 **Size:** S.
 
@@ -12,8 +12,7 @@ label as long name, the first column X, string variables as text, the system-mis
 
 ## Left
 
-- Very long strings (over 255 bytes, in segments), value labels and user-missing values
-  (read past, not applied; Origin's handling not measured).
+- Value labels and user-missing values (read past, not applied; Origin's handling not measured).
 
 ## Tests
 

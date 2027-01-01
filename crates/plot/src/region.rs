@@ -7,8 +7,9 @@
 //! rows with a missing X or Y are left out. Offsets of stacked plots are not applied.
 
 use crate::{PlotError, layout_geometry};
+use argos_core::graph::{Layer, Plot, TickLabelSource};
 use argos_core::shape::ShapeKind;
-use argos_core::{Project, WindowId};
+use argos_core::{Column, Project, WindowId};
 
 /// The points of one plot inside the region.
 #[derive(Debug, Clone, PartialEq)]
@@ -60,6 +61,25 @@ pub fn region_shapes(project: &Project, graph: WindowId, layer: usize) -> Vec<us
     l.shapes.iter().enumerate().filter(|(_, s)| is_region(s.kind)).map(|(k, _)| k).collect()
 }
 
+/// The X values the first `rows` rows of plot `p` are drawn at, by the rules of `data::collect_with`: text X with the
+/// tick labels Categories at the numbers of the categories, then the sampling interval of the Y column `y` (even
+/// beside an X column), then the X column, then the row numbers.
+fn drawn_x(project: &Project, layer: &Layer, p: &Plot, y: &Column, rows: usize) -> Vec<f64> {
+    let x = p.x.and_then(|id| project.column(id));
+    if layer.x_axis.tick_label_source == TickLabelSource::Categories
+        && let Some(text) = x.filter(|c| !c.data.is_numeric())
+    {
+        return crate::data::category_places(text, rows);
+    }
+    if let Some(s) = &y.sampling {
+        return s.values(rows);
+    }
+    match x.and_then(|c| c.numeric()) {
+        Some(x) => x.to_vec(),
+        None => (1..=rows).map(|i| i as f64).collect(),
+    }
+}
+
 /// The data points inside any of the drawn objects `shapes` of layer `layer` (T422), each point once, in row order.
 /// `None` when one of them is not a rectangle or an ellipse, or when there are none.
 pub fn points_in_shapes(
@@ -91,10 +111,7 @@ pub fn points_in_shapes(
         }
         let Some(col) = project.column(p.y) else { continue };
         let Some(ys) = col.numeric() else { continue };
-        let xs: Vec<f64> = match p.x.and_then(|x| project.column(x)).and_then(|c| c.numeric()) {
-            Some(x) => x.to_vec(),
-            None => (1..=ys.len()).map(|i| i as f64).collect(),
-        };
+        let xs = drawn_x(project, l, p, col, ys.len());
         let (start, end) = argos_core::stack::row_range(p, xs.len().min(ys.len()));
         let (start, end) = col.data_range.map_or((start, end), |r| r.clip(start, end));
         let filters = project.plot_row_filters(p);
@@ -205,6 +222,53 @@ mod tests {
         // A hidden plot is not searched at all.
         p.graph_mut(g).unwrap().layers[0].plots[0].visible = false;
         assert_eq!(points_in_shape(&p, g, 0, whole).unwrap(), Some(Vec::new()));
+    }
+
+    #[test]
+    fn a_sampled_column_is_searched_at_the_x_it_is_drawn_at() {
+        // 100 values from X = 0 in steps of 0.1, beside an X column 1, 2, 3, ... that the drawing does not use.
+        let mut p = Project::new();
+        let b = p.add_workbook("d");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric((1..=100).map(f64::from).collect())).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![5.0; 100])).unwrap();
+        let g = p.add_graph(Template::Line);
+        p.add_plot(g, 0, y).unwrap();
+        assert!(p.graph(g).unwrap().layers[0].plots[0].x.is_some());
+        p.column_mut(y).unwrap().sampling = Some(argos_core::sampling::SamplingInterval {
+            x0: 0.0,
+            inc: 0.1,
+            long_name: String::new(),
+            units: String::new(),
+        });
+        let l = &mut p.graph_mut(g).unwrap().layers[0];
+        (l.x_axis.min, l.x_axis.max, l.y_axis.min, l.y_axis.max) = (Some(0.0), Some(10.0), Some(0.0), Some(10.0));
+        // X 1.95 to 3.05 over the full height.
+        let r = add(&mut p, g, ShapeKind::Rectangle, (0.195, 0.0, 0.305, 1.0));
+        let rows = |p: &Project| points_in_shape(p, g, 0, r).unwrap().unwrap()[0].rows.clone();
+        assert_eq!(rows(&p), (20..=30).collect::<Vec<_>>());
+        // The same for a plot without an X column.
+        p.graph_mut(g).unwrap().layers[0].plots[0].x = None;
+        assert_eq!(rows(&p), (20..=30).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn repeated_text_x_is_searched_at_its_categories() {
+        // a, b, a, b with the tick labels Categories is drawn at 1, 2, 1, 2.
+        let mut p = Project::new();
+        let b = p.add_workbook("d");
+        let text = ["a", "b", "a", "b"].map(String::from).to_vec();
+        p.add_column(b, 0, Designation::X, ColumnData::text(text)).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![5.0; 4])).unwrap();
+        let g = p.add_graph(Template::Line);
+        p.add_plot(g, 0, y).unwrap();
+        let l = &mut p.graph_mut(g).unwrap().layers[0];
+        (l.x_axis.min, l.x_axis.max, l.y_axis.min, l.y_axis.max) = (Some(0.0), Some(10.0), Some(0.0), Some(10.0));
+        // X 1.5 to 2.5 over the full height.
+        let r = add(&mut p, g, ShapeKind::Rectangle, (0.15, 0.0, 0.25, 1.0));
+        let rows = |p: &Project| points_in_shape(p, g, 0, r).unwrap().unwrap()[0].rows.clone();
+        assert_eq!(rows(&p), [1], "without Categories the rows stand at their numbers");
+        p.graph_mut(g).unwrap().layers[0].x_axis.tick_label_source = TickLabelSource::Categories;
+        assert_eq!(rows(&p), [1, 3]);
     }
 
     #[test]

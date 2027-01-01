@@ -231,3 +231,33 @@ fn delete_data_in_region_refuses_an_interval_plot_with_the_reason() {
     assert!(status_text(&h).contains(KIND_NOTE), "{}", status_text(&h));
     assert_eq!(h.state().doc.undo_label().map(str::to_string), before, "no undo step");
 }
+
+#[test]
+fn a_region_reads_a_sampled_column_at_its_own_x() {
+    // The Y column stands at X = -3.4, -1.4, ..., not at the X column beside it: the points in the box (X 2.5 to 6.5)
+    // are those of rows 3 and 4, at 2.6 and 4.6.
+    let mut h = region_graph("sampled", false);
+    h.state_mut().doc.apply("Sampling", |p| {
+        let y = p.workbooks().next().unwrap().sheet().columns[1].id;
+        p.column_mut(y).unwrap().sampling = Some(argos_core::sampling::SamplingInterval {
+            x0: -3.4,
+            inc: 2.0,
+            long_name: "Time".into(),
+            units: "s".into(),
+        });
+    });
+    settle(&mut h);
+    pick_on_shape(&mut h, 0, "Extract Data in Region");
+    settle(&mut h);
+    {
+        let x = &project(&h).workbooks().last().unwrap().sheet().columns[0];
+        assert_eq!((x.long_name.as_str(), x.units.as_str()), ("Time", "s"));
+        let xs = x.numeric().unwrap();
+        assert!(xs.len() == 2 && (xs[0] - 2.6).abs() < 1e-9 && (xs[1] - 4.6).abs() < 1e-9, "{xs:?}");
+    }
+    h.state_mut().doc.undo();
+    show_window(&mut h, "Graph1 - sampled");
+    pick_on_shape(&mut h, 0, "Delete Data in Region");
+    settle(&mut h);
+    assert_eq!(missing(&values(&h, 1)), [3, 4]);
+}

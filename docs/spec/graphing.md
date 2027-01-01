@@ -5931,8 +5931,10 @@ has no such tool, so this is Argos's own. The right-click menu of a drawn rectan
 Region (lines, arrows and pictures do not): every plot of the object's layer is searched over the rows it shows, and a
 point is inside when its place on the page, through the layer's axis scales (log, reciprocal, reversed limits), lies
 inside the rectangle or the ellipse inscribed in it (`argos_plot::region::points_in_shape`); rows with a missing X or Y
-are left out and the offsets of stacked plots are not applied. The points go to a new workbook "Extracted from
-region": per plot with points inside, an X column (the plot's X name, "Row" without one), a Y column (its Y name) and a
+are left out and the offsets of stacked plots are not applied. The X is the one drawn: that of the Y column's sampling
+interval if it has one, even beside an X column, and the category's number for text X with the tick labels Categories.
+The points go to a new workbook "Extracted from
+region": per plot with points inside, an X column (the plot's X name, the sampling interval's name or "X", "Row" without any), a Y column (its Y name) and a
 Disregard column "Source row" (1-based), each commented "in the region of <plot>". One undo step ("Extract data in
 region").
 
@@ -10724,8 +10726,9 @@ here is measured.
   `B (2 of 3)`, or `[Sheet2] B (2 of 3)` by sheets. A step points the plot at that dataset's columns and rescales the
   layer's X and Y axes to it. Consecutive steps on a graph make one undo step ("Browse Graph").
   Beside Next, a drop-down list names every dataset as `3: B` (the number, then the name as the caption gives it);
-  a pick is one step to that dataset. The list follows the datasets when they are added or removed (T410; the
-  layout and the numbering are Argos's choice, not measured).
+  a pick is one step to that dataset. The list follows the datasets when they are added or removed; a sheet or book
+  keeps the column it had in the list, and a new one is searched for the column the browser was made on, whatever
+  column is shown (T410; this, the layout and the numbering are Argos's choice, not measured).
 - **Keys (T450):** Graph > Next Dataset (PageDown) and Previous Dataset (PageUp) step the active graph's browser, as
   Next and Previous do; at the end of the list nothing happens. On a graph without a browser they step a Time Series
   Explorer's interval, and otherwise say there is nothing to step.
@@ -10737,8 +10740,8 @@ here is measured.
   sheets; the caption names the book (`[Book2] B (2 of 3)`).
 - **All plots of the layer (T489, 2026-11-26):** with the same column in every sheet or book, Browse all plots of the
   layer makes every plot of the layer step together: each takes its own column (found as above) of the sheet or book
-  shown, with its X and error columns. A plot whose list has another count or another place for the sheet it shows now
-  is left out (it keeps its data). Not with the Y columns of a sheet. `GraphBrowser::others`
+  shown, with its X and error columns; a plot of another workbook takes the sheet at the same position there. A plot
+  without a column for one of the listed sheets or books, or that shows another one now, is left out (it keeps its data). Not with the Y columns of a sheet. `GraphBrowser::others`
   (`BrowsedPlot`), `Project::set_graph_browser_all`; saved with the project.
 - **Not built:** browsed plots in several layers, the browser in .opj files and in the CLI/MCP.
 

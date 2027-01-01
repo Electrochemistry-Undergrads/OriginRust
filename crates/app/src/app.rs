@@ -8512,9 +8512,16 @@ impl ArgosApp {
                 let plot = &l.plots[f.plot];
                 let y = project.column(plot.y);
                 let x = plot.x.and_then(|x| project.column(x));
+                // A Y column with a sampling interval stands at the interval's X, not at the X column.
+                let (x_name, x_units) = match (y.and_then(|c| c.sampling.as_ref()), x) {
+                    (Some(s), _) if s.long_name.is_empty() => ("X".to_string(), s.units.clone()),
+                    (Some(s), _) => (s.long_name.clone(), s.units.clone()),
+                    (None, Some(c)) => (c.display_name().to_string(), c.units.clone()),
+                    (None, None) => ("Row".to_string(), String::new()),
+                };
                 (
-                    x.map_or("Row".to_string(), |c| c.display_name().to_string()),
-                    x.map_or(String::new(), |c| c.units.clone()),
+                    x_name,
+                    x_units,
                     y.map_or(String::new(), |c| c.display_name().to_string()),
                     y.map_or(String::new(), |c| c.units.clone()),
                 )

@@ -1344,13 +1344,17 @@ pub(crate) fn category_texts(column: &Column) -> Vec<String> {
     found
 }
 
+/// The numbers of the categories of the first `rows` cells of a text column (NaN for an empty cell).
+pub(crate) fn category_places(column: &Column, rows: usize) -> Vec<f64> {
+    let categories = category_texts(column);
+    let at = |text: String| categories.iter().position(|c| *c == text).map_or(f64::NAN, |k| (k + 1) as f64);
+    (0..rows).map(|row| at(column.cell_text(row))).collect()
+}
+
 /// Puts the rows of a plot with text as X at the numbers of their categories.
 fn place_by_category(project: &Project, pd: &mut PlotData) {
     let Some(column) = text_x_column(project, pd) else { return };
-    let categories = category_texts(column);
-    let at = |text: String| categories.iter().position(|c| *c == text).map_or(f64::NAN, |k| (k + 1) as f64);
-    let xs = (0..pd.y.len()).map(|row| at(column.cell_text(row))).collect();
-    pd.x = Some(Cow::Owned(xs));
+    pd.x = Some(Cow::Owned(category_places(column, pd.y.len())));
     pd.by_category = true;
 }
 

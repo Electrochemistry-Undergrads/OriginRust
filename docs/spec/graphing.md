@@ -5637,7 +5637,9 @@ Origin's current [drawing-object guide](https://docs.originlab.com/origin-help/c
 - `argos plot ... --slope A,B` (also `argos export`): worksheet rows from 1, repeatable; every `--slope` applies to the first plot of the first layer. A value that is not two different whole numbers from 1, a row beyond the first plot's data, a first plot without one point per row, or a row that is masked, filtered out or not a number, is an error that quotes the value and writes nothing. The annotations are saved with `--save`. MCP: `style.slope`, a list of `"A,B"` strings or `{row_a, row_b}` objects.
 - `.opj`: not written; the save warns ("layer 1 has 2 slope annotations that an Origin project file written here cannot hold ...") and the `.opj.argos` companion keeps them.
 
-**Not done.** Dragging the label, a unit-less "per decade" switch, attaching an annotation to a plot by position instead of by column, annotations across plots, slope annotations in the Graph Slicer or copied with the layer's other objects.
+**Dragging the label (T52, 2027-01-01; Argos's choice, not measured).** With the Pointer, a press on the label's text box and a drag moves only the label: the offset from its default place is stored in `label_offset_pt` and is one undo step ("Move objects"). On release the offset is snapped with the label's corner on the grid when Snap Objects to Grid is on. The segment and its legs stay tied to the data, and Escape cancels the drag. A press on the segment away from its label selects the annotation and moves nothing. Only a press on the text itself (within 3 screen points of its box) takes the label, wherever it has been moved.
+
+**Not done.** A unit-less "per decade" switch, attaching an annotation to a plot by position instead of by column, annotations across plots, slope annotations in the Graph Slicer or copied with the layer's other objects.
 
 **Object Edit Bring to Front / Send to Back (T63 G).** In Argos the two Object Edit toolbar buttons
 dispatch the same `OrderShape` operation as the shape context menu (one undo step, selection follows
@@ -5722,7 +5724,7 @@ copying are distinct routes outside this slice.
   object, one undo step ("Delete drawn object"). Copy changes nothing in the project.
 - **Lifetime:** the snapshot is taken when copied. Later edits to the source or deleting it do not
   change it, and it stays across projects until the program closes. It is Argos's own clipboard, not
-  the system one, and it holds one object.
+  the system one, and it holds what was copied last: one object, or several selected together (below).
 - **Paste:** while an object is copied, the right-click menu of the page or of a layer's empty area
   starts with Paste.
   - Paste puts the top-left corner of the bounding box at the clicked point: in the clicked layer, or
@@ -5747,7 +5749,19 @@ copying are distinct routes outside this slice.
   - Paste goes to the active layer, at the page point clicked last with either button, or the
     middle of the layer before any click.
   - Each item is greyed while it has nothing to work on.
-- **Not done:** attachment to data or page, several objects at once, and Ctrl+drag copies.
+- **Several objects (T125, 2027-01-01; Argos's choice, not measured):** with several drawn objects
+  and text labels selected (Shift+click, or a group), Edit > Cut and Copy, Ctrl+X and Ctrl+C, and the
+  right-click Cut or Copy on any of them take all of them, in one clipboard.
+  - Paste puts the set's top-left corner at the clicked point. Each object keeps its offset from that
+    corner in page points, so the set keeps its shape also when it is pasted into a layer of another
+    size. Objects are pasted shapes first, then labels, each in its stacking order; the copies are in
+    no group.
+  - Cut deletes all of them in one undo step ("Cut objects"). Paste is one undo step too: "Paste
+    drawn object" or "Paste text" for one object, "Paste objects" for several. Delete and Clear still
+    act on the selected object only.
+  - Copy of a selection takes only the objects of it that still exist; an index that an undo has
+    moved away is ignored, not an error.
+- **Not done:** attachment to data or page, and Ctrl+drag copies.
 
 
 ### 17.9 Pictures on a graph page (T216, 2026-11-20, not measured)
@@ -7770,7 +7784,8 @@ These pages were read through a search service, not opened.
   is never moved. A click elsewhere, Esc, a tool, a gadget, the right-click menu or the selection of an
   object ends the selection.
 - A drag inside the selected layer moves it, unless it begins on an object that has a drag of its own
-  (text, drawn object, legend, axis title, straight line, colour or bubble scale) or in another layer
+  (text, drawn object, legend, axis title, straight line, colour or bubble scale, slope annotation: its
+  label, and a press on its segment too, which moves neither the layer nor the label) or in another layer
   lying over it. A drag of one of the eight handles comes before everything under it. A click on a handle
   still selects the axis there. A dashed outline shows the new place, also of the linked layers. Letting
   go stores it as one undo step, **Move layer** or **Resize layer**. Esc or a change of the project
@@ -8053,7 +8068,7 @@ print or export. While it is on, the grid is the Object Grid of 22.12: 36 equal 
 page dimension.
 
 - **Move.** Text labels, tables, drawn objects and pictures, the legend, axis titles, colour and bubble
-  scales and trendline labels go to the grid point nearest to where they were dragged. The top-left
+  scales, trendline labels and slope labels go to the grid point nearest to where they were dragged. The top-left
   corner of the drawn bounds lands on it, also for turned text. A drawn object counts from its own
   points, without its line width or arrow heads. Of an axis with a title on both sides, the title that
   was grabbed lands on it.
@@ -10390,10 +10405,19 @@ older Origin removes such a line on Reconstruct. (Both read as search extracts, 
   selected together.
 - **Buttons:** Align Left, Align Right, Align Top, Align Bottom, Align Horizontal Center (same centre Y:
   Origin's "Horizontal"), Align Vertical Center (same centre X: Origin's "Vertical"), Make Same Width
-  and Make Same Height. They have no menu entries and are state-disabled until two or more drawn
-  objects or text labels are selected. Each press is one undo step ("Align objects", "Make same width",
-  "Make same height"). A press that changes nothing adds no step. The selection stays, so the next
-  button acts on the same objects.
+  and Make Same Height, and Distribute Horizontally and Distribute Vertically (T159, below). They have
+  no menu entries and are state-disabled until two or more drawn objects or text labels are selected
+  (three or more for the two Distribute buttons). Each press is one undo step ("Align objects", "Make
+  same width", "Make same height", "Distribute objects"). A press that changes nothing adds no step. The
+  selection stays, so the next button acts on the same objects.
+- **Distribute (T159, 2027-01-01, Argos's choice, not measured):** with three or more selected objects,
+  the one that starts first stays, and of the rest the one that ends last (not the one that starts last:
+  a wide object may reach past it). The others move between them, in the order they start, so that the
+  gap between every two neighbours is the same. The gap is measured between the drawn bounds (not the
+  centres), and it may be negative when objects overlap. Distribute Horizontally works along x and
+  Distribute Vertically along y, each as one undo step. Two objects, or an even row, change nothing.
+  The buttons have their own icons (two lines at the sides with three bars between them, turned for
+  the vertical one), drawn for Argos, with tooltips.
 - **Argos choices, not measured:**
   - Alignment uses each object's drawn bounds (what the handles surround).
   - A resized drawn object keeps its left (or top) edge. Its new size is the reference's own extent,

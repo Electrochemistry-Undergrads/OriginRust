@@ -1,7 +1,8 @@
 # T159: Shift+click multi-selection, Object Edit Align and Make Same Width/Height (B2 slice)
 
 **Status:** done 2026-11-19 (Claude Windows "obj-align"). Built from Origin's Object Edit Toolbar
-help page, **not measured**.
+help page, **not measured**. Distribute Horizontally and Distribute Vertically added 2027-01-01 (graphing
+"Aligning drawn objects and text", Argos's choice, not measured).
 **Size:** M. **Source:** greyed inventory package B2 (Object Edit toolbar).
 **Spec:** `docs/spec/graphing.md` ("Aligning drawn objects and text").
 
@@ -18,10 +19,13 @@ drawn objects and text labels. As Origin documents, the last-selected object is 
 - `crates/app/src/obj_align.rs` plans the moves and resizes, and the eight buttons send
   `Cmd::ArrangeSelected`. Each press is one undo step.
 - Index safety: when a layer's drawn-object list changes, its shapes leave the selection.
-- Tests: five unit tests in `obj_align.rs` and three UI tests in `app/ui_tests/obj_align.rs`.
+- Distribute Horizontally and Distribute Vertically: `obj_align::distribute`, the guard that needs three
+  objects (`menus.rs`), and two own icons with tooltips on the Object Edit bar.
+- Tests: unit tests in `obj_align.rs` (align, resize, group and the distribute cases) and UI tests in
+  `app/ui_tests/obj_align.rs`, including the distribute one.
 
 ## Left
 
 - Group, Ungroup and dragging the whole selection: done in T162.
-- Origin's Distribute and Swap buttons. Argos's Object Edit bar does not show them.
+- Origin's Swap button. Argos's Object Edit bar does not show it.
 - Measuring Origin.

@@ -288,6 +288,8 @@ pub struct GraphUi {
     label_drag: Option<LabelDrag>,
     /// A computed trendline equation/R-squared label being dragged.
     trendline_label_drag: Option<TrendlineLabelDrag>,
+    /// A slope annotation's label being dragged (T52).
+    slope_label_drag: Option<SlopeLabelDrag>,
     /// The plot clicked for the single-plot trendline Mini Toolbar.
     trendline_toolbar: Option<trend_toolbar::Target>,
     /// A legend being dragged.
@@ -453,6 +455,19 @@ struct LabelDrag {
     delta: (f64, f64),
 }
 
+/// A slope annotation's label being moved (T52): the slope's snapshot when the drag began, the
+/// label's box (page points), the press point and how far the pointer has moved (page points).
+#[derive(Clone)]
+struct SlopeLabelDrag {
+    layer: usize,
+    slope: usize,
+    revision: u64,
+    before: argos_core::graph::SlopeAnnotation,
+    label: argos_plot::Rect,
+    press: (f64, f64),
+    shift: (f64, f64),
+}
+
 #[derive(Clone)]
 struct TrendlineLabelDrag {
     layer: usize,
@@ -558,6 +573,7 @@ impl GraphUi {
         self.shape_drag = None;
         self.label_drag = None;
         self.trendline_label_drag = None;
+        self.slope_label_drag = None;
         self.trendline_toolbar = None;
         self.legend_drag = None;
         self.title_drag = None;
@@ -1125,6 +1141,17 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                 .unwrap_or(kind);
             draw_selection(&painter, &t.scene, layer, kind, &|(x, y)| to_screen((x + shift.0, y + shift.1)));
         }
+    }
+    // The slope label being dragged (T52): its box, moved with the pointer.
+    if let Some(d) = state.slope_label_drag.as_ref() {
+        let a = to_screen((d.label.x + d.shift.0, d.label.y + d.shift.1));
+        let b = to_screen((d.label.x + d.label.w + d.shift.0, d.label.y + d.label.h + d.shift.1));
+        painter.rect_stroke(
+            egui::Rect::from_two_pos(a, b),
+            0.0,
+            Stroke::new(1.0_f32, Color32::from_gray(90)),
+            egui::StrokeKind::Inside,
+        );
     }
     // The other objects of a Shift+click selection (T159) or a group (T162), moved with a drag of them all.
     let shift = state.multi_drag.map_or((0.0, 0.0), |d| snapped(&state.multi_selection(), d));
@@ -1742,6 +1769,68 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             }
         } else if ui.input(|i| i.pointer.primary_down()) {
             state.trendline_label_drag = Some(d);
+        }
+    }
+    // A slope annotation's label (T52): the pick is the slope, so the press must be on its text box.
+    let tol = f64::from(PICK_TOLERANCE / fit);
+    let on_label = |b: &argos_plot::Rect, p: (f64, f64)| {
+        b.x - tol <= p.0 && p.0 <= b.x + b.w + tol && b.y - tol <= p.1 && p.1 <= b.y + b.h + tol
+    };
+    if move_overlay
+        && t.revision == doc.revision()
+        && response.drag_started_by(egui::PointerButton::Primary)
+        && let Some(pos) = ui.input(|i| i.pointer.press_origin())
+        && let Hit::Object { layer, kind: ObjectKind::Slope(slope) } = pick_raw(pos)
+        && let Some(before) = graph.layers.get(layer).and_then(|l| l.slopes.get(slope))
+        && let Some(label) = t
+            .scene
+            .layers
+            .iter()
+            .flat_map(|l| &l.objects)
+            .find(|o| o.layer == layer && o.kind == ObjectKind::Slope(slope))
+            .and_then(|o| o.boxes.iter().find(|b| on_label(b, to_page(pos))).copied())
+    {
+        state.also.clear();
+        state.selected = Some((layer, ObjectKind::Slope(slope)));
+        state.slope_label_drag = Some(SlopeLabelDrag {
+            layer,
+            slope,
+            revision: doc.revision(),
+            before: before.clone(),
+            label,
+            press: to_page(pos),
+            shift: (0.0, 0.0),
+        });
+        actions.push(Action::ActivateLayer { graph: graph_id, layer });
+    }
+    if let Some(mut d) = state.slope_label_drag.take()
+        && move_overlay
+        && d.revision == doc.revision()
+        && graph.layers.get(d.layer).and_then(|l| l.slopes.get(d.slope)) == Some(&d.before)
+    {
+        if let Some(pos) = response.interact_pointer_pos() {
+            let at = to_page(pos);
+            // The label's corner lands on the grid, not the whole slope's anchor.
+            let shift = snapped_from(Some((d.label.x, d.label.y)), (at.0 - d.press.0, at.1 - d.press.1));
+            if shift.0.is_finite() && shift.1.is_finite() {
+                d.shift = shift;
+            }
+        }
+        if response.drag_stopped_by(egui::PointerButton::Primary) {
+            let offset = (d.before.label_offset_pt.0 + d.shift.0, d.before.label_offset_pt.1 + d.shift.1);
+            if d.shift != (0.0, 0.0) && offset.0.is_finite() && offset.1.is_finite() {
+                actions.push(Action::MoveObjects {
+                    graph: graph_id,
+                    changes: vec![crate::obj_align::Change::MoveSlopeLabel {
+                        layer: d.layer,
+                        slope: d.slope,
+                        before: d.before,
+                        offset,
+                    }],
+                });
+            }
+        } else if ui.input(|i| i.pointer.primary_down()) {
+            state.slope_label_drag = Some(d);
         }
     }
     if move_overlay

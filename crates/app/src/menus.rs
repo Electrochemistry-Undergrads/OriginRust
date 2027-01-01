@@ -60,6 +60,7 @@ const NEED_SHAPE: &str = "Select a drawn object first";
 const CANNOT_GROUP: &str = "Select two or more drawn objects or text labels of one layer first (Shift+click adds one)";
 const NOT_GROUPED: &str = "Select a grouped object first";
 const NEED_TWO_OBJECTS: &str = "Select two or more drawn objects or text labels first (Shift+click adds one)";
+const NEED_THREE_OBJECTS: &str = "Select three or more drawn objects or text labels first (Shift+click adds one)";
 const NEED_PRINTABLE: &str = "Activate a graph or workbook window first";
 const NEED_COLUMNS: &str = "Select one or more columns first";
 const NEED_CELLS: &str = "Select cells, columns or rows first";
@@ -4903,6 +4904,11 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
                 graph: c.graph.ok_or(NEED_GRAPH)?,
                 op: GraphOp::OrderShape { layer, shape, front: *front },
             }
+        }
+        Cmd::ArrangeSelected(crate::obj_align::Arrange::DistributeH | crate::obj_align::Arrange::DistributeV)
+            if c.multi_selected < 3 =>
+        {
+            return Err(NEED_THREE_OBJECTS);
         }
         Cmd::ArrangeSelected(_) if c.multi_selected < 2 => return Err(NEED_TWO_OBJECTS),
         Cmd::ArrangeSelected(op) => Action::ArrangeObjects { graph: c.graph.ok_or(NEED_GRAPH)?, op: *op },

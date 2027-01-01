@@ -245,3 +245,40 @@ fn dragging_one_of_a_shift_click_selection_moves_them_all() {
     assert_eq!(h.state().doc.undo_label(), Some("Move objects"));
     assert_eq!(graph_ui(&h).multi_selection().len(), 2, "still both selected");
 }
+
+const DISTRIBUTE_H: &str = "Object Edit toolbar: Distribute Horizontally";
+const DISTRIBUTE_V: &str = "Object Edit toolbar: Distribute Vertically";
+
+#[test]
+fn distribute_needs_three_objects_and_makes_the_gaps_equal_in_one_undo_step() {
+    // T159: with three drawn objects selected, the middle one moves so that the gaps between the three
+    // are equal; two objects are not enough and the buttons say so by being disabled.
+    let mut h = setup("distribute");
+    let id = graph(&h).id;
+    let c = Shape::new(ShapeKind::Rectangle, (0.9, 0.1), (0.95, 0.25));
+    h.state_mut().doc.apply("Shapes", |p| p.graph_mut(id).unwrap().layers[0].shapes.push(c));
+    settle(&mut h);
+    let at = frame_point(&h, 0.2, 0.17);
+    click_at(&mut h, at);
+    let at = frame_point(&h, 0.65, 0.5);
+    shift_click_at(&mut h, at);
+    assert_eq!(graph_ui(&h).multi_selection().len(), 2);
+    assert!(!enabled(&h, DISTRIBUTE_H) && !enabled(&h, DISTRIBUTE_V));
+    let before = shapes(&h);
+    let at = frame_point(&h, 0.92, 0.17);
+    shift_click_at(&mut h, at);
+    assert_eq!(graph_ui(&h).multi_selection().len(), 3);
+    assert!(enabled(&h, DISTRIBUTE_H) && enabled(&h, DISTRIBUTE_V));
+    press(&mut h, DISTRIBUTE_H);
+    assert_eq!(h.state().doc.undo_label(), Some("Distribute objects"));
+    // The first and the last stay; the gap between the objects is the same on both sides.
+    let mut drawn = bounds(&h);
+    drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (gap1, gap2) = (drawn[1].0 - (drawn[0].0 + drawn[0].2), drawn[2].0 - (drawn[1].0 + drawn[1].2));
+    assert!(close(gap1, gap2), "{gap1} {gap2} {drawn:?}");
+    let after = shapes(&h);
+    assert_eq!(after[0], before[0], "the first stays");
+    assert_ne!(after[1].x1, before[1].x1, "the one between moves");
+    ctrl(&mut h, egui::Key::Z);
+    assert_eq!(shapes(&h), before, "one undo step brings the shapes back");
+}

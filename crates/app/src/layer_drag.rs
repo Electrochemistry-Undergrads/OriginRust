@@ -228,6 +228,7 @@ fn draggable(kind: ObjectKind) -> bool {
             | ObjectKind::StraightLine(_)
             | ObjectKind::Scale(_)
             | ObjectKind::TrendlineLabel { .. }
+            | ObjectKind::Slope(_)
     )
 }
 

@@ -262,3 +262,109 @@ fn the_legend_is_copied_as_a_label_that_draws_its_symbols_and_cut_hides_it() {
     let items = &scene.layers[0].overlay[obj.items.clone()];
     assert!(items.iter().any(|i| matches!(i, argos_plot::scene::Item::Path { fill: None, .. })), "a line sample");
 }
+
+/// Selects the graph's objects as Shift+click does: the last one is the reference (layer 0).
+fn select(h: &mut Harness<'static, ArgosApp>, objects: &[argos_plot::scene::ObjectKind]) {
+    let id = graph(h).id;
+    let state = h.state_mut().graphs.get_mut(&id).unwrap();
+    state.also = objects[..objects.len() - 1].iter().map(|k| (0, *k)).collect();
+    state.selected = objects.last().map(|k| (0, *k));
+    settle(h);
+}
+
+#[test]
+fn several_selected_objects_are_copied_cut_and_pasted_together_in_one_step_each() {
+    // T125: Edit > Copy, Cut and Paste, and a right-click Copy on one of them, take every selected
+    // drawn object and text label; the pasted set keeps the places the objects had.
+    use argos_plot::scene::ObjectKind;
+    crate::shape_clip::clear();
+    let mut h = start(vec![data_file("shape-clip-several")]);
+    let id = graph(&h).id;
+    let mut a = Shape::new(ShapeKind::Rectangle, (0.2, 0.3), (0.4, 0.5));
+    a.fill = Some(argos_core::Color::rgba(220, 20, 20, 255));
+    let b = Shape::new(ShapeKind::Ellipse, (0.6, 0.6), (0.7, 0.8));
+    h.state_mut().doc.apply("Shapes", |p| {
+        let l = &mut p.graph_mut(id).unwrap().layers[0];
+        l.shapes = vec![a.clone(), b.clone()];
+        let font = l.new_label_font();
+        l.labels.push(argos_core::graph::TextLabel::new("note", 0.3, 0.85, font));
+    });
+    show_window(&mut h, "Graph1 - sample");
+    let labels = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].labels.clone();
+    let before = (shapes(&h), labels(&h));
+    let all = [ObjectKind::Shape(0), ObjectKind::Shape(1), ObjectKind::Label(0)];
+
+    select(&mut h, &all);
+    menu_path(&mut h, &["Edit", "Copy"]);
+    assert_eq!((shapes(&h), labels(&h)), before, "Copy changes nothing");
+    let g = graph(&h);
+    let f = g.absolute_frame(0).unwrap();
+    let at = ((f.left + 0.6 * f.width) * g.page.width_pt, (f.top + 0.7 * f.height) * g.page.height_pt);
+    h.state_mut().graphs.get_mut(&id).unwrap().last_click = Some(at);
+    // Ctrl+V: the Paste entry of the Edit menu closes when the last click is set.
+    h.event(egui::Event::Paste(String::new()));
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Paste objects"));
+    let s = shapes(&h);
+    assert_eq!((s.len(), labels(&h).len()), (4, 2), "the three objects, pasted once");
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    // The copies keep their places relative to each other (in the same frame, so in fractions too).
+    assert!(close(s[2].x1, 0.6) && close(s[2].y1, 0.7), "the set's top-left corner at the point: {:?}", s[2]);
+    assert!(close(s[3].x1 - s[2].x1, 0.4) && close(s[3].y1 - s[2].y1, 0.3), "{:?}", s[3]);
+    assert!(close(labels(&h)[1].x - s[2].x1, 0.1) && close(labels(&h)[1].y - s[2].y1, 0.55), "{:?}", labels(&h));
+    ctrl(&mut h, egui::Key::Z);
+    assert_eq!((shapes(&h), labels(&h)), before, "one undo step for the paste");
+
+    select(&mut h, &all);
+    menu_path(&mut h, &["Edit", "Cut"]);
+    assert_eq!(h.state().doc.undo_label(), Some("Cut objects"));
+    assert!(shapes(&h).is_empty() && labels(&h).is_empty(), "all three are cut");
+    ctrl(&mut h, egui::Key::Z);
+    assert_eq!((shapes(&h), labels(&h)), before, "one undo step brings them back");
+
+    // A right-click Copy on one member takes all of them; the page's Paste puts them down, twice.
+    // The clipboard is emptied first, so that the paste below can only hold what this Copy took.
+    crate::shape_clip::clear();
+    select(&mut h, &all);
+    context(&mut h, (0.3, 0.4), "Copy");
+    assert!(crate::shape_clip::has(), "the right-click Copy put the selection on the clipboard");
+    assert_eq!(shapes(&h).len(), 2, "Copy changes nothing");
+    // The page's Paste at a point, as its menu item does.
+    let ctx = h.ctx.clone();
+    let g = graph(&h);
+    let f = g.absolute_frame(0).unwrap();
+    let page = ((f.left + 0.45 * f.width) * g.page.width_pt, (f.top + 0.72 * f.height) * g.page.height_pt);
+    h.state_mut().apply(Action::PasteShape { graph: id, layer: 0, page }, &ctx);
+    settle(&mut h);
+    h.state_mut().apply(Action::PasteShape { graph: id, layer: 0, page }, &ctx);
+    settle(&mut h);
+    assert_eq!((shapes(&h).len(), labels(&h).len()), (6, 3), "two pastes of three objects");
+    assert_eq!(h.state().doc.undo_label(), Some("Paste objects"));
+}
+
+#[test]
+fn cutting_several_objects_closes_the_properties_window_of_their_layer() {
+    // T125: the window names its object by index; after the cut that index is the third rectangle.
+    use argos_plot::scene::ObjectKind;
+    crate::shape_clip::clear();
+    let mut h = start(vec![data_file("shape-clip-several-window")]);
+    let id = graph(&h).id;
+    let three: Vec<Shape> = [0.1, 0.4, 0.7]
+        .map(|x| {
+            let mut s = Shape::new(ShapeKind::Rectangle, (x, 0.3), (x + 0.2, 0.5));
+            s.fill = Some(argos_core::Color::rgba(220, 20, 20, 255));
+            s
+        })
+        .into();
+    h.state_mut().doc.apply("Shapes", |p| p.graph_mut(id).unwrap().layers[0].shapes = three.clone());
+    show_window(&mut h, "Graph1 - sample");
+    select(&mut h, &[ObjectKind::Shape(0)]);
+    menu_path(&mut h, &["Format", "Object Properties..."]);
+    assert!(h.state().shape_dialog.is_some(), "the first rectangle's window");
+    select(&mut h, &[ObjectKind::Shape(0), ObjectKind::Shape(1)]);
+    menu_path(&mut h, &["Edit", "Copy"]);
+    assert!(h.state().shape_dialog.is_some(), "Copy leaves the window open");
+    menu_path(&mut h, &["Edit", "Cut"]);
+    assert_eq!(shapes(&h), three[2..]);
+    assert!(h.state().shape_dialog.is_none(), "the window would now edit the third rectangle");
+}

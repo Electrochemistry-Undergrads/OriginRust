@@ -27,6 +27,10 @@ pub enum Arrange {
     CenterV,
     SameWidth,
     SameHeight,
+    /// Distribute Horizontally (T159): the outer objects stay, the ones between get equal gaps.
+    DistributeH,
+    /// Distribute Vertically (T159): as DistributeH, along the page's y axis.
+    DistributeV,
 }
 
 impl Arrange {
@@ -35,6 +39,7 @@ impl Arrange {
         match self {
             Arrange::SameWidth => "Make same width",
             Arrange::SameHeight => "Make same height",
+            Arrange::DistributeH | Arrange::DistributeV => "Distribute objects",
             _ => "Align objects",
         }
     }
@@ -79,6 +84,9 @@ pub enum Change {
     Move { layer: usize, target: Target, dx: f64, dy: f64 },
     /// Give a drawn object this width or height (fractions of its frame), keeping its left/top edge.
     Resize { layer: usize, shape: usize, width: Option<f64>, height: Option<f64> },
+    /// Move a slope annotation's label (T52) only while the slope still matches the snapshot; the
+    /// segment and its legs stay tied to the data.
+    MoveSlopeLabel { layer: usize, slope: usize, before: argos_core::graph::SlopeAnnotation, offset: (f64, f64) },
     /// Move the equation/R-squared label only while its plot and trendline still match the snapshot.
     MoveTrendlineLabel {
         layer: usize,
@@ -93,6 +101,9 @@ pub enum Change {
 /// The changes `op` makes to `others`, with `reference` the last-selected object (it stays put).
 /// Objects that already match make no change.
 pub fn plan(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
+    if matches!(op, Arrange::DistributeH | Arrange::DistributeV) {
+        return distribute(op, reference, others);
+    }
     const EPS: f64 = 1e-9;
     let (rx, ry, rw, rh) = reference.bounds;
     let (ref_w, ref_h) = reference.extent.unwrap_or((rw, rh));
@@ -110,7 +121,7 @@ pub fn plan(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
             Arrange::Bottom => Some((0.0, ry + rh - (y + h))),
             Arrange::CenterV => Some((rx + rw / 2.0 - (x + w / 2.0), 0.0)),
             Arrange::CenterH => Some((0.0, ry + rh / 2.0 - (y + h / 2.0))),
-            Arrange::SameWidth | Arrange::SameHeight => None,
+            Arrange::SameWidth | Arrange::SameHeight | Arrange::DistributeH | Arrange::DistributeV => None,
         };
         if let Some((dx, dy)) = shift {
             if dx.abs() > EPS || dy.abs() > EPS {
@@ -125,6 +136,53 @@ pub fn plan(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
             _ => continue,
         };
         out.push(Change::Resize { layer: m.layer, shape, width, height });
+    }
+    out
+}
+
+/// Distribute Horizontally or Vertically (T159) over the reference and the others, at least three in
+/// all (fewer make no change). The object that starts first stays, and of the rest the one that ends
+/// last; the ones between move, in the order they start, so that every gap to the next is the same.
+/// The gap is measured between the drawn bounds and may be negative when objects overlap. Argos's
+/// choice (gaps, not centres, are equal; not measured). Frames of no size make no change.
+fn distribute(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
+    const EPS: f64 = 1e-9;
+    let mut all: Vec<Member> = others.iter().copied().chain(std::iter::once(*reference)).collect();
+    if all.len() < 3 || all.iter().any(|m| m.frame.2 <= 0.0 || m.frame.3 <= 0.0) {
+        return Vec::new();
+    }
+    let horizontal = op == Arrange::DistributeH;
+    // (start, size) of a member along the axis.
+    let span = |m: &Member| if horizontal { (m.bounds.0, m.bounds.2) } else { (m.bounds.1, m.bounds.3) };
+    all.sort_by(|a, b| {
+        let ((sa, za), (sb, zb)) = (span(a), span(b));
+        sa.total_cmp(&sb).then((sa + za).total_cmp(&(sb + zb)))
+    });
+    let n = all.len();
+    // The outer object at the far side is the one that ends last, not the one that starts last.
+    let end_of = |m: &Member| span(m).0 + span(m).1;
+    let mut last = n - 1;
+    for i in 1..n - 1 {
+        if end_of(&all[i]) > end_of(&all[last]) + EPS {
+            last = i;
+        }
+    }
+    let outer = all.remove(last);
+    all.push(outer);
+    let (first_start, first_size) = span(&all[0]);
+    let (last_start, _) = span(&all[n - 1]);
+    let between: f64 = all[1..n - 1].iter().map(|m| span(m).1).sum();
+    let gap = (last_start - (first_start + first_size) - between) / (n - 1) as f64;
+    let mut end = first_start + first_size;
+    let mut out = Vec::new();
+    for m in &all[1..n - 1] {
+        let (start, size) = span(m);
+        let delta = end + gap - start;
+        if delta.abs() > EPS {
+            let (dx, dy) = if horizontal { (delta / m.frame.2, 0.0) } else { (0.0, delta / m.frame.3) };
+            out.push(Change::Move { layer: m.layer, target: m.target, dx, dy });
+        }
+        end += gap + size;
     }
     out
 }
@@ -175,6 +233,16 @@ pub fn apply(p: &mut argos_core::Project, graph: argos_core::WindowId, changes: 
                 }
                 if let Some(h) = height {
                     set_height(s, h);
+                }
+            }
+            Change::MoveSlopeLabel { layer, slope, ref before, offset } => {
+                if !(offset.0.is_finite() && offset.1.is_finite()) {
+                    continue;
+                }
+                if let Some(s) = g.layers.get_mut(layer).and_then(|l| l.slopes.get_mut(slope))
+                    && *s == *before
+                {
+                    s.label_offset_pt = offset;
                 }
             }
             Change::MoveTrendlineLabel { layer, plot, trendline, source, ref before, offset } => {
@@ -320,6 +388,36 @@ mod tests {
         assert_eq!(p.graph(graph).unwrap(), &expected);
     }
 
+    #[test]
+    fn slope_label_move_rejects_a_stale_snapshot_and_nonfinite_offsets() {
+        use argos_core::{ColumnData, Designation, Project};
+        let mut p = Project::new();
+        let book = p.add_workbook("Data");
+        let x = p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0])).unwrap();
+        let graph = p.add_graph(argos_core::template::Template::Scatter);
+        p.add_plot_xy(graph, 0, Some(x), y, None).unwrap();
+        let before = argos_core::graph::SlopeAnnotation::new(y, 0, 1);
+        p.graph_mut(graph).unwrap().layers[0].slopes.push(before.clone());
+        let change = |before: argos_core::graph::SlopeAnnotation, offset| Change::MoveSlopeLabel {
+            layer: 0,
+            slope: 0,
+            before,
+            offset,
+        };
+        let original = p.graph(graph).unwrap().clone();
+        apply(&mut p, graph, &[change(before.clone(), (f64::NAN, 2.0))]);
+        apply(&mut p, graph, &[change(before.clone(), (f64::INFINITY, 0.0))]);
+        let mut stale = before.clone();
+        stale.row_b = 0;
+        apply(&mut p, graph, &[change(stale, (1.0, 2.0))]);
+        assert_eq!(p.graph(graph).unwrap(), &original, "a stale snapshot or a non-finite offset changes nothing");
+        apply(&mut p, graph, &[change(before, (1.0, 2.0))]);
+        let mut expected = original;
+        expected.layers[0].slopes[0].label_offset_pt = (1.0, 2.0);
+        assert_eq!(p.graph(graph).unwrap(), &expected, "only the label offset changes");
+    }
+
     const FRAME: (f64, f64, f64, f64) = (100.0, 50.0, 400.0, 200.0);
 
     fn shape(i: usize, bounds: (f64, f64, f64, f64)) -> Member {
@@ -352,6 +450,79 @@ mod tests {
         let reference = shape(0, (200.0, 100.0, 40.0, 20.0));
         assert!(plan(Arrange::Left, &reference, &[shape(1, (200.0, 10.0, 5.0, 5.0))]).is_empty());
         assert!(plan(Arrange::SameWidth, &reference, &[shape(1, (0.0, 0.0, 40.0, 5.0))]).is_empty());
+    }
+
+    #[test]
+    fn distribute_horizontally_gives_equal_gaps_and_only_the_middle_object_moves() {
+        // Starts 0, 12 and 50, all 10 wide: the gaps are (50 - 10 - 10) / 2 = 15, so the middle one
+        // moves by 13 (its start goes from 12 to 25). The reference is the middle one here.
+        let reference = shape(0, (12.0, 100.0, 10.0, 20.0));
+        let others = [shape(1, (0.0, 100.0, 10.0, 20.0)), shape(2, (50.0, 100.0, 10.0, 20.0))];
+        assert_eq!(
+            plan(Arrange::DistributeH, &reference, &others),
+            [Change::Move { layer: 0, target: Target::Shape(0), dx: 13.0 / FRAME.2, dy: 0.0 }]
+        );
+        // The reference at an end is left where it is, and the others in between move.
+        let reference = shape(0, (0.0, 100.0, 10.0, 20.0));
+        let others = [shape(1, (12.0, 100.0, 10.0, 20.0)), shape(2, (50.0, 100.0, 10.0, 20.0))];
+        assert_eq!(
+            plan(Arrange::DistributeH, &reference, &others),
+            [Change::Move { layer: 0, target: Target::Shape(1), dx: 13.0 / FRAME.2, dy: 0.0 }]
+        );
+    }
+
+    #[test]
+    fn distribute_keeps_the_gaps_equal_with_different_widths() {
+        // Widths 10, 20 and 10 at starts 0, 20 and 60: the gap is (60 - 10 - 20) / 2 = 15, so the middle
+        // one starts at 25 and ends at 45, 15 before the last.
+        let reference = shape(0, (0.0, 100.0, 10.0, 20.0));
+        let others = [shape(1, (20.0, 100.0, 20.0, 20.0)), shape(2, (60.0, 100.0, 10.0, 20.0))];
+        assert_eq!(
+            plan(Arrange::DistributeH, &reference, &others),
+            [Change::Move { layer: 0, target: Target::Shape(1), dx: 5.0 / FRAME.2, dy: 0.0 }]
+        );
+    }
+
+    #[test]
+    fn distribute_keeps_the_object_that_ends_last_even_when_another_starts_later() {
+        // (start, width) of the wide object, then of the small one that starts after it, and the small
+        // one's new start. First: 0..10, 20..120 and 50..60 have gap 0, so the small one starts at 10.
+        // Second: 0..10, 5..105 and 20..30 have gap (105 - 120) / 2 = -7.5, so it starts at 2.5.
+        for (wide, small, start) in [((20.0, 100.0), (50.0, 10.0), 10.0), ((5.0, 100.0), (20.0, 10.0), 2.5)] {
+            let across = |(at, size): (f64, f64)| (at, 100.0, size, 20.0);
+            let reference = shape(0, across((0.0, 10.0)));
+            let others = [shape(1, across(wide)), shape(2, across(small))];
+            assert_eq!(
+                plan(Arrange::DistributeH, &reference, &others),
+                [Change::Move { layer: 0, target: Target::Shape(2), dx: (start - small.0) / FRAME.2, dy: 0.0 }]
+            );
+            let down = |(at, size): (f64, f64)| (100.0, at, 20.0, size);
+            let reference = shape(0, down((0.0, 10.0)));
+            let others = [shape(1, down(wide)), shape(2, down(small))];
+            assert_eq!(
+                plan(Arrange::DistributeV, &reference, &others),
+                [Change::Move { layer: 0, target: Target::Shape(2), dx: 0.0, dy: (start - small.0) / FRAME.3 }]
+            );
+        }
+    }
+
+    #[test]
+    fn distribute_needs_three_objects_and_an_even_row_does_not_change() {
+        let reference = shape(0, (0.0, 100.0, 10.0, 20.0));
+        assert!(plan(Arrange::DistributeH, &reference, &[shape(1, (50.0, 100.0, 10.0, 20.0))]).is_empty());
+        let even = [shape(1, (15.0, 100.0, 10.0, 20.0)), shape(2, (30.0, 100.0, 10.0, 20.0))];
+        assert!(plan(Arrange::DistributeH, &reference, &even).is_empty());
+    }
+
+    #[test]
+    fn distribute_vertically_moves_only_in_y() {
+        let reference = shape(0, (100.0, 0.0, 10.0, 10.0));
+        let others = [shape(1, (100.0, 12.0, 10.0, 10.0)), shape(2, (100.0, 50.0, 10.0, 10.0))];
+        assert_eq!(
+            plan(Arrange::DistributeV, &reference, &others),
+            [Change::Move { layer: 0, target: Target::Shape(1), dx: 0.0, dy: 13.0 / FRAME.3 }]
+        );
+        assert_eq!(Arrange::DistributeV.undo_label(), "Distribute objects");
     }
 
     #[test]

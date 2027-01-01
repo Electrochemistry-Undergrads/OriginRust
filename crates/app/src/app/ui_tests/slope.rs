@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::ui_tests::trendline::{begin_label_drag, label_button};
 
 fn slopes(h: &Harness<'static, ArgosApp>) -> Vec<argos_core::graph::SlopeAnnotation> {
     graph(h).layers[0].slopes.clone()
@@ -181,4 +182,90 @@ fn the_slope_tool_ignores_unusable_plots_and_refuses_a_masked_second_point() {
     assert!(slopes(&h).is_empty(), "a masked point cannot end a slope");
     assert!(graph_ui(&h).slope_tool && graph_ui(&h).slope_first.is_some());
     assert!(h.state().status.contains("Row 4"), "{}", h.state().status);
+}
+
+/// The screen point of the middle of the slope's label (its drawn box, page points).
+fn slope_label_point(h: &Harness<'static, ArgosApp>, slope: usize) -> egui::Pos2 {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
+    let object =
+        scene.layers[0].objects.iter().find(|o| o.kind == ObjectKind::Slope(slope)).expect("the slope is drawn");
+    let b = object.boxes[0];
+    graph_ui(h).page_point(b.x + b.w / 2.0, b.y + b.h / 2.0).unwrap()
+}
+
+#[test]
+fn dragging_a_slope_label_moves_only_the_label_and_undo_restores_the_drawing() {
+    // T52: the label of a slope annotation follows a drag; the segment stays on the data.
+    let mut h = start(vec![data_file("slope-label-drag")]);
+    graph_mut_layer(&mut h);
+    let before = graph(&h).clone();
+    let svg_before = argos_plot::render_svg(project(&h), before.id).unwrap();
+    let from = slope_label_point(&h, 0);
+    let page_zero = graph_ui(&h).page_point(0.0, 0.0).unwrap();
+    let screen_delta = graph_ui(&h).page_point(24.0, -20.0).unwrap() - page_zero;
+    let to = from + screen_delta;
+    begin_label_drag(&mut h, from, to);
+    assert_eq!(*graph(&h), before, "the preview does not edit the document");
+    h.event(label_button(to, false));
+    settle(&mut h);
+    let offset = slopes(&h)[0].label_offset_pt;
+    assert!((offset.0 - 24.0).abs() < 0.1 && (offset.1 + 20.0).abs() < 0.1, "{offset:?}");
+    let mut expected = before.clone();
+    expected.layers[0].slopes[0].label_offset_pt = offset;
+    assert_eq!(*graph(&h), expected, "every other field of the graph stays unchanged");
+    assert_eq!(h.state().doc.undo_label(), Some("Move objects"));
+    assert_ne!(argos_plot::render_svg(project(&h), before.id).unwrap(), svg_before);
+    menu(&mut h, "Edit", "Undo Move objects");
+    assert_eq!(*graph(&h), before);
+    assert_eq!(argos_plot::render_svg(project(&h), before.id).unwrap(), svg_before);
+}
+
+#[test]
+fn a_press_on_the_slope_segment_does_not_move_its_label_and_escape_cancels_a_label_drag() {
+    let mut h = start(vec![data_file("slope-label-segment")]);
+    graph_mut_layer(&mut h);
+    let before = graph(&h).clone();
+    // A drag begun on the segment, a quarter of the way along and away from the label (which sits at
+    // its middle), changes nothing.
+    let from = data_point(&h, 1.75, 4.0);
+    let page_zero = graph_ui(&h).page_point(0.0, 0.0).unwrap();
+    let to = from + (graph_ui(&h).page_point(24.0, -20.0).unwrap() - page_zero);
+    begin_label_drag(&mut h, from, to);
+    h.event(label_button(to, false));
+    settle(&mut h);
+    assert_eq!(*graph(&h), before, "the segment is not the label");
+    assert_ne!(h.state().doc.undo_label(), Some("Move objects"));
+    // Escape during a drag of the label cancels it.
+    let from = slope_label_point(&h, 0);
+    let to = from + (graph_ui(&h).page_point(24.0, -20.0).unwrap() - page_zero);
+    begin_label_drag(&mut h, from, to);
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    h.event(label_button(to, false));
+    settle(&mut h);
+    assert_eq!(*graph(&h), before, "Escape cancels the label drag");
+}
+
+#[test]
+fn a_selected_layer_does_not_move_when_its_slope_label_is_dragged() {
+    // T52: a press on a slope label inside a selected layer drags the label, not the layer.
+    let mut h = start(vec![data_file("slope-label-layer")]);
+    graph_mut_layer(&mut h);
+    // A click on an empty part of the frame (bottom right, away from the data) selects the layer.
+    let at = frame_point(&h, 0.9, 0.9);
+    click_at(&mut h, at);
+    assert_eq!(graph_ui(&h).layer_drag.selected(), Some(0), "the layer is selected");
+    let before = graph(&h).clone();
+    let from = slope_label_point(&h, 0);
+    let page_zero = graph_ui(&h).page_point(0.0, 0.0).unwrap();
+    let to = from + (graph_ui(&h).page_point(24.0, -20.0).unwrap() - page_zero);
+    begin_label_drag(&mut h, from, to);
+    h.event(label_button(to, false));
+    settle(&mut h);
+    let offset = slopes(&h)[0].label_offset_pt;
+    assert!((offset.0 - 24.0).abs() < 0.1 && (offset.1 + 20.0).abs() < 0.1, "{offset:?}");
+    let mut expected = before.clone();
+    expected.layers[0].slopes[0].label_offset_pt = offset;
+    assert_eq!(*graph(&h), expected, "the layer frame is unchanged and only the label offset changed");
+    assert_eq!(h.state().doc.undo_label(), Some("Move objects"));
 }

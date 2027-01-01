@@ -272,6 +272,8 @@ pub enum Icon {
     AlignCenterV,
     SameWidth,
     SameHeight,
+    DistributeH,
+    DistributeV,
     Front,
     Back,
     Group,
@@ -546,6 +548,8 @@ fn build(bar: Bar) -> Vec<Item> {
             gap(),
             b_arrange(SameWidth, "Make Same Width", Arrange::SameWidth),
             b_arrange(SameHeight, "Make Same Height", Arrange::SameHeight),
+            b_arrange(DistributeH, "Distribute Horizontally", Arrange::DistributeH),
+            b_arrange(DistributeV, "Distribute Vertically", Arrange::DistributeV),
             gap(),
             b_order(Front, "Bring to Front", true),
             b_order(Back, "Send to Back", false),
@@ -1378,6 +1382,22 @@ impl Pen<'_> {
                 self.rect(10.0, 2.0, 13.0, 14.0, true);
                 self.arrow((8.0, 8.0), (8.0, 2.0), false);
                 self.arrow((8.0, 8.0), (8.0, 14.0), false);
+            }
+            DistributeH => {
+                // Two lines at the sides, three bars with equal gaps between them.
+                self.line(&[(1.5, 1.5), (1.5, 14.5)], false);
+                self.line(&[(14.5, 1.5), (14.5, 14.5)], false);
+                self.fill_rect(3.0, 4.0, 5.0, 12.0, true);
+                self.fill_rect(7.0, 4.0, 9.0, 12.0, true);
+                self.fill_rect(11.0, 4.0, 13.0, 12.0, true);
+            }
+            DistributeV => {
+                // The same turned: two lines at the top and bottom, three bars in a column.
+                self.line(&[(1.5, 1.5), (14.5, 1.5)], false);
+                self.line(&[(1.5, 14.5), (14.5, 14.5)], false);
+                self.fill_rect(4.0, 3.0, 12.0, 5.0, true);
+                self.fill_rect(4.0, 7.0, 12.0, 9.0, true);
+                self.fill_rect(4.0, 11.0, 12.0, 13.0, true);
             }
             Front => {
                 self.rect(2.0, 2.0, 10.0, 10.0, false);

@@ -78,11 +78,11 @@ fn trendlines_are_added_edited_and_removed_from_the_plot_menu_one_undo_step_each
     assert!(trends(&h, 0).is_empty());
 }
 
-fn label_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+pub(super) fn label_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
     egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
 }
 
-fn begin_label_drag(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
+pub(super) fn begin_label_drag(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
     pause(h);
     for event in [egui::Event::PointerMoved(from), label_button(from, true), egui::Event::PointerMoved(to)] {
         h.event(event);

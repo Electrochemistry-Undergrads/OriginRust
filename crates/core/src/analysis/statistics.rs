@@ -532,8 +532,9 @@ pub(super) fn counted_proportions(
         PropInput::Raw { success } => (success, false),
         PropInput::Indexed { success } => (success, true),
     };
-    let success = success.trim();
-    if success.is_empty() {
+    // Kept as given: the levels keep their blanks ("yes " is its own level), so the success value must match them
+    // exactly (ignoring case). Only an empty value is refused.
+    if success.trim().is_empty() {
         return Err(AnalysisError::BadOption("give the value that counts as a success".into()));
     }
     let two = matches!(spec.kind, PropTestKind::TwoSample { .. });
@@ -2624,6 +2625,24 @@ mod tests {
         assert!((cell(&p, &indexed, "Z")[0] - 1.05).abs() < 1e-12);
         assert_eq!(cell(&p, &indexed, "Success"), [3.0, 1.0]);
         assert_eq!(cell(&p, &indexed, "N"), [5.0, 4.0]);
+    }
+
+    /// T26: a level keeps its blanks, so "yes " and "yes" are two values: each is counted as typed.
+    #[test]
+    fn a_success_value_keeps_its_blanks_as_the_levels_do() {
+        let (mut p, book, _) = project();
+        let texts = ["yes ", "no", "yes "].map(String::from).to_vec();
+        let col = p.add_column(book, 0, Designation::Y, ColumnData::text(texts)).unwrap();
+        let one = |success: &str| PropTestSpec {
+            kind: PropTestKind::OneSample { successes: 0, size: 0, proportion: 0.5 },
+            input: PropInput::Raw { success: success.into() },
+            ..Default::default()
+        };
+        let r = run(&mut p, &[col], Tool::PropTest(one("yes ")));
+        assert_eq!(cell(&p, &r, "Success"), [2.0]);
+        assert_eq!(cell(&p, &r, "N"), [3.0]);
+        let err = p.analyze(&request(&[col], Tool::PropTest(one("yes")))).unwrap_err().to_string();
+        assert!(err.contains("\"yes \""), "the value of the row is listed with its blank: {err}");
     }
 
     /// T26: the refusals of the raw input: three groups, a success value in no row, an empty column and a

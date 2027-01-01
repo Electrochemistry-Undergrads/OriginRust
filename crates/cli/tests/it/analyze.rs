@@ -1899,8 +1899,6 @@ fn anova2_refuses_dunnett_and_an_x_range() {
     assert!(!ok && err.contains("no X column to limit"), "{err}");
 }
 
-/// Power of the proportion and variance tests (spec `statistics.md` section 12.1, T415; scipy's numbers from
-/// `tools/power-rate-ref.py`).
 /// T26: a column of outcomes gives the proportion test the counts of its success value, as typed counts do.
 #[test]
 fn raw_outcomes_run_the_proportion_test_from_the_command_line() {
@@ -1931,6 +1929,19 @@ fn raw_outcomes_run_the_proportion_test_from_the_command_line() {
     assert!(!ok && (err.contains("cannot be used") || err.contains("conflict")), "{err}");
 }
 
+/// T26: the help of the proportion test says that raw outcomes are counted in the --y column, and that typed counts
+/// leave the data file to name the workbook only.
+#[test]
+fn proptest_help_says_where_the_outcomes_are_counted() {
+    let (ok, out, err) = argos(&["analyze", "proptest", "--help"]);
+    assert!(ok, "{err}");
+    let text: String = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(text.contains("--success-value the outcomes are counted in the --y column"), "{out}");
+    assert!(text.contains("with typed counts the data file only names the workbook"), "{out}");
+}
+
+/// Power of the proportion and variance tests (spec `statistics.md` section 12.1, T415; scipy's numbers from
+/// `tools/power-rate-ref.py`).
 #[test]
 fn power_of_proportion_and_variance_tests_runs_from_the_command_line() {
     let run = |args: &[&str]| argos(&[&["analyze", "power"], args].concat());

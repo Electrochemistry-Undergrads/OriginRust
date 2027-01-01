@@ -443,3 +443,76 @@ fn project_browser_edits_units_in_place() {
     assert_eq!(project(&h).column(col).unwrap().units, "mVV");
     assert_eq!(h.state().doc.undo_label(), Some("Set Units"));
 }
+
+#[test]
+fn project_browser_shows_a_picture_of_the_chosen_graph() {
+    // T433: the preview of a graph in View > Project Browser draws it below its text; another item, or a
+    // graph that is gone, leaves no picture; the picture is drawn again only when the graph changes.
+    use argos_core::project_browser::ItemRef;
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut col = argos_core::ColumnId(0);
+    let mut graph = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        col = p
+            .add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0]))
+            .unwrap();
+        graph = p.plot_columns(argos_core::template::Template::Line, &[col]).unwrap();
+    });
+    h.state_mut().apply(Action::ProjectBrowser, &ctx);
+    settle(&mut h);
+    let name = project(&h).graph(graph).unwrap().name.clone();
+    let label = format!("Preview: {name}");
+    h.state_mut().project_browser.as_mut().unwrap().focus = Some(ItemRef::Graph(graph));
+    settle(&mut h);
+    let picture = |h: &Harness<'static, ArgosApp>| h.state().project_browser.as_ref().unwrap().picture_texture(graph);
+    let first = picture(&h).expect("the picture of the chosen graph");
+    h.get_by_label(&label);
+    settle(&mut h);
+    assert_eq!(picture(&h), Some(first), "the same picture on the next frame");
+    // A plotted value changes: the picture is drawn again.
+    h.state_mut().doc.apply("edit", |p| p.column_mut(col).unwrap().numeric_mut().unwrap()[0] = 5.0);
+    settle(&mut h);
+    assert!(picture(&h).is_some_and(|t| t != first), "a new picture after the change");
+    // A column has no picture, and the text of the preview stays as it is.
+    h.state_mut().project_browser.as_mut().unwrap().focus = Some(ItemRef::Column(col));
+    settle(&mut h);
+    assert_eq!(h.query_all_by_label(&label).count(), 0);
+    assert_eq!(picture(&h), None);
+    // A graph that is gone leaves no picture behind.
+    h.state_mut().project_browser.as_mut().unwrap().focus = Some(ItemRef::Graph(graph));
+    settle(&mut h);
+    assert!(picture(&h).is_some());
+    h.state_mut().doc.apply("remove", |p| {
+        p.remove_window(graph);
+    });
+    settle(&mut h);
+    assert_eq!(picture(&h), None);
+}
+
+#[test]
+fn project_browser_picture_of_a_tall_page_fits_a_box() {
+    // T433: a page is drawn within 320 by 200 points, so a tall page does not push the rest of the browser off
+    // the screen.
+    use argos_core::project_browser::ItemRef;
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut graph = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        let col = p
+            .add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0]))
+            .unwrap();
+        graph = p.plot_columns(argos_core::template::Template::Line, &[col]).unwrap();
+        p.graph_mut(graph).unwrap().page = argos_core::graph::Page::inches(2.0, 20.0);
+    });
+    h.state_mut().apply(Action::ProjectBrowser, &ctx);
+    settle(&mut h);
+    let name = project(&h).graph(graph).unwrap().name.clone();
+    h.state_mut().project_browser.as_mut().unwrap().focus = Some(ItemRef::Graph(graph));
+    settle(&mut h);
+    let size = h.get_by_label(&format!("Preview: {name}")).rect().size();
+    assert!(size.x <= 320.0 + 0.5 && size.y <= 200.0 + 0.5, "{size:?}");
+    assert!(size.y > 150.0, "the picture uses the box: {size:?}");
+}

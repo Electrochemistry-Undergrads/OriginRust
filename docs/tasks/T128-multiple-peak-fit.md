@@ -1,6 +1,6 @@
 # T128: Analysis > Peaks and Baseline > Multiple Peak Fit
 
-**Status:** done 2026-11-17 (Claude Windows, scheduled session "cond-heatmap", branch `multi-peak-fit`; analysis-tools.md 11.3), not measured (Origin COM unavailable). Individual peak curves added the same day. Left: Open NLFit, Use Peak Marker, the results table on the graph.
+**Status:** done 2026-11-17 (Claude Windows, scheduled session "cond-heatmap", branch `multi-peak-fit`; analysis-tools.md 11.3), not measured (Origin COM unavailable). Individual peak curves added the same day. The results table on the graph added later (same undo step). Left: Open NLFit, Use Peak Marker.
 **Size:** M. **Source:** greyed inventory package B8 (Multiple Peak Fit; Batch Peak Analysis stays B8).
 **Spec:** `docs/spec/analysis-tools.md` (a new subsection next to the Peak Analyzer, 11).
 
@@ -31,5 +31,5 @@ graph, and fit them together, as Origin's Multiple Peak Fit tool does.
 ## Done when
 
 The item fits picked peaks of a plot as one undo step with the result table and the fitted curve;
-Open NLFit, Use Peak Marker and the results table on the graph may be left (stated in Status).
+Open NLFit and Use Peak Marker may be left (stated in Status).
 fmt, strict Clippy and the full tests pass.

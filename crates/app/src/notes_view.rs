@@ -17,12 +17,15 @@ pub struct NotesUi {
     /// Showing the resolved report instead of the text box (T439).
     pub preview: bool,
     /// The pictures of the Preview's figures (T459), by graph.
-    figures: std::collections::HashMap<WindowId, Figure>,
+    figures: Figures,
 }
+
+/// The pictures of graphs by graph (the Notes Preview's figures and the Project Browser's picture, T433).
+pub(crate) type Figures = std::collections::HashMap<WindowId, Figure>;
 
 /// A figure's picture: the project revision at which it was last known to be right, what it was drawn from
 /// (T827), the width in pixels it was drawn for and the texture.
-struct Figure {
+pub(crate) struct Figure {
     revision: u64,
     from: DrawnFrom,
     width: u32,
@@ -37,17 +40,25 @@ impl NotesUi {
     }
 }
 
+#[cfg(test)]
+impl Figure {
+    /// The id of the picture's texture: another one each time it is drawn.
+    pub(crate) fn texture_id(&self) -> egui::TextureId {
+        self.texture.id()
+    }
+}
+
 /// The widest a figure is drawn in the Preview, in points.
 const FIGURE_WIDTH: f32 = 480.0;
 
 /// Graph `graph` drawn `width` points wide, kept until what it shows or the width in pixels changes (another
 /// width in points, or another interface scale).
-fn figure_texture(
+pub(crate) fn figure_texture(
     ui: &egui::Ui,
     doc: &Document,
     graph: WindowId,
     width: f32,
-    cache: &mut std::collections::HashMap<WindowId, Figure>,
+    cache: &mut Figures,
 ) -> Option<egui::TextureHandle> {
     let key = (width * ui.ctx().pixels_per_point()).round() as u32;
     if let Some(f) = cache.get_mut(&graph)

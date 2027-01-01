@@ -64,9 +64,19 @@ fn multiple_peak_fit_picks_centres_with_the_data_reader_and_fits_them() {
         |name: &str| results.columns.iter().find(|c| c.long_name == name).and_then(|c| c.numeric()).unwrap().to_vec();
     let centre = col("Fit center");
     assert!((centre[0] - 3.0).abs() < 1e-3 && (centre[1] - 7.0).abs() < 1e-3, "{centre:?}");
-    // One undo takes the curve and the results away.
+    // The same numbers are a table on the graph: a header and one row per peak, in the same undo step.
+    let tables: Vec<_> = g.layers[0].labels.iter().filter(|t| t.table).collect();
+    assert_eq!(tables.len(), 1);
+    let cells = tables[0].cells();
+    assert_eq!(cells.len(), 3);
+    assert!(cells.iter().all(|row| row.len() == 5), "{cells:?}");
+    assert_eq!(cells[0][1], "Center");
+    let at = |row: usize| cells[row][1].parse::<f64>().unwrap();
+    assert!((at(1) - 3.0).abs() < 1e-3 && (at(2) - 7.0).abs() < 1e-3, "{cells:?}");
+    // One undo takes the curve, the results and the table away.
     h.state_mut().doc.undo();
     assert_eq!(project(&h).graph(graph).unwrap().layers[0].plots.len(), 1);
+    assert!(project(&h).graph(graph).unwrap().layers[0].labels.iter().all(|t| !t.table));
 }
 
 #[test]

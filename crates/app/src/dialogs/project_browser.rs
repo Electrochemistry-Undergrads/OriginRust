@@ -3,9 +3,10 @@
 //! on every ticked item at once. Rules in `argos_core::project_browser`.
 
 use crate::buttons::{PushButton as _, push};
+use crate::notes_view::{Figures, figure_texture};
 use crate::project_find::FindTarget;
-use argos_core::Project;
 use argos_core::project_browser::{ItemInfo, ItemKind, ItemRef, MetaField};
+use argos_core::{Document, Project};
 use eframe::egui;
 use std::collections::HashSet;
 
@@ -34,6 +35,8 @@ pub struct ProjectBrowserDialog {
     pub editing: Option<(ItemRef, MetaField, String)>,
     /// The edit box takes the keyboard on its first frame.
     edit_started: bool,
+    /// The picture of the focused graph (T433): at most one, kept while that graph is focused.
+    picture: Figures,
 }
 
 impl Default for ProjectBrowserDialog {
@@ -48,6 +51,7 @@ impl Default for ProjectBrowserDialog {
             sort: None,
             editing: None,
             edit_started: false,
+            picture: Figures::new(),
         }
     }
 }
@@ -123,7 +127,35 @@ impl ProjectBrowserDialog {
         rows
     }
 
-    pub fn show(&mut self, ctx: &egui::Context, project: &Project) -> BrowserOutcome {
+    /// The picture of the focused graph (T433): drawn small below its text and kept by `figure_texture` until
+    /// the graph changes. Another item, or a graph that is gone, leaves no picture behind.
+    fn show_picture(&mut self, ui: &mut egui::Ui, doc: &Document, item: ItemRef) {
+        let ItemRef::Graph(id) = item else {
+            self.picture.clear();
+            return;
+        };
+        let Some((w, h, name)) = doc.project().graph(id).map(|g| (g.page.width_pt, g.page.height_pt, g.name.clone()))
+        else {
+            self.picture.clear();
+            return;
+        };
+        self.picture.retain(|g, _| *g == id);
+        let (w, h) = (w.max(1.0), h.max(1.0));
+        // The page fitted in a box 320 by 200 points, so a tall page is not drawn taller than that.
+        let width = (200.0 * w / h).min(320.0) as f32;
+        match figure_texture(ui, doc, id, width, &mut self.picture) {
+            Some(t) => {
+                let size = egui::vec2(width, width * (h / w) as f32);
+                ui.add(egui::Image::new((t.id(), size)).alt_text(format!("Preview: {name}")));
+            }
+            None => {
+                self.picture.remove(&id);
+            }
+        }
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context, doc: &Document) -> BrowserOutcome {
+        let project: &Project = doc.project();
         let mut open = true;
         let mut outcome = BrowserOutcome::Open;
         let items = project.project_items();
@@ -261,6 +293,9 @@ impl ProjectBrowserDialog {
                             outcome = BrowserOutcome::GoTo(t);
                         }
                     });
+                    self.show_picture(ui, doc, item);
+                } else {
+                    self.picture.clear();
                 }
                 ui.horizontal(|ui| {
                     ui.label("Set");
@@ -289,6 +324,14 @@ impl ProjectBrowserDialog {
                 }
             });
         if !open { BrowserOutcome::Closed } else { outcome }
+    }
+}
+
+#[cfg(test)]
+impl ProjectBrowserDialog {
+    /// The texture of the picture of `graph`, if one is shown (T433).
+    pub fn picture_texture(&self, graph: argos_core::WindowId) -> Option<egui::TextureId> {
+        self.picture.get(&graph).map(|f| f.texture_id())
     }
 }
 

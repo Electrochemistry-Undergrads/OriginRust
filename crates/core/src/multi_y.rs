@@ -153,11 +153,12 @@ impl Legend {
 
 /// The stock legend of an interval plot (T316, graphing 14.29): one error-bar sample with "Mean ± …" and one
 /// circle with "Mean", whatever the number of columns. The spread is SD, SE or the confidence interval of the
-/// level; SD and SE wording is Argos's choice. None unless every plot is an interval plot with the same statistic.
+/// level; SD and SE wording is Argos's choice. None unless every plot is an interval plot with the same statistic,
+/// and when a plot has a legend text of its own: then the legend keeps one line per plot, which shows it.
 fn interval_text(ids: &[String], plots: &[&Plot]) -> Option<String> {
     let first = plots.first()?.stat.as_ref()?;
     let StatPlot::Interval { error, level } = first else { return None };
-    if !plots.iter().all(|p| p.stat.as_ref() == Some(first)) {
+    if !plots.iter().all(|p| p.stat.as_ref() == Some(first) && p.label.is_none()) {
         return None;
     }
     let spread = match error {

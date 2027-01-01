@@ -319,6 +319,11 @@ fn interval_legend_has_one_error_sample_and_one_mean_whatever_the_columns() {
     assert!(t.iter().all(|s| !s.starts_with("\\l")), "{t:?}");
     set(&mut p, IntervalError::Sd);
     assert_eq!(crate::legend_automatic_text(&p, g, 0).unwrap(), "\\l(1,err) Mean \u{b1} SD\n\\l(1) Mean");
+    // One plot with a legend text of its own: one line per plot, so that the text shows.
+    p.graph_mut(g).unwrap().layers[0].plots[1].label = Some("Control".into());
+    assert_eq!(crate::legend_automatic_text(&p, g, 0).unwrap().lines().count(), 3);
+    let t = texts(&doc(&svg_of(&p, g)));
+    assert!(t.iter().any(|s| s == "Control") && t.iter().all(|s| !s.starts_with("Mean")), "{t:?}");
     // A legend text the user typed stays.
     p.graph_mut(g).unwrap().layers[0].legend.text = Some("My legend".into());
     assert_eq!(crate::legend_text(&p, g, 0).unwrap(), "My legend");

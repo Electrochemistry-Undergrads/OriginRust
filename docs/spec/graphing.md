@@ -4276,7 +4276,9 @@ menu, PNG exports `re-workspace/scratch/t83-origin/interval.png`, `pareto.png`):
 and one circle with "Mean", whatever the number of columns (Legend::drawn_text in `core/multi_y.rs`; a sample
 option `err` in the legend code draws the bar, with the caps of the plot's error bars). The spread of a
 legend line is the one of the plot's statistic: "95% CI" at the plot's level, "SD" or "SE" (the wording
-for SD and SE is Argos's, not measured). A legend text the user typed stays. The interval plot's Y title "Range"; the Pareto chart's red bars with a black
+for SD and SE is Argos's, not measured). A legend text the user typed stays. When a plot has a legend text of its
+own (Plot Details > Group > Legend text, `--labels`, the MCP server's `labels`), the legend has one line per plot
+instead, so that the text shows (Argos's choice, not measured). The interval plot's Y title "Range"; the Pareto chart's red bars with a black
 outline, left axis "Count" from 0 to 1.1 × the total and no X title, and the cumulative percent as a thin blue line
 with blue squares at the bar centres (no (0, 0) start), each labelled above, on a right axis "Cumulative Frequency"
 from 0 to 110 with a tick every 20 labelled 0% to 100%. The cumulative labels take 7 significant digits in Argos too (T316: the

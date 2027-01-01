@@ -76,7 +76,7 @@ fn column_of(name: &str, comments: &str, designation: Designation, values: Vec<f
 }
 
 /// Origin's method (T776): the coefficients, accuracy measures and seasonal indices in one table; per series the parts,
-/// the forecasts and the seasonal table; a graph of the fit and two of four and two panels.
+/// the forecasts and the seasonal table; a graph of the fit and two of four panels each.
 fn run_line(spec: &DecomposeSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     check_horizon(spec.horizon)?;
     let additive = spec.model == DecomposeModel::Additive;

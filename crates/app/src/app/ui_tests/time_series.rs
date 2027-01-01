@@ -108,7 +108,9 @@ fn the_decomposition_takes_origins_components_and_forecasts() {
     let (_, forecast) = result_column(&h, "Forecast");
     assert!(forecast.len() == 4 && forecast[0] > forecast[1], "the season goes on: {forecast:?}");
     let panels: Vec<usize> = project(&h).graphs().map(|g| g.layers.len()).collect();
-    assert_eq!(panels[panels.len() - 3..], [1, 4, 2], "decomposition, components, season");
+    // The season graph has its seasonal index and percent variation and, since T776, the box charts by season of the
+    // detrended data and of the residuals: four panels.
+    assert_eq!(panels[panels.len() - 3..], [1, 4, 4], "decomposition, components, season");
     // One undo step takes everything away again.
     menu(&mut h, "Edit", "Undo Seasonal decomposition");
     assert_eq!(project(&h).graphs().count(), panels.len() - 3);

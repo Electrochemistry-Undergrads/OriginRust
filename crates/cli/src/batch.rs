@@ -88,7 +88,8 @@ pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
 /// folder), else the saved template of that name in the template folder, as `argos plot -t` finds it.
 fn batch_template(a: &BatchArgs) -> Result<argos_core::BookTemplate> {
     use argos_io::user_templates::{self, TemplateError};
-    if a.template.exists() || a.template.components().count() > 1 {
+    // A file of that name wins; a folder of that name does not hide the saved template (T238).
+    if a.template.is_file() || a.template.components().count() > 1 {
         return user_templates::load_book_file(&a.template)
             .with_context(|| format!("could not read the workbook template '{}'", a.template.display()));
     }

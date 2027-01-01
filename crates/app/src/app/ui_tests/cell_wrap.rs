@@ -489,3 +489,105 @@ fn a_number_too_wide_for_its_cell_ends_in_the_mark() {
         assert!(shown.len() == 1 && shown[0].ends_with('…'), "{shown:?}");
     }
 }
+
+/// [`start_wrap`] with B's comments on three lines, in a column 20 characters wide.
+fn start_label(tag: &str) -> (Harness<'static, ArgosApp>, argos_core::ColumnId) {
+    let (mut h, b) = start_wrap(tag, None);
+    edit_sheet(&mut h, |s| {
+        s.view.comments = true;
+        s.columns[1].comments = "first line\nsecond line\nthird line".into();
+        s.columns[1].width = Some(20);
+    });
+    (h, b)
+}
+
+fn label_wrap(column: argos_core::ColumnId, row: argos_core::cellformat::LabelKind) -> FormatTarget {
+    FormatTarget::label_rows(vec![column], vec![row])
+}
+
+#[test]
+fn comments_of_several_lines_show_every_line_when_wrap_text_is_on_for_the_label() {
+    use argos_core::cellformat::LabelKind;
+    let (mut h, b) = start_label("label-wrap-lines");
+    assert_eq!(lines(&h, "first"), ["first line"], "one line until Wrap Text is on");
+    let top = grid_text(&h, "short").rect().top();
+    edit_sheet(&mut h, |s| {
+        s.apply_cell_format(label_wrap(b, LabelKind::Comments), wrap_on());
+    });
+    assert_eq!(lines(&h, "first"), ["first line", "second line", "third line"]);
+    // The row grows by the lines it needs: the data below moves down by about two line heights.
+    let moved = grid_text(&h, "short").rect().top() - top;
+    assert!((moved - 2.0 * 16.0).abs() <= 8.0, "moved {moved}");
+}
+
+#[test]
+fn wrap_text_is_in_the_menu_of_a_wrapping_label_and_one_undo_takes_it_back() {
+    let (mut h, _) = start_label("label-wrap-menu");
+    let before = project(&h).clone();
+    right_click(&mut h, "B Comments");
+    menu_path(&mut h, &["Set Data Style", "Wrap Text"]);
+    assert_eq!(h.state().doc.undo_label(), Some("Set Data Style"));
+    assert_eq!(lines(&h, "first").len(), 3);
+
+    // The menu now carries the tick and takes the switch off again.
+    right_click(&mut h, "B Comments");
+    menu_path(&mut h, &["Set Data Style"]);
+    menu_path(&mut h, &["\u{2713} Wrap Text"]);
+    assert_eq!(lines(&h, "first"), ["first line"]);
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(lines(&h, "first").len(), 3);
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &before, "one Undo takes Wrap Text back");
+}
+
+#[test]
+fn a_long_name_wraps_in_a_narrow_column_and_a_wide_one_shows_it_in_one_line() {
+    use argos_core::cellformat::LabelKind;
+    let (mut h, b) = start_label("label-wrap-name");
+    edit_sheet(&mut h, |s| {
+        s.view.long_name = true;
+        s.columns[1].long_name = LONG.into();
+        s.apply_cell_format(label_wrap(b, LabelKind::LongName), wrap_on());
+    });
+    let narrow = lines(&h, "several");
+    assert!(narrow.len() > 1, "{narrow:?}");
+    assert_eq!(narrow.join(" "), LONG, "the joined lines give the whole name");
+    let short_top = grid_text(&h, "short").rect().top();
+    edit_sheet(&mut h, |s| s.columns[1].width = Some(80));
+    assert_eq!(lines(&h, "several"), [LONG], "one line in the wide column");
+    let wide_top = grid_text(&h, "short").rect().top();
+    assert!(wide_top < short_top, "the row is its usual height again: {wide_top} {short_top}");
+}
+
+#[test]
+fn many_lines_stay_within_eight_rows_and_mark_the_cut() {
+    use argos_core::cellformat::LabelKind;
+    let (mut h, b) = start_label("label-wrap-many");
+    let many: Vec<String> = (1..=30).map(|i| format!("line {i}")).collect();
+    edit_sheet(&mut h, |s| {
+        s.columns[1].comments = many.join("\n");
+        s.apply_cell_format(label_wrap(b, LabelKind::Comments), wrap_on());
+    });
+    let (rows, _, clip) = painted(&h, "line 1")[0].clone();
+    assert!(rows.len() > 1 && rows.len() < 30, "{rows:?}");
+    assert!(rows.last().is_some_and(|l| l.ends_with('…')), "{rows:?}");
+    assert!(clip.height() <= 8.0 * 16.0 + 1.0, "{clip:?}");
+    assert!(grid_text(&h, "short").rect().height() > 0.0, "the data rows are still there");
+}
+
+#[test]
+fn a_wrapped_label_is_saved_and_opened_with_its_wrap_text() {
+    use argos_core::cellformat::LabelKind;
+    let (mut h, b) = start_label("label-wrap-save");
+    edit_sheet(&mut h, |s| {
+        s.apply_cell_format(label_wrap(b, LabelKind::Comments), wrap_on());
+    });
+    let dir = save_dir("label-wrap-save");
+    let path = dir.join("label-wrap.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
+    let reopened = argos_io::open_project(&path).unwrap();
+    let sheet = &reopened.project.workbooks().next().unwrap().sheets[0];
+    let index = sheet.format_index();
+    assert!(index.resolve_label(sheet, b, &LabelKind::Comments).wrap);
+    assert!(!index.resolve_label(sheet, b, &LabelKind::Units).wrap);
+}

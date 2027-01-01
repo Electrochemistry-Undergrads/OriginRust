@@ -5,7 +5,9 @@ Data Style > Wrap Text turns a cell-format switch on or off for the selected cel
 cell then goes on in further lines of the same cell, as many as the row is high. Resize Cells to Fit
 Content gives such rows the height of their lines at the column's width.
 Text that does not show whole ends in "…". Float ([T214](T214-cell-float.md)), which until now set its switch
-without a visible effect, runs on over its empty neighbours.
+without a visible effect, runs on over its empty neighbours. The column label rows Long Name, Units, Comments
+and the user parameters take the switch too (right-click the label > Set Data Style): all their lines show,
+the row grows to them up to eight usual rows, and the whole text is on hover. Argos's choice, not measured.
 **Size:** S. **Source:** greyed inventory package B5 (Set Data Style: Wrap Text).
 **Spec:** `docs/spec/gui-look.md` (Set Data Style).
 
@@ -17,5 +19,6 @@ Print and worksheet image export show the lines since [T754](T754-sheet-text-pri
 ## Left
 
 - Reading `wrapText` from `.xlsx`: the Excel import reads no cell formats at all. Export writes it.
-- Wrap Text for column label rows and as a worksheet default (Worksheet Properties > Format).
+- Wrap Text as a worksheet default (Worksheet Properties > Format); Print and the worksheet image still show
+  only the first line of a wrapped Comments label (`crates/core/src/sheet_print.rs`).
 - Measure Origin: Wrap Text and Float both on, a row lower than its text, and wrapped number cells.

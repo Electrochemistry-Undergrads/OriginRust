@@ -152,8 +152,14 @@ impl ResizeCells {
             };
             let mut width: f32 = 0.0;
             let mut wrapped = Vec::new();
+            // A label with Wrap Text (T753) asks for height, not width, as a wrapped data cell does.
+            let mut wrapped_label = false;
             for label in &labels {
                 let style = formats.resolve_label(sheet, column.id, &grid::label_kind(label));
+                if style.wrap && grid::wraps_label(label) {
+                    wrapped_label = true;
+                    continue;
+                }
                 width = width.max(measure.size(ctx, &grid::label_text(column, label), &style).x);
             }
             for row in rows.start..used_end.min(column.len()) {
@@ -172,7 +178,7 @@ impl ResizeCells {
                 *height = height.max(size.y + 2.0);
             }
             let measured = ((width.max(header) + 8.0) / char_width).ceil() as u16;
-            let width = if !wrapped.is_empty() {
+            let width = if !wrapped.is_empty() || wrapped_label {
                 // Wrapped text (T753) takes the column as wide as it is and asks for height instead.
                 let set = column.width.filter(|_| !sheet.view.fit_sheet_to_window);
                 let current = set.unwrap_or_else(|| {

@@ -3278,16 +3278,25 @@ pub fn column_header_menu() -> Vec<Entry> {
 }
 
 /// Metadata cells have clipboard commands, without structural operations on worksheet data.
-pub fn label_cell_menu(read_only: bool) -> Vec<Entry> {
+/// `wrap` is the Wrap Text switch of a label that takes it (T753), `None` for the others.
+pub fn label_cell_menu(read_only: bool, wrap: Option<bool>) -> Vec<Entry> {
     if read_only {
         return vec![sub("Copy", copy_entries())];
     }
-    vec![
+    let mut v = vec![
         keyed("Cut", ctrl(Key::X), Cmd::Cut),
         sub("Copy", copy_entries()),
         keyed("Paste", ctrl(Key::V), Cmd::Paste),
         keyed("Clear", plain_key(Key::Delete), Cmd::Clear),
-    ]
+    ];
+    if let Some(on) = wrap {
+        v.push(sep());
+        v.push(sub(
+            "Set Data Style",
+            vec![item(if on { "\u{2713} Wrap Text" } else { "Wrap Text" }, Cmd::SetWrapText(!on))],
+        ));
+    }
+    v
 }
 
 /// What the menu of a data cell depends on.

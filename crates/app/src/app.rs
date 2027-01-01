@@ -3282,13 +3282,19 @@ impl ArgosApp {
                 self.apply_data_style(book, CellFormat { rich_text: Some(on), ..Default::default() });
             }
             Action::SetWrapText { book, on } => {
+                // A label row grows to its lines by itself (T753).
+                let on_label = self.books.get(&book).is_some_and(|s| matches!(s.sel, grid::Sel::Label { .. }));
                 // Rows keep their height, as in Origin, and a row of the usual height shows one line:
                 // say where the other lines come from.
                 if self.apply_data_style(book, CellFormat { wrap: Some(on), ..Default::default() }) && on {
-                    self.say(
-                        "Wrap Text is on; rows keep their height. Worksheet Properties > Miscellaneous > \
-                         Resize Cells to Fit Content shows every line",
-                    );
+                    if on_label {
+                        self.say("Wrap Text is on for this label; its row grows to show the lines");
+                    } else {
+                        self.say(
+                            "Wrap Text is on; rows keep their height. Worksheet Properties > Miscellaneous > \
+                             Resize Cells to Fit Content shows every line",
+                        );
+                    }
                 }
             }
             Action::SetFloat { book, on } => {

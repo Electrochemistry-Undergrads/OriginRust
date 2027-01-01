@@ -796,7 +796,11 @@ unset Ellipsis draws # in the grid only, not in print, image or plot-sheet outpu
 an unset or "###" Ellipsis follows the running-on rules above (text runs on with Set Data Style >
 Float off as well; numbers never). "..." and None keep Argos's earlier behaviour, however the text
 is aligned: it runs on only with Float. Left-aligned running text also stops at the window's edge
-in Argos. Wrap Text in Argos puts text on several lines (T753).
+in Argos. Wrap Text in Argos puts text on several lines (T753). A label row with Wrap Text on (Long Name,
+Units, Comments and the user parameters; F(x)=, sampling interval, sparklines, categories and filter keep
+their look) shows all of its lines and grows to them, up to eight usual rows, with the whole text on hover;
+its right-click menu has Set Data Style > Wrap Text. Argos's own choice, not measured in Origin: the row
+height follows the lines.
 
 Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
 worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing

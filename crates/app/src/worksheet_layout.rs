@@ -1,9 +1,9 @@
 //! Screen row geometry derived from cell formats. Only visible rows are laid out as widgets.
 
 use crate::actions::LabelRow;
-use argos_core::Worksheet;
 use argos_core::cellformat::{FormatIndex, LabelKind, ResolvedStyle};
 use argos_core::sheet_print::RowHeights;
+use argos_core::{Column, Worksheet};
 use eframe::egui::{self, FontId};
 
 pub struct Layout {
@@ -14,6 +14,9 @@ pub struct Layout {
     pub labels: Vec<f32>,
     column_header_height: f32,
 }
+
+/// The most usual rows a wrapped label row takes (T753): a label of thirty lines still shows the data below it.
+const MAX_WRAPPED_ROWS: f64 = 8.0;
 
 fn height(ctx: &egui::Context, f: ResolvedStyle<'_>, minimum: f64) -> f64 {
     if f.size_pt.is_none() && f.font.is_none() {
@@ -34,12 +37,14 @@ pub(crate) fn fixed_row_height(sheet: &Worksheet) -> Option<f32> {
 }
 
 impl Layout {
+    /// `column_width` is the drawn width of a column in pixels, for the lines of a label that wraps (T753).
     pub fn new(
         ctx: &egui::Context,
         sheet: &Worksheet,
         index: &FormatIndex,
         labels: &[LabelRow],
         shown: Option<&[usize]>,
+        column_width: &dyn Fn(&Column) -> f32,
     ) -> Self {
         let base = f64::from(crate::grid::ROW_HEIGHT * sheet.font_defaults.size_scale());
         let measure = |font: ResolvedStyle<'_>| height(ctx, font, base);
@@ -90,7 +95,21 @@ impl Layout {
                     .columns
                     .iter()
                     .filter(|c| !c.hidden)
-                    .map(|c| measure(index.resolve_label(sheet, c.id, &kind)))
+                    .map(|c| {
+                        let style = index.resolve_label(sheet, c.id, &kind);
+                        let plain = measure(style);
+                        // Wrap Text on a label (T753): its lines make the row as high as they need, but never
+                        // more than a few times the usual height, so that a long comment cannot hide the data.
+                        let text = crate::grid::label_text_full(c, l);
+                        if style.wrap && crate::grid::wraps_label(l) && !text.is_empty() {
+                            let width =
+                                (column_width(c) - crate::grid::LABEL_INSET - 2.0 * crate::grid::WRAP_MARGIN).max(8.0);
+                            let lines = crate::grid::wrapped_height(ctx, &text, &style, width) + 2.0;
+                            plain.max(f64::from(lines).min(MAX_WRAPPED_ROWS * base))
+                        } else {
+                            plain
+                        }
+                    })
                     .fold(least, f64::max) as f32
             })
             .collect();

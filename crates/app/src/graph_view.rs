@@ -1963,7 +1963,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     } else {
         false
     };
-    // Clicks on the page.
+    // Clicks on the page. The Text tool switches itself off with its click, so the explorer asks for the tool first.
+    let pointer_tool = state.tool() == GraphTool::Pointer;
     let layer_of = layer_of_hit;
     if response.clicked()
         && state.text_tool
@@ -2017,7 +2018,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     // This is its own block: a click on the active layer's empty part is taken by the layer drag above.
     if response.clicked()
         && graph.explorer.is_some()
-        && state.tool() == GraphTool::Pointer
+        && pointer_tool
         && !state.reader
         && !slope_took_input
         && !zoom_took_input

@@ -280,6 +280,16 @@ fn a_click_in_the_upper_layer_shows_its_interval() {
     click_at(&mut h, p90);
     settle(&mut h);
     assert_eq!(current(&h), 0, "the undo left interval 0, the click did not move it");
+    // The Text tool switches itself off with its click: that click opens the text window and nothing else.
+    let g = h.state_mut().graphs.values_mut().next().unwrap();
+    (g.reader, g.text_tool) = (false, true);
+    settle(&mut h);
+    let revision = h.state().doc.revision();
+    click_at(&mut h, p75);
+    settle(&mut h);
+    assert!(h.state().text_dialog.is_some(), "the text window is open");
+    assert_eq!(current(&h), 0);
+    assert_eq!(h.state().doc.revision(), revision, "no undo step");
 }
 
 #[test]

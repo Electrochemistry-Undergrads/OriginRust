@@ -2357,7 +2357,8 @@ graphs that were shown and not minimised when the window opened, in the same ord
 (T05) is a list of every graph of the project in project order, each with a tick; the window opens
 with only the active graph ticked, and only the ticked graphs are exported, in project order. Its
 All and None buttons set every tick. Apply and OK stay disabled while the choice gives no graph; with
-Specified the hint "Tick at least one graph" says why. A graph deleted while the window is
+Specified the hint "Tick at least one graph" says why. The line that else names the file then gives the
+reason ("The active folder has no graphs", "The active folder has no open graphs"; Argos's texts). A graph deleted while the window is
 open is left out; a graph renamed shows its new name. The list is fixed when the window opens, as the
 folder is. A saved export theme cannot hold ticks: it stores Active Page for Specified, and a folder
 choice loaded without an Explorer folder is All Graphs in Project. Not built: embedded graphs.

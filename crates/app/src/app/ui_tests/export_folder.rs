@@ -147,3 +147,59 @@ fn a_last_used_folder_choice_stays_when_the_window_opens_again() {
     settle(&mut h);
     assert!(h.query_by_value("All in Active Folder").is_some(), "the choice stays from Recent Exports");
 }
+
+#[test]
+fn a_choice_without_graphs_says_why_nothing_can_be_exported() {
+    let dir = save_dir("export-folder-empty");
+    let startup = Startup {
+        paths: vec![data_file("export-folder-empty")],
+        themes_dir: Some(dir.join("themes")),
+        recent_path: Some(dir.join("recent.json")),
+        ..Default::default()
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 800.0))
+        .with_step_dt(0.02)
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
+    settle(&mut h);
+    let (ids, _) = three_graphs(&mut h);
+    h.state_mut().doc.apply("Folders", |p| {
+        p.root.windows = vec![ids[2]];
+        p.root.folders.push(Folder { name: "Runs".into(), windows: ids[..2].to_vec(), ..Default::default() });
+        p.root.folders.push(Folder { name: "Empty".into(), ..Default::default() });
+    });
+    h.state_mut().panels.explorer.folder = vec![0];
+    open_export(&mut h, ids[0], &dir);
+    h.get_by_value("Active Page").click();
+    settle(&mut h);
+    click(&mut h, "All in Active Folder");
+    assert!(h.query_by_label_contains("File will be saved as").is_some());
+    click(&mut h, "OK");
+
+    // The choice of last time, while the Explorer shows a folder without graphs.
+    h.state_mut().panels.explorer.folder = vec![1];
+    open_export(&mut h, ids[0], &dir);
+    let mut shown = "All in Active Folder";
+    for (choice, reason) in [
+        ("All in Active Folder", "The active folder has no graphs"),
+        ("All in Active Folder (Recursive)", "The active folder and its subfolders have no graphs"),
+        ("All in Active Folder (Open)", "The active folder has no open graphs"),
+    ] {
+        if choice != shown {
+            h.get_by_value(shown).click();
+            settle(&mut h);
+            click(&mut h, choice);
+            shown = choice;
+        }
+        assert!(h.query_by_label(reason).is_some(), "{reason}");
+        assert!(h.query_by_label_contains("File will be saved as").is_none(), "{choice}");
+        assert!(h.get_by_label("Apply").accesskit_node().is_disabled());
+    }
+    // Specified without a tick keeps its hint.
+    h.get_by_value(shown).click();
+    settle(&mut h);
+    click(&mut h, "Specified");
+    click(&mut h, "None");
+    assert!(h.query_by_label("Tick at least one graph").is_some() && h.query_by_label("No graph is chosen").is_some());
+    assert!(h.query_by_label_contains("File will be saved as").is_none());
+}

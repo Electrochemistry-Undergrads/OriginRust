@@ -441,6 +441,21 @@ impl ExportDialog {
         !self.file_name.trim().is_empty() && !self.path.trim().is_empty() && !self.graph_ids(doc).is_empty()
     }
 
+    /// Why there is no graph to export, for the line that else names the file; None when there is one.
+    fn no_graph_reason(&self, doc: &Document) -> Option<&'static str> {
+        if !self.graph_ids(doc).is_empty() {
+            return None;
+        }
+        let moved = self.scope.as_ref().is_some_and(|s| !s.valid(doc.project()));
+        Some(match self.which {
+            _ if self.which.needs_folder() && moved => "The project's folders changed. Open Export Graphs again",
+            Which::ActiveFolder => "The active folder has no graphs",
+            Which::ActiveFolderRecursive => "The active folder and its subfolders have no graphs",
+            Which::ActiveFolderOpen => "The active folder has no open graphs",
+            Which::ActivePage | Which::AllGraphs | Which::Specified => "No graph is chosen",
+        })
+    }
+
     fn graph_ids(&self, doc: &Document) -> Vec<WindowId> {
         match self.which {
             Which::ActivePage => vec![self.graph],
@@ -728,7 +743,9 @@ impl ExportDialog {
                                 ui.end_row();
                             }
                             ui.label("");
-                            if self.multipage_on(doc) {
+                            if let Some(reason) = self.no_graph_reason(doc) {
+                                ui.label(reason);
+                            } else if self.multipage_on(doc) {
                                 let ids = self.graph_ids(doc);
                                 ui.label(format!(
                                     "File will be saved as {}.pdf ({} pages)",

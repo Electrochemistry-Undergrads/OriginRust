@@ -2431,7 +2431,7 @@ previews matches and edits the metadata of several at once. Origin 2016 has none
   Name; a matrix sheet's Long Name, Units and Comments are those of its values (the Z labels), so they are set and
   edited like a column's. The preview says a matrix book's sheets and a sheet's rows x columns; Go To opens the book.
 - **Picture of a graph (T433, Argos's choice, not measured):** a graph's preview also draws the graph small, beside
-  its text: 200 points high (the width follows the page's proportion, 80 to 320 points wide), drawn by the Notes
+  its text: fitted in a box of 320 by 200 points, keeping the page's proportion, drawn by the Notes
   Preview's renderer (`figure_texture`, `crates/app/src/dialogs/project_browser.rs`). It is drawn again only when the
   graph or its data changes (the revision and what the graph was drawn from), and only one picture is kept. Another
   item, a graph that is gone and another project leave none; books and other items keep the text alone.

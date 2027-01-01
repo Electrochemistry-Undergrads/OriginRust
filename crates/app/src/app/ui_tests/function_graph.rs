@@ -490,3 +490,29 @@ fn project_browser_shows_a_picture_of_the_chosen_graph() {
     settle(&mut h);
     assert_eq!(picture(&h), None);
 }
+
+#[test]
+fn project_browser_picture_of_a_tall_page_fits_a_box() {
+    // T433: a page is drawn within 320 by 200 points, so a tall page does not push the rest of the browser off
+    // the screen.
+    use argos_core::project_browser::ItemRef;
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut graph = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        let col = p
+            .add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0]))
+            .unwrap();
+        graph = p.plot_columns(argos_core::template::Template::Line, &[col]).unwrap();
+        p.graph_mut(graph).unwrap().page = argos_core::graph::Page::inches(2.0, 20.0);
+    });
+    h.state_mut().apply(Action::ProjectBrowser, &ctx);
+    settle(&mut h);
+    let name = project(&h).graph(graph).unwrap().name.clone();
+    h.state_mut().project_browser.as_mut().unwrap().focus = Some(ItemRef::Graph(graph));
+    settle(&mut h);
+    let size = h.get_by_label(&format!("Preview: {name}")).rect().size();
+    assert!(size.x <= 320.0 + 0.5 && size.y <= 200.0 + 0.5, "{size:?}");
+    assert!(size.y > 150.0, "the picture uses the box: {size:?}");
+}

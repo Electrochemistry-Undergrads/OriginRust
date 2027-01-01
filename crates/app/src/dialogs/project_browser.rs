@@ -141,7 +141,8 @@ impl ProjectBrowserDialog {
         };
         self.picture.retain(|g, _| *g == id);
         let (w, h) = (w.max(1.0), h.max(1.0));
-        let width = (200.0 * w / h).clamp(80.0, 320.0) as f32;
+        // The page fitted in a box 320 by 200 points, so a tall page is not drawn taller than that.
+        let width = (200.0 * w / h).min(320.0) as f32;
         match figure_texture(ui, doc, id, width, &mut self.picture) {
             Some(t) => {
                 let size = egui::vec2(width, width * (h / w) as f32);

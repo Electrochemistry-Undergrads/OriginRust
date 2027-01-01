@@ -234,12 +234,34 @@ fn keep_derivative_graph_leaves_the_preview_as_a_graph_and_its_workbook() {
     assert_eq!(layers.len(), 2);
     let deriv = layers.iter().find(|l| l.y_axis.title.as_deref() == Some("1st Deriv")).expect("the 1st Deriv layer");
     assert_eq!(project(&h).numeric(deriv.plots[0].y).unwrap(), want.as_slice());
+    // The curve is the upper panel: its frame lies above the derivative's (page y grows downwards).
+    let curve = layers.iter().position(|l| l.plots[0].y == sheet.columns[1].id).expect("the curve layer");
+    let deriv_at = layers.iter().position(|l| std::ptr::eq(l, deriv)).unwrap();
+    let geoms = argos_plot::layout_geometry(project(&h), kept).unwrap();
+    assert!(geoms[curve].frame.y < geoms[deriv_at].frame.y, "the curve above the 1st Deriv layer");
     assert_eq!(h.state().doc.undo_label(), Some("Keep Derivative Graph"));
     h.state_mut().doc.undo();
     settle(&mut h);
     assert_eq!(project(&h).graphs().count(), graphs_before, "one undo takes the graph away");
     assert!(kept_graph(&h).is_none());
     assert!(project(&h).workbooks().all(|b| b.long_name != "wDerivative"));
+}
+
+#[test]
+fn the_kept_x_column_keeps_the_date_format_of_the_source() {
+    use argos_core::datetime::{DatePattern, TimePattern};
+    use argos_core::format::NumberFormat;
+    let (mut h, graph) = kept_setup("date");
+    let x = project(&h).graph(graph).unwrap().layers[0].plots[0].x.unwrap();
+    h.state_mut().doc.apply("Test date", move |p| {
+        p.column_mut(x).unwrap().format = NumberFormat::Date(DatePattern::Iso);
+    });
+    settle(&mut h);
+    close_gadget(&mut h, graph);
+    let book = project(&h).workbooks().find(|b| b.long_name == "wDerivative").unwrap();
+    let kept_x = &book.sheets[0].columns[0];
+    assert_eq!(kept_x.format, NumberFormat::DateTime(DatePattern::Iso, TimePattern::HmsMs));
+    assert_eq!(kept_x.width, Some(24));
 }
 
 #[test]

@@ -2137,8 +2137,9 @@ impl ArgosApp {
                     self.warn("Keep Derivative Graph: too few points in the range".to_string());
                     return;
                 }
+                let date = crate::gadget_rise::date_format(project, graph, g.layer, g.plot);
                 let made = self.doc.apply("Keep Derivative Graph", |p| {
-                    crate::gadget::keep_derivative(p, &name, g.di.order, &source, &derivative)
+                    crate::gadget::keep_derivative(p, &name, g.di.order, &source, &derivative, date)
                 });
                 if made.is_none() {
                     self.warn("Keep Derivative Graph: the graph could not be made".to_string());

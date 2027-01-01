@@ -859,13 +859,15 @@ pub const DERIVATIVE_GRAPH: &str = "gDerivative";
 /// Keep Derivative Graph (T145): the graph the Differentiate preview showed, kept. The workbook wDerivative, made
 /// every time, has one sheet with X, the curve (its column named `name`) and the derivative (named as its order's
 /// "Deriv" title), over the rows used. The graph gDerivative has the curve above and the derivative below, on one
-/// linked X axis, each with its title as the Y title and no legend. None with fewer than two rows (nothing to plot).
+/// linked X axis, each with its title as the Y title and no legend. `date` is the format of the source's X when it is a
+/// date or a time. None with fewer than two rows (nothing to plot).
 pub fn keep_derivative(
     p: &mut Project,
     name: &str,
     order: usize,
     source: &[(f64, f64)],
     derivative: &[(f64, f64)],
+    date: Option<argos_core::format::NumberFormat>,
 ) -> Option<WindowId> {
     use argos_core::panels::{PanelLayout, PanelPage};
     use argos_core::template::Template;
@@ -877,7 +879,11 @@ pub fn keep_derivative(
     let xs: Vec<f64> = source.iter().map(|v| v.0).collect();
     let curve: Vec<f64> = source.iter().map(|v| v.1).collect();
     let deriv: Vec<f64> = derivative.iter().map(|v| v.1).collect();
-    p.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).ok()?;
+    let x = p.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).ok()?;
+    if let (Some(format), Some(c)) = (date, p.column_mut(x)) {
+        // A date or time X keeps its format, as the Vertical Cursor report and the Rise Time report do.
+        (c.format, c.width) = (format, Some(24));
+    }
     let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(curve)).ok()?;
     let d = p.add_column(book, 0, Designation::Y, ColumnData::numeric(deriv)).ok()?;
     p.column_mut(c)?.long_name = name.to_string();
@@ -1189,10 +1195,6 @@ impl Integrator {
         })
     }
 
-    /// Differentiate gadget (T145, measured): the derivative of the rows strictly inside the range, as (x, dy/dx),
-    /// at the settings' order and smoothing. Origin's sheet of `y = x^2` at step 0.5 over 0 to 10 held 1.5 at 0.5, 2x
-    /// inside and 18.5 at 9.5: the end rows use one-sided differences because the rows beyond the range are not
-    /// looked at.
     /// The curve the Differentiate gadget differentiates: the rows strictly inside the range (the preview's upper
     /// layer and the rows Keep Derivative Graph keeps). Empty with no such row.
     pub fn derivative_source(&self, x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
@@ -1202,6 +1204,10 @@ impl Integrator {
         }
     }
 
+    /// Differentiate gadget (T145, measured): the derivative of the rows strictly inside the range, as (x, dy/dx),
+    /// at the settings' order and smoothing. Origin's sheet of `y = x^2` at step 0.5 over 0 to 10 held 1.5 at 0.5, 2x
+    /// inside and 18.5 at 9.5: the end rows use one-sided differences because the rows beyond the range are not
+    /// looked at.
     pub fn derivative(&self, x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
         let Some((a, b)) = rows_strictly_in(x, self.x0, self.x1) else { return Vec::new() };
         let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);

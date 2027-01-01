@@ -2829,7 +2829,8 @@ pub fn fft_gadget_menu(plots: &[(usize, String)], plot: usize, fixed: bool) -> V
 }
 
 /// The Differentiate gadget's menu (T145, measured): Origin's list; Show 1st and 2nd Derivative, Change Data, Fix ROI
-/// Position, Expand and Preferences work (the shown order is grey), the rest is not done yet.
+/// Position, Keep Derivative Graph when Close ROI, Expand and Preferences work (the shown order is grey), the rest is
+/// not done yet.
 /// `plots` and `plot` are the visible plots of the layer and the one measured; `fixed` is Fix ROI Position and
 /// `keep` Keep Derivative Graph when Close ROI (T145).
 pub fn differentiate_gadget_menu(

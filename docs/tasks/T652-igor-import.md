@@ -9,10 +9,11 @@ list (IgorPro, `docs/spec/ui-command-map.md` B3).
 `argos_io::igor` reads Igor binary waves (versions 1, 2, 3 and 5, either byte order) and the waves of packed
 experiments as Origin 2016's IgorPro filter laid out hand-made files: one sheet Sheet1, a Y column per
 one-dimensional wave named after it, values as stored, the wave's X scaling as the sampling interval.
+Version 5 text waves (T652, 2027-01-01) are read as Label columns of text, one row per string.
 
 ## Left
 
-- Multi-dimensional waves (Origin opens them as matrices), text and complex waves, notes and units.
+- Multi-dimensional waves (Origin opens them as matrices), two-dimensional text waves, complex waves, notes and units.
 
 ## Tests
 

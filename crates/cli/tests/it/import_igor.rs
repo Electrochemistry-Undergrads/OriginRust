@@ -46,3 +46,29 @@ fn an_igor_wave_imports_with_its_scaling() {
     let i = s.columns[0].sampling.as_ref().unwrap();
     assert_eq!((i.x0, i.inc), (10.0, 0.5));
 }
+
+#[test]
+fn an_igor_text_wave_imports_as_text() {
+    // Version 5, text, 5 strings: "Mary had a little lamb", written as Igor writes it (T652).
+    let mut b = vec![0u8; 384];
+    b[0..2].copy_from_slice(&5i16.to_le_bytes());
+    b[4..8].copy_from_slice(&338i32.to_le_bytes());
+    b[52..56].copy_from_slice(&20i32.to_le_bytes());
+    b[64 + 12..64 + 16].copy_from_slice(&5i32.to_le_bytes());
+    b[64 + 28..64 + 33].copy_from_slice(b"words");
+    b.extend(b"Maryhadalittlelamb");
+    for end in [4i32, 7, 8, 14, 18] {
+        b.extend(end.to_le_bytes());
+    }
+    let dir = scratch("text");
+    let path = dir.join("words.ibw");
+    std::fs::write(&path, b).unwrap();
+    let out_path = dir.join("words.argos");
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    let p = argos_io::project_file::load(&out_path).unwrap();
+    let c = &p.workbooks().next().unwrap().sheets[0].columns[0];
+    assert_eq!((c.long_name.as_str(), c.designation), ("words", argos_core::Designation::Label));
+    let cells: Vec<String> = (0..5).map(|r| c.cell_text(r).to_string()).collect();
+    assert_eq!(cells, ["Mary", "had", "a", "little", "lamb"]);
+}

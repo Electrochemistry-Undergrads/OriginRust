@@ -46,7 +46,8 @@ impl Project {
     }
 
     /// As [`Project::plot_qc_xbar_r`], with the control limits at `k` sigma (the prompt's Num Sigma, T111).
-    /// A `k` that is not finite or not above 0 is refused before anything is made.
+    /// A `k` that is not finite or not above 0 is refused before anything is made, and so are limits or axes
+    /// that overflow: an infinite line could not be read back from a saved project.
     pub fn plot_qc_xbar_r_sigma(
         &mut self,
         y: ColumnId,
@@ -58,6 +59,11 @@ impl Project {
         }
         let values = self.numeric(y).ok_or(ProjectError::NoSuchColumn(y))?.to_vec();
         let q = argos_calc::qc::xbar_r(&values, n, k).ok_or(ProjectError::QcSubgroup(n))?;
+        let (means, ranges) = (means_axis(&q), ranges_axis(&q));
+        // A finite length of the axis means finite ends, and the limits lie between the ends.
+        if !((means.1 - means.0).is_finite() && (ranges.1 - ranges.0).is_finite()) {
+            return Err(ProjectError::QcLimits);
+        }
         let book = self.add_workbook("");
         let name = self.unique_name("QC");
         if let Some(b) = self.workbook_mut(book) {
@@ -82,15 +88,25 @@ impl Project {
     }
 }
 
+/// The ends of the mean chart's Y axis: 0.3 of the limits' distance beyond them.
+fn means_axis(q: &XbarR) -> (f64, f64) {
+    let span = q.ucl - q.lcl;
+    (q.lcl - 0.3 * span, q.ucl + 0.3 * span)
+}
+
+/// The ends of the range chart's Y axis.
+fn ranges_axis(q: &XbarR) -> (f64, f64) {
+    (0.0, 1.5 * q.r_ucl)
+}
+
 /// The plots, limits, labels and axis ranges of the two charts.
 fn style_charts(g: &mut crate::graph::Graph, q: &XbarR) {
     let groups = q.means.len() as f64;
-    let mean_span = q.ucl - q.lcl;
     let charts = [
-        (1, PlotKind::QcMeans, q.xbar, q.ucl, q.lcl, q.lcl - 0.3 * mean_span, q.ucl + 0.3 * mean_span),
-        (0, PlotKind::QcRanges, q.rbar, q.r_ucl, q.r_lcl, 0.0, 1.5 * q.r_ucl),
+        (1, PlotKind::QcMeans, q.xbar, q.ucl, q.lcl, means_axis(q)),
+        (0, PlotKind::QcRanges, q.rbar, q.r_ucl, q.r_lcl, ranges_axis(q)),
     ];
-    for (layer, kind, cl, ucl, lcl, lo, hi) in charts {
+    for (layer, kind, cl, ucl, lcl, (lo, hi)) in charts {
         let l = &mut g.layers[layer];
         l.x_axis.min = Some(0.0);
         l.x_axis.max = Some(groups + 1.0);
@@ -184,6 +200,27 @@ mod tests {
             assert_eq!(p.plot_qc_xbar_r_sigma(y, 3, k), Err(ProjectError::QcSigma), "{k}");
         }
         assert_eq!((p.graphs().count(), p.workbooks().count()), made);
+    }
+
+    /// Limits that overflow are refused and nothing is made; `k` just below is drawn with finite numbers only.
+    #[test]
+    fn limits_or_axes_that_overflow_are_refused() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let v = vec![0.0, 10.0, 20.0, 30.0, 40.0, 50.0];
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        // Sigma is 20 / (1.692569 sqrt 3) = 6.82: at 1e308 the limits overflow. At 1.2e307 the limits are finite
+        // (8.2e307) and so are the axis ends (1.3e308), but not the length of the axis.
+        for k in [1e308, 1.2e307] {
+            assert_eq!(p.plot_qc_xbar_r_sigma(y, 3, k), Err(ProjectError::QcLimits), "{k}");
+            assert_eq!((p.graphs().count(), p.workbooks().count()), (0, 1), "{k}");
+        }
+        let (_, g) = p.plot_qc_xbar_r_sigma(y, 3, 1e306).unwrap();
+        for l in &p.graph(g).unwrap().layers {
+            assert!(l.y_axis.min.unwrap().is_finite() && l.y_axis.max.unwrap().is_finite());
+            assert!(l.straight_lines.iter().all(|s| s.value.is_finite()));
+            assert!(l.labels.iter().all(|t| t.y.is_finite()));
+        }
     }
 
     #[test]

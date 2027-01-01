@@ -463,6 +463,9 @@ pub enum ProjectError {
     /// T111: the Num Sigma of an X bar R chart is not above 0 (or not a number).
     #[error("the number of sigmas must be greater than 0")]
     QcSigma,
+    /// T111: the control limits of an X bar R chart, or the axes around them, are beyond the largest number.
+    #[error("the control limits are too large to draw; enter a smaller number of sigmas")]
+    QcLimits,
     #[error("a zoom graph needs a Y column; select one or more")]
     ZoomNeedsColumn,
     #[error("{0}")]

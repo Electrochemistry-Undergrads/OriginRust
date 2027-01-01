@@ -6855,11 +6855,18 @@ impl ArgosApp {
             }
             QcOutcome::Make { column, size, sigma } => (column, size, sigma),
         };
-        self.qc_chart = None;
+        let prompt = self.qc_chart.take();
         match self.doc.edit("QC (X bar R) Chart", |p| p.plot_qc_xbar_r_sigma(column, size, sigma)) {
             Ok((_, graph)) => {
                 self.focus(graph);
                 self.say(format!("Made an X bar R chart in subgroups of {size}"));
+            }
+            // A refused Num Sigma: the prompt stays open with the message, to type another.
+            Err(e @ argos_core::project::ProjectError::QcLimits) => {
+                self.qc_chart = prompt.map(|mut d| {
+                    d.error = Some(e.to_string());
+                    d
+                });
             }
             Err(e) => self.warn(e.to_string()),
         }

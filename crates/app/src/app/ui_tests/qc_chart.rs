@@ -60,7 +60,7 @@ fn num_sigma_of_the_qc_chart_sets_its_limits() {
 /// Num Sigma is not clamped by the widget: 0, a negative number and text are refused on OK with the core's
 /// message, the window stays open and nothing is made.
 #[test]
-fn num_sigma_refuses_zero_negative_and_text_and_keeps_the_window_open() {
+fn num_sigma_refuses_zero_negative_text_and_overflow_and_keeps_the_window_open() {
     let mut h = start(vec![data_file("qc-chart")]);
     show_window(&mut h, "Book1 - sample.csv");
     let book = h.state().books.keys().next().copied().unwrap();
@@ -77,6 +77,13 @@ fn num_sigma_refuses_zero_negative_and_text_and_keeps_the_window_open() {
         assert!(h.query_by_label_contains("the number of sigmas must be greater than 0").is_some(), "{typed}");
         assert_eq!(project(&h).graphs().count(), graphs, "{typed}: no chart is made");
     }
+    // A number so large that the limits overflow is refused by the core, in the same way.
+    h.state_mut().qc_chart.as_mut().unwrap().sigma_text = "1e308".into();
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert!(h.state().qc_chart.is_some(), "1e308: the window stays open");
+    assert!(h.query_by_label_contains("the control limits are too large to draw").is_some());
+    assert_eq!(project(&h).graphs().count(), graphs, "1e308: no chart is made");
     h.state_mut().qc_chart.as_mut().unwrap().sigma_text = "2.5".into();
     h.get_by_label("OK").click();
     settle(&mut h);

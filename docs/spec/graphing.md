@@ -9125,7 +9125,9 @@ Probed with 20 values in column B, selected alone.
     and both charts' limits follow it: X bar +- k sigma for the means. Argos's choice, not measured: for
     k = 3 the range limits are D3 and D4 R bar as Origin's, for other k they are R bar (1 -+ k d3 / d2),
     with the lower limit at 0 when it is below 0. Origin's range limits for other k are not measured.
-    A k that is not above 0 is refused with "the number of sigmas must be greater than 0".
+    A k that is not above 0 is refused with "the number of sigmas must be greater than 0". A k so large that
+    the limits or the axes around them overflow is refused with "the control limits are too large to draw;
+    enter a smaller number of sigmas"; the window stays open here too (Argos's choice, not measured).
     The command line (`plot_columns`) uses 3.
   - Left out: the hatched band, the statistics table, and the "Make QC Chart" panel.
   - `plot_columns` with the template (the CLI) uses subgroups of 3.

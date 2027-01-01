@@ -4729,13 +4729,7 @@ impl ArgosApp {
             }
             Action::Gadget { graph, op } => self.gadget(graph, op),
             Action::ExportGraph(graph) => {
-                // The folder and the open graphs come before the theme: a saved folder choice needs them (T250).
-                self.export = Some(
-                    ExportDialog::new(graph, self.folder())
-                        .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder)
-                        .with_open_graphs(self.doc.project(), &self.workspace)
-                        .with_themes(self.startup.themes_dir.clone()),
-                );
+                self.export = Some(self.export_dialog(graph, self.folder()));
             }
             Action::SendGraphsToPowerPoint(graph) => {
                 let p = self.doc.project();
@@ -4792,13 +4786,7 @@ impl ArgosApp {
                     ProjectGraphsExport::Graphs | ProjectGraphsExport::Image => (ExportFormat::Png, false),
                     ProjectGraphsExport::MultiPagePdf => (ExportFormat::Pdf, true),
                 };
-                self.export = Some(
-                    ExportDialog::new(start, self.folder())
-                        .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder)
-                        .with_open_graphs(self.doc.project(), &self.workspace)
-                        .with_themes(self.startup.themes_dir.clone())
-                        .for_all_graphs(format, multipage),
-                );
+                self.export = Some(self.export_dialog(start, self.folder()).for_all_graphs(format, multipage));
             }
             Action::ExportData(book) => self.export_data(book),
             Action::ExportExcel(book) => {
@@ -8921,6 +8909,15 @@ impl ArgosApp {
         }
     }
 
+    /// Export Graphs on `graph`, its files going to `folder`. The Explorer folder and the open graphs come before
+    /// the themes: a saved folder choice needs them (T250).
+    fn export_dialog(&self, graph: WindowId, folder: Option<PathBuf>) -> ExportDialog {
+        ExportDialog::new(graph, folder)
+            .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder)
+            .with_open_graphs(self.doc.project(), &self.workspace)
+            .with_themes(self.startup.themes_dir.clone())
+    }
+
     /// File > Export > Recent Exports: opens the export that wrote the file again, on the window it
     /// was made from and in the file's folder. A window that is not in the project any more is
     /// reported and nothing opens (Argos's choice, docs/spec/recent-lists.md 3).
@@ -8935,11 +8932,7 @@ impl ArgosApp {
         let folder = entry.path.parent().map(Path::to_path_buf).or_else(|| self.folder());
         match entry.kind {
             ExportKind::Graph if project.graph(id).is_some() => {
-                self.export = Some(
-                    ExportDialog::new(id, folder)
-                        .with_themes(self.startup.themes_dir.clone())
-                        .with_open_graphs(self.doc.project(), &self.workspace),
-                );
+                self.export = Some(self.export_dialog(id, folder));
             }
             ExportKind::Sheet if project.workbook(id).is_some() => {
                 self.export_sheet = Some(SheetExportDialog::new(id, folder));
@@ -11865,11 +11858,7 @@ impl ArgosApp {
                 }
                 "export" => {
                     if let Some(id) = first_graph {
-                        self.export = Some(
-                            ExportDialog::new(id, None)
-                                .with_themes(self.startup.themes_dir.clone())
-                                .with_open_graphs(self.doc.project(), &self.workspace),
-                        );
+                        self.export = Some(self.export_dialog(id, None));
                     }
                 }
                 "import-wizard" => {

@@ -107,3 +107,43 @@ fn a_graph_deleted_while_the_window_is_open_leaves_the_tick_list() {
     assert!(!check(&h, "?"), "no row of a graph that is gone");
     assert!(check(&h, &names[2]), "the other graphs stay listed");
 }
+
+#[test]
+fn a_last_used_folder_choice_stays_when_the_window_opens_again() {
+    let dir = save_dir("export-folder-again");
+    let startup = Startup {
+        paths: vec![data_file("export-folder-again")],
+        themes_dir: Some(dir.join("themes")),
+        recent_path: Some(dir.join("recent.json")),
+        ..Default::default()
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 800.0))
+        .with_step_dt(0.02)
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
+    settle(&mut h);
+    let (ids, names) = three_graphs(&mut h);
+    h.state_mut().doc.apply("Folder", |p| {
+        p.root.windows = vec![ids[2]];
+        p.root.folders.push(Folder { name: "Runs".into(), windows: ids[..2].to_vec(), ..Default::default() });
+    });
+    h.state_mut().panels.explorer.folder = vec![0];
+    h.state_mut().focus(ids[0]);
+    settle(&mut h);
+    open_export(&mut h, ids[0], &dir);
+    h.get_by_value("Active Page").click();
+    settle(&mut h);
+    click(&mut h, "All in Active Folder");
+    click(&mut h, "OK");
+    assert!(dir.join(format!("{}.png", names[1])).is_file(), "the folder's graphs are exported");
+
+    // From the menu, then from Recent Exports: both show the choice of last time.
+    open_export(&mut h, ids[0], &dir);
+    assert!(h.query_by_value("All in Active Folder").is_some(), "the choice stays");
+    click(&mut h, "Cancel");
+    let entry = h.state().recent.exports().iter().find(|e| e.window == names[0]).cloned().expect("a recent export");
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::OpenRecentExport(entry), &ctx);
+    settle(&mut h);
+    assert!(h.query_by_value("All in Active Folder").is_some(), "the choice stays from Recent Exports");
+}

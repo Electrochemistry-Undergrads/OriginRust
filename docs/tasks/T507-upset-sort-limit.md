@@ -19,4 +19,4 @@ Intersections tab with the same order and limit (0: All, up to 40) and the two c
 
 ## Left
 
-- List-style input (a column of members per set), axes with ticks for the two bar charts.
+- List-style input (a column of members per set).

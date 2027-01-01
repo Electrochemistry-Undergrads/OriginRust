@@ -3785,10 +3785,20 @@ Argos's own. Statistics > Two-Level Experiments:
   |e|`) and margin of error `t(0.975, m/3) PSE` are always given and mark the active terms. The result sheet `EffectsN`
   has one row per term (Coefficient, Effect, SE of effect, t, Prob>|t|, Active (Lenth)); a new graph draws |effect| per
   term with the margin as a line.
+- Half-normal plot (T380; `FactorialEffectsSpec::half_normal`, `--half-normal`, the check box under "Effects graph
+  with Lenth's margin of error"): a second graph, after the effects graph, of the absolute effects (X, "|Effect|")
+  against the half-normal quantiles (Y), one point per term in order of |effect|. Quantile of rank i of m:
+  z_i = Phi^-1(0.5 + 0.5 (i - 0.5) / m) (Daniel's plotting position, the textbook form; Origin's positions were not
+  measured). The terms beyond Lenth's margin are named (a "Effect name" column, labels of the points; the others
+  empty). The line through zero has the slope of Lenth's pseudo standard error (X 0 and PSE z_m, Y 0 and z_m), drawn
+  only when PSE is positive and finite. The sheet gets the columns Absolute effect, Half-normal quantile, Effect name
+  and PSE line X, PSE line, after the four present ones. With fewer than 3 terms the plot is left out with a note.
+  Without the option the result is as before. Not done: interaction plots; half-normal plots of split-plot designs
+  (two errors, two plots).
 
 Checked against numpy and scipy (`tools/doe-ref.py`, `crates/calc/tests/it/doe_reference.rs`: replicated and unreplicated
 full designs and two fractions with aliases) to 1e-10. Split-plot designs (hard-to-change factors, whole-plot error),
-fold-over, Plackett-Burman, response surfaces, half-normal plots and higher-order interactions are not built.
+fold-over, Plackett-Burman, response surfaces, interaction plots and higher-order interactions are not built.
 
 ## 45a Mixture designs (T386, Origin 2026b's "mixture designs with several totals"; not measured)
 

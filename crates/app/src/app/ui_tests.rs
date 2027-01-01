@@ -9841,10 +9841,10 @@ fn an_upset_plots_details_have_an_intersections_tab_for_order_limit_and_colours(
     let id = project(&h).graphs().last().unwrap().id;
     let options = |h: &Harness<'static, ArgosApp>| {
         let s = &project(h).graph(id).unwrap().layers[0].plots[0].sankey;
-        (s.upset_sort, s.upset_limit, s.upset_by_degree, s.upset_by_set)
+        (s.upset_sort, s.upset_limit, s.upset_by_degree, s.upset_by_set, s.upset_axes)
     };
     let before = options(&h);
-    assert_eq!(before, (argos_core::graph::UpSetSort::Size, 0, false, false));
+    assert_eq!(before, (argos_core::graph::UpSetSort::Size, 0, false, false, true), "new plots have the axes");
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
     settle(&mut h);
@@ -9856,8 +9856,9 @@ fn an_upset_plots_details_have_an_intersections_tab_for_order_limit_and_colours(
     click(&mut h, "All (up to 40)");
     click(&mut h, "Colour by Number of Sets");
     click(&mut h, "Colour by Set");
+    click(&mut h, "Axes for the Bars");
     click(&mut h, "OK");
-    assert_eq!(options(&h), (argos_core::graph::UpSetSort::Degree, 10, true, true));
+    assert_eq!(options(&h), (argos_core::graph::UpSetSort::Degree, 10, true, true, false));
     let s = &project(&h).graph(id).unwrap().layers[0].plots[0].sankey;
     assert_eq!(s.stages, [a, b], "the set columns are kept");
     menu(&mut h, "Edit", "Undo Change graph settings");

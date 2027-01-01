@@ -26,7 +26,7 @@
 use crate::anova::exact_t;
 use crate::stability::invert;
 use crate::util::{centred, mean, rounding_ss};
-use statrs::distribution::{ContinuousCDF, StudentsT};
+use statrs::distribution::{ContinuousCDF, Normal, StudentsT};
 
 /// The generators of `2^(k-p)` fractions: for each added factor, the base factors it multiplies (0 = A).
 pub fn generators(k: usize, p: usize) -> Option<Vec<Vec<usize>>> {
@@ -534,6 +534,21 @@ pub fn split_plot_effects(x: &[Vec<f64>], y: &[f64], plot: &[usize], wp: usize) 
     Ok(SplitPlotEffects { fit, whole, whole_plot, subplot })
 }
 
+/// The half-normal plot positions of effects (T380): the indices of the effects in order of |effect| (ties keep
+/// their order in the table), each with the quantile z_i = Phi^-1(0.5 + 0.5 (i - 0.5) / m) of its rank i = 1..m
+/// (Daniel's plotting position, the textbook form; Origin's own positions were not measured).
+pub fn half_normal(effects: &[Effect]) -> Vec<(usize, f64)> {
+    let m = effects.len();
+    let mut order: Vec<usize> = (0..m).collect();
+    order.sort_by(|a, b| effects[*a].effect.abs().total_cmp(&effects[*b].effect.abs()));
+    let normal = Normal::new(0.0, 1.0).expect("standard normal");
+    order
+        .into_iter()
+        .enumerate()
+        .map(|(i, k)| (k, normal.inverse_cdf(0.5 + 0.5 * (i as f64 + 0.5) / m as f64)))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -572,6 +587,31 @@ mod tests {
         assert!(e.whole_plot.ss > 0.1 && e.subplot.ss < 1e-20, "{:?} {:?}", e.whole_plot, e.subplot);
         assert_eq!((e.whole_plot.df, e.subplot.df), (2, 7));
         assert!(split_plot_effects(&d.runs, &y, &d.plot, 2).is_err(), "B changes within plots");
+    }
+
+    #[test]
+    fn the_half_normal_positions_follow_the_sorted_effects() {
+        // A full 2^3 in standard order, y = 10 + 3A + 1.5B - C + 0.4AB - 0.2AC + 0.1BC: the effects are twice the
+        // coefficients, so in order of |effect|: BC 0.2, AC 0.4, AB 0.8, C 2, B 3, A 6.
+        let (mut x, mut y) = (Vec::new(), Vec::new());
+        for r in 0..8 {
+            let lv = |bit: usize| if r & bit == 0 { -1.0 } else { 1.0 };
+            let (a, b, c) = (lv(1), lv(2), lv(4));
+            x.push(vec![a, b, c]);
+            y.push(10.0 + 3.0 * a + 1.5 * b - c + 0.4 * a * b - 0.2 * a * c + 0.1 * b * c);
+        }
+        let e = effects(&x, &y).unwrap();
+        let hn = half_normal(&e.effects);
+        let terms: Vec<&str> = hn.iter().map(|(k, _)| e.effects[*k].term.as_str()).collect();
+        assert_eq!(terms, ["BC", "AC", "AB", "C", "B", "A"]);
+        // The quantiles for m = 6 (Phi^-1 of 0.5 + 0.5 (i - 0.5) / 6), from Python's statistics.NormalDist.
+        let z = [0.1046334556, 0.3186393640, 0.5485222827, 0.8122178015, 1.1503493804, 1.7316643961];
+        for (i, (_, q)) in hn.iter().enumerate() {
+            assert!((q - z[i]).abs() < 1e-9, "rank {}: {q}", i + 1);
+        }
+        // Lenth by hand: PSE 1.2 and margin 4.30265 * 1.2 = 5.163, so only A is beyond it.
+        assert!((e.pse - 1.2).abs() < 1e-9, "{}", e.pse);
+        assert!((e.margin - 5.163).abs() < 1e-3, "{}", e.margin);
     }
 
     #[test]

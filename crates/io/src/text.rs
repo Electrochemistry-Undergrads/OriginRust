@@ -28,12 +28,17 @@ pub fn decode_text(bytes: &[u8], path: &Path) -> Result<String, IoError> {
     } else if bytes.contains(&0) {
         return Err(not_text("it contains NUL bytes, so it is probably a binary file"));
     } else {
-        match String::from_utf8(bytes.to_vec()) {
-            Ok(s) => s,
-            Err(_) => bytes.iter().map(|&b| windows_1252(b)).collect(),
-        }
+        utf8_or_1252(bytes)
     };
     Ok(normalize_newlines(&text))
+}
+
+/// The text of bytes that are UTF-8, or else Windows-1252 (every byte is a character there).
+pub(crate) fn utf8_or_1252(bytes: &[u8]) -> String {
+    match String::from_utf8(bytes.to_vec()) {
+        Ok(s) => s,
+        Err(_) => bytes.iter().map(|&b| windows_1252(b)).collect(),
+    }
 }
 
 fn decode_utf16(bytes: &[u8], make: fn([u8; 2]) -> u16) -> Option<String> {

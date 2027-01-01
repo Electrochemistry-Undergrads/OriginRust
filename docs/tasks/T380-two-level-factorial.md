@@ -11,10 +11,14 @@ with an effects graph. Not measured in Origin.
 ## Left
 
 - Split-plot designs (hard-to-change factors, whole-plot and subplot error), fold-over, Plackett-Burman, response
-  surface designs, half-normal and interaction plots, three-factor interactions.
+  surface designs, interaction plots, half-normal plots of split-plot designs (two errors, two plots), three-factor
+  interactions. (The half-normal plot of the effects of a two-level design is done: statistics 45.)
 
 ## Tests
 
+- `crates/calc/src/doe.rs`: `the_half_normal_positions_follow_the_sorted_effects`; `crates/core/src/analysis/doe.rs`:
+  `a_half_normal_plot_of_the_effects_beside_the_graph`; `crates/cli/tests/it/analyze.rs`: the factorial test with
+  `--half-normal`.
 - `crates/calc/tests/doe_reference.rs`: replicated 2^3, unreplicated 2^4, 2^(5-1) and 2^(4-1) with aliases against
   numpy and scipy (`tools/doe-ref.py`).
 - `crates/calc/src/doe.rs`: generators, resolution, replicates and centre points, an exact model, aliasing.

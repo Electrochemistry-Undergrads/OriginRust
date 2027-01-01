@@ -7,7 +7,7 @@ use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
-use calc::doe::{design, effects, letter, split_plot_design, split_plot_effects};
+use calc::doe::{Effects, design, effects, half_normal, letter, split_plot_design, split_plot_effects};
 use calc::mixture::{MixtureKind, MixtureOptions, mixture_design};
 
 /// What [`Tool::FactorialDesign`] makes (it reads no data; the results go next to the chosen sheet).
@@ -32,11 +32,13 @@ impl Default for FactorialDesignSpec {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FactorialEffectsSpec {
     pub graph: bool,
+    /// Also a half-normal plot of the effects (T380), after the graph of the effects.
+    pub half_normal: bool,
 }
 
 impl Default for FactorialEffectsSpec {
     fn default() -> Self {
-        FactorialEffectsSpec { graph: true }
+        FactorialEffectsSpec { graph: true, half_normal: false }
     }
 }
 
@@ -262,12 +264,22 @@ pub(super) fn run_effects(
     }
     let shift = sheet_cols.len();
     let m = e.effects.len();
-    let on_sheet = vec![
+    let mut on_sheet = vec![
         column_of("Term index", Designation::X, (1..=m).map(|i| i as f64).collect()),
         column_of("|Effect|", Designation::Y, e.effects.iter().map(|f| f.effect.abs()).collect()),
         column_of("Margin X", Designation::X, vec![0.5, m as f64 + 0.5]),
         column_of("Lenth margin of error", Designation::Y, vec![e.margin, e.margin]),
     ];
+    let mut more_graphs = Vec::new();
+    if spec.half_normal {
+        if m >= 3 {
+            let (columns, graph) = half_normal_plot(&e, &term_name, on_sheet.len());
+            on_sheet.extend(columns);
+            more_graphs.push(graph);
+        } else {
+            notes.push("A half-normal plot needs at least 3 effects.".into());
+        }
+    }
     let graph = spec.graph.then(|| XyGraph {
         plots: vec![
             GraphPlot { x: 0, y: 1, kind: PlotKind::Column, label: "|Effect|".into(), line_of: None },
@@ -286,7 +298,63 @@ pub(super) fn run_effects(
         look: Default::default(),
     });
     sheet_cols.extend(on_sheet);
-    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
+    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs }.shift_graphs(shift))
+}
+
+/// The half-normal plot of the effects (T380): the absolute effects against their half-normal quantiles, the
+/// active ones (beyond Lenth's margin) named, and the line through zero with the slope of Lenth's pseudo standard
+/// error. `at` is the position of the first of its columns among the plotted columns of the result sheet.
+fn half_normal_plot(e: &Effects, term_name: &dyn Fn(&str) -> String, at: usize) -> (Vec<SheetColumn>, XyGraph) {
+    let order = half_normal(&e.effects);
+    let z_max = order.last().map_or(0.0, |(_, z)| *z);
+    let absolute: Vec<f64> = order.iter().map(|(k, _)| e.effects[*k].effect.abs()).collect();
+    let quantiles: Vec<f64> = order.iter().map(|(_, z)| *z).collect();
+    let names: Vec<String> = order
+        .iter()
+        .map(|(k, _)| {
+            let f = &e.effects[*k];
+            if f.effect.abs() > e.margin { term_name(&f.term) } else { String::new() }
+        })
+        .collect();
+    let mut columns = vec![
+        column_of("Absolute effect", Designation::X, absolute),
+        column_of("Half-normal quantile", Designation::Y, quantiles),
+        SheetColumn {
+            designation: Designation::Label,
+            long_name: "Effect name".into(),
+            units: String::new(),
+            comments: String::new(),
+            data: ColumnData::text(names),
+        },
+    ];
+    let mut plots =
+        vec![GraphPlot { x: at, y: at + 1, kind: PlotKind::Scatter, label: "Effects".into(), line_of: None }];
+    let pse = e.pse;
+    if pse.is_finite() && pse > 0.0 {
+        columns.push(column_of("PSE line X", Designation::X, vec![0.0, pse * z_max]));
+        columns.push(column_of("PSE line", Designation::Y, vec![0.0, z_max]));
+        plots.push(GraphPlot {
+            x: at + 3,
+            y: at + 4,
+            kind: PlotKind::Line,
+            label: format!("Lenth PSE {}", num(pse)),
+            line_of: None,
+        });
+    }
+    let look = super::dist::Look {
+        labels: vec![(0, at + 2, crate::color::Color::BLACK)],
+        y_min: Some(0.0),
+        ..Default::default()
+    };
+    let graph = XyGraph {
+        plots,
+        x_scale: ScaleKind::Linear,
+        y_scale: ScaleKind::Linear,
+        x_title: "|Effect|".into(),
+        y_title: "Half-normal quantile".into(),
+        look,
+    };
+    (columns, graph)
 }
 
 pub(super) fn run_split_design(spec: &SplitPlotDesignSpec) -> Result<Output, AnalysisError> {
@@ -494,6 +562,85 @@ mod tests {
         assert_eq!(t.rows[1].1[5], 1.0, "A is active");
         let gc = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
         assert_eq!(gc[0].1, "|Effect|");
+    }
+
+    /// A 2^3 design with A 6, B 3, C 2, AB 0.8, AC 0.4 and BC 0.2 as effects (twice the coefficients), and the
+    /// response in the last column.
+    fn three_factor_effects(p: &mut Project) -> Vec<ColumnId> {
+        let book = p.add_workbook("hn");
+        let (mut a, mut b, mut c, mut y) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for r in 0..8 {
+            let lv = |bit: usize| if r & bit == 0 { -1.0 } else { 1.0 };
+            let (x1, x2, x3) = (lv(1), lv(2), lv(4));
+            a.push(x1);
+            b.push(x2);
+            c.push(x3);
+            y.push(10.0 + 3.0 * x1 + 1.5 * x2 - x3 + 0.4 * x1 * x2 - 0.2 * x1 * x3 + 0.1 * x2 * x3);
+        }
+        [a, b, c, y]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_half_normal_plot_of_the_effects_beside_the_graph() {
+        let mut p = Project::new();
+        let cols = three_factor_effects(&mut p);
+        let spec = FactorialEffectsSpec { graph: true, half_normal: true };
+        let out = p
+            .analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::FactorialEffects(spec) })
+            .unwrap();
+        assert!(out.new_graph.is_some());
+        assert_eq!(out.more_graphs.len(), 1);
+        let hn = super::super::dist::plot_columns(&p, out.more_graphs[0]);
+        assert_eq!(hn[0], ("Absolute effect".to_string(), "Half-normal quantile".to_string()));
+        assert_eq!(hn[1], ("PSE line X".to_string(), "PSE line".to_string()));
+        let graph = p.graph(out.more_graphs[0]).unwrap();
+        // The absolute effects against the half-normal quantiles (i - 0.5) / m of Daniel's plot, in order.
+        let xs = p.numeric(graph.layers[0].plots[0].x.unwrap()).unwrap().to_vec();
+        for (got, want) in xs.iter().zip([0.2, 0.4, 0.8, 2.0, 3.0, 6.0]) {
+            assert!((got - want).abs() < 1e-6, "{xs:?}");
+        }
+        // Only A is beyond Lenth's margin: it is the one name, in the last row (the largest effect).
+        let names = match graph.layers[0].plots[0].decor.labels.form {
+            crate::graph::LabelForm::Column { column } => p.column(column).unwrap(),
+            _ => panic!("the names are a column"),
+        };
+        assert!(graph.layers[0].plots[0].decor.labels.enable);
+        assert_eq!(names.cell_text(5), "A");
+        assert!((0..5).all(|r| names.cell_text(r).is_empty()), "only the active effect is named");
+        // The line through zero ends at (PSE * z_max, z_max): PSE 1.2 with the largest quantile.
+        let line = &graph.layers[0].plots[1];
+        let (lx, ly) = (p.numeric(line.x.unwrap()).unwrap(), p.numeric(line.y).unwrap());
+        assert!((lx[1] - 2.0779972753).abs() < 1e-8 && (ly[1] - 1.7316643961).abs() < 1e-8, "{lx:?} {ly:?}");
+        // The columns of the default spec are the same, the half-normal ones come after them.
+        let plain = Tool::FactorialEffects(FactorialEffectsSpec::default());
+        let plain = p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: plain }).unwrap();
+        assert!(plain.more_graphs.is_empty());
+        let names_of = |p: &Project, ids: &[ColumnId]| -> Vec<String> {
+            ids.iter().map(|id| p.column(*id).unwrap().long_name.clone()).collect()
+        };
+        let (with, without) = (names_of(&p, &out.new_columns), names_of(&p, &plain.new_columns));
+        assert_eq!(with[..without.len()], without[..], "the default columns are unchanged");
+        assert_eq!(
+            with[without.len()..],
+            ["Absolute effect", "Half-normal quantile", "Effect name", "PSE line X", "PSE line"]
+        );
+    }
+
+    #[test]
+    fn a_half_normal_plot_without_the_effects_graph_is_the_new_graph() {
+        let mut p = Project::new();
+        let cols = three_factor_effects(&mut p);
+        let spec = FactorialEffectsSpec { graph: false, half_normal: true };
+        let out =
+            p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::FactorialEffects(spec) }).unwrap();
+        let new = out.new_graph.expect("the half-normal plot is the new graph");
+        assert!(out.more_graphs.is_empty());
+        let hn = super::super::dist::plot_columns(&p, new);
+        assert_eq!(hn[0], ("Absolute effect".to_string(), "Half-normal quantile".to_string()));
+        assert!(out.message.ends_with(&format!("graph {}", p.graph(new).unwrap().name)), "{}", out.message);
     }
 
     #[test]

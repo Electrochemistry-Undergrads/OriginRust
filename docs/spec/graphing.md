@@ -4515,12 +4515,20 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
   intersection), every other row on a light grey band; the intersection bars above it with their counts; the set
   names left of the matrix (X axis tick font at 0.8 of its size) and the set-size bars left of the names, growing
   leftwards, with the sizes at their ends. Bars and member dots dark grey (64), other dots light grey (210), the
-  member dots of a column joined by a 2 pt line. No axes, no legend. The `.opj` writer saves a column plot of the
+  member dots of a column joined by a 2 pt line. No legend. The `.opj` writer saves a column plot of the
   first set column with a warning.
+- Count axes (T403; `Plot::sankey.upset_axes`, `--upset-no-axes` to leave them out, Plot Details "Axes for the
+  Bars"): a vertical axis left of the intersection bars, titled "Intersection Size", and a horizontal axis over the
+  set bars, titled "Set Size". Ticks are whole numbers, about four steps from 0 to the largest count (steps of 1, 2
+  or 5 times a power of ten, at least 1), so a count of 3 gives 0, 1, 2, 3 and 1000 gives 0, 500, 1000; the largest
+  bar still fills the bar area. Ticks are thinned when their labels would not fit, and only the first is kept when
+  no second fits. The set axis, with its numbers and title, is left out when the set bars are too short for its
+  title and widest number. The name column is widened so that the zero of the set axis stays clear of
+  the intersection ticks and of the title "Intersection Size". Plots made before this field existed keep their look (no axes). Argos's own choice; not measured in Origin.
 - Plot Details has an Intersections tab (T507, `DetailTab::UpSet`; the only tab of an UpSet plot beside the
   usual ones): Order (by size, by number of sets, by set order), Intersections Shown (All, up to 40, or 1 to 40)
   and the two colourings. One Undo step. Origin's own UpSet dialog was not measured; its layout is Argos's.
-- Not done: list-style input (a column of members per set), axes with ticks for the two bar charts.
+- Not done: list-style input (a column of members per set).
 
 ### 14.36 The form of box charts (T783, 2026-12-24; from OriginLab's help, not measured)
 

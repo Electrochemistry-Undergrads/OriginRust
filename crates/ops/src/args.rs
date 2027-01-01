@@ -1475,6 +1475,9 @@ pub struct PlotArgs {
     /// UpSet plot (T512): colour each set's bar and member dots.
     #[arg(long)]
     pub upset_color_sets: bool,
+    /// UpSet plot (T403): leave out the count axes of the intersection and set bars.
+    #[arg(long)]
+    pub upset_no_axes: bool,
     /// Chord diagram (T598): leave out the ticks and values round the ring.
     #[arg(long)]
     pub chord_no_ticks: bool,

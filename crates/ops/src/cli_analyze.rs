@@ -2349,9 +2349,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             target,
             Job::Tool(Tool::SplitPlotEffects(analysis::SplitPlotEffectsSpec { whole_plot_factors, graph: !no_graph })),
         ),
-        AnalyzeTool::FactorialEffects(tool::FactorialEffects { target, no_graph }) => {
-            (target, Job::Tool(Tool::FactorialEffects(analysis::FactorialEffectsSpec { graph: !no_graph })))
-        }
+        AnalyzeTool::FactorialEffects(tool::FactorialEffects { target, no_graph, half_normal }) => (
+            target,
+            Job::Tool(Tool::FactorialEffects(analysis::FactorialEffectsSpec { graph: !no_graph, half_normal })),
+        ),
         AnalyzeTool::Randomforest(tool::Randomforest {
             target,
             task,

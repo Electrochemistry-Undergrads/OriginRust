@@ -2484,6 +2484,7 @@ fn upset_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
         });
         ui.end_row();
     });
+    ui.checkbox(&mut s.upset_axes, "Axes for the Bars");
     ui.checkbox(&mut s.upset_by_degree, "Colour by Number of Sets");
     ui.checkbox(&mut s.upset_by_set, "Colour by Set");
     ui.weak("The largest intersections are kept; the order arranges those shown.");

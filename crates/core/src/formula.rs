@@ -988,7 +988,21 @@ impl Project {
         let mut parameter_rows_changed = HashSet::new();
         let mut bindings_changed = HashSet::new();
         let layout_changed = reference_layout_changed(before, self);
+        // T434: the columns whose formula only spells a renamed name in another way.
+        let mut respelled = HashSet::new();
         for b in self.workbooks() {
+            let old_book = before.workbook(b.id);
+            let names = old_book.map(|o| crate::named::respelled_names(&o.names, &b.names)).unwrap_or_default();
+            let keep = old_book.filter(|_| !names.is_empty()).map(|o| o.parameter_rows()).unwrap_or_default();
+            let mut only_respelled = |c: &Column, old: &Column| {
+                let (Some(new), Some(text)) = (&c.formula, &old.formula) else { return false };
+                let rename = |f: String, n: &(&str, &str)| crate::named::rename_in_formula(&f, n.0, n.1, &keep);
+                let same = !names.is_empty() && names.iter().fold(text.clone(), rename) == *new;
+                if same {
+                    respelled.insert(c.id);
+                }
+                same
+            };
             for (sheet_index, s) in b.sheets.iter().enumerate() {
                 if layout_changed {
                     for c in s.columns.iter().filter(|c| c.is_locked()) {
@@ -1029,13 +1043,38 @@ impl Project {
                                     || o.long_name != c.long_name
                                     || o.units != c.units
                                     || o.comments != c.comments
-                                    || o.formula != c.formula
+                                    || (o.formula != c.formula && !only_respelled(c, o))
                                     || o.format != c.format
                                     || o.params != c.params
                             })
                         })
                         .map(|c| c.id),
                 );
+            }
+        }
+        // T434: a name that now refers to other cells, is new or is gone changes what the formulas reading it give,
+        // though no data changed: those columns are calculated again. A rename alone is no change.
+        for b in self.workbooks() {
+            let old_names = before.workbook(b.id).map(|o| o.names.as_slice()).unwrap_or_default();
+            let moved = crate::named::moved_names(old_names, &b.names);
+            if moved.is_empty() {
+                continue;
+            }
+            for c in b.sheets.iter().flat_map(|s| s.columns.iter()).filter(|c| c.is_locked()) {
+                let reads = column_expr(c).map(|e| e.variables()).unwrap_or_default();
+                if reads.iter().any(|r| moved.iter().any(|m| m.eq_ignore_ascii_case(r))) {
+                    bindings_changed.insert(c.id);
+                }
+            }
+        }
+        // A formula that reads the text of another one, as `col(C)[O]$` does, takes the new spelling.
+        if !respelled.is_empty() {
+            for c in self.sheets().flat_map(|s| &s.columns).filter(|c| c.is_locked()) {
+                let (Ok(expr), Some(host)) = (column_expr(c), SheetHost::at(self, c.id)) else { continue };
+                let texts = expr.formula_text_columns();
+                if texts.iter().filter_map(|r| host.find(r)).any(|read| respelled.contains(&read.id)) {
+                    bindings_changed.insert(c.id);
+                }
             }
         }
         recalc_project(self, &changed, &HashSet::new(), &parameter_rows_changed, &bindings_changed)

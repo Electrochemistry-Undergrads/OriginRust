@@ -90,6 +90,20 @@ pub struct BatchArgs {
     /// Write the summary sheet as delimited text (CSV, or TSV/TXT by the extension).
     #[arg(long, value_name = "FILE", requires = "summary")]
     pub summary_csv: Option<PathBuf>,
+    /// The name of a Notes window of the project at --output whose report is written for each file, re-pointed
+    /// at the book made from it (Batch Processing's Report for Each File, T583). Needs --append and --report-folder.
+    #[arg(long, value_name = "NAME", requires_all = ["append", "report_folder"], conflicts_with = "delete_books")]
+    pub report: Option<String>,
+    /// The folder the reports are written to, as `<file name>.html` (or `.md`); created when missing.
+    #[arg(long, value_name = "DIR", requires = "report")]
+    pub report_folder: Option<PathBuf>,
+    /// The book the report's links name first, which the book made from each file takes the place of
+    /// (default: the first book the links name).
+    #[arg(long, value_name = "NAME", requires = "report")]
+    pub report_book: Option<String>,
+    /// The report's format: html, or md for Markdown with its figures.
+    #[arg(long, value_name = "FORMAT", default_value = "html", value_parser = ["html", "md"], requires = "report")]
+    pub report_format: String,
     #[command(flatten)]
     pub read: ReadOptions,
 }
@@ -1303,6 +1317,10 @@ pub struct StyleArgs {
     /// Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25).
     #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
     pub pie_displacement: Option<f64>,
+    /// Pie plots: what each slice label shows, a comma list of value, percent and category (default percent),
+    /// or none (e.g. category,value).
+    #[arg(long, value_name = "LIST")]
+    pub pie_labels: Option<String>,
     /// Add a free text label to the first layer: "TEXT@X,Y", where X and Y are fractions of the
     /// layer frame (0,0 is its top left corner, 1,1 its bottom right; the label's text starts
     /// there). The text may use Origin's escapes, for example --label "\b(Zn-LMO)@0.85,0.1".
@@ -1400,7 +1418,7 @@ pub struct PlotArgs {
     /// the desktop app; see --templates-dir).
     #[arg(short, long)]
     pub template: Option<String>,
-    /// Ensure a colour scale on each layer with a visible colour-mapped symbol plot. Existing scales are kept.
+    /// Ensure a colour scale on each layer with a visible colour-mapped symbol plot or colour map surface. Existing scales are kept.
     #[arg(long)]
     pub color_scale: bool,
     /// The folder of the user graph templates (default: `$ARGOS_TEMPLATES_DIR`, else `templates` in the

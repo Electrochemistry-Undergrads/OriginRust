@@ -50,7 +50,7 @@ use std::sync::OnceLock;
 pub const NOT_YET: &str = "Not available in Argos yet";
 const NEED_BOOK: &str = "Activate a workbook window first";
 const NO_PLOT_YET: &str = "No graph has been made from the Plot menu yet";
-pub const NO_COLOR_SCALE: &str = "New Color Scale needs a plot whose symbols take their colour from a Z column";
+pub const NO_COLOR_SCALE: &str = "New Color Scale needs a plot coloured by a Z column";
 pub const NO_CUMULATIVE: &str = "Cumulative needs a line, scatter or line + symbol plot in the layer";
 const NO_LEGEND: &str = "The active layer has no plots that a legend lists";
 const NEED_GRAPH: &str = "Activate a graph window first";
@@ -839,6 +839,15 @@ pub enum Cmd {
     MaskAllRegions {
         layer: usize,
         mask: bool,
+    },
+    /// Deletes the data points inside a drawn rectangle or ellipse (T422, T355).
+    DeleteRegionData {
+        layer: usize,
+        shape: usize,
+    },
+    /// Deletes the data points inside any drawn rectangle or ellipse of the layer (T422).
+    DeleteAllRegionsData {
+        layer: usize,
     },
     /// Add Text...: a new text label in the active layer.
     AddText,
@@ -3672,6 +3681,10 @@ pub fn graph_shape_menu(layer: usize, shape: usize, region: bool, regions: usize
             entries.push(item("Mask Data in All Regions", Cmd::MaskAllRegions { layer, mask: true }));
             entries.push(item("Unmask Data in All Regions", Cmd::MaskAllRegions { layer, mask: false }));
         }
+        entries.push(item("Delete Data in Region", Cmd::DeleteRegionData { layer, shape }));
+        if regions >= 2 {
+            entries.push(item("Delete Data in All Regions", Cmd::DeleteAllRegionsData { layer }));
+        }
         entries.push(sep());
     }
     entries.push(item("Properties...", Cmd::EditShape { layer, shape }));
@@ -5057,6 +5070,12 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::MaskAllRegions { layer, mask } => {
             Action::MaskAllRegions { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, mask: *mask }
+        }
+        Cmd::DeleteRegionData { layer, shape } => {
+            Action::DeleteRegionData { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, shape: *shape }
+        }
+        Cmd::DeleteAllRegionsData { layer } => {
+            Action::DeleteAllRegionsData { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer }
         }
         Cmd::AddText => Action::AddText { graph: c.graph.ok_or(NEED_GRAPH)?, layer: Some(c.layer), at: None },
         Cmd::EditText { layer, label } => {

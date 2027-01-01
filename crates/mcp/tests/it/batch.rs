@@ -155,3 +155,29 @@ fn batch_reports_the_rows_the_read_cut_out() {
     let warnings = r["books"][0]["warnings"].to_string();
     assert!(warnings.contains("cut out of the import"), "the rows after the text are named: {r}");
 }
+
+#[test]
+fn batch_leaves_a_calculated_column_and_its_analysis_up_to_date() {
+    let dir = Dir::new("calculated");
+    setup(&dir);
+    // A (X) and B for data, C = B*2 (Auto) and the linked integral of C.
+    let mut p = Project::new();
+    let b = p.add_workbook("Calculated");
+    let mut add = |d, v: Vec<f64>| p.add_column(b, 0, d, ColumnData::numeric(v)).unwrap();
+    let _ = (add(Designation::X, vec![1.0, 2.0]), add(Designation::Y, vec![100.0, 100.0]));
+    let c = add(Designation::Y, vec![]);
+    p.set_column_values_with(c, "col(B)*2", None, RecalcMode::Auto).unwrap();
+    let request = Request { columns: vec![c], rows: RowRange::All, tool: Tool::Integrate(Default::default()) };
+    p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+    let t = BookTemplate::analysis_from_workbook("Calculated", &p, b).unwrap();
+    let template = argos_io::user_templates::save_book(&dir.0, &t).unwrap().path.display().to_string();
+
+    let mut s = Server::new(Roots::new(std::slice::from_ref(&dir.0)).unwrap());
+    let files = [dir.0.join("run1.csv").display().to_string()];
+    let r = payload(&call(&mut s, "batch_process", json!({"files": files, "template": template})));
+    assert_eq!(r["books"][0]["problems"], json!([]), "{r}");
+    let read = payload(&call(&mut s, "read_columns", json!({"book": r["books"][0]["book"]})));
+    let column = |k: usize| read["rows"].as_array().unwrap().iter().map(|row| row[k].as_f64()).collect::<Vec<_>>();
+    assert_eq!(column(2), [0.0, 6.0, 0.0, 6.0, 0.0].map(Some), "{read}");
+    assert_eq!(column(3), [0.0, 3.0, 6.0, 9.0, 12.0].map(Some), "{read}");
+}

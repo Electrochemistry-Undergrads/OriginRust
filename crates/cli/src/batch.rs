@@ -3,8 +3,9 @@
 
 use crate::commands::{load_project, read_data_file, read_settings, save_project, write_sheet};
 use anyhow::{Context, Result, bail};
-use argos_core::{BatchSummaryRequest, Project};
+use argos_core::{BatchSummaryRequest, Project, WindowId};
 use argos_ops::args::BatchArgs;
+use argos_ops::report::{FileReports, write_file_reports};
 
 pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
     if a.output.is_none() && a.summary_csv.is_none() {
@@ -48,12 +49,20 @@ pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
     };
     let identifier =
         if a.identifier.trim().is_empty() { "Dataset".to_string() } else { a.identifier.trim().to_string() };
+    // T583: the report's Notes window and book are read before anything is made, so a wrong name writes nothing.
+    let report = match &a.report {
+        Some(name) => Some(report_source(&project, name, a.report_book.as_deref())?),
+        None => None,
+    };
     let request = a.summary.as_ref().map(|sheet| BatchSummaryRequest {
         sheet: sheet.clone(),
         identifier,
         delete_books: a.delete_books,
     });
+    let before = project.clone();
     let run = project.batch_process(&template, &data, request.as_ref());
+    // Calculated columns, cell formulas and linked analyses follow the new data, as after the window's command (T583).
+    project.follow_edit(&before);
     for (made, (name, _)) in run.books.iter().zip(&data) {
         let book = project.workbook(made.book).map(|b| b.name.clone());
         match book {
@@ -75,6 +84,16 @@ pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
             write_sheet(&b.sheets[0], csv)?;
         }
     }
+    if let (Some((text, book)), Some(folder)) = (&report, &a.report_folder) {
+        let made: Vec<(WindowId, String)> =
+            run.books.iter().zip(&data).map(|(m, (n, _))| (m.book, n.clone())).collect();
+        let file_reports = FileReports { text, book, folder, markdown: a.report_format == "md" };
+        let (written, problems) = write_file_reports(&project, &file_reports, &made);
+        println!("{written} report(s) in {}", folder.display());
+        for p in &problems {
+            eprintln!("warning: {p}");
+        }
+    }
     if let Some(out) = &a.output {
         save_project(&project, out)?;
     }
@@ -82,6 +101,29 @@ pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
         eprintln!("note: {failed} file(s) could not be read");
     }
     Ok(())
+}
+
+/// The text of the Notes window named `name` and the book its report is re-pointed from (T583): `--report-book`,
+/// else the first book the report's links name.
+fn report_source(project: &Project, name: &str, book: Option<&str>) -> Result<(String, String)> {
+    let Some(notes) = project.notes().find(|n| n.name.eq_ignore_ascii_case(name) || n.long_name == name) else {
+        let have: Vec<&str> = project.notes().map(|n| n.name.as_str()).collect();
+        let have = if have.is_empty() { "none".to_string() } else { have.join(", ") };
+        bail!("no Notes window named '{name}' in the project (its Notes windows: {have})");
+    };
+    let used = argos_core::report::first_book(&notes.text);
+    let book = match book {
+        Some(b) => {
+            // The report's links must name the book, letter case ignored, or nothing would be re-pointed (T583).
+            if !notes.text.to_lowercase().contains(&format!("[{}]", b.to_lowercase())) {
+                let links = used.map_or_else(|| "no book".to_string(), |u| format!("[{u}]"));
+                bail!("the report has no link to [{b}]: its links name {links} (check --report-book)");
+            }
+            b.to_string()
+        }
+        None => used.context("the report names no book; give --report-book")?,
+    };
+    Ok((notes.text.clone(), book))
 }
 
 /// The workbook template of `--template`: a file (a path, or a name that is a file in the current

@@ -632,14 +632,17 @@ pub(crate) fn column_result(f: &ColumnFn, args: &[Node]) -> bool {
 
 /// Parses what follows the comparison sign of a short condition, as if `element` and the sign stood before it:
 /// `5 && col(A)<10` after `>` is `(element > 5) && col(A) < 10`. A bare name right after the sign is a column.
-fn parse_short_condition(element: Node, op: BinOp, rest: &str, pos: usize) -> Result<Node, ExprError> {
+/// Also gives where in `rest` the text after such a bare name starts (0 without one).
+fn parse_short_condition(element: Node, op: BinOp, rest: &str, pos: usize) -> Result<(Node, usize), ExprError> {
     let toks = lex(rest)?;
     let mut p = Parser { source: rest.to_string(), toks, at: 0, nesting: 0 };
     let mut operand = p.additive()?;
+    let mut after_column = 0;
     if let Kind::Var { name, .. } = &operand.kind
         && !name.eq_ignore_ascii_case("i")
     {
         operand = Node::new(Kind::Col { r: ColumnRef::Short(name.clone()), pos }, pos)?;
+        after_column = p.peek().pos;
     }
     let first = Node::new(Kind::Binary(op, Box::new(element), Box::new(operand)), pos)?;
     let compared = p.rest_of_level(first, Parser::additive, COMPARE)?;
@@ -649,12 +652,55 @@ fn parse_short_condition(element: Node, op: BinOp, rest: &str, pos: usize) -> Re
     if t.tok != Tok::End {
         return Err(ExprError::at(t.pos, format!("expected an operator, found {}", t.tok.describe())));
     }
-    Ok(node)
+    Ok((node, after_column))
 }
 
 /// Parses the text of a condition, in which a text may also stand in single quotes (`col(A)=='x'`).
 fn parse_condition(text: &str) -> Result<Node, ExprError> {
     parse_root(text).or_else(|e| parse_root(&text.replace('\'', "\"")).map_err(|_| e))
+}
+
+/// The comparison sign a short condition starts with, and the text after it.
+fn leading_comparison(text: &str) -> Option<(&str, BinOp)> {
+    let operators = [
+        ("==", BinOp::Eq),
+        ("!=", BinOp::Ne),
+        ("<>", BinOp::Ne),
+        ("<=", BinOp::Le),
+        (">=", BinOp::Ge),
+        ("=", BinOp::Eq),
+        ("<", BinOp::Lt),
+        (">", BinOp::Gt),
+    ];
+    operators.iter().find_map(|(s, op)| text.strip_prefix(s).map(|r| (r.trim(), *op)))
+}
+
+/// Whether a condition text without a leading sign compares; any other one is a value to be equal to.
+fn is_comparison(node: &Node) -> bool {
+    matches!(
+        node.kind,
+        Kind::Binary(
+            BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne | BinOp::And | BinOp::Or,
+            ..,
+        ) | Kind::Unary(UnOp::Not, _)
+    )
+}
+
+/// Where in the condition text of `countif` and the like the code starts that can read names of cells, as
+/// [`condition`] reads it: after the column of a short form such as `>F`. `None` when it is a plain value or text, or
+/// cannot be read (T434: a rename of a name changes the code and leaves texts).
+pub fn condition_code(text: &str) -> Option<usize> {
+    let start = |part: &str| part.as_ptr() as usize - text.as_ptr() as usize;
+    let trimmed = text.trim();
+    let Some((rest, op)) = leading_comparison(trimmed) else {
+        return parse_condition(trimmed).ok().filter(is_comparison).map(|_| start(trimmed));
+    };
+    let parse = |rest: &str| {
+        let element = Node::new(Kind::Num(0.0), 0)?;
+        parse_short_condition(element, op, rest, 0)
+    };
+    let (_, after_column) = parse(rest).or_else(|_| parse(&rest.replace('\'', "\""))).ok()?;
+    Some(start(rest) + after_column)
 }
 
 /// The condition text of `countif` and the like as an expression over the rows of `column`: a condition that compares
@@ -672,22 +718,12 @@ fn condition(text: &str, column: &Node, pos: usize) -> Result<Node, ExprError> {
         let s = s.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')).unwrap_or(s);
         Node::new(Kind::Str(s.to_string()), pos)
     };
-    let operators = [
-        ("==", BinOp::Eq),
-        ("!=", BinOp::Ne),
-        ("<>", BinOp::Ne),
-        ("<=", BinOp::Le),
-        (">=", BinOp::Ge),
-        ("=", BinOp::Eq),
-        ("<", BinOp::Lt),
-        (">", BinOp::Gt),
-    ];
-    if let Some((rest, op)) = operators.iter().find_map(|(s, op)| text.strip_prefix(s).map(|r| (r.trim(), *op))) {
+    if let Some((rest, op)) = leading_comparison(text) {
         let refuse = |why: &str| ExprError::at(pos, format!("in the condition \"{text}\": {why}"));
         if rest.is_empty() {
             return Err(refuse("nothing to compare with after the sign"));
         }
-        let parse = |rest: &str| parse_short_condition(element.clone(), op, rest, pos);
+        let parse = |rest: &str| parse_short_condition(element.clone(), op, rest, pos).map(|(node, _)| node);
         return parse(rest).or_else(|e| {
             parse(&rest.replace('\'', "\"")).or_else(|_| {
                 // Only plain words, or a text in single quotes, are a text: every number compares as smaller than
@@ -705,11 +741,7 @@ fn condition(text: &str, column: &Node, pos: usize) -> Result<Node, ExprError> {
     }
     match parse_condition(text) {
         Ok(node) => match &node.kind {
-            Kind::Binary(
-                BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne | BinOp::And | BinOp::Or,
-                ..,
-            )
-            | Kind::Unary(UnOp::Not, _) => Ok(node),
+            _ if is_comparison(&node) => Ok(node),
             Kind::Num(_) => compare(BinOp::Eq, node),
             Kind::Unary(UnOp::Neg | UnOp::Plus, a) if matches!(a.kind, Kind::Num(_)) => compare(BinOp::Eq, node),
             _ => compare(BinOp::Eq, literal(text)?),

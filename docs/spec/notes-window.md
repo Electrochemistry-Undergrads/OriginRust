@@ -96,7 +96,9 @@ Origin 2016's Notes window has no links. In Argos a Notes window's text is the r
   re-pointed at each book the batch makes (every `[Book]` of that book, letter case ignored), and the report is
   written into the chosen Folder as `<file name>.html` (or `.md`, with its figures beside it as above), one per file.
   The Notes window itself is not changed. Delete Intermediate Books is off and greyed while a report is chosen, as
-  the reports read those books. The status line counts the reports written.
+  the reports read those books. The status line counts the reports written. `argos batch --report NAME
+  --report-folder DIR` does the same from the command line (workbook-model 13p); both write through
+  `argos_ops::report::write_file_reports`.
 - **Rich text (T439, Argos's choice, not measured):** the Preview and the HTML show `**bold**` and `*italic*`,
   also in headings, bullet lists `- ` or `* `, numbered
   lists `N. ` (the number typed on the first item, the next ones counting on, as the HTML `start`; Argos's choice),

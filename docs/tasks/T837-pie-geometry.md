@@ -133,7 +133,7 @@ The tests pass, the goldens are unchanged, the pictures look right, docs and par
 
 Explode With Next, Combine Wedges and pie/bar/doughnut of pie, Order of Wedges, Wedges Total (partial pie),
 Increment Thickness/Radius, Rescale Radius, Horizontal Offset, Doughnut hole (needs inner arcs and faces),
-Labels tab (contents, position, leader lines), side shading, mouse explode and mini toolbar, `.opj` storage.
+label position and leader lines of the Labels tab (its three ticks are done), side shading, mouse explode and mini toolbar, `.opj` storage.
 
 ## Not measured
 

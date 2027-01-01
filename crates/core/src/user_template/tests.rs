@@ -351,6 +351,9 @@ fn a_template_keeps_the_pie_settings_but_not_the_exploded_rows() {
         thickness_pct: Some(20.0),
         explode: vec![1],
         displacement_pct: 20.0,
+        label_value: false,
+        label_percent: true,
+        label_category: false,
     };
     let kept = &template_of(&p, g).graph.layers[0].plots[0].pie;
     assert!(kept.explode.is_empty(), "the rows belong to the sheet they came from");

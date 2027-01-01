@@ -103,7 +103,7 @@ pub use gage::{GageKind, GageSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
 pub use montecarlo::{MONTE_CARLO_MAX, MONTE_CARLO_MAX_CONTROLS, MONTE_CARLO_SEARCH_DRAWS, MonteCarloSpec};
-pub use multivariate::{KmeansSpec, PcaSpec};
+pub use multivariate::{KmeansSpec, ObservationLabels, PcaSpec};
 pub use peakresults::{IntegralSpec, PeakProperties};
 pub use qpcr::{QpcrCurveSpec, QpcrSpec};
 pub use quantreg::QuantRegSpec;
@@ -1992,7 +1992,7 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
     }
     for &(i, col, color) in &look.labels {
         if let Some(p) = l.plots.get_mut(i) {
-            let mut font = crate::graph::Font::new("Arial", 18.0);
+            let mut font = crate::graph::Font::new("Arial", look.label_pt.unwrap_or(18.0));
             font.color = color;
             p.decor.labels = crate::graph::DataLabels {
                 enable: true,
@@ -2267,6 +2267,27 @@ fn x_step(x: &[f64]) -> Option<f64> {
     let b = x.iter().rposition(|v| v.is_finite())?;
     let d = (x[b] - x[a]) / (b - a) as f64;
     (b > a && d.is_finite() && d > 0.0).then_some(d)
+}
+
+/// The observation labels of a PCA (T29), one text for each row the analysis uses: the row numbers of the sheet
+/// (counted from 1), or the texts of a column as the worksheet shows them (a short column gives empty texts).
+fn observation_texts(
+    sheet: &Worksheet,
+    labels: ObservationLabels,
+    inputs: &[Input<'_>],
+) -> Result<Option<Vec<String>>, AnalysisError> {
+    let Some(first) = inputs.first() else { return Ok(None) };
+    let rows = first.first..=first.last;
+    match labels {
+        ObservationLabels::None => Ok(None),
+        ObservationLabels::Rows => Ok(Some(rows.map(|r| (r + 1).to_string()).collect())),
+        ObservationLabels::Column(id) => {
+            let index = sheet.column_index(id).ok_or(AnalysisError::NoSuchColumn(id))?;
+            let column = &sheet.columns[index];
+            // The text the worksheet shows (0.841470985 in General is shown as 0.84147).
+            Ok(Some(rows.map(|r| column.shown_text(r)).collect()))
+        }
+    }
 }
 
 struct Input<'a> {
@@ -4420,7 +4441,11 @@ impl Project {
                 more_xy_graphs = out.more_graphs;
             }
             Tool::Pca(_) | Tool::Kmeans(_) => {
-                let out = multivariate::run(&request.tool, &inputs)?;
+                let texts = match &request.tool {
+                    Tool::Pca(spec) => observation_texts(sheet, spec.labels, &inputs)?,
+                    _ => None,
+                };
+                let out = multivariate::run(&request.tool, &inputs, texts)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;

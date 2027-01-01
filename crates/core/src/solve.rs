@@ -299,6 +299,24 @@ enum Compiled<'p> {
 /// get the values they have in `start`. Without `columns` only the formula cells, with the rest of the project as it
 /// stands.
 pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment: Moment, columns: bool) -> Solution {
+    solve_through(project, start, still, moment, columns, false)
+}
+
+/// The linked cells and formula cells of `project` that read themselves, also through calculated columns, those with
+/// random numbers among them (T434).
+pub(crate) fn cells_in_circles(project: &Project) -> CellSet {
+    solve_through(project, project, &CellSet::new(), Moment::now(), true, true).circles
+}
+
+/// [`solve`], with `volatile` also through the calculated columns that give other values each time.
+fn solve_through(
+    project: &Project,
+    start: &Project,
+    still: &CellSet,
+    moment: Moment,
+    columns: bool,
+    volatile: bool,
+) -> Solution {
     let mut cells = Cells {
         columns: project.columns_by_id(),
         links: HashMap::new(),
@@ -326,7 +344,7 @@ pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment:
                 && c.formula_state == FormulaState::Current
                 && let Ok(expr) = column_expr(c)
                 // One that gives other values each time has those that its last calculation gave.
-                && !expr.is_volatile()
+                && (volatile || !expr.is_volatile())
             {
                 let rows = c.formula_rows.clone().unwrap_or(0..c.len());
                 cells.calculated.insert(*id, (exprs.len(), rows));

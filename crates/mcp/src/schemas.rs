@@ -356,6 +356,13 @@ fn style_schema() -> Value {
                 n("Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25)."),
             ),
             (
+                "pie_labels",
+                t(
+                    "string",
+                    "Pie plots: what each slice label shows, a comma list of value, percent and category (default percent), or none.",
+                ),
+            ),
+            (
                 "text_labels",
                 json!({"type": "array", "description": "Text placed in the layer; x and y are fractions of the layer frame, (0,0) the top left.",
                        "items": obj(vec![("text", t("string", "The text.")), ("x", n("X fraction.")), ("y", n("Y fraction."))], &["text", "x", "y"])}),

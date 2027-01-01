@@ -230,6 +230,8 @@ pub struct Style {
     pub pie_explode: Vec<usize>,
     /// Pie plots: how far an exploded slice moves, in % of the radius, 0 to 100 (default 25).
     pub pie_displacement: Option<f64>,
+    /// Pie plots: what each slice label shows, a list of value, percent and category, or none.
+    pub pie_labels: Option<String>,
     /// Text labels, each "TEXT@X,Y".
     pub label: Vec<String>,
     /// Shapes, each "KIND@X1,Y1,X2,Y2".
@@ -492,14 +494,15 @@ impl PlotSpec {
             || st.pie_view.is_some()
             || st.pie_thickness.is_some()
             || !st.pie_explode.is_empty()
-            || st.pie_displacement.is_some();
+            || st.pie_displacement.is_some()
+            || st.pie_labels.is_some();
         let is_pie = matches!(
             self.template.as_deref().and_then(Template::from_name),
             Some(Template::Pie | Template::Pie3D | Template::PieBw)
         );
         if pie_option && !is_pie {
             bail!(
-                "--pie-start, --pie-ccw, --pie-view, --pie-thickness, --pie-explode and --pie-displacement need -t pie, pie-3d or pie-bw"
+                "--pie-start, --pie-ccw, --pie-view, --pie-thickness, --pie-explode, --pie-displacement and --pie-labels need -t pie, pie-3d or pie-bw"
             );
         }
         if pie_option && (self.panels.is_some() || self.graph.is_some() || self.overlay) {
@@ -561,6 +564,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
         if left.is_empty() {
             bail!("there are no numeric Y columns to plot");
         }
+        require_numbers(project, &left)?;
         project.plot_with_user_template(&user, &left)?
     } else if let Some(p) = &a.panels {
         panel_graph(project, template_from(a.template.as_deref(), suggested)?, p, a)?
@@ -734,6 +738,9 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             if ys.is_empty() {
                 bail!("--group {name}: there are no Y columns left to plot besides the group column");
             }
+            if !matches!(template, Template::Pareto | Template::StackedHistograms) {
+                require_numbers(project, &ys)?;
+            }
             let marginal = matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts);
             if marginal && let [y] = ys.as_slice() {
                 // Grouped marginal plots (T373, T110): a scatter and a histogram or box per group; the Y axis is
@@ -760,9 +767,13 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
                 graph
             }
         } else if a.y2.is_empty() && template != Template::DoubleY {
+            if !matches!(template, Template::Pareto | Template::StackedHistograms) {
+                require_numbers(project, &ys)?;
+            }
             project.plot_columns(template, &ys)?
         } else {
             require_two_axes(&left, &right)?;
+            require_numbers(project, &ys)?;
             project.plot_columns_double_y(template, &left, &right)?
         }
     };
@@ -1049,6 +1060,23 @@ fn pie_style(s: &Style) -> Result<PieStyle> {
         }
         explode.push(row - 1);
     }
+    // The labels (T837): the ticks of the Labels tab; the percentage is on unless the list leaves it out.
+    let (label_value, label_percent, label_category) = match s.pie_labels.as_deref().map(str::trim) {
+        None => (false, true, false),
+        Some(l) if l.eq_ignore_ascii_case("none") => (false, false, false),
+        Some(l) => {
+            let (mut value, mut percent, mut category) = (false, false, false);
+            for word in l.split(',') {
+                match word.trim().to_ascii_lowercase().as_str() {
+                    "value" => value = true,
+                    "percent" => percent = true,
+                    "category" => category = true,
+                    _ => bail!("--pie-labels {l}: choose value, percent and category, comma-separated, or none"),
+                }
+            }
+            (value, percent, category)
+        }
+    };
     Ok(PieStyle {
         start_azimuth_deg: s.pie_start,
         counter_clockwise: s.pie_ccw,
@@ -1056,6 +1084,9 @@ fn pie_style(s: &Style) -> Result<PieStyle> {
         thickness_pct: s.pie_thickness,
         explode,
         displacement_pct: s.pie_displacement.unwrap_or(25.0),
+        label_value,
+        label_percent,
+        label_category,
     })
 }
 
@@ -1861,6 +1892,10 @@ fn panel_graph(project: &mut Project, template: Template, p: &PanelsSpec, a: &Pl
     if groups.iter().all(|g| g.is_empty()) {
         bail!("there are no numeric Y columns to plot");
     }
+    if !matches!(template, Template::Pareto | Template::StackedHistograms) {
+        let all: Vec<ColumnId> = groups.iter().flatten().copied().collect();
+        require_numbers(project, &all)?;
+    }
     let groups = regroup(groups, &p.per_panel)?;
     let layout = panel_layout(shape, groups.len(), template, p)?;
     let graph = project.plot_panels(template, &groups, &layout)?;
@@ -1912,6 +1947,25 @@ fn axis_columns(
 /// Splits columns as Origin's Double-Y command does: 1st, 3rd, ... left; 2nd, 4th, ... right.
 fn alternate(ys: &[ColumnId]) -> (Vec<ColumnId>, Vec<ColumnId>) {
     (ys.iter().step_by(2).copied().collect(), ys.iter().skip(1).step_by(2).copied().collect())
+}
+
+/// A plot needs at least one of its columns to hold numbers (T806): without one it would be
+/// drawn as empty axes, and the command would report success. No columns pass the check.
+fn require_numbers(project: &Project, ys: &[ColumnId]) -> Result<()> {
+    let has_numbers = |id: &ColumnId| project.numeric(*id).is_some_and(|v| v.iter().any(|x| x.is_finite()));
+    if ys.is_empty() || ys.iter().any(has_numbers) {
+        return Ok(());
+    }
+    let mut names: Vec<String> =
+        ys.iter().take(5).filter_map(|id| project.column(*id)).map(|c| format!("'{}'", c.display_name())).collect();
+    if ys.len() > 5 {
+        names.push("...".to_string());
+    }
+    let list = names.join(", ");
+    if ys.len() == 1 {
+        bail!("the column {list} has no numbers to plot");
+    }
+    bail!("the columns {list} have no numbers to plot")
 }
 
 /// A double-Y graph needs a curve for each axis.
@@ -1975,6 +2029,10 @@ fn overlay_files(project: &mut Project, template: Template, a: &PlotSpec) -> Res
     }
     if left.is_empty() && right.is_empty() {
         bail!("there are no numeric Y columns to plot");
+    }
+    if !matches!(template, Template::Pareto | Template::StackedHistograms) {
+        let all: Vec<ColumnId> = left.iter().chain(&right).copied().collect();
+        require_numbers(project, &all)?;
     }
     let two_axes = !a.y2.is_empty() || template == Template::DoubleY;
     let graph = if two_axes {

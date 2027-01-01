@@ -196,6 +196,86 @@ fn browser_graph_steps_through_the_columns_from_the_bar() {
 }
 
 #[test]
+fn browser_graph_jumps_to_a_dataset_from_the_list() {
+    // T410: the list beside the bar jumps straight from the first of five Y columns to the fifth.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut graph = argos_core::WindowId(0);
+    let mut ys = Vec::new();
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        for k in 0..5 {
+            let v = vec![k as f64, k as f64 + 1.0];
+            let y = p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap();
+            p.column_mut(y).unwrap().short_name = format!("C{}", k + 1);
+            ys.push(y);
+        }
+        graph = p.plot_columns(argos_core::template::Template::Line, &[ys[0]]).unwrap();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::BrowserGraph { graph, layer: 0 }, &ctx);
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Browser Graph"));
+    // The list shows the dataset in use; its items are numbered.
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("C1")).click();
+    settle(&mut h);
+    h.get_by_label("5: C5").click();
+    settle(&mut h);
+    let plot = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().layers[0].plots[0].y;
+    assert_eq!(plot(&h), ys[4]);
+    assert_eq!(project(&h).graph(graph).unwrap().browser.as_ref().unwrap().current, 4);
+    assert_eq!(h.state().doc.undo_label(), Some("Browse Graph"));
+    assert!(is_disabled(&h, "Next"));
+    h.get_by_label("Previous").click();
+    settle(&mut h);
+    assert_eq!(plot(&h), ys[3]);
+    // One Undo takes back the jump and the Previous after it: they are one step, and the step below is the browser's
+    // creation. The dataset the browser started on is shown again, and the browser is still there.
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert_eq!(plot(&h), ys[0]);
+    assert_eq!(project(&h).graph(graph).unwrap().browser.as_ref().unwrap().current, 0);
+    assert_eq!(h.state().doc.undo_label(), Some("Browser Graph"));
+}
+
+#[test]
+fn browser_graph_list_follows_a_column_added_to_the_sheet() {
+    // T410: a column added after the browser was made joins the list at once, with its number.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut graph = argos_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        for k in 0..3 {
+            let v = vec![k as f64, k as f64 + 1.0];
+            let y = p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap();
+            p.column_mut(y).unwrap().short_name = format!("C{}", k + 1);
+        }
+        let first = p.workbook(book).unwrap().sheet().columns[0].id;
+        graph = p.plot_columns(argos_core::template::Template::Line, &[first]).unwrap();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::BrowserGraph { graph, layer: 0 }, &ctx);
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    h.state_mut().doc.apply("added", |p| {
+        let y =
+            p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![9.0, 9.0])).unwrap();
+        p.column_mut(y).unwrap().short_name = "C4".into();
+    });
+    settle(&mut h);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("C1")).click();
+    settle(&mut h);
+    assert!(h.query_by_label("4: C4").is_some(), "the list has the added column");
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+}
+
+#[test]
 fn time_series_explorer_steps_and_plays_from_the_bar() {
     // T416: a Time Series Explorer of 50 points; Next, Previous, then Play and Pause.
     let mut h = start(Vec::new());
@@ -707,4 +787,32 @@ fn project_browser_picture_of_a_tall_page_fits_a_box() {
     let size = h.get_by_label(&format!("Preview: {name}")).rect().size();
     assert!(size.x <= 320.0 + 0.5 && size.y <= 200.0 + 0.5, "{size:?}");
     assert!(size.y > 150.0, "the picture uses the box: {size:?}");
+}
+
+#[test]
+fn file_new_parametric_function_plot_draws_a_circle_in_one_undo_step() {
+    // T213: the window's Parametric x(t), y(t) form: x = cos(t), y = sin(t) over t 0 to 2 pi.
+    let mut h = start(Vec::new());
+    menu_path(&mut h, &["File", "New", "Function Plot"]);
+    click(&mut h, "Parametric x(t), y(t)");
+    assert!(h.query_by_label("x(t) =").is_some() && h.query_by_label("t To").is_some());
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert!(h.state().function_graph.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("New function plot"));
+    let g = project(&h).graphs().next().expect("a new graph").clone();
+    assert_eq!(g.layers[0].plots.len(), 1);
+    let plot = &g.layers[0].plots[0];
+    assert_eq!(plot.kind, PlotKind::Line);
+    let x = project(&h).numeric(plot.x.unwrap()).unwrap().to_vec();
+    let y = project(&h).numeric(plot.y).unwrap().to_vec();
+    assert_eq!(x.len(), 100);
+    assert!(x.iter().zip(&y).all(|(a, b)| (a * a + b * b - 1.0).abs() < 1e-12));
+    // Once round: t takes its own range 0 to 2 pi, not the X axis From and To (0 to 10 would end at (-0.84, -0.54)).
+    for i in [0, 99] {
+        assert!((x[i] - 1.0).abs() < 1e-12 && y[i].abs() < 1e-12, "row {i}: ({}, {})", x[i], y[i]);
+    }
+    menu(&mut h, "Edit", "Undo New function plot");
+    assert_eq!(project(&h).graphs().count(), 0, "one undo removes the graph");
+    assert_eq!(project(&h).workbooks().count(), 0, "and its worksheet");
 }

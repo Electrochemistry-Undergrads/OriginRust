@@ -1022,6 +1022,12 @@ fn draw_layer_background(out: &mut Vec<Item>, layer: &Layer, frame: Rect, border
     fill::draw_background(out, layer.background, &layer.background_style, frame);
 }
 
+/// The rectangle the data of `layer` is cut to: the clip of its geometry, or the whole page with Clip Data to Frame
+/// off.
+pub(crate) fn data_clip(layer: &Layer, page: &Page, geom: &LayerGeometry) -> Rect {
+    if layer.display.clip_data { geom.clip } else { Rect { x: 0.0, y: 0.0, w: page.width_pt, h: page.height_pt } }
+}
+
 fn layer_scene(
     project: &Project,
     g: &Graph,
@@ -1037,7 +1043,7 @@ fn layer_scene(
     let pds: &[PlotData] = &layer_data.plots;
     let layer = &g.layers[index];
     let mut scene = LayerScene {
-        clip: geom.clip,
+        clip: data_clip(layer, &g.page, geom),
         grid: Vec::new(),
         plots: Vec::new(),
         overlay: Vec::new(),
@@ -1176,10 +1182,6 @@ fn layer_scene(
         let keep = background_items.min(scene.grid.len());
         let lines = scene.grid.split_off(keep);
         scene.plots.extend(lines);
-    }
-    // Clip Data to Frame off: the data may run over the whole page.
-    if !layer.display.clip_data {
-        scene.clip = Rect { x: 0.0, y: 0.0, w: g.page.width_pt, h: g.page.height_pt };
     }
     let objects = &mut scene.objects;
     let out = &mut scene.overlay;

@@ -358,3 +358,34 @@ fn separated_layout_greys_the_line_and_ticks_boxes_and_keeps_their_stored_choice
     let settings = &scales(&h)[0].settings;
     assert!(!settings.show_border && settings.ticks_right && !settings.ticks_left);
 }
+
+fn surface_scales(h: &Harness<'static, ArgosApp>, id: WindowId) -> Vec<LayerScale> {
+    project(h).graph(id).unwrap().layers[0].scales.clone()
+}
+
+#[test]
+fn a_colour_map_surface_takes_a_colour_scale_from_the_menu_in_one_undo_step() {
+    // T166: a Color Map Surface is coloured by its Z column, so New Color Scale is on and adds one scale.
+    let mut h = start(vec![data_file("cscale-surface")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    let plot = menus::Cmd::Plot(argos_core::template::Template::ColorMapSurface3d);
+    let action = menus::resolve(&plot, &h.state().menu_context()).unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    let id = project(&h).graphs().last().unwrap().id;
+    h.state_mut().doc.apply("Test: surface z", |p| {
+        let plot = &mut p.graph_mut(id).unwrap().layers[0].plots[0];
+        plot.size_from = Some(plot.y);
+    });
+    settle(&mut h);
+    menu_path(&mut h, &["Graph"]);
+    assert!(entry_enabled(&h, "New Color Scale"));
+    close_menus(&mut h);
+    menu(&mut h, "Graph", "New Color Scale");
+    assert_eq!(surface_scales(&h, id), vec![LayerScale::added_from_menu(LayerScaleKind::Color)]);
+    assert_eq!(h.state().doc.undo_label(), Some("Add color scale"));
+    menu(&mut h, "Edit", "Undo Add color scale");
+    assert!(surface_scales(&h, id).is_empty());
+}

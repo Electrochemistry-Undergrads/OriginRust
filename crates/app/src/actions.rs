@@ -624,6 +624,14 @@ pub enum Action {
         book: WindowId,
         name: String,
     },
+    /// Renames the name `old` to `name` and makes it refer to `reference`, one undo step (T434, the Name Manager's
+    /// Edit). A refused change keeps the manager open with the reason.
+    ChangeName {
+        book: WindowId,
+        old: String,
+        name: String,
+        reference: String,
+    },
     /// A data cell's Define Name...: its window (T396).
     DefineName {
         column: ColumnId,
@@ -1582,6 +1590,17 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
         mask: bool,
+    },
+    /// Deletes the data points inside a drawn rectangle or ellipse: their Y cells become missing values (T422, T355).
+    DeleteRegionData {
+        graph: WindowId,
+        layer: usize,
+        shape: usize,
+    },
+    /// Deletes the data points inside any drawn rectangle or ellipse of the layer (T422).
+    DeleteAllRegionsData {
+        graph: WindowId,
+        layer: usize,
     },
     /// Moves the legend to a manual position: one undo step.
     MoveLegend {

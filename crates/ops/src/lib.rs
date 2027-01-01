@@ -23,6 +23,7 @@ mod plot_violin;
 pub mod plot_windrose;
 pub mod read;
 pub mod render;
+pub mod report;
 pub mod session;
 pub mod simulate;
 pub mod simulate_surface;

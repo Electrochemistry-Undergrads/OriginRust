@@ -97,11 +97,22 @@ pub enum NameManagerOutcome {
     Open,
     Closed,
     Delete(String),
+    /// The name `old` becomes `name` and refers to `reference` (as typed).
+    Change {
+        old: String,
+        name: String,
+        reference: String,
+    },
 }
 
-/// Worksheet > Name Manager... (T434): the names of one workbook, what they stand for, and Delete.
+/// Worksheet > Name Manager... (T434): the names of one workbook, what they stand for, Edit (rename and
+/// change what a name refers to) and Delete.
 pub struct NameManager {
     pub book: argos_core::WindowId,
+    /// The name being edited: its name now, and the name and reference as typed.
+    pub editing: Option<(String, String, String)>,
+    /// Why the last OK did not work.
+    pub problem: Option<String>,
 }
 
 impl NameManager {
@@ -109,6 +120,7 @@ impl NameManager {
     pub fn show(&mut self, ctx: &egui::Context, title: &str, names: &[(String, String)]) -> NameManagerOutcome {
         let mut outcome = NameManagerOutcome::Open;
         let mut open = true;
+        let mut stop_editing = false;
         egui::Window::new(format!("Name Manager - {title}"))
             .id(egui::Id::new("name_manager"))
             .collapsible(false)
@@ -118,14 +130,20 @@ impl NameManager {
                 if names.is_empty() {
                     ui.label("This workbook has no names. Right-click a data cell (or select cells) and choose Define Name...");
                 } else {
-                    egui::Grid::new("name_manager_grid").striped(true).num_columns(3).show(ui, |ui| {
+                    egui::Grid::new("name_manager_grid").striped(true).num_columns(4).show(ui, |ui| {
                         ui.strong("Name");
                         ui.strong("Refers To");
+                        ui.label("");
                         ui.label("");
                         ui.end_row();
                         for (name, refers) in names {
                             ui.label(name);
                             ui.label(refers);
+                            if ui.push_button("Edit").on_hover_text(format!("Rename {name} or change what it refers to")).clicked() {
+                                let reference = if refers.starts_with('(') { String::new() } else { refers.clone() };
+                                self.editing = Some((name.clone(), name.clone(), reference));
+                                self.problem = None;
+                            }
                             if ui.push_button("Delete").on_hover_text(format!("Delete the name {name}")).clicked() {
                                 outcome = NameManagerOutcome::Delete(name.clone());
                             }
@@ -133,10 +151,41 @@ impl NameManager {
                         }
                     });
                 }
+                if let Some((old, name, reference)) = &mut self.editing {
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        let label = ui.label("Name");
+                        ui.add(egui::TextEdit::singleline(name).desired_width(160.0)).labelled_by(label.id);
+                    });
+                    ui.horizontal(|ui| {
+                        let label = ui.label("Refers To");
+                        ui.add(egui::TextEdit::singleline(reference).desired_width(160.0)).labelled_by(label.id);
+                    });
+                    ui.weak("For example Sheet1!B2 or Sheet1!B2:B4. A change is one undo step.");
+                    if let Some(p) = &self.problem {
+                        ui.colored_label(ui.visuals().error_fg_color, p);
+                    }
+                    ui.horizontal(|ui| {
+                        if ui.push_button("OK").clicked() {
+                            outcome = NameManagerOutcome::Change {
+                                old: old.clone(),
+                                name: name.trim().to_string(),
+                                reference: reference.trim().to_string(),
+                            };
+                        }
+                        if ui.push_button("Cancel").clicked() {
+                            stop_editing = true;
+                        }
+                    });
+                }
                 if ui.push_button("Close").clicked() {
                     outcome = NameManagerOutcome::Closed;
                 }
             });
+        if stop_editing {
+            self.editing = None;
+            self.problem = None;
+        }
         if !open {
             outcome = NameManagerOutcome::Closed;
         }

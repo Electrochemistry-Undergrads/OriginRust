@@ -8,9 +8,20 @@ use super::*;
 use crate::color::Color;
 use crate::graph::{PlotKind, ScaleKind, SymbolShape};
 
-pub(super) fn run(tool: &Tool, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
+/// Observation labels of the score plot and the biplot (T29, statistics 17.2): off (Origin's default here), the row
+/// numbers of the sheet, or the texts of a column of the sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum ObservationLabels {
+    #[default]
+    None,
+    Rows,
+    Column(ColumnId),
+}
+
+/// `texts` are the observation labels of the rows the analysis uses, one for each row (see `ObservationLabels`).
+pub(super) fn run(tool: &Tool, inputs: &[Input<'_>], texts: Option<Vec<String>>) -> Result<Output, AnalysisError> {
     match tool {
-        Tool::Pca(spec) => pca(spec, inputs),
+        Tool::Pca(spec) => pca(spec, inputs, texts),
         Tool::Kmeans(spec) => kmeans(spec, inputs),
         _ => unreachable!("only the multivariate tools come here"),
     }
@@ -70,6 +81,8 @@ pub struct PcaSpec {
     /// The components on the horizontal and the vertical axis of those plots, counted from 1 (Origin: 1 and 2).
     pub x_component: usize,
     pub y_component: usize,
+    /// The labels of the points of the score plot and the biplot (T29); written to the result sheet as "Observation".
+    pub labels: ObservationLabels,
 }
 
 impl Default for PcaSpec {
@@ -86,11 +99,12 @@ impl Default for PcaSpec {
             biplot: true,
             x_component: 1,
             y_component: 2,
+            labels: ObservationLabels::None,
         }
     }
 }
 
-fn pca(spec: &PcaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
+fn pca(spec: &PcaSpec, inputs: &[Input<'_>], texts: Option<Vec<String>>) -> Result<Output, AnalysisError> {
     if spec.components == 0 {
         return Err(AnalysisError::BadOption("the number of components must be at least 1".into()));
     }
@@ -316,6 +330,17 @@ fn pca(spec: &PcaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
                     },
                 });
             }
+            // The observation labels (T29) of the two scores plots: one text for each row, at the scores' points.
+            let observations = texts.filter(|_| spec.score_plot || spec.biplot).map(|texts| {
+                on_sheet.push(label_column("Observation", texts));
+                on_sheet.len() - 1
+            });
+            let observation_labels = |look: &mut Look| {
+                if let Some(at) = observations {
+                    look.labels.push((0, at, Color::RED));
+                    look.label_pt = Some(10.0);
+                }
+            };
             let score_look = |colors: Vec<(usize, Color)>| Look {
                 cross_lines: true,
                 box_frame: true,
@@ -331,17 +356,16 @@ fn pca(spec: &PcaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
                 line_of: None,
             };
             if spec.score_plot {
+                let mut look =
+                    Look { title: Some("Scores Plot".into()), no_legend: true, ..score_look(vec![(0, Color::RED)]) };
+                observation_labels(&mut look);
                 graphs.push(XyGraph {
                     plots: vec![score_plot()],
                     x_scale: ScaleKind::Linear,
                     y_scale: ScaleKind::Linear,
                     x_title: x_title.clone(),
                     y_title: y_title.clone(),
-                    look: Look {
-                        title: Some("Scores Plot".into()),
-                        no_legend: true,
-                        ..score_look(vec![(0, Color::RED)])
-                    },
+                    look,
                 });
             }
             if spec.biplot {
@@ -365,6 +389,7 @@ fn pca(spec: &PcaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
                     color: Color::BLUE,
                     labels: vec![(0, vec_at + 2)],
                 });
+                observation_labels(&mut look);
                 look.title = Some("Biplot".into());
                 look.no_legend = true;
                 graphs.push(XyGraph {
@@ -895,5 +920,130 @@ mod tests {
         assert!(r.notes.iter().any(|n| n.contains("equal within every cluster has no error")), "{:?}", r.notes);
         let r = run(5).unwrap();
         assert!(r.notes.iter().any(|n| n.starts_with("There are no error degrees of freedom")), "{:?}", r.notes);
+    }
+}
+
+#[cfg(test)]
+mod observation_label_tests {
+    use super::*;
+    use crate::graph::LabelForm;
+
+    /// The PCA test data (eight rows, three columns) with a text column "s1".."s8" of labels.
+    fn labelled(gap: bool) -> (Project, Vec<ColumnId>, ColumnId) {
+        let a: Vec<f64> = (1..=8).map(|v| if gap && v == 4 { f64::NAN } else { f64::from(v) }).collect();
+        let b: Vec<f64> = (1..=8).map(|v| 2.0 * f64::from(v) + if v % 2 == 0 { 0.3 } else { -0.3 }).collect();
+        let c = vec![3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0];
+        let mut p = Project::new();
+        let book = p.add_workbook("pca");
+        let ids = [a, b, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let names = (1..=8).map(|i| format!("s{i}")).collect();
+        let text = p.add_column(book, 0, Designation::Label, ColumnData::text(names)).unwrap();
+        (p, ids, text)
+    }
+
+    fn obs_id(p: &Project, r: &crate::analysis::Report) -> ColumnId {
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        sheet.columns.iter().find(|c| c.long_name == "Observation").unwrap().id
+    }
+
+    fn observations(p: &Project, r: &crate::analysis::Report) -> Vec<String> {
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let column = sheet.columns.iter().find(|c| c.long_name == "Observation").expect("an Observation column");
+        match &column.data {
+            ColumnData::Text(v) => v.to_vec(),
+            other => panic!("text expected, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_text_column_names_the_points_of_the_score_plot_and_the_biplot() {
+        let (mut p, ids, text) = labelled(false);
+        let names: Vec<String> = (1..=8).map(|i| format!("s{i}")).collect();
+        let spec = PcaSpec {
+            scree: false,
+            loading_plot: false,
+            score_plot: true,
+            scores: false,
+            labels: ObservationLabels::Column(text),
+            ..Default::default()
+        };
+        let r = p.analyze(&Request { columns: ids.clone(), rows: RowRange::All, tool: Tool::Pca(spec) }).unwrap();
+        assert_eq!(observations(&p, &r), names);
+        let plot = &p.graph(r.new_graph.unwrap()).unwrap().layers[0].plots[0];
+        assert!(plot.decor.labels.enable);
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let obs = sheet.columns.iter().find(|c| c.long_name == "Observation").unwrap().id;
+        assert_eq!(plot.decor.labels.form, LabelForm::Column { column: obs });
+        // The biplot gets the same labels on its points; its loadings keep their own labels.
+        let spec = PcaSpec {
+            scree: false,
+            loading_plot: false,
+            labels: ObservationLabels::Column(text),
+            ..Default::default()
+        };
+        let r = p.analyze(&Request { columns: ids, rows: RowRange::All, tool: Tool::Pca(spec) }).unwrap();
+        let g = p.graph(r.new_graph.unwrap()).unwrap();
+        assert!(g.layers[0].plots[0].decor.labels.enable, "the biplot's points are labelled");
+        assert!(
+            g.layers[0].plots[0].decor.labels.form == LabelForm::Column { column: obs_id(&p, &r) },
+            "the score labels"
+        );
+        let loadings = &g.layers[1].plots[0].decor.labels;
+        let LabelForm::Column { column } = loadings.form else { panic!("the loadings keep a label column") };
+        assert!(loadings.enable);
+        let c = p.column(column).unwrap();
+        let shown: Vec<&str> =
+            (0..c.data.len()).filter_map(|r| c.data.text_cell(r)).filter(|t| !t.is_empty()).collect();
+        assert_eq!(shown, ["A", "B", "C"], "the loading labels are still the variables");
+    }
+
+    #[test]
+    fn a_numeric_label_column_gives_the_text_the_worksheet_shows() {
+        let (mut p, ids, _) = labelled(false);
+        let book = p.workbooks().next().unwrap().id;
+        let values = vec![0.841_470_985, 2.0 / 3.0, 1.0, 10.0, 0.5, 3.0, 4.0, 5.0];
+        let num = p.add_column(book, 0, Designation::Label, ColumnData::numeric(values)).unwrap();
+        let spec =
+            PcaSpec { score_plot: true, scree: false, labels: ObservationLabels::Column(num), ..Default::default() };
+        let r = p.analyze(&Request { columns: ids, rows: RowRange::All, tool: Tool::Pca(spec) }).unwrap();
+        assert_eq!(observations(&p, &r)[..3], ["0.84147", "0.66667", "1"]);
+    }
+
+    #[test]
+    fn row_numbers_are_the_numbers_of_the_source_sheet() {
+        let (mut p, ids, _) = labelled(false);
+        let spec = PcaSpec { score_plot: true, scree: false, labels: ObservationLabels::Rows, ..Default::default() };
+        let r = p.analyze(&Request { columns: ids, rows: RowRange::Rows(3, 8), tool: Tool::Pca(spec) }).unwrap();
+        assert_eq!(observations(&p, &r), ["3", "4", "5", "6", "7", "8"]);
+    }
+
+    #[test]
+    fn a_missing_value_keeps_the_labels_of_the_other_rows_right() {
+        let (mut p, ids, _) = labelled(true);
+        let spec = PcaSpec { score_plot: true, scree: false, labels: ObservationLabels::Rows, ..Default::default() };
+        let r = p.analyze(&Request { columns: ids, rows: RowRange::All, tool: Tool::Pca(spec) }).unwrap();
+        let labels = observations(&p, &r);
+        assert_eq!(labels[4], "5", "row 5 keeps its own label");
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let scores = sheet.columns.iter().find(|c| c.long_name == "Principal Component 1").unwrap();
+        let ColumnData::Numeric(v) = &scores.data else { panic!("numeric scores") };
+        assert!(v[3].is_nan() && v[4].is_finite(), "row 4 has no score, row 5 has one");
+    }
+
+    #[test]
+    fn nothing_is_labelled_by_default_and_a_missing_column_is_refused() {
+        let (mut p, ids, _) = labelled(false);
+        let spec = PcaSpec { score_plot: true, scree: false, loading_plot: false, biplot: false, ..Default::default() };
+        let r = p.analyze(&Request { columns: ids.clone(), rows: RowRange::All, tool: Tool::Pca(spec) }).unwrap();
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(!sheet.columns.iter().any(|c| c.long_name == "Observation"));
+        assert!(!p.graph(r.new_graph.unwrap()).unwrap().layers[0].plots[0].decor.labels.enable);
+        let spec =
+            PcaSpec { score_plot: true, labels: ObservationLabels::Column(ColumnId(999_999)), ..Default::default() };
+        let err = p.analyze(&Request { columns: ids, rows: RowRange::All, tool: Tool::Pca(spec) });
+        assert!(matches!(err, Err(AnalysisError::NoSuchColumn(_))), "{err:?}");
     }
 }

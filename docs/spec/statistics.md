@@ -1745,6 +1745,14 @@ with the plot data. The vectors are one line plot with a gap after each vector (
 from a text column; the biplot's second layer is the `overlay` of the graph plan, with its own scales. One undo
 removes the sheet and all graphs.
 
+**Observation labels (T29).** The window's "Label the points of the score plot and biplot" (None, Row numbers, Column;
+enabled with the score plot or the biplot) and `--label-rows` or `--label-column NAME` (not together) label the points
+of those two graphs. Row numbers are the numbers of the source sheet, counted from 1, also when only some rows are
+analysed; a column gives its texts as the worksheet shows them (dates and numbers included). The texts go to the result
+sheet as a column "Observation" after the scores, and are drawn 10 pt, red, right of each point. A row left out for a
+missing value has no score and no label, and the other labels stay with their own rows. Off by default, as before;
+PCA is not recalculated, so nothing is stored beyond the result sheet.
+
 ### 17.3 Fixtures and tolerances
 
 `crates/calc/tests/it/origin_pca.rs`: N, missing, mean and SD to 1e-12 relative; eigenvalues, loadings, scores and
@@ -1756,7 +1764,8 @@ switches: the tests of the same file, `crates/cli/tests/it/analyze.rs` and the t
 
 ### 17.4 Not measured
 
-- The observation labels (`label`), the look of the points and vectors beyond what the pictures show (sizes, line
+- The look of the observation labels (size 10 pt, red, right of the point, and the text column "Observation") is
+  Argos's choice; Origin's `label` option is not measured. The look of the points and vectors beyond what the pictures show (sizes, line
   widths and fonts are matched by eye, not read), the score plot on data with missing numbers, the loading plot and
   biplot of a covariance analysis with pairwise exclusion, the remark under the eigenvalue table when no group of
   eigenvalues is equal or for a correlation analysis (Argos writes the remark only in the measured form), what Origin

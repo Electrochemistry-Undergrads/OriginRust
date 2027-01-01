@@ -98,6 +98,20 @@ pub(crate) enum Resolved {
     BadArity { name: &'static str, expected: String },
 }
 
+/// Whether `name` is the name of a function of formulas, with any number of arguments (T434: a name of a
+/// workbook cannot be one).
+pub fn is_function_name(name: &str) -> bool {
+    (0..=4).any(|argc| !matches!(resolve(name, argc), Resolved::Unknown))
+}
+
+/// Which argument of the function `name` (from 0) is a condition in quotes, as in `countif(col(A), "col(A)>5")`.
+pub fn condition_argument(name: &str) -> Option<usize> {
+    match resolve(name, 2) {
+        Resolved::Found(Func::Column(f), _) => f.condition,
+        _ => None,
+    }
+}
+
 /// Looks up a function by (case-insensitive) name and checks the argument count.
 pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
     for (n, one, two) in ONE_OR_TWO {

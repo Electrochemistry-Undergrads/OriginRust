@@ -276,9 +276,9 @@ impl Document {
         self.clear_points("Remove Data Point", cells)
     }
 
-    /// Sets the Y cells of the points missing (the rows stay), one undo step labelled `label`; the
-    /// Cluster gadget's Clear Data and Data > Remove Bad Data Points use it. Columns calculated by a formula
-    /// are left alone; nothing is recorded when no cell would change.
+    /// Sets the Y cells of the points missing (the rows stay), one undo step labelled `label`; the Cluster gadget's
+    /// Clear Data, Data > Remove Bad Data Points and Delete Data in Region (T422) use it. Columns calculated by a
+    /// formula are left alone; nothing is recorded when no cell would change.
     pub fn clear_points(&mut self, label: &str, cells: &[DataCell]) -> Result<DataEditReport, DataEditError> {
         let mut probe = self.project().clone();
         let would = probe.set_cells_missing(cells)?;

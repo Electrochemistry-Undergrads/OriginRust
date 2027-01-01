@@ -23,7 +23,7 @@ fn the_pie_options_take_their_names_in_one_call_and_a_wrong_one_makes_no_graph()
     assert!(call(&mut s, "import_files", json!({"files": ["p.csv"]})).0);
 
     let style = json!({"pie_start": 75, "pie_ccw": true, "pie_view": 60, "pie_thickness": 20,
-        "pie_explode": [2, 4], "pie_displacement": 20});
+        "pie_explode": [2, 4], "pie_displacement": 20, "pie_labels": "category,value"});
     let (ok, text) = call(&mut s, "plot", json!({"template": "pie-bw", "y": ["v"], "style": style}));
     assert!(ok, "{text}");
     let (ok, text) = call(&mut s, "save_project", json!({"path": "pie.argos"}));
@@ -39,6 +39,10 @@ fn the_pie_options_take_their_names_in_one_call_and_a_wrong_one_makes_no_graph()
             thickness_pct: Some(20.0),
             explode: vec![1, 3],
             displacement_pct: 20.0,
+            // The labels (T837): the category and the value, without the percentage.
+            label_value: true,
+            label_percent: false,
+            label_category: true,
         }
     );
     let (ok, text) = call(&mut s, "plot", json!({"template": "pie-bw", "y": ["v"], "style": {"pie_view": 5}}));

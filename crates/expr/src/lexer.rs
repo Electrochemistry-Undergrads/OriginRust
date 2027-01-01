@@ -87,6 +87,68 @@ fn is_ident_part(c: char) -> bool {
     c == '_' || c.is_alphanumeric()
 }
 
+fn is_number_start(bytes: &[u8], pos: usize) -> bool {
+    let digit = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_digit);
+    digit(pos) || (bytes.get(pos) == Some(&b'.') && digit(pos + 1))
+}
+
+/// The end of the number that starts at `pos`: digits, optional fraction, optional exponent (only when digits follow).
+fn number_end(bytes: &[u8], pos: usize) -> usize {
+    let digits = |from: usize| from + bytes[from..].iter().take_while(|b| b.is_ascii_digit()).count();
+    let mut end = digits(pos);
+    if bytes.get(end) == Some(&b'.') {
+        end = digits(end + 1);
+    }
+    if matches!(bytes.get(end), Some(b'e' | b'E')) {
+        let sign = usize::from(matches!(bytes.get(end + 1), Some(b'+' | b'-')));
+        let exponent = end + 1 + sign;
+        if bytes.get(exponent).is_some_and(u8::is_ascii_digit) {
+            end = digits(exponent);
+        }
+    }
+    end
+}
+
+/// The end of the name that starts at `pos`.
+fn name_end(src: &str, pos: usize) -> usize {
+    let end = src[pos..].find(|c| !is_ident_part(c)).map_or(src.len(), |n| pos + n);
+    // `stdev.s(` and `stdev.p(` are function names (T808).
+    let suffix = src[pos..end].eq_ignore_ascii_case("stdev")
+        && matches!(src.as_bytes().get(end..end + 2), Some([b'.', b's' | b'S' | b'p' | b'P']))
+        && !src[end + 2..].chars().next().is_some_and(is_ident_part);
+    if suffix { end + 2 } else { end }
+}
+
+/// A name or a number of a formula, as [`word_at`] finds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Word {
+    Name,
+    Number,
+}
+
+/// The name or number that starts at byte `pos` of a formula and where it ends, cut as the formula itself is read.
+/// It also works in a text that cannot be parsed as a whole, such as a script or `mean(B1:B5)` (T434).
+pub fn word_at(src: &str, pos: usize) -> Option<(Word, usize)> {
+    if is_number_start(src.as_bytes(), pos) {
+        return Some((Word::Number, number_end(src.as_bytes(), pos)));
+    }
+    src[pos..].starts_with(is_ident_start).then(|| (Word::Name, name_end(src, pos)))
+}
+
+/// Where the `)` is that closes the substitution `%(` at byte `start` of a formula.
+pub fn substitution_close(src: &str, start: usize) -> Option<usize> {
+    substitution_end(src, start, 0, 0).ok()
+}
+
+/// The text that `%(inner)` in quotes stands for when `inner` is a keyword and not a formula.
+pub fn substitution_keyword(inner: &str) -> Option<&'static str> {
+    match inner.trim().to_ascii_uppercase().as_str() {
+        "TAB" => Some("\t"),
+        "CRLF" => Some("\r\n"),
+        _ => None,
+    }
+}
+
 /// Splits `src` into tokens; the last token is always [`Tok::End`].
 pub(crate) fn lex(src: &str) -> Result<Vec<Token>, ExprError> {
     lex_at(src, 0, 0)
@@ -103,31 +165,8 @@ fn lex_at(src: &str, base: usize, depth: usize) -> Result<Vec<Token>, ExprError>
             chars.next();
             continue;
         }
-        if c.is_ascii_digit() || (c == '.' && bytes.get(pos + 1).is_some_and(u8::is_ascii_digit)) {
-            // Number: digits, optional fraction, optional exponent (only when digits follow).
-            let mut p = pos;
-            while bytes.get(p).is_some_and(u8::is_ascii_digit) {
-                p += 1;
-            }
-            if bytes.get(p) == Some(&b'.') {
-                p += 1;
-                while bytes.get(p).is_some_and(u8::is_ascii_digit) {
-                    p += 1;
-                }
-            }
-            let mut end = p;
-            if matches!(bytes.get(p), Some(b'e' | b'E')) {
-                let mut q = p + 1;
-                if matches!(bytes.get(q), Some(b'+' | b'-')) {
-                    q += 1;
-                }
-                if bytes.get(q).is_some_and(u8::is_ascii_digit) {
-                    while bytes.get(q).is_some_and(u8::is_ascii_digit) {
-                        q += 1;
-                    }
-                    end = q;
-                }
-            }
+        if is_number_start(bytes, pos) {
+            let end = number_end(bytes, pos);
             let text = &src[pos..end];
             let value: f64 =
                 text.parse().map_err(|_| ExprError::at(base + pos, format!("malformed number '{text}'")))?;
@@ -141,23 +180,9 @@ fn lex_at(src: &str, base: usize, depth: usize) -> Result<Vec<Token>, ExprError>
             continue;
         }
         if is_ident_start(c) {
-            let mut end = pos;
-            while let Some(&(i, ch)) = chars.peek() {
-                if is_ident_part(ch) {
-                    end = i + ch.len_utf8();
-                    chars.next();
-                } else {
-                    break;
-                }
-            }
-            // `stdev.s(` and `stdev.p(` are function names (T808).
-            if src[pos..end].eq_ignore_ascii_case("stdev")
-                && matches!(bytes.get(end..end + 2), Some([b'.', b's' | b'S' | b'p' | b'P']))
-                && !src[end + 2..].chars().next().is_some_and(is_ident_part)
-            {
+            let end = name_end(src, pos);
+            while chars.peek().is_some_and(|&(i, _)| i < end) {
                 chars.next();
-                chars.next();
-                end += 2;
             }
             out.push(Token { tok: Tok::Ident(src[pos..end].to_string()), pos: base + pos });
             continue;
@@ -288,12 +313,7 @@ fn quoted_tokens(src: &str, start: usize, base: usize, depth: usize) -> Result<(
             out.push(Token { tok: Tok::QuotedSubstitution, pos: base + at });
             out.push(Token { tok: Tok::LParen, pos: base + at });
             let inner = &src[at + 2..close];
-            let keyword = match inner.trim().to_ascii_uppercase().as_str() {
-                "TAB" => Some("\t"),
-                "CRLF" => Some("\r\n"),
-                _ => None,
-            };
-            if let Some(keyword) = keyword {
+            if let Some(keyword) = substitution_keyword(inner) {
                 out.push(Token { tok: Tok::Str(keyword.into()), pos: base + at });
             } else {
                 let mut tokens = lex_at(inner, base + at + 2, depth + 1)?;

@@ -47,7 +47,8 @@ pub enum ColumnLabel {
 }
 
 impl ColumnLabel {
-    pub(crate) fn from_code(code: &str) -> Option<Self> {
+    /// The label row of a one-letter code (`G`, `L`, `U`, `C`, `O`), as in `col(A)[L]`.
+    pub fn from_code(code: &str) -> Option<Self> {
         match code.to_ascii_uppercase().as_str() {
             "G" => Some(Self::ShortName),
             "L" => Some(Self::LongName),
@@ -624,6 +625,19 @@ impl Expr {
     /// creating a data dependency (a formula can read its own column's units, for example).
     pub fn label_columns(&self) -> Vec<ColumnRef> {
         self.column_refs(false, true)
+    }
+
+    /// Columns whose formula text is read, as `col(C)[O]$` does.
+    pub fn formula_text_columns(&self) -> Vec<ColumnRef> {
+        let mut out = Vec::new();
+        self.root.walk(&mut |n| {
+            if let Kind::Label { r, label: ColumnLabel::Formula, .. } = &n.kind
+                && !out.contains(r)
+            {
+                out.push(r.clone());
+            }
+        });
+        out
     }
 
     /// Whether this resolved expression reads user parameter rows.

@@ -5451,3 +5451,90 @@ fn an_exact_season_prints_no_rounding_noise() {
         assert!(!out.contains("e-1"), "{method:?} {out}");
     }
 }
+
+/// T29: the points of the score plot are labelled from a text column or from the row numbers, and the two
+/// options do not go together.
+#[test]
+fn principal_component_labels_come_from_a_column_or_the_row_numbers() {
+    let dir = scratch("pca-labels");
+    let path = dir.join("table.csv");
+    let rows = "1,2.3,3,s1\n2,3.9,1,s2\n3,6.4,4,s3\n4,7.8,1,s4\n5,10.4,5,s5\n6,11.9,9,s6\n7,14.2,2,s7\n8,15.8,6,s8\n";
+    std::fs::write(&path, format!("a,b,c,name\n{rows}")).unwrap();
+    let file = path.to_str().unwrap();
+    let names: Vec<String> = (1..=8).map(|i| format!("s{i}")).collect();
+    let observations = |save: &std::path::Path| -> Vec<String> {
+        let project = argos_io::project_file::load(save).unwrap();
+        let sheet = project.workbooks().next().unwrap().sheets.last().unwrap();
+        let column = sheet.columns.iter().find(|c| c.long_name == "Observation").expect("an Observation column");
+        match &column.data {
+            argos_core::column::ColumnData::Text(v) => v.to_vec(),
+            other => panic!("text expected: {other:?}"),
+        }
+    };
+    let by_name = dir.join("by-name.argos");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "pca",
+        file,
+        "--y",
+        "a,b,c",
+        "--score-plot",
+        "--label-column",
+        "name",
+        "--save",
+        by_name.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert_eq!(observations(&by_name), names);
+    let by_row = dir.join("by-row.argos");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "pca",
+        file,
+        "--y",
+        "a,b,c",
+        "--score-plot",
+        "--label-rows",
+        "--save",
+        by_row.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert_eq!(observations(&by_row), (1..=8).map(|i| i.to_string()).collect::<Vec<_>>());
+    let (ok, _, err) = argos(&["analyze", "pca", file, "--y", "a,b,c", "--label-rows", "--label-column", "name"]);
+    assert!(!ok && err.contains("--label-rows"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "pca", file, "--y", "a,b,c", "--score-plot", "--label-column", "nope"]);
+    assert!(!ok, "an unknown column is refused: {err}");
+}
+
+/// A numeric label column is not a variable: without --y the PCA uses the other Y columns (the first
+/// column of the CSV is X), so the scores equal those of --y b,c.
+#[test]
+fn a_numeric_label_column_is_not_analysed_without_y() {
+    let dir = scratch("pca-numeric-label");
+    let path = dir.join("table.csv");
+    let rows = "2.3,3,0.3,0.841470985\n3.9,1,0.9,0.666666667\n6.4,4,0.1,1\n7.8,1,0.7,10\n10.4,5,0.5,0.5\n11.9,9,0.2,3\n14.2,2,0.8,4\n15.8,6,0.4,5\n";
+    std::fs::write(&path, format!("a,b,c,id\n{rows}")).unwrap();
+    let file = path.to_str().unwrap();
+    let scores = |extra: &[&str], save: &std::path::Path| -> Vec<(String, Vec<f64>)> {
+        let mut args = vec!["analyze", "pca", file];
+        args.extend(extra);
+        args.extend(["--score-plot", "--label-column", "id", "--save", save.to_str().unwrap()]);
+        let (ok, _, err) = argos(&args);
+        assert!(ok, "{err}");
+        let project = argos_io::project_file::load(save).unwrap();
+        let sheet = project.workbooks().next().unwrap().sheets.last().unwrap();
+        sheet
+            .columns
+            .iter()
+            .filter(|c| c.long_name.starts_with("Principal Component"))
+            .map(|c| match &c.data {
+                argos_core::column::ColumnData::Numeric(v) => (c.long_name.clone(), v.to_vec()),
+                other => panic!("numeric expected: {other:?}"),
+            })
+            .collect()
+    };
+    let default = scores(&[], &dir.join("default.argos"));
+    let explicit = scores(&["--y", "b,c"], &dir.join("explicit.argos"));
+    assert!(!default.is_empty());
+    assert_eq!(default, explicit, "the id column is not a variable of the PCA");
+}

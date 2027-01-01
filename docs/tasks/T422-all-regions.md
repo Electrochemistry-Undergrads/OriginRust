@@ -14,4 +14,5 @@ and Unmask Data in All Regions: the points inside any of them, each once. `argos
 
 ## Left
 
-- Freeform regions, deleting the points.
+- Stacked-plot offsets: Extract and Mask still read the raw places on a stacked layer (Delete refuses such a
+  layer). Freeform regions are done (T479).

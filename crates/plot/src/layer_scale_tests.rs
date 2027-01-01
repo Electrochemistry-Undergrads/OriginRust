@@ -250,3 +250,109 @@ fn a_horizontal_colour_scale_of_the_side_slot_stays_on_the_page_and_takes_no_roo
     assert!(o.x >= -0.01 && o.y >= -0.01 && o.x + o.w <= scene.width && o.y + o.h <= scene.height, "{o:?}");
     assert!(o.w > o.h, "{o:?}");
 }
+
+/// A 3 x 3 grid with Z = X * Y (0 to 4), or Z = 2 everywhere when `flat`, as a surface of template `t`.
+fn surface_graph(t: Template, flat: bool) -> (Project, WindowId) {
+    let mut p = Project::new();
+    let b = p.add_workbook("grid");
+    let (mut xs, mut ys, mut zs) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..3 {
+        for j in 0..3 {
+            xs.push(i as f64);
+            ys.push(j as f64);
+            zs.push(if flat { 2.0 } else { (i * j) as f64 });
+        }
+    }
+    p.add_column(b, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+    let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(ys)).unwrap();
+    p.add_column(b, 0, Designation::Z, ColumnData::numeric(zs)).unwrap();
+    let g = p.plot_columns(t, &[y]).unwrap();
+    (p, g)
+}
+
+/// The colour scale's blocks, the rectangles right of the frame with a fill: their top edges and fills.
+fn blocks_at(scene: &scene::Scene, f: Rect) -> Vec<(f64, argos_core::Color)> {
+    scene.layers[0]
+        .overlay
+        .iter()
+        .filter_map(|it| match it {
+            scene::Item::Rect { rect, fill: Some(c), .. } if rect.x >= f.x + f.w => Some((rect.y, *c)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn block_fills(scene: &scene::Scene, f: Rect) -> Vec<argos_core::Color> {
+    blocks_at(scene, f).into_iter().map(|(_, c)| c).collect()
+}
+
+#[test]
+fn a_colour_map_surface_gets_a_colour_scale_of_its_smooth_z_range() {
+    // Origin's colour map ramp at 1/128 and 127/128 (blue and red ends), by hand: (0, 8, 255) and (255, 8, 0).
+    let (blue, red) = (argos_core::Color::rgb(0, 8, 255), argos_core::Color::rgb(255, 8, 0));
+    for t in [Template::ColorMapSurface3d, Template::ColorMapProjection3d] {
+        let (mut p, g) = surface_graph(t, false);
+        let before = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+        assert!(!before.layers[0].objects.iter().any(|o| o.kind == scene::ObjectKind::Scale(0)), "{t:?}");
+        add(&mut p, g, LayerScaleKind::Color);
+        let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+        assert!(scene.layers[0].objects.iter().any(|o| o.kind == scene::ObjectKind::Scale(0)), "{t:?}");
+        let mut blocks = blocks_at(&scene, frame(&p, g));
+        assert_eq!(blocks.len(), 64, "{t:?}: 64 smooth blocks");
+        // From the top of the page down: the largest Z is red, the smallest blue.
+        blocks.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!((blocks[0].1, blocks[63].1), (red, blue), "{t:?}: the ramp's top and bottom");
+        // Labels every eighth of the Z range 0 to 4, not the rounded levels of a symbol plot.
+        let labels = texts(&doc(&svg_of(&p, g)));
+        for label in ["0.5000", "2.000", "4.000"] {
+            assert!(labels.iter().any(|s| s == label), "{label} in {labels:?}");
+        }
+    }
+}
+
+#[test]
+fn a_flat_colour_map_surface_gets_one_block_in_the_middle_colour() {
+    let (mut p, g) = surface_graph(Template::ColorMapSurface3d, true);
+    add(&mut p, g, LayerScaleKind::Color);
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    assert_eq!(block_fills(&scene, frame(&p, g)), vec![crate::plots::map_color(0.5)]);
+    let labels = texts(&doc(&svg_of(&p, g)));
+    assert!(labels.iter().any(|s| s == "2.000"), "{labels:?}");
+}
+
+#[test]
+fn a_ternary_colour_map_surface_is_scaled_by_its_height() {
+    let (mut a, mut bb, mut cc, mut h) = (vec![], vec![], vec![], vec![]);
+    for i in 0..=4 {
+        for j in 0..=(4 - i) {
+            a.push(2.0 * i as f64);
+            bb.push(2.0 * j as f64);
+            cc.push(2.0 * (4 - i - j) as f64);
+            h.push((i * j) as f64);
+        }
+    }
+    let mut p = Project::new();
+    let b = p.add_workbook("Book1");
+    p.add_column(b, 0, Designation::X, ColumnData::numeric(a)).unwrap();
+    let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(bb)).unwrap();
+    p.add_column(b, 0, Designation::Y, ColumnData::numeric(cc)).unwrap();
+    let hc = p.add_column(b, 0, Designation::Y, ColumnData::numeric(h)).unwrap();
+    let g = p.plot_columns(Template::TernarySurface3d, &[y]).unwrap();
+    let layer = &p.graph(g).unwrap().layers[0];
+    assert_eq!(LayerScale::surface_z(layer, &layer.plots[0]), Some(hc));
+    add(&mut p, g, LayerScaleKind::Color);
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    assert!(scene.layers[0].objects.iter().any(|o| o.kind == scene::ObjectKind::Scale(0)));
+    let labels = texts(&doc(&svg_of(&p, g)));
+    assert!(labels.iter().any(|s| s == "4.000"), "the height 0 to 4 in {labels:?}");
+}
+
+#[test]
+fn a_surface_without_a_colour_map_gets_no_colour_scale() {
+    let (mut p, g) = surface_graph(Template::ColorFillSurface3d, false);
+    let layer = &p.graph(g).unwrap().layers[0];
+    assert!(!LayerScale::applies(layer, LayerScaleKind::Color));
+    add(&mut p, g, LayerScaleKind::Color);
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    assert!(!scene.layers[0].objects.iter().any(|o| o.kind == scene::ObjectKind::Scale(0)));
+}

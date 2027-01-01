@@ -189,3 +189,36 @@ fn a_named_colour_list_colours_the_curves_and_an_unknown_name_lists_the_choices(
     let (ok, _, stderr) = argos(&["plot", data, "--color-list", "Q99", "-o", plain.to_str().unwrap()]);
     assert!(!ok && stderr.contains("--color-list") && stderr.contains("Q08 Season Winter"), "{stderr}");
 }
+
+#[test]
+fn a_column_without_numbers_is_refused_and_writes_no_file() {
+    // T806: a plot with no numbers would be empty axes that the command reports as written.
+    let dir = scratch("no-numbers");
+    let data = dir.join("names.csv");
+    std::fs::write(&data, "X,Name,Site,Num\n1,a,p,3\n2,b,q,4\n3,c,r,5\n").unwrap();
+    let d = data.to_str().unwrap();
+    let svg = dir.join("out.svg");
+    let s = svg.to_str().unwrap();
+    for template in ["scatter", "line", "column", "histogram", "box", "violin", "pie", "marginal-histograms"] {
+        let (ok, _, err) = argos(&["plot", d, "-t", template, "-y", "Name", "-o", s]);
+        assert!(!ok && err.contains("the column 'Name' has no numbers to plot") && !svg.exists(), "{template}: {err}");
+    }
+    let (ok, _, err) = argos(&["plot", d, "-t", "line", "-y", "Name", "--panels", "2x1", "-o", s]);
+    assert!(!ok && err.contains("has no numbers to plot") && !svg.exists(), "panels: {err}");
+    let (ok, _, err) = argos(&["plot", d, "-t", "double-y", "-y", "Name", "--y2", "Site", "-o", s]);
+    assert!(!ok && err.contains("the columns 'Name', 'Site' have no numbers to plot") && !svg.exists(), "{err}");
+    // A column with some numbers, a text-only Pareto chart and a text column beside a number column still plot.
+    let (ok, _, err) = argos(&["plot", d, "-t", "line", "-y", "Name", "-y", "Num", "-o", s]);
+    assert!(ok && svg.exists(), "{err}");
+    let (ok, _, err) = argos(&["plot", d, "-t", "pareto", "-y", "Name", "-o", s]);
+    assert!(ok && std::fs::read_to_string(&svg).unwrap().contains(">b<"), "{err}");
+    // Several files: an overlay of two text-only files is refused too.
+    std::fs::remove_file(&svg).unwrap();
+    let other = dir.join("names2.csv");
+    std::fs::write(&other, "X,Name,Site,Num\n1,d,p,3\n").unwrap();
+    let (ok, _, err) = argos(&["plot", d, other.to_str().unwrap(), "-t", "line", "-y", "Name", "-o", s]);
+    assert!(
+        !ok && err.contains("the columns 'Name', 'Name' have no numbers to plot") && !svg.exists(),
+        "overlay: {err}"
+    );
+}

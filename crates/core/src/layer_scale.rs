@@ -4,7 +4,8 @@
 //! Argos links a scale to the first visible plot of the layer that is mapped that way.
 
 use crate::color::Color;
-use crate::graph::{Layer, Plot};
+use crate::graph::{Layer, Plot, Surface3d};
+use crate::ids::ColumnId;
 use serde::{Deserialize, Serialize};
 
 /// Which property of the symbols the scale describes.
@@ -238,15 +239,27 @@ impl LayerScale {
         self.settings.show_title.unwrap_or(self.title.is_some()) && self.title.as_deref() != Some("")
     }
 
+    /// The Z column that colours a 3D colour map surface (T166): `plot.size_from`, or `plot.color_from` for a
+    /// 3D Ternary, where that column is the height. `None` for any other plot, and for a matrix surface,
+    /// which draws its own scale.
+    pub fn surface_z(layer: &Layer, plot: &Plot) -> Option<ColumnId> {
+        let c = layer.coords.space3d()?;
+        if c.grid.is_some() || !matches!(c.surface, Some(Surface3d::ColorMap | Surface3d::ColorMapProjection)) {
+            return None;
+        }
+        if c.ternary { plot.color_from } else { plot.size_from }
+    }
+
     /// The plot of `layer` this kind of scale describes: the first visible plot with a colour (or size)
-    /// column.
+    /// column. A colour map surface counts with its Z column (`surface_z`), though it is a line plot.
     pub fn plot_of(layer: &Layer, kind: LayerScaleKind) -> Option<&Plot> {
         layer.plots.iter().find(|p| {
             p.visible
-                && p.kind.has_symbols()
                 && match kind {
-                    LayerScaleKind::Color => p.color_from.is_some(),
-                    LayerScaleKind::Bubble => p.size_from.is_some(),
+                    LayerScaleKind::Color => {
+                        LayerScale::surface_z(layer, p).is_some() || (p.kind.has_symbols() && p.color_from.is_some())
+                    }
+                    LayerScaleKind::Bubble => p.kind.has_symbols() && p.size_from.is_some(),
                 }
         })
     }
@@ -310,5 +323,25 @@ mod tests {
         layer.plots[0].visible = true;
         layer.plots[0].kind = crate::graph::PlotKind::Column;
         assert!(!LayerScale::applies(layer, LayerScaleKind::Color));
+    }
+
+    #[test]
+    fn a_colour_map_surface_applies_through_its_z_column() {
+        use crate::column::{ColumnData, Designation};
+        use crate::template::Template;
+        let mut p = crate::Project::new();
+        let book = p.add_workbook("grid");
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 0.0])).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.0, 1.0])).unwrap();
+        let z = p.add_column(book, 0, Designation::Z, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        let mut applies = |t: Template| {
+            let g = p.plot_columns(t, &[y]).unwrap();
+            let layer = &p.graph(g).unwrap().layers[0];
+            (LayerScale::applies(layer, LayerScaleKind::Color), LayerScale::surface_z(layer, &layer.plots[0]))
+        };
+        assert_eq!(applies(Template::ColorMapSurface3d), (true, Some(z)));
+        assert_eq!(applies(Template::ColorMapProjection3d), (true, Some(z)));
+        assert_eq!(applies(Template::ColorFillSurface3d), (false, None));
+        assert_eq!(applies(Template::WireFrame3d), (false, None));
     }
 }

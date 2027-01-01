@@ -3858,10 +3858,14 @@ life, Lower and Upper columns (10, 50 and 90 % by default) and a note lists them
 `--also-at V,V..` for each further setting (the window's "at covariates" takes settings separated by `;`, the first
 replacing the means); each setting gets its own four columns, suffixed " (1)", " (2)" ..., and its own note; a
 setting without one value per covariate is refused. **Graph** (T509; `--graph`, the window's "Graph of the percentile
-lives against the first covariate"; off by default): the percentile lives of every chosen percentile at 41 values of the
-first covariate from its smallest to its largest value in the rows used, the other covariates at their means, as lines
+lives against" with a box beside it; off by default): the percentile lives of every chosen percentile at 41 values of the
+covariate drawn against from its smallest to its largest value in the rows used, the other covariates at their means, as lines
 with their intervals as dotted lines of the same colour, on a log10 Y axis; the sheet gets the covariate grid and, per
-percentile, `p % life` and its lower and upper columns, and a note gives the range. Checked against numpy/scipy (`tools/lifereg-ref.py`,
+percentile, `p % life` and its lower and upper columns, and a note gives the range. The covariate drawn against is the
+first one unless `--graph-against NAME` (window: the box) names another by short name, long name or label, or a design
+column such as `A: mid`; a covariate with levels is refused with the name of one of its columns, a name that is no
+chosen covariate is refused, and a chosen covariate that is the same in every row used is refused (an empty name keeps
+the first covariate, as before). An interaction column is one more covariate held at its mean. Not measured in Origin. Checked against numpy/scipy (`tools/lifereg-ref.py`,
 `crates/calc/tests/it/lifereg_reference.rs`: 60 rows, two covariates, three distributions) to 1e-7 (standard errors
 1e-5; percentiles at two covariate settings to 1e-7, their intervals 1e-5). Proportional hazards (Cox) regression is section 52; interval-censored regression and text (factor) covariates are below (T515, T516).
 

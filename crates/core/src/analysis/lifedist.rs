@@ -79,6 +79,9 @@ pub struct LifeRegressionSpec {
     pub also_at: Vec<Vec<f64>>,
     /// A graph of the percentile lives against the first covariate over its range, the others at their means (T509).
     pub graph: bool,
+    /// The covariate the graph is drawn against (T509): a short name, long name or label, or a design column such as
+    /// `A: mid`; empty for the first.
+    pub graph_against: String,
     /// The level of the percentile intervals.
     pub confidence: f64,
     /// The last two columns (before the frequency) are the start and end of each failure window, as for
@@ -107,6 +110,7 @@ impl Default for LifeRegressionSpec {
             at: None,
             also_at: Vec::new(),
             graph: false,
+            graph_against: String::new(),
             confidence: 0.95,
             windows: false,
             reference: Vec::new(),
@@ -188,6 +192,33 @@ pub struct TurnbullSpec {
 impl Default for TurnbullSpec {
     fn default() -> Self {
         TurnbullSpec { graph: true, frequency: false, confidence: 0.95, band: false, loglog: false }
+    }
+}
+
+/// The design column that the percentile graph is drawn against (T509): the first one for an empty name; else a
+/// design column of that name, or a chosen covariate (short name, long name or label) whose own design column is
+/// named by its label. A covariate with levels is refused, as it has no one column to draw against.
+fn graph_against_index(text: &str, xcs: &[&Column], names: &[String]) -> Result<usize, AnalysisError> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(0);
+    }
+    if let Some(j) = names.iter().position(|n| n.as_str() == text) {
+        return Ok(j);
+    }
+    let Some(c) = xcs.iter().find(|c| c.short_name == text || c.long_name == text || column_label(c) == text) else {
+        return Err(AnalysisError::BadOption(format!("{text:?} is not one of the chosen covariates")));
+    };
+    let label = column_label(c);
+    match names.iter().position(|n| *n == label) {
+        Some(j) => Ok(j),
+        None => {
+            let level = format!("{label}: ");
+            let first = names.iter().find(|n| n.starts_with(&level)).cloned().unwrap_or_default();
+            Err(AnalysisError::BadOption(format!(
+                "{text:?} is a covariate with levels; name one of its columns, such as {first:?}"
+            )))
+        }
     }
 }
 
@@ -650,6 +681,7 @@ pub(super) fn run_regression(
     // Text covariates become indicator columns (T516).
     let (names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference, &spec.as_factor, &spec.interactions)?;
     let k = names.len();
+    let graph_column = if spec.graph { graph_against_index(&spec.graph_against, &xcs, &names)? } else { 0 };
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
     let (mut x, mut t, mut failed, mut obs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -684,6 +716,17 @@ pub(super) fn run_regression(
             failed.push(!is_censored);
         }
         check_total(t.len())?;
+    }
+    // A covariate chosen for the graph must vary; the first one keeps its graph as before (T509).
+    if spec.graph && !spec.graph_against.trim().is_empty() && k > 0 {
+        let j = graph_column;
+        let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[j]), h.max(r[j])));
+        if hi.partial_cmp(&lo) != Some(std::cmp::Ordering::Greater) {
+            return Err(AnalysisError::BadOption(format!(
+                "{} is the same in every row used, so there is nothing to graph the lives against",
+                names[j]
+            )));
+        }
     }
     if spec.percentiles.iter().any(|p| !(*p > 0.0 && *p < 1.0)) {
         return Err(AnalysisError::BadOption("the percentiles must lie between 0 and 100 percent".into()));
@@ -849,15 +892,21 @@ pub(super) fn run_regression(
             }
         }
     }
-    // T509: the percentile lives against the first covariate, the others at their means.
+    // T509: the percentile lives against one covariate (the first unless chosen), the others at their means.
     let mut graph = None;
     if spec.graph && k > 0 && !spec.percentiles.is_empty() {
-        let means: Vec<f64> = (0..k).map(|j| x.iter().map(|r| r[j]).sum::<f64>() / x.len() as f64).collect();
-        let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[0]), h.max(r[0])));
+        let j = graph_column;
+        let means: Vec<f64> = (0..k).map(|c| x.iter().map(|r| r[c]).sum::<f64>() / x.len() as f64).collect();
+        let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[j]), h.max(r[j])));
         let steps = 40;
         let grid: Vec<f64> = (0..=steps).map(|i| lo + (hi - lo) * f64::from(i) / f64::from(steps)).collect();
-        let name = names[0].clone();
-        let comment = "Percentile life against the first covariate (the others at their means)";
+        let name = names[j].clone();
+        let comment = if j == 0 {
+            "Percentile life against the first covariate (the others at their means)".to_string()
+        } else {
+            format!("Percentile life against {name} (the others at their means)")
+        };
+        let comment = comment.as_str();
         let gx = sheet_cols.len();
         sheet_cols.push(column_of(&name, comment, Designation::X, grid.clone()));
         let pct = num(100.0 * spec.confidence);
@@ -868,7 +917,7 @@ pub(super) fn run_regression(
                 .iter()
                 .map(|v| {
                     let mut at = means.clone();
-                    at[0] = *v;
+                    at[j] = *v;
                     fit.percentile(&at, *p, spec.confidence)
                 })
                 .collect();
@@ -1913,6 +1962,77 @@ mod tests {
         assert!(run(&mut p, bad).is_err());
         let bad = LifeRegressionSpec { percentiles: vec![1.0], ..Default::default() };
         assert!(run(&mut p, bad).is_err());
+    }
+
+    #[test]
+    fn life_regression_graph_against_a_chosen_covariate() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrg");
+        let n = 40;
+        let a: Vec<f64> = (0..n).map(|i| (i % 4) as f64 / 3.0).collect();
+        let b: Vec<f64> = (0..n).map(|i| 10.0 + 10.0 * (i % 5) as f64).collect();
+        let t: Vec<f64> =
+            (0..n).map(|i| (2.0 - 0.3 * a[i] + 0.02 * b[i] + 0.3 * (i as f64 * 1.3).sin()).exp()).collect();
+        let c: Vec<f64> = (0..n).map(|i| f64::from(u8::from(i % 7 == 3))).collect();
+        let mut cols: Vec<ColumnId> = Vec::new();
+        for v in [a.clone(), b, t.clone(), c.clone()] {
+            cols.push(p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap());
+        }
+        let run = |p: &mut Project, cols: &[ColumnId], spec: LifeRegressionSpec| {
+            p.analyze(&Request { columns: cols.to_vec(), rows: RowRange::All, tool: Tool::LifeRegression(spec) })
+        };
+        let drawn = |against: &str| LifeRegressionSpec {
+            graph: true,
+            graph_against: against.into(),
+            percentiles: vec![0.5],
+            ..Default::default()
+        };
+        // Against B: the grid runs over B's range, and at its middle the life is the one with A at its mean.
+        let out = run(&mut p, &cols, drawn("B")).unwrap();
+        let sheet = &p.workbook(book).unwrap().sheets[out.new_sheet.unwrap()];
+        let grid = sheet.columns.iter().find(|c| c.long_name == "B").unwrap().numeric().unwrap().to_vec();
+        assert_eq!((grid.len(), grid[0], grid[20]), (41, 10.0, 30.0));
+        assert_eq!(grid[40], 50.0);
+        let life = sheet.columns.iter().find(|c| c.long_name == "50 % life").unwrap().numeric().unwrap()[20];
+        let mean_a = a.iter().sum::<f64>() / n as f64;
+        let at = LifeRegressionSpec { at: Some(vec![mean_a, 30.0]), percentiles: vec![0.5], ..Default::default() };
+        let check = run(&mut p, &cols, at).unwrap();
+        let there = &p.workbook(book).unwrap().sheets[check.new_sheet.unwrap()];
+        let median = there.columns.iter().find(|c| c.long_name == "Percentile life").unwrap().numeric().unwrap()[0];
+        assert!((life - median).abs() <= 1e-9 * median, "{life} vs {median}");
+        // Empty, or A by name, keeps the first covariate: the grid runs over A's range 0..1.
+        for against in ["", "A", " A "] {
+            let out = run(&mut p, &cols, drawn(against)).unwrap();
+            let sheet = &p.workbook(book).unwrap().sheets[out.new_sheet.unwrap()];
+            let grid = sheet.columns.iter().find(|c| c.long_name == "A").unwrap().numeric().unwrap();
+            assert_eq!((grid[0], grid[40]), (0.0, 1.0), "{against:?}");
+            assert!(out.notes.iter().any(|note| note.contains("against A ")), "{:?}", out.notes);
+        }
+        // Not a covariate: refused.
+        assert!(run(&mut p, &cols, drawn("Z")).is_err());
+        // A covariate with levels has no one column: refused, and its design column names the way out.
+        let s: Vec<String> = (0..n).map(|i| if i % 2 == 0 { "m" } else { "f" }.to_string()).collect();
+        let book2 = p.add_workbook("lrg2");
+        let mut text_cols = Vec::new();
+        for v in [ColumnData::numeric(a.clone()), ColumnData::text(s)] {
+            text_cols.push(p.add_column(book2, 0, Designation::Y, v).unwrap());
+        }
+        for v in [t.clone(), c.clone()] {
+            text_cols.push(p.add_column(book2, 0, Designation::Y, ColumnData::numeric(v)).unwrap());
+        }
+        let err = run(&mut p, &text_cols, drawn("C: x")).unwrap_err().to_string();
+        assert!(err.contains("not one of the chosen covariates"), "{err}");
+        let err = run(&mut p, &text_cols, drawn("B")).unwrap_err().to_string();
+        assert!(err.contains("name one of its columns"), "{err}");
+        assert!(run(&mut p, &text_cols, drawn("B: m")).unwrap().new_graph.is_some());
+        // A constant covariate has nothing to draw against when one is named.
+        let book3 = p.add_workbook("lrg3");
+        let mut flat = Vec::new();
+        for v in [a.clone(), vec![1.0; n], t.clone(), c.clone()] {
+            flat.push(p.add_column(book3, 0, Designation::Y, ColumnData::numeric(v)).unwrap());
+        }
+        let err = run(&mut p, &flat, drawn("B")).unwrap_err().to_string();
+        assert!(err.contains("nothing to graph"), "{err}");
     }
 
     #[test]

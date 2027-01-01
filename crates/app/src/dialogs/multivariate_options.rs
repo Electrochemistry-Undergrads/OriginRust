@@ -771,8 +771,17 @@ impl MultiOptions {
                         s.confidence = pct / 100.0;
                     }
                 });
-                // T509: the percentile lives against the first covariate.
-                ui.checkbox(&mut self.life_reg.graph, "Graph of the percentile lives against the first covariate");
+                // T509: the percentile lives against the first covariate, or the one named beside it.
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut self.life_reg.graph, "Graph of the percentile lives against");
+                    let s = &mut self.life_reg;
+                    ui.add_enabled(
+                        s.graph,
+                        egui::TextEdit::singleline(&mut s.graph_against)
+                            .hint_text("the first covariate")
+                            .desired_width(120.0),
+                    );
+                });
                 // T532.
                 ui.checkbox(&mut self.life_reg.residuals, "Standardized and Cox-Snell residuals");
                 // T532: the probability plot of the Cox-Snell residuals (time and censor data only).

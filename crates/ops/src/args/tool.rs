@@ -2727,6 +2727,10 @@ pub struct Lifereg {
     /// Draw the percentile lives against the first covariate (the others at their means).
     #[arg(long)]
     pub graph: bool,
+    /// With --graph: the covariate to draw against, by its short name, long name or label, or a design column such as
+    /// `A: mid` (T509); the others stay at their means.
+    #[arg(long, value_name = "COLUMN", default_value = "", requires = "graph")]
+    pub graph_against: String,
     /// Level of the percentile intervals, in percent.
     #[arg(long, default_value_t = 95.0)]
     pub confidence: f64,

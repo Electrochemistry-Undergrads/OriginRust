@@ -1,7 +1,8 @@
 # T509: Percentile lives against a covariate
 
 **Status:** done 2026-11-27 (Claude Windows "claude:3", statistics 48 "Graph"). Left item of T437 (claude:gmail's); not
-measured in Origin.
+measured in Origin. The covariate drawn against can be chosen (`--graph-against`, the window's box) since 2027-01-01
+(Claude, branch small-p2).
 **Size:** S. **Source:** T437 "Left".
 
 ## What it does
@@ -12,9 +13,10 @@ lifereg --graph`. Off by default.
 
 ## Tests
 
-- `crates/core/src/analysis/lifedist.rs`: `life_regression_percentiles_at_the_means_and_at_given_values` (the graph).
-- `crates/cli/tests/analyze.rs`: the life regression test (`--graph`).
+- `crates/core/src/analysis/lifedist.rs`: `life_regression_percentiles_at_the_means_and_at_given_values` (the graph),
+  `life_regression_graph_against_a_chosen_covariate` (the chosen covariate, its errors).
+- `crates/cli/tests/it/analyze.rs`: `life_data_regression_runs_from_the_command_line` (`--graph`, `--graph-against`).
 
 ## Left
 
-- Choosing the covariate drawn (always the first), interval-censored regression, factor covariates, residual plots.
+- Interval-censored regression, factor covariates, residual plots. The window's box is not covered by a UI test.

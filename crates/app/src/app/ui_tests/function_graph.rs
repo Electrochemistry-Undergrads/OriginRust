@@ -446,7 +446,7 @@ fn project_browser_edits_units_in_place() {
 
 #[test]
 fn project_browser_shows_a_picture_of_the_chosen_graph() {
-    // T433: the preview of a graph in View > Project Browser draws it beside its text; another item, or a
+    // T433: the preview of a graph in View > Project Browser draws it below its text; another item, or a
     // graph that is gone, leaves no picture; the picture is drawn again only when the graph changes.
     use argos_core::project_browser::ItemRef;
     let mut h = start(Vec::new());

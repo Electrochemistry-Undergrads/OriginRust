@@ -12,8 +12,10 @@ use argos_core::analysis::{
     RowRange, Tool,
 };
 use argos_core::color::Color;
-use argos_core::graph::{Font, LegendPosition, LineStyle, PlotKind, TextLabel, table_text};
+use argos_core::graph::{Font, LineStyle, PlotKind, TextLabel, table_text};
 use argos_core::worksheet::Worksheet;
+use argos_plot::Rect;
+use argos_plot::scene::ObjectKind;
 use eframe::egui;
 
 /// The colour of the fitted curve: the first curve colour of the fit tools (`fitting.rs`).
@@ -29,14 +31,28 @@ const TABLE_SIZE: f64 = 14.0;
 const TABLE_PEAKS: usize = 12;
 /// The space between two results tables of a layer, as a fraction of the frame height.
 const TABLE_GAP: f64 = 0.02;
+/// The least space between a results table and the edge of the page, in points.
+const PAGE_MARGIN: f64 = 2.0;
+/// The most characters of the fitted data's name a results table shows; a longer name is cut in its middle.
+const SOURCE_CHARS: usize = 24;
 /// The four headings after the first cell of a results table on the graph.
 const TABLE_HEADINGS: [&str; 4] = ["Center", "Height", "FWHM", "Area"];
 
 /// The first cell of a results table names the fitted data: the workbook, sheet and short name of its
 /// Y column, as `[Book1]Sheet1!B`, so that a refit of the same data replaces its table and a fit of
-/// another plot on the layer gets one of its own (T128).
+/// another plot on the layer gets one of its own (T128). A long name, as imported files give, is cut in the
+/// middle so that the table stays narrow; the column's number then keeps it apart from a name that is cut
+/// to the same text.
 fn source_name(project: &Project, y: ColumnId) -> String {
-    project.locate(y).map_or_else(String::new, |(b, s, c)| format!("[{}]{}!{}", b.name, s.name, c.short_name))
+    let Some((b, s, c)) = project.locate(y) else { return String::new() };
+    let name: Vec<char> = format!("[{}]{}!{}", b.name, s.name, c.short_name).chars().collect();
+    if name.len() <= SOURCE_CHARS {
+        return name.into_iter().collect();
+    }
+    let tail = (SOURCE_CHARS - 3) / 2;
+    let head: String = name[..SOURCE_CHARS - 3 - tail].iter().collect();
+    let tail: String = name[name.len() - tail..].iter().collect();
+    format!("{head}...{tail} ({})", y.0)
 }
 
 /// The header row of a results table of `source`.
@@ -46,8 +62,7 @@ fn table_header(source: &str) -> Vec<String> {
 
 /// The results table of a multi-peak fit for the graph: a header row, then a row per peak with the
 /// centre, height, FWHM and area of the result sheet's `Fit center`, `Fit height`, `Fit FWHM` and `Fit
-/// area` columns. After [`TABLE_PEAKS`] peaks a last row `+N` counts the rest, which are in the result
-/// sheet. `None` when the sheet has no such column. Non-finite values show as `--`.
+/// area` columns. [`listed`] cuts it to the rows that are shown. `None` when the sheet has no such column. Non-finite values show as `--`.
 fn results_table(sheet: &Worksheet, source: &str) -> Option<Vec<Vec<String>>> {
     fn numbers<'a>(sheet: &'a Worksheet, name: &str) -> Option<&'a [f64]> {
         sheet.columns.iter().find(|c| c.long_name == name)?.numeric()
@@ -61,21 +76,25 @@ fn results_table(sheet: &Worksheet, source: &str) -> Option<Vec<Vec<String>>> {
     let rows = columns[0].len();
     let shown = |v: f64| if v.is_finite() { argos_core::format::format_general(v, 6) } else { "--".to_string() };
     let mut cells = vec![table_header(source)];
-    for row in 0..rows.min(TABLE_PEAKS) {
+    for row in 0..rows {
         let mut line = vec![(row + 1).to_string()];
         line.extend(columns.iter().map(|c| c.get(row).map_or("--".to_string(), |v| shown(*v))));
         cells.push(line);
     }
-    if rows > TABLE_PEAKS {
-        cells.push(vec![
-            format!("+{}", rows - TABLE_PEAKS),
-            String::new(),
-            String::new(),
-            String::new(),
-            String::new(),
-        ]);
-    }
     Some(cells)
+}
+
+/// A results table with at most `peaks` of its peaks; a last row `+N` counts the rest, which are in the result
+/// sheet.
+fn listed(all: &[Vec<String>], peaks: usize) -> Vec<Vec<String>> {
+    let rows = all.len().saturating_sub(1);
+    let mut cells = all[..all.len().min(peaks + 1)].to_vec();
+    if rows > peaks {
+        let mut rest = vec![String::new(); TABLE_HEADINGS.len() + 1];
+        rest[0] = format!("+{}", rows - peaks);
+        cells.push(rest);
+    }
+    cells
 }
 
 /// Whether a label is a results table of a multi-peak fit, whatever its source.
@@ -86,31 +105,205 @@ fn is_results_table(label: &TextLabel) -> bool {
         })
 }
 
-/// Puts the results table of `source` on a layer. The results table of the same source is given the new
-/// cells and keeps its place (a repeated fit of the same data); otherwise a new table goes at the top left
-/// of the frame, or in the middle when the legend is at the top left, below the results tables already on
-/// the layer. `page_height` is the page's height in points, which the frame's fractions are of.
-fn put_results_table(l: &mut argos_core::graph::Layer, page_height: f64, source: &str, cells: &[Vec<String>]) {
-    if let Some(t) =
-        l.labels.iter_mut().rev().find(|t| is_results_table(t) && t.cells().first() == Some(&table_header(source)))
-    {
-        t.text = table_text(cells);
-        return;
+fn overlaps(a: Rect, b: Rect) -> bool {
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+/// The part of the page that results tables may take.
+#[derive(Clone, Copy)]
+struct Page {
+    width: f64,
+    height: f64,
+}
+
+impl Page {
+    /// With a little slack, as a table moved to the edge may miss it by rounding.
+    fn holds(self, r: Rect) -> bool {
+        let m = PAGE_MARGIN - 1e-3;
+        r.x >= m && r.y >= m && r.x + r.w <= self.width - m && r.y + r.h <= self.height - m
     }
-    let legend_left = l.legend.visible
-        && match l.legend.position {
-            LegendPosition::TopLeft => true,
-            LegendPosition::ManualTopLeft { x, .. } | LegendPosition::Manual { x, .. } => x < 0.5,
-            _ => false,
-        };
-    let frame_height = (l.frame.height * page_height).max(1.0);
-    let y = l.labels.iter().filter(|t| is_results_table(t)).fold(0.03_f64, |y, t| {
-        let bottom = t.font.size_pt * 1.6 * t.cells().len() as f64 / frame_height;
-        y.max(t.y + bottom + TABLE_GAP)
-    });
+
+    /// `x` moved so that a table `w` wide from there is inside the page (at its left edge if it is too wide).
+    fn clamp_x(self, x: f64, w: f64) -> f64 {
+        x.min(self.width - PAGE_MARGIN - w).max(PAGE_MARGIN)
+    }
+
+    /// A place inside the page for a table of the size of `table` that touches none of `tables` and `legends`:
+    /// first at the top or below one of them, at each of the wanted `xs`, then beside them.
+    fn free_place(
+        self,
+        table: Rect,
+        xs: &[f64],
+        top: f64,
+        tables: &[Rect],
+        legends: &[Rect],
+        gap: f64,
+    ) -> Option<Rect> {
+        let taken = || tables.iter().chain(legends).copied();
+        let xs = xs.iter().copied().chain(taken().map(|r| r.x + r.w + gap)).chain([self.width]);
+        xs.map(|x| self.clamp_x(x, table.w)).find_map(|x| {
+            let mut ys: Vec<f64> = taken().map(|r| r.y + r.h + gap).filter(|y| *y > top).collect();
+            ys.sort_by(f64::total_cmp);
+            std::iter::once(top)
+                .chain(ys)
+                .map(|y| Rect { x, y, ..table })
+                .find(|r| self.holds(*r) && !taken().any(|t| overlaps(*r, t)))
+        })
+    }
+}
+
+/// A results table of the graph: its layer, its number among the layer's labels and its box on the page.
+type TableBox = (usize, usize, Rect);
+
+/// The new places of the results tables `others` that a table grown from `old` to `new` would cover: below it
+/// where the page has room, otherwise beside it. `None` when one of them has no place.
+fn make_room(
+    page: Page,
+    old: Rect,
+    new: Rect,
+    others: &[TableBox],
+    legends: &[Rect],
+    gap: f64,
+) -> Option<Vec<TableBox>> {
+    let mut order: Vec<&TableBox> = others.iter().collect();
+    order.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
+    // The tables that have their place: where each was, and where it is now.
+    let mut placed = vec![(old, new)];
+    let mut moved = Vec::new();
+    for &&(layer, label, r) in &order {
+        let mut now = r;
+        // Tables that the user laid on one another stay so.
+        if placed.iter().any(|(was, is)| overlaps(*is, r) && !overlaps(*was, r)) {
+            let tables: Vec<Rect> = placed.iter().map(|(_, is)| *is).collect();
+            now = page
+                .free_place(r, &[r.x], r.y, &tables, legends, gap)
+                .or_else(|| page.free_place(r, &[r.x], r.y, &tables, &[], gap))
+                .or_else(|| page.free_place(r, &[r.x], PAGE_MARGIN, &tables, &[], gap))?;
+            moved.push((layer, label, now));
+        }
+        placed.push((r, now));
+    }
+    Some(moved)
+}
+
+/// Puts a results table (`all`: the header and every peak) on a layer, inside the page.
+///
+/// The results table with the same header, of a fit of the same data, is given the new rows and keeps its place;
+/// the results tables it would grow over are moved. Otherwise a new table goes at the top left of the frame, or
+/// in the middle when the legend is there, below the results tables already on the graph or beside them, clear of
+/// the legends if it can be. Where the page has no room for it, it lists fewer peaks, then it is set smaller.
+fn put_results_table(p: &mut Project, graph: WindowId, layer: usize, all: &[Vec<String>]) {
+    let most = all.len().saturating_sub(1).min(TABLE_PEAKS);
+    let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) else { return };
+    let same = l.labels.iter().rposition(|t| is_results_table(t) && t.cells().first() == all.first());
+    // The table is laid on the graph once with all its rows, so that one drawing of the graph says how large it
+    // is and where the legends and the other tables are.
     let font = Font { size_pt: TABLE_SIZE, ..l.new_label_font() };
-    let x = if legend_left { 0.5 } else { 0.03 };
-    l.labels.push(TextLabel::table(cells, x, y, font));
+    let trial = match same {
+        Some(k) => TextLabel { text: table_text(&listed(all, most)), ..l.labels[k].clone() },
+        None => TextLabel::table(&listed(all, most), 0.03, 0.03, font),
+    };
+    let trial_rows = trial.cells().len() as f64;
+    let at = l.labels.len();
+    l.labels.push(trial);
+    let (Ok(scene), Ok(frames)) = (argos_plot::graph_scene(p, graph), argos_plot::layout_geometry(p, graph)) else {
+        // Nothing can be measured: the table of the same data is replaced, a new one stays where it is.
+        if let (Some(k), Some(l)) = (same, p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer))) {
+            l.labels.swap_remove(k);
+        }
+        return;
+    };
+    let Some(g) = p.graph_mut(graph) else { return };
+    let page = Page { width: scene.width, height: scene.height };
+    let (mut tables, mut legends): (Vec<TableBox>, Vec<Rect>) = (Vec::new(), Vec::new());
+    for o in scene.layers.iter().flat_map(|l| &l.objects) {
+        match o.kind {
+            ObjectKind::Label(k) if g.layers[o.layer].labels.get(k).is_some_and(is_results_table) => {
+                tables.push((o.layer, k, o.bounds));
+            }
+            ObjectKind::Legend => legends.push(o.bounds),
+            _ => {}
+        }
+    }
+    let boxed = |k: usize| tables.iter().find(|t| (t.0, t.1) == (layer, k)).map(|t| t.2);
+    let (new, old) = (boxed(at), same.and_then(boxed));
+    tables.retain(|t| t.0 != layer || (t.1 != at && Some(t.1) != same));
+    let trial = g.layers[layer].labels.remove(at);
+    let Some(frame) = frames.get(layer).map(|f| f.frame).filter(|f| f.w > 0.0 && f.h > 0.0) else {
+        return put_back(&mut g.layers[layer].labels, same, trial);
+    };
+    let Some(new) = new else { return put_back(&mut g.layers[layer].labels, same, trial) };
+    let gap = TABLE_GAP * frame.h;
+    let sized = |cells: &[Vec<String>], scale: f64| Rect {
+        w: new.w * scale,
+        h: new.h / trial_rows * cells.len() as f64 * scale,
+        ..new
+    };
+    let (mut moved, place, cells, scale);
+    if let Some(old) = old {
+        let old_rows = same.map_or(0, |k| g.layers[layer].labels[k].cells().len());
+        let inside = page.holds(old);
+        let x = if inside { page.clamp_x(old.x, new.w) } else { old.x };
+        // Fewer peaks are listed only where the page has no room for more rows than the table had.
+        let found = (1..=most).rev().find_map(|peaks| {
+            let cells = listed(all, peaks);
+            let r = Rect { x, y: old.y, ..sized(&cells, 1.0) };
+            let fits = !inside || r.y + r.h <= page.height - PAGE_MARGIN;
+            let moved = if fits { make_room(page, old, r, &tables, &legends, gap) } else { None };
+            match moved {
+                Some(moved) => Some((moved, r, cells)),
+                None if cells.len() <= old_rows => Some((Vec::new(), r, cells)),
+                None => None,
+            }
+        });
+        (moved, place, cells) = found.unwrap_or_else(|| (Vec::new(), old, listed(all, most)));
+        scale = 1.0;
+    } else {
+        let others: Vec<Rect> = tables.iter().map(|t| t.2).collect();
+        let mut xs = [new.x, frame.x + 0.5 * frame.w];
+        if legends.iter().any(|r| overlaps(*r, Rect { x: page.clamp_x(new.x, new.w), w: 0.25 * frame.w, ..new })) {
+            xs.swap(0, 1);
+        }
+        let whole = ((page.width - 2.0 * PAGE_MARGIN) / new.w).min(1.0);
+        let find = |legends: &[Rect]| {
+            [1.0, 0.8, 0.65, 0.5].into_iter().find_map(|s| {
+                (most.min(3)..=most).rev().find_map(|peaks| {
+                    let cells = listed(all, peaks);
+                    let r = page.free_place(sized(&cells, s * whole), &xs, new.y, &others, legends, gap)?;
+                    Some((r, cells, s * whole))
+                })
+            })
+        };
+        (place, cells, scale) = find(&legends).or_else(|| find(&[])).unwrap_or_else(|| {
+            // No room at all, as on a page full of tables: over them, but on the page where it can be.
+            let cells = listed(all, most);
+            let r = sized(&cells, whole);
+            (Rect { x: page.clamp_x(xs[0], r.w), ..r }, cells, whole)
+        });
+        moved = Vec::new();
+    }
+    let mut label = TextLabel { text: table_text(&cells), ..trial };
+    label.font.size_pt *= scale;
+    let k = same.unwrap_or(at);
+    put_back(&mut g.layers[layer].labels, same, label);
+    if old.is_none_or(|r| (r.x, r.y) != (place.x, place.y)) {
+        moved.push((layer, k, place));
+    }
+    // The boxes are drawn to a thousandth of a point; the rounding gives 0.03 back.
+    let part = |v: f64| (v * 1e5).round() / 1e5;
+    for (layer, label, r) in moved {
+        let Some(f) = frames.get(layer).map(|f| f.frame).filter(|f| f.w > 0.0 && f.h > 0.0) else { continue };
+        let label = &mut g.layers[layer].labels[label];
+        (label.x, label.y) = (part((r.x - f.x) / f.w), part((r.y - f.y) / f.h));
+    }
+}
+
+/// Puts `label` in the place of label `same`, or at the end.
+fn put_back(labels: &mut Vec<TextLabel>, same: Option<usize>, label: TextLabel) {
+    match same {
+        Some(k) => labels[k] = label,
+        None => labels.push(label),
+    }
 }
 
 /// What the window asks of the application after a frame.
@@ -204,7 +397,6 @@ impl MultiPeakDialog {
                 .new_sheet
                 .and_then(|i| p.workbook(report.book)?.sheets.get(i))
                 .and_then(|sheet| results_table(sheet, &source));
-            let page_height = p.graph(graph).map_or(0.0, |g| g.page.height_pt);
             let named = |prefix: &str| -> Vec<ColumnId> {
                 report
                     .new_columns
@@ -234,8 +426,8 @@ impl MultiPeakDialog {
                 }
             }
             // The results table of these data is given the new numbers (a repeated fit), or a table of its own.
-            if let (Some(cells), Some(l)) = (cells, p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer))) {
-                put_results_table(l, page_height, &source, &cells);
+            if let Some(cells) = cells {
+                put_results_table(p, graph, layer, &cells);
             }
             Ok::<_, AnalysisError>(report)
         })
@@ -347,8 +539,6 @@ mod tests {
     use argos_core::graph::LegendPosition;
     use argos_core::template::Template;
     use argos_core::{Column, ColumnData, Designation};
-    use argos_plot::Rect;
-    use argos_plot::scene::ObjectKind;
 
     /// An X column and `ys` Y columns of two Gauss peaks (centres 3 and 7) on an offset of 1, the k-th
     /// one raised by k.
@@ -378,6 +568,39 @@ mod tests {
         dialog.fit(doc).expect("the fit");
     }
 
+    /// A document with a line graph of `ys` columns of peaks.
+    fn graph_of(ys: usize) -> (Document, Vec<ColumnId>, WindowId) {
+        let mut doc = Document::new(Project::new());
+        let (mut columns, mut graph) = (Vec::new(), WindowId(0));
+        doc.apply("data", |p| {
+            columns = peak_columns(p, ys);
+            graph = p.plot_columns(Template::Line, &columns).unwrap();
+        });
+        (doc, columns, graph)
+    }
+
+    /// A results table of `source` with `n` peaks of six-digit values.
+    fn wide_table(source: &str, n: usize) -> Vec<Vec<String>> {
+        let row =
+            |k: usize| [&k.to_string(), "1234.57", "0.000123457", "0.942478", "12345.7"].map(str::to_string).to_vec();
+        std::iter::once(table_header(source)).chain((1..=n).map(row)).collect()
+    }
+
+    /// Puts the tables on layer 0 one after another, as fits do.
+    fn put(doc: &mut Document, graph: WindowId, tables: &[Vec<Vec<String>>]) {
+        doc.apply("tables", |p| tables.iter().for_each(|t| put_results_table(p, graph, 0, t)));
+    }
+
+    /// Checks that the results tables are on the page and not on one another, and gives their boxes.
+    fn clear_tables(p: &Project, graph: WindowId) -> Vec<Rect> {
+        let (width, height, table, _) = boxes(p, graph);
+        for (k, a) in table.iter().enumerate() {
+            assert!(inside(*a, width, height), "{a:?} on a {width} x {height} page");
+            assert!(table[..k].iter().all(|b| !overlaps(*a, *b)), "tables on one another: {table:?}");
+        }
+        table
+    }
+
     /// The results tables of layer 0 of `graph`, as their cells.
     fn tables(p: &Project, graph: WindowId) -> Vec<Vec<Vec<String>>> {
         let layer = &p.graph(graph).unwrap().layers[0];
@@ -394,10 +617,6 @@ mod tests {
         let tables = objects.iter().filter(table).map(|o| o.bounds).collect();
         let legend = objects.iter().find(|o| o.kind == ObjectKind::Legend).map(|o| o.bounds);
         (scene.width, scene.height, tables, legend)
-    }
-
-    fn overlaps(a: Rect, b: Rect) -> bool {
-        a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
     }
 
     fn inside(r: Rect, width: f64, height: f64) -> bool {
@@ -477,14 +696,12 @@ mod tests {
             let ys = peak_columns(p, 1);
             graph = p.plot_columns(Template::Line, &ys).unwrap();
         });
-        let cells = results_table(&fit_sheet(20), "src").unwrap();
+        let all = results_table(&fit_sheet(20), "src").unwrap();
+        let cells = listed(&all, TABLE_PEAKS);
         assert_eq!(cells.len(), TABLE_PEAKS + 2, "header, 12 peaks and the count");
         assert_eq!(cells.last().unwrap()[0], "+8");
-        doc.apply("table", |p| {
-            let g = p.graph_mut(graph).unwrap();
-            let page = g.page.height_pt;
-            put_results_table(&mut g.layers[0], page, "src", &cells);
-        });
+        put(&mut doc, graph, &[all]);
+        assert_eq!(tables(doc.project(), graph), [cells]);
         let (width, height, table, _) = boxes(doc.project(), graph);
         assert_eq!(table.len(), 1);
         assert!(inside(table[0], width, height), "{:?} on a {width} x {height} page", table[0]);
@@ -492,11 +709,103 @@ mod tests {
 
     #[test]
     fn a_table_goes_to_the_middle_when_the_legend_is_at_the_top_left() {
-        let mut l = Template::Line.new_graph(WindowId(1), "G").layers.remove(0);
-        l.legend.position = LegendPosition::TopLeft;
-        let page = 590.0;
-        put_results_table(&mut l, page, "src", &[vec!["a".into(), "b".into()]]);
-        assert_eq!((l.labels[0].x, l.labels[0].y), (0.5, 0.03));
-        assert_eq!(l.labels[0].font.size_pt, TABLE_SIZE);
+        let (mut doc, _, graph) = graph_of(1);
+        let mut at = |position: LegendPosition, all: Vec<Vec<String>>| {
+            doc.apply("legend", |p| {
+                let l = &mut p.graph_mut(graph).unwrap().layers[0];
+                l.labels.clear();
+                l.legend.position = position;
+            });
+            put(&mut doc, graph, &[all]);
+            let table = clear_tables(doc.project(), graph)[0];
+            let legend = boxes(doc.project(), graph).3.unwrap();
+            assert!(!overlaps(table, legend), "the table {table:?} over the legend {legend:?}");
+            let l = &doc.project().graph(graph).unwrap().layers[0];
+            (l.labels[0].x, l.labels[0].y, l.labels[0].font.size_pt)
+        };
+        let small = || vec![table_header("s"), vec!["1".to_string(); 5]];
+        assert_eq!(at(LegendPosition::TopLeft, small()), (0.5, 0.03, TABLE_SIZE));
+        // A legend at the bottom left leaves the top left free.
+        assert_eq!(at(LegendPosition::Manual { x: 0.2, y: 0.9 }, small()), (0.03, 0.03, TABLE_SIZE));
+        // Six-digit numbers: the table is moved left as far as the page needs.
+        let (x, y, size) = at(LegendPosition::TopLeft, wide_table("[Book1]Sheet1!B", 2));
+        assert!(x < 0.5 && y == 0.03 && size == TABLE_SIZE, "{x} {y} {size}");
+    }
+
+    #[test]
+    fn a_refit_with_more_peaks_moves_the_table_below_down() {
+        let (mut doc, ys, graph) = graph_of(2);
+        fit_peaks(&mut doc, graph, ys[0]);
+        fit_peaks(&mut doc, graph, ys[1]);
+        let before = clear_tables(doc.project(), graph);
+        let mut dialog = MultiPeakDialog::new(doc.project(), graph, ys[0], 0).unwrap();
+        dialog.centers = vec![(3.0, 3.0), (5.0, 1.0), (7.0, 2.0)];
+        dialog.fit(&mut doc).unwrap();
+        let after = clear_tables(doc.project(), graph);
+        assert_eq!(tables(doc.project(), graph)[0].len(), 4);
+        assert_eq!((after[0].x, after[0].y), (before[0].x, before[0].y), "the refitted table keeps its place");
+        assert!(after[1].y > before[1].y && (after[1].x - before[1].x).abs() < 1e-3, "{before:?} {after:?}");
+        // One step, the move of the other table included.
+        doc.undo();
+        assert_eq!(clear_tables(doc.project(), graph), before);
+    }
+
+    #[test]
+    fn a_refit_lists_fewer_peaks_when_the_page_has_no_room_for_both_tables() {
+        let (mut doc, _, graph) = graph_of(1);
+        put(&mut doc, graph, &[wide_table("a", 4), wide_table("b", 11), wide_table("a", 12)]);
+        clear_tables(doc.project(), graph);
+        let a = &tables(doc.project(), graph)[0];
+        assert!(a.len() > 5 && a.len() < 13 && a.last().unwrap()[0].starts_with('+'), "{a:?}");
+        // Fewer peaks again: the table shrinks, the other stays.
+        put(&mut doc, graph, &[wide_table("a", 2)]);
+        clear_tables(doc.project(), graph);
+        assert_eq!(tables(doc.project(), graph)[0].len(), 3);
+    }
+
+    #[test]
+    fn tables_of_many_peaks_stay_inside_the_page() {
+        for n in 2..=4 {
+            let (mut doc, _, graph) = graph_of(1);
+            let all: Vec<_> = (0..n).map(|k| wide_table(&format!("[Book1]Sheet1!{k}"), 12)).collect();
+            put(&mut doc, graph, &all);
+            assert_eq!(clear_tables(doc.project(), graph).len(), n);
+            let second = &tables(doc.project(), graph)[1];
+            assert!(second.len() > 4 && second.last().unwrap()[0].starts_with('+'), "{second:?}");
+        }
+    }
+
+    #[test]
+    fn long_sheet_names_are_cut_and_still_tell_the_data_apart() {
+        let (mut doc, ys, graph) = graph_of(1);
+        let mut other = ColumnId(0);
+        doc.apply("names", |p| {
+            let (b, _, _) = p.locate(ys[0]).unwrap();
+            let first = b.id;
+            p.workbook_mut(first).unwrap().sheets[0].name = "temperature_sweep_run3_sample_B".into();
+            // A second book whose name differs only in the part that is cut.
+            other = peak_columns(p, 1)[0];
+            let second = p.locate(other).unwrap().0.id;
+            let sheet = &mut p.workbook_mut(second).unwrap().sheets[0];
+            sheet.name = "temperature_sweep_run4_sample_B".into();
+        });
+        let (a, b) = (source_name(doc.project(), ys[0]), source_name(doc.project(), other));
+        assert!(a != b && a.starts_with("[Book1]temp") && a.contains("...") && a.contains("sample_B!B"), "{a} {b}");
+        assert!(a.chars().count() <= SOURCE_CHARS + 8, "{a}");
+        put(&mut doc, graph, &[wide_table(&a, 3)]);
+        let table = clear_tables(doc.project(), graph)[0];
+        let legend = boxes(doc.project(), graph).3.unwrap();
+        assert!(!overlaps(table, legend), "the table {table:?} over the legend {legend:?}");
+        fit_peaks(&mut doc, graph, ys[0]);
+        assert_eq!(tables(doc.project(), graph).len(), 1, "the fit finds the table of its data");
+        assert_eq!(doc.project().graph(graph).unwrap().layers[0].labels[0].font.size_pt, TABLE_SIZE);
+    }
+
+    #[test]
+    fn a_table_too_wide_for_the_page_is_set_smaller() {
+        let (mut doc, _, graph) = graph_of(1);
+        put(&mut doc, graph, &[wide_table(&"W".repeat(60), 2)]);
+        clear_tables(doc.project(), graph);
+        assert!(doc.project().graph(graph).unwrap().layers[0].labels[0].font.size_pt < TABLE_SIZE);
     }
 }

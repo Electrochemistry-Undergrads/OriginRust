@@ -127,7 +127,7 @@ impl ProjectBrowserDialog {
         rows
     }
 
-    /// The picture of the focused graph (T433): drawn small beside its text and kept by `figure_texture` until
+    /// The picture of the focused graph (T433): drawn small below its text and kept by `figure_texture` until
     /// the graph changes. Another item, or a graph that is gone, leaves no picture behind.
     fn show_picture(&mut self, ui: &mut egui::Ui, doc: &Document, item: ItemRef) {
         let ItemRef::Graph(id) = item else {

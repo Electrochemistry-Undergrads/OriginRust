@@ -2430,7 +2430,7 @@ previews matches and edits the metadata of several at once. Origin 2016 has none
   graphs, each followed by its sheets (`[MBook1]` in Where); Show has Matrix and Matrix Sheet. A matrix book has a Long
   Name; a matrix sheet's Long Name, Units and Comments are those of its values (the Z labels), so they are set and
   edited like a column's. The preview says a matrix book's sheets and a sheet's rows x columns; Go To opens the book.
-- **Picture of a graph (T433, Argos's choice, not measured):** a graph's preview also draws the graph small, beside
+- **Picture of a graph (T433, Argos's choice, not measured):** a graph's preview also draws the graph small, below
   its text: fitted in a box of 320 by 200 points, keeping the page's proportion, drawn by the Notes
   Preview's renderer (`figure_texture`, `crates/app/src/dialogs/project_browser.rs`). It is drawn again only when the
   graph or its data changes (the revision and what the graph was drawn from), and only one picture is kept. Another

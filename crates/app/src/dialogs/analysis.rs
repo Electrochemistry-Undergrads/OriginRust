@@ -4262,12 +4262,6 @@ impl AnalysisDialog {
         self.problem.as_deref()
     }
 
-    /// Sets the PCA's observation labels to the row numbers as the window's radio would (for tests).
-    #[cfg(test)]
-    pub fn set_pca_row_labels(&mut self) {
-        self.multi.set_pca_row_labels();
-    }
-
     /// Sets the Seasonal Decomposition period as the window's field would (for tests).
     #[cfg(test)]
     pub fn set_decompose_period(&mut self, period: usize) {

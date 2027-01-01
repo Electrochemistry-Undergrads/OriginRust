@@ -532,12 +532,6 @@ impl MultiOptions {
         ui.checkbox(&mut s.summary_plot, "Classification Summary Plot");
     }
 
-    /// Labels the points of the score plot and the biplot with their row numbers, as the window's Row numbers does.
-    #[cfg(test)]
-    pub fn set_pca_row_labels(&mut self) {
-        self.pca_labels = PcaLabelChoice::Rows;
-    }
-
     /// The options of the window; `columns` are those of the input sheet, for the label column of the PCA.
     pub fn options(&mut self, ui: &mut egui::Ui, kind: AnalysisKind, columns: &[(argos_core::ColumnId, String)]) {
         match kind {

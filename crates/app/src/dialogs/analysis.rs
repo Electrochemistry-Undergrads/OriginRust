@@ -4796,7 +4796,7 @@ impl AnalysisDialog {
                 "The smoothing constants, errors and final states in a new sheet with the one-step forecasts and the forecasts, and a graph"
             }
             AnalysisKind::Stationarity => {
-                "An ADF and a KPSS row per column (statistic, lags, critical values, probability) in a new sheet"
+                "An ADF and a KPSS row per column (statistic, lags, critical values, probability) in a new sheet, and a Phillips-Perron row too when that test is ticked"
             }
             AnalysisKind::TrendAnalysis => {
                 "The coefficients and accuracy measures in a new sheet with the fit, the residuals and the forecasts, and a graph"

@@ -35,6 +35,8 @@ fn adf_and_kpss_match_numpy() {
 fn phillips_perron_matches_numpy() {
     // The Z(t) and Z(rho) of tools/stationarity-ref.py: the regression without lagged differences, the Newey-West
     // long-run variance with the lags given (None: the default of the test), and the corrections of the formulas.
+    // The values of PP_CASES were also checked, all 36 rows, against arch 9.0.0's `PhillipsPerron` (test_type "tau"
+    // for Z(t) and "rho" for Z(rho), trend "c", "ct" and "n", the same lags): they agree to about 1e-13.
     for (name, rows) in fixtures::PP_CASES {
         let y = fixtures::CASES.iter().find(|c| c.0 == *name).expect("the series of a PP case").1;
         for (terms, lags, zt, zrho, used, nobs) in *rows {

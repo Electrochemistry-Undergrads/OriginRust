@@ -480,8 +480,8 @@ pub fn kpss(y: &[f64], null: KpssNull, lags: Option<usize>) -> Result<Kpss, Stat
 /// The Phillips-Perron test of `y` (T372): the Dickey-Fuller regression of the differences on the lagged level and the
 /// deterministic terms, with no lagged differences, its statistics corrected by a Newey-West long-run variance of its
 /// residuals with `lags` autocovariances (`None`: `ceil(12 (n / 100)^(1/4))` on the points of the regression). The
-/// critical values and the p-value are those of the ADF test (statsmodels' `PhillipsPerron` as in arch: not measured
-/// against Origin).
+/// critical values and the p-value are those of the ADF test (the formulas of `PhillipsPerron` in the Python package
+/// arch; not measured in Origin).
 pub fn pp(y: &[f64], terms: AdfTerms, lags: Option<usize>) -> Result<Pp, StationarityError> {
     check(y, 6)?;
     let n = y.len();

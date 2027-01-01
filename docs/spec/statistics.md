@@ -3538,8 +3538,9 @@ in `k`), `g0 = sum u^2 / T`, and the long-run variance `L = g0 + 2 sum_{j=1..l} 
 The critical values and the probability are the ADF test's (MacKinnon) for `T` points. A perfect fit or a flat series
 has no statistic and is refused as the ADF test refuses it. With no lags (`l = 0`) `Z(t)` is the ADF statistic without
 lagged differences. Checked against numpy (`tools/stationarity-ref.py`, `PP_CASES`, walk, AR(1) and trend, the three
-terms, lags default, 0, 2 and 5, to 1e-9). Not measured in Origin; the formulas are those of Phillips and Perron (1988)
-as the package arch writes them, and the window's layout is Argos's own.
+terms, lags default, 0, 2 and 5, to 1e-9). The same 36 rows were also checked against arch 9.0.0's `PhillipsPerron`
+(test types tau and rho, trends c, ct and n, the same lags): they agree to about 1e-13. Not measured in Origin; the
+formulas are those of Phillips and Perron (1988) as the package arch writes them, and the window's layout is Argos's own.
 
 ## 42 Exponential smoothing forecast (T374, T776, Origin 2024b Time Series Analysis app; not measured)
 

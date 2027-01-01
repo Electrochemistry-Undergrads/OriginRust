@@ -29,6 +29,28 @@ pub struct Intersection {
     pub count: usize,
 }
 
+/// The membership rows of lists (T403): `lists[set]` names the members of a set, in any order and length. One row
+/// per distinct name, in order of first appearance, with true for each set whose list holds it. Names are compared
+/// as written after trimming (capitals count); empty names are left out; a name twice in one list counts once.
+pub fn members_of_lists(lists: &[Vec<String>]) -> Vec<Vec<bool>> {
+    let mut rows: Vec<Vec<bool>> = Vec::new();
+    let mut index: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (set, list) in lists.iter().enumerate() {
+        for name in list {
+            let name = name.trim();
+            if name.is_empty() {
+                continue;
+            }
+            let row = *index.entry(name).or_insert_with(|| {
+                rows.push(vec![false; lists.len()]);
+                rows.len() - 1
+            });
+            rows[row][set] = true;
+        }
+    }
+    rows
+}
+
 /// The counts of an UpSet plot.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct UpSet {
@@ -131,5 +153,27 @@ mod tests {
         assert_eq!((u.intersections.len(), u.dropped), (MAX_INTERSECTIONS, 23));
         assert!(u.intersections[0].sets.len() == 1, "ties: fewest sets first");
         assert!(count(&[], 2).intersections.is_empty());
+    }
+
+    #[test]
+    fn lists_of_members_count_like_the_flag_table_of_the_same_sets() {
+        // T403: A = a, b, c, d; B = b, c, e; C = c, f. Sizes 4, 3, 2; only A 2 (a, d), A and B 1 (b), all three 1 (c),
+        // only B 1 (e), only C 1 (f), as set arithmetic by hand.
+        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        let lists = vec![names(&["a", "b", "c", "d"]), names(&["b", "c", "e"]), names(&["c", "f"])];
+        let rows = members_of_lists(&lists);
+        let u = count(&rows, 3);
+        assert_eq!(u.set_sizes, vec![4, 3, 2]);
+        let got: Vec<(Vec<usize>, usize)> = u.intersections.iter().map(|i| (i.sets.clone(), i.count)).collect();
+        let want = vec![(vec![0], 2), (vec![1], 1), (vec![2], 1), (vec![0, 1], 1), (vec![0, 1, 2], 1)];
+        assert_eq!(got, want);
+        // A blank around a name, and a second 'b' in A, change nothing.
+        let padded = vec![names(&[" a", "b ", "c", "d", "b"]), names(&["b", "c", "e"]), names(&["c", "f"])];
+        assert_eq!(count(&members_of_lists(&padded), 3), u);
+        // Capitals count: 'B' is not 'b'.
+        let capital = vec![names(&["B"]), names(&["b"])];
+        assert_eq!(members_of_lists(&capital), vec![vec![true, false], vec![false, true]]);
+        // Empty names are left out.
+        assert!(members_of_lists(&[names(&["", "  "])]).is_empty());
     }
 }

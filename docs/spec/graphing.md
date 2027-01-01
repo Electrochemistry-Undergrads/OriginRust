@@ -4509,6 +4509,15 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
 
 - A row is in a set when its cell holds a number other than 0, or text other than empty, `0`, `false` or `no`
   (letter case ignored). Masked rows and rows in no set are left out.
+- Input (T403; `Plot::sankey.upset_lists`, saved only when on; Plot Details > Intersections "Input", the CLI
+  `--upset-input auto|flags|lists`, MCP `options` the same): flags (above) or lists. A list: each set column names its
+  members, one name per cell in any order and length; every distinct name (trimmed, capitals count, blanks left out,
+  a name twice in one list counts once) is one row in the sets whose columns hold it (`argos_calc::upset::members_of_lists`),
+  so the counts are those of the same sets as a flag table. Each column's own masked rows are left out; the graph's row
+  mask is not used. Auto (new plots) reads lists when every set column holds at least two different texts that are
+  neither numbers nor a flag word (yes, no, true, false, x, y, n, +, -; letter case ignored), else flags, as before
+  (`argos_core::project::are_set_lists`). Numbers in lists (patient IDs) are read as flags unless the input is set to
+  lists. Old files read flags. Argos's rule, not measured in Origin.
 - Intersections are exclusive: a row counts once, for the exact sets it is in. They are sorted by size (largest
   first; ties by fewest sets, then set order); at most 40 are shown. A set's size counts all its rows. Sort and limit
   (T507; `Plot::sankey.upset_sort` and `upset_limit`, saved with the plot): the limit keeps that many of the largest
@@ -4537,7 +4546,6 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
 - Plot Details has an Intersections tab (T507, `DetailTab::UpSet`; the only tab of an UpSet plot beside the
   usual ones): Order (by size, by number of sets, by set order), Intersections Shown (All, up to 40, or 1 to 40)
   and the two colourings. One Undo step. Origin's own UpSet dialog was not measured; its layout is Argos's.
-- Not done: list-style input (a column of members per set).
 
 ### 14.36 The form of box charts (T783, 2026-12-24; from OriginLab's help, not measured)
 

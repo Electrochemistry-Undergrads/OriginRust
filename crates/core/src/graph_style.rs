@@ -967,6 +967,11 @@ pub struct SankeyStyle {
     /// New plots have them; a file without the field keeps the look it had.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub upset_axes: bool,
+    /// An UpSet plot (T403): each set column lists its members, one name per cell in any order and length, not a
+    /// membership flag per row. New plots set it from their columns (`Project::plot_upset`); a file without the
+    /// field reads its columns as flags, as before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub upset_lists: bool,
     /// A chord diagram (T598): no ticks and values round the ring; the ring then keeps their room.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub chord_no_ticks: bool,
@@ -1132,6 +1137,18 @@ mod tests {
         assert!(serde_json::to_string(&on).unwrap().contains(r#""flow_values":true"#));
         let old: SankeyStyle = serde_json::from_str("{}").unwrap();
         assert!(!old.flow_values && old.is_default());
+    }
+
+    #[test]
+    fn upset_lists_are_off_in_an_old_file_and_saved_only_when_on() {
+        // T403: a file without the field reads its set columns as flags, as before; saved only when on.
+        let old: SankeyStyle = serde_json::from_str(r#"{"stages":[1,2],"upset_axes":true}"#).unwrap();
+        assert!(!old.upset_lists);
+        assert!(!serde_json::to_string(&SankeyStyle::default()).unwrap().contains("upset_lists"));
+        let on = SankeyStyle { upset_lists: true, ..SankeyStyle::default() };
+        let text = serde_json::to_string(&on).unwrap();
+        assert!(text.contains(r#""upset_lists":true"#));
+        assert!(serde_json::from_str::<SankeyStyle>(&text).unwrap().upset_lists);
     }
 
     #[test]

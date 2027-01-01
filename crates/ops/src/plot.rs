@@ -296,6 +296,9 @@ pub struct PlotSpec {
     pub upset_by_set: bool,
     /// An UpSet plot without the count axes of its bars (T403).
     pub upset_no_axes: bool,
+    /// An UpSet plot's input (T403): `Some(true)` the set columns list their members, `Some(false)` they hold flags;
+    /// `None` reads the columns (see `are_set_lists`).
+    pub upset_input: Option<bool>,
     /// A chord diagram without ticks and values round the ring (T598).
     pub chord_no_ticks: bool,
     /// A chord diagram's names along the radius (T599).
@@ -585,7 +588,9 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             named_columns(project, book, sheet, &a.y)?
         };
         if sets.len() < 2 {
-            bail!("an UpSet plot needs two or more set columns: -y A -y B ... (or columns of only 0 and 1)");
+            bail!(
+                "an UpSet plot needs two or more set columns: -y A -y B ... (or columns of only 0 and 1, or columns that list the members of each set)"
+            );
         }
         let g = project.plot_upset(&sets)?;
         // T507: the order and number of the intersections.
@@ -595,6 +600,9 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             pl.sankey.upset_by_degree = a.upset_by_degree;
             pl.sankey.upset_by_set = a.upset_by_set;
             pl.sankey.upset_axes = !a.upset_no_axes;
+            if let Some(lists) = a.upset_input {
+                pl.sankey.upset_lists = lists;
+            }
         }
         g
     } else if matches!(template_from(a.template.as_deref(), suggested)?, Template::Network | Template::Chord) {

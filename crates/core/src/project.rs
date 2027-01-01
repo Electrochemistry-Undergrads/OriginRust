@@ -10,7 +10,7 @@ use crate::panels::{PanelError, PanelLayout, PanelPage, panel_layers};
 use crate::template::{Template, right_y_layer};
 use crate::worksheet::{Workbook, Worksheet};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A window of the project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -577,7 +577,9 @@ pub enum ProjectError {
     NetworkColumns,
     #[error("a chord diagram from a matrix needs a column of source names and two or more numeric columns of flows")]
     ChordMatrixColumns,
-    #[error("an UpSet plot needs two or more set columns (1 or 0 in each row for in or out of the set); select them")]
+    #[error(
+        "an UpSet plot needs two or more set columns (1 or 0 in each row for in or out of the set, or columns that list the members of each set); select them"
+    )]
     UpSetColumns,
     #[error("{0}")]
     BadName(String),
@@ -2376,7 +2378,8 @@ impl Project {
     }
 
     /// An UpSet plot (T403) of the set columns `sets` (two or more): a row is in a set when its cell holds a
-    /// number other than 0 or text other than empty, 0, false or no. The plot's Y column is the first set.
+    /// number other than 0 or text other than empty, 0, false or no; when the columns list their members
+    /// ([`are_set_lists`]), each distinct name is an item. The plot's Y column is the first set.
     pub fn plot_upset(&mut self, sets: &[ColumnId]) -> Result<WindowId, ProjectError> {
         for c in sets {
             self.column(*c).ok_or(ProjectError::NoSuchColumn(*c))?;
@@ -2390,6 +2393,8 @@ impl Project {
         if unique.len() < 2 {
             return Err(ProjectError::UpSetColumns);
         }
+        let cols: Vec<&Column> = unique.iter().filter_map(|c| self.column(*c)).collect();
+        let lists = are_set_lists(&cols);
         let long_name = self.locate(unique[0]).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(Template::UpSet);
         self.add_plot(graph, 0, unique[0])?;
@@ -2398,6 +2403,7 @@ impl Project {
                 for p in &mut l.plots {
                     p.sankey.stages = unique.clone();
                     p.sankey.upset_axes = true;
+                    p.sankey.upset_lists = lists;
                 }
             }
             if let Some(name) = long_name {
@@ -3029,6 +3035,28 @@ fn style_pareto(g: &mut crate::graph::Graph, right: usize) {
         // Origin labels the cumulative percent to 7 significant digits (T316, graphing 14.29).
         p.decor.labels.significant = Some(7);
     }
+}
+
+/// Whether the set columns list their members (T403): each holds at least two different texts that are neither
+/// numbers nor a flag word (yes, no, true, false, x, y, n, +, -; letter case ignored). Such columns are not 0/1
+/// flags: every distinct name is an item of the plot (`SankeyStyle::upset_lists`).
+pub fn are_set_lists(columns: &[&Column]) -> bool {
+    !columns.is_empty()
+        && columns.iter().all(|c| {
+            let mut names: HashSet<String> = HashSet::new();
+            for r in 0..c.len() {
+                if let Some(t) = crate::indexed::level_text(c, r) {
+                    let flag = matches!(
+                        t.to_ascii_lowercase().as_str(),
+                        "yes" | "no" | "true" | "false" | "x" | "y" | "n" | "+" | "-"
+                    );
+                    if t.parse::<f64>().is_err() && !flag {
+                        names.insert(t);
+                    }
+                }
+            }
+            names.len() >= 2
+        })
 }
 
 /// The columns of `sheet` that hold membership flags (T403): numeric, with at least one value, every value 0 or 1

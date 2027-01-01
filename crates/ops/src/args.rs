@@ -1482,6 +1482,11 @@ pub struct PlotArgs {
     /// UpSet plot (T403): leave out the count axes of the intersection and set bars.
     #[arg(long)]
     pub upset_no_axes: bool,
+    /// UpSet plot (T403): the set columns hold a membership flag (1 or 0) per row, or a list of the members of each
+    /// set (one name per cell, any order and length); auto reads the columns (lists when each has two or more names
+    /// that are not numbers or flag words).
+    #[arg(long, default_value = "auto", value_parser = ["auto", "flags", "lists"])]
+    pub upset_input: String,
     /// Chord diagram (T598): leave out the ticks and values round the ring.
     #[arg(long)]
     pub chord_no_ticks: bool,

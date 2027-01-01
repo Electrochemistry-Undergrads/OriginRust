@@ -11,9 +11,11 @@ PowerPoint file with one 16:9 slide per graph, the graph as a PNG fitted and cen
 
 - `crates/io/src/pptx.rs`: picture fit, package parts and escaping, errors.
 - `crates/cli/tests/send_pptx.rs`: `--all-graphs` (two slides, the tall page's picture), one `--graph`.
-- `crates/app/src/app/ui_tests/send_ppt.rs`: the menu item, the window's choice, the written file.
+- `crates/app/src/app/ui_tests/send_ppt.rs`: the menu item, the window's choice, the written file; the folder entry:
+  `a_folder_sends_its_own_graphs_to_powerpoint`, `an_empty_folder_opens_nothing`,
+  `a_folder_that_no_longer_exists_opens_nothing_and_does_not_panic`.
 
 ## Left
 
-- Origin's sendppt options (slide template, placement, slide titles, embedding as a graph object), the
-  window title-bar menu entry and the Project Explorer folder entry. (Send to Word: T242.)
+- Origin's sendppt options (slide template, placement, slide titles, embedding as a graph object) and the
+  window title-bar menu entry. (Send to Word: T242. The Project Explorer folder entry is done, graphing 17.11.)

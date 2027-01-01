@@ -49,3 +49,61 @@ fn the_word_choice_writes_a_docx_with_a_page_per_graph() {
     assert!(has("word/document.xml") && has("word/media/image2.png") && !has("ppt/"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Two graphs in the folder Runs, one in its subfolder Sub, the import's graph in the root (T232).
+fn folder_graphs(h: &mut Harness<'static, ArgosApp>) -> (WindowId, Vec<WindowId>) {
+    let import = project(h).graphs().next().unwrap().id;
+    let (ids, _) = super::export_folder::three_graphs(h);
+    let (a, b, c) = (ids[0], ids[1], ids[2]);
+    h.state_mut().doc.apply("Folders", |p| {
+        p.root.windows = vec![import];
+        let sub = argos_core::project::Folder { name: "Sub".into(), windows: vec![c], ..Default::default() };
+        p.root.folders.push(argos_core::project::Folder {
+            name: "Runs".into(),
+            windows: vec![a, b],
+            folders: vec![sub],
+            ..Default::default()
+        });
+    });
+    settle(h);
+    (import, vec![a, b])
+}
+
+#[test]
+fn a_folder_sends_its_own_graphs_to_powerpoint() {
+    let mut h = start(vec![data_file("send-folder")]);
+    let (_, own) = folder_graphs(&mut h);
+    let all: Vec<WindowId> = project(&h).graphs().map(|g| g.id).collect();
+    right_click(&mut h, "Runs");
+    click(&mut h, "Send Graphs to PowerPoint...");
+    let d = h.state().send_ppt.as_ref().expect("the window opens for the folder");
+    assert_eq!(d.chosen(), own, "the folder's own graphs, not those of its subfolder");
+    click(&mut h, "All graphs in the project (4)");
+    assert_eq!(h.state().send_ppt.as_ref().unwrap().chosen(), all);
+    click(&mut h, "Cancel");
+    assert!(h.state().send_ppt.is_none());
+}
+
+#[test]
+fn an_empty_folder_opens_nothing() {
+    let mut h = start(vec![data_file("send-folder-empty")]);
+    folder_graphs(&mut h);
+    h.state_mut().doc.apply("Empty folder", |p| {
+        p.root.folders.push(argos_core::project::Folder { name: "Empty".into(), ..Default::default() });
+    });
+    settle(&mut h);
+    right_click(&mut h, "Empty");
+    // The item is there, disabled: a folder without graphs has nothing to send.
+    assert!(h.get_by_label("Send Graphs to PowerPoint...").accesskit_node().is_disabled());
+    assert!(h.state().send_ppt.is_none(), "no graph, no window");
+}
+
+#[test]
+fn a_folder_that_no_longer_exists_opens_nothing_and_does_not_panic() {
+    let mut h = start(vec![data_file("send-folder-gone")]);
+    folder_graphs(&mut h);
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::SendFolderGraphsToPowerPoint(vec![7, 3]), &ctx);
+    settle(&mut h);
+    assert!(h.state().send_ppt.is_none());
+}

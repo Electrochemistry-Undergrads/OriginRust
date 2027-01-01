@@ -1472,6 +1472,11 @@ pub enum Action {
         graph: WindowId,
         changes: Vec<crate::obj_align::Change>,
     },
+    /// Ctrl+drag (T125): copies the objects that `changes` move, and the copies move; the originals stay. One undo step.
+    DuplicateObjects {
+        graph: WindowId,
+        changes: Vec<crate::obj_align::Change>,
+    },
     /// Moves a drawn object by `(dx, dy)` fractions of the layer frame: one undo step.
     MoveShape {
         graph: WindowId,
@@ -1775,6 +1780,8 @@ pub enum Action {
     ExportGraph(WindowId),
     /// Send Graphs to PowerPoint... of this graph's page: the window that picks the graphs (T232).
     SendGraphsToPowerPoint(WindowId),
+    /// Send Graphs to PowerPoint... of a Project Explorer folder (T232): the folder's own graphs, by its path.
+    SendFolderGraphsToPowerPoint(Vec<usize>),
     /// Write these graphs into a PowerPoint file, one slide each (T232), or, when the path ends in
     /// `.docx`, a Word document, one page each (T242).
     WriteGraphDocument {

@@ -9,9 +9,11 @@ contour now does all of this.
 
 ## Left
 
-- Origin's polar grid lines over the contour and the colour scale title (the Z column name); r(X) theta(Y) not probed.
+- r(X) theta(Y) not probed. (The polar grid lines over the contour are done: a new Polar Contour has Grid on Top of Data on,
+  see matrices 7k. The colour scale title is done too.)
 
 ## Tests
 
 - `crates/plot/src/field_tests.rs`: `a_polar_contour_is_drawn_inside_the_circle` (orientation, palette, lines, radius
-  minimum, the closed grid).
+  minimum, the closed grid), `a_polar_contour_grid_is_drawn_over_the_colours` (the grid lies over the bands),
+  `a_polar_contour_with_the_grid_under_the_data_keeps_it_under` (a saved graph with the box off keeps it under).

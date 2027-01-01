@@ -235,3 +235,28 @@ fn double_click_edits_the_line_in_one_undo_step() {
     menu(&mut h, "Edit", "Undo Edit straight line");
     assert!((lines(&h)[0].value - at).abs() < 1e-9);
 }
+
+#[test]
+fn an_ec50_style_line_keeps_its_label_number_and_name_through_ok() {
+    // T398: a line marked as an EC50 (its label shows the dose) opens with that label and keeps it on OK.
+    let mut h = start(vec![data_file("sline-ec50")]);
+    let ((x0, x1), (y0, y1)) = ranges(&h);
+    let at = (x0 + x1) / 2.0;
+    let id = graph(&h).id;
+    let line = StraightLine {
+        label_number: argos_core::straight_line::LabelNumber::PowerOfTen,
+        label_name: "EC50".into(),
+        ..StraightLine::new(true, at)
+    };
+    h.state_mut().doc.apply("Mark EC50", |p| p.graph_mut(id).unwrap().layers[0].straight_lines.push(line));
+    let on_line = data_point(&h, at, y1 + 0.05 * (y1 - y0));
+    double_click_at(&mut h, on_line);
+    assert!(h.state().straight_line_dialog.is_some(), "double click opens the window");
+    click(&mut h, "OK");
+    let l = lines(&h);
+    assert_eq!(l.len(), 1);
+    assert_eq!(
+        (l[0].label_name.as_str(), l[0].label_number),
+        ("EC50", argos_core::straight_line::LabelNumber::PowerOfTen)
+    );
+}

@@ -311,3 +311,31 @@ fn a_custom_time_of_day_on_the_axis_keeps_the_seconds_of_a_line() {
     let label = straight_line::value_text(&StraightLine::new(true, start + 15.0 / 86_400.0), axis, &resolved);
     assert_eq!(label, "00:00:15.00");
 }
+
+#[test]
+fn a_label_number_and_name_make_the_ec50_text() {
+    // T398: an EC50 mark at log10 dose -1 reads the dose 0.1, and its name comes in front.
+    let (p, g) = graph();
+    let axis = p.graph(g).unwrap().layers[0].x_axis.clone();
+    let resolved = ticks::resolve_axis(&axis, None);
+    let text = |line: &StraightLine| straight_line::value_text(line, &axis, &resolved);
+    let mut ec50 = StraightLine::new(true, -1.0);
+    ec50.label_number = argos_core::straight_line::LabelNumber::PowerOfTen;
+    ec50.label_name = "EC50".into();
+    assert_eq!(text(&ec50), "EC50 = 0.1");
+    // The rule stays with the line: a dragged line (another value) gives the dose at its new place.
+    ec50.value = -7.69897;
+    assert_eq!(text(&ec50), "EC50 = 2E-8");
+    ec50.value = -1.0;
+    ec50.format = Some(".2".into());
+    assert_eq!(text(&ec50), "EC50 = 0.10");
+    // The natural exponential, and the plain value with a name.
+    let mut e = StraightLine::new(true, 2.0);
+    e.label_number = argos_core::straight_line::LabelNumber::PowerOfE;
+    assert_eq!(text(&e), "7.38906");
+    let mut named = StraightLine::new(true, -1.0);
+    named.label_name = "EC50".into();
+    assert_eq!(text(&named), "EC50 = \u{2212}1");
+    // A plain line keeps its label.
+    assert_eq!(text(&StraightLine::new(true, -1.0)), "\u{2212}1");
+}

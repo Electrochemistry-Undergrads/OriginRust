@@ -4618,6 +4618,17 @@ impl ArgosApp {
             Action::MoveObjects { graph, changes } => {
                 self.doc.apply("Move objects", |p| crate::obj_align::apply(p, graph, &changes));
             }
+            Action::DuplicateObjects { graph, changes } => {
+                let shapes = self.shape_dialog_shapes();
+                let made = self.doc.apply("Copy objects", |p| crate::obj_align::duplicate(p, graph, &changes));
+                self.close_shape_dialog_if_changed(shapes);
+                // The copies are the selection, so that a second Ctrl+drag copies them again.
+                if let Some(state) = self.graphs.get_mut(&graph)
+                    && !made.is_empty()
+                {
+                    crate::graph_view::GraphUi::select_all(&mut state.selected, &mut state.also, made);
+                }
+            }
             Action::MoveShape { graph, layer, shape, dx, dy } => {
                 self.doc.apply("Move drawn object", |p| {
                     if let Some(s) =
@@ -4835,6 +4846,21 @@ impl ArgosApp {
                 let name = p.graph(graph).map(|g| g.name.clone()).unwrap_or_default();
                 let all = p.graphs().map(|g| g.id).collect();
                 self.send_ppt = Some(crate::dialogs::send_ppt::SendPptDialog::new((graph, name), all));
+            }
+            Action::SendFolderGraphsToPowerPoint(path) => {
+                let p = self.doc.project();
+                let graphs: Vec<WindowId> =
+                    explorer::windows_in(p, &path).into_iter().filter(|id| p.graph(*id).is_some()).collect();
+                // A folder that has no graph (or that is gone) opens nothing.
+                if !graphs.is_empty() {
+                    let name = if path.is_empty() {
+                        explorer::root_label(p, &project_name_of(self.path.as_deref()))
+                    } else {
+                        explorer::folder_at(&p.root, &path).map(|f| f.name.clone()).unwrap_or_default()
+                    };
+                    let all = p.graphs().map(|g| g.id).collect();
+                    self.send_ppt = Some(crate::dialogs::send_ppt::SendPptDialog::for_folder(&name, graphs, all));
+                }
             }
             Action::WriteGraphDocument { graphs, path } => {
                 // 300 dpi pictures, as Export Graphs' default resolution.

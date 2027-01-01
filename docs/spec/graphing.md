@@ -3546,7 +3546,7 @@ Origin's Plot > Specialized > "Polar theta(X) r(Y)" and "Polar r(X) theta(Y)", a
 - Geometry (`LayerGeometry::polar`, a `PolarMap`): the circle is centred in the frame, its radius is half the smaller side. `data_to_page(theta, r)` puts the point at distance `|r| / (radius axis upper limit)` of the circle's radius from the centre in the direction `zero_deg + theta` (minus theta when clockwise; a negative r points the opposite way; the centre is radius 0, `PolarMap::zero_centred`, which is off for radar charts, where the lower limit is the centre); `page_to_data` is its inverse (angle in [0, one turn)); `checked_data_to_page` gives `None` for a radius whose size is outside the radius axis range (so the hole below the lower limit stays empty). So lines, symbols, hit testing and the cursor read-out use the same functions as for rectangular layers. Lines are straight segments between the points on the page (no arcs between them).
 - A point whose radius lies outside the radius range (below the lower limit too) is not drawn, and the line breaks there (it is not clipped to the circle). With the automatic range every point is inside.
 - Axes: the angle axis is fixed, one turn (0 to 360 in steps of 30, or 0 to 2 pi in steps of a quarter of pi in radians) whatever the data hold; the end of the turn coincides with 0 so only one label stands there. The radius axis uses the layer's Y axis settings and its automatic range rule (`crates/core/src/autorange.rs`: the data span plus the rescale margin, 8 % as in Origin, rounded outwards) on the radius values, with the lower limit cut at 0; its upper limit is the circle's edge and its lower limit the hole round the centre. A fixed `min` and `max` of the Y axis work as usual.
-- Drawing (`crates/plot/src/polar.rs`): the grid first (rings at the radius major ticks, spokes at the angle major ticks, in the grid styles of the Y and X axis), then the data, then the outer circle in the angle axis' colour and width with outward ticks, the angle labels outside the circle (the text box is pushed away along its direction so that its nearest point is a fixed gap off the circle), and the radius axis left of the circle (0.2 radii off its edge): line, ticks pointing left and the labels left of the line, on the upper and the lower half, from the circle's top and bottom to the hole, the centre labelled once when there is no hole. The grid's spokes start at the hole. Cartesian axes, axis titles and the rectangular frame are not drawn. The legend and free labels work as for any layer. The labels count towards the room kept inside the page.
+- Drawing (`crates/plot/src/polar.rs`): the grid first (rings at the radius major ticks, spokes at the angle major ticks, in the grid styles of the Y and X axis), then the data (except in a Polar Contour, whose grid lies over the colours: matrices 7k), then the outer circle in the angle axis' colour and width with outward ticks, the angle labels outside the circle (the text box is pushed away along its direction so that its nearest point is a fixed gap off the circle), and the radius axis left of the circle (0.2 radii off its edge): line, ticks pointing left and the labels left of the line, on the upper and the lower half, from the circle's top and bottom to the hole, the centre labelled once when there is no hole. The grid's spokes start at the hole. Cartesian axes, axis titles and the rectangular frame are not drawn. The legend and free labels work as for any layer. The labels count towards the room kept inside the page.
 - Template (measured above): page 8.04 by 6.15 in, a square layer from 23.3 % and 11.7 % of the page, the legend centred at 0.84 of the layer's width and 0.11 of its height above its top edge, the default Rescale Margin of 8 %.
 - Differences left: the radius axis title (Origin writes the Y column's name left of the axis), Gradians and Custom units, a dialog for the units, and Origin's minor ticks (one between the major ones) on both axes.
 - `.opj`: written as a plain line plot on rectangular axes; the save warns that the polar layer was not written, and the `.opj.argos` companion keeps the layer (round trip tested).
@@ -5702,7 +5702,9 @@ selection behaviour follows Origin's convention for Object Edit buttons.
 Origin 2016's Graph > Add Straight Line (`addline`; probes `tools/origin-ref/addline-*.lines.txt`):
 Type Vertical (default) or Horizontal, At Value (0), Color (black), Style (Solid, Dash, Dot, Dash
 Dot, Dash Dot Dot, Short Dash, Short Dot, Short Dash Dot), Label Display Format (automatic;
-".2" gives two decimals), Label Location Top (default), Bottom, Left or Right,
+".2" gives two decimals), Label Number (Value, the default; 10^Value or e^Value, which shows the number the
+value is the logarithm of: T398, Argos's own rows, not measured), Label Name (empty by default; `NAME = number`
+when set), Label Location Top (default), Bottom, Left or Right,
 Selectable and Moveable (on), Name. It makes the line (`vline`, `vline1`, ..., `hline`, ... or the
 name) and its label (`<name>Text`), 0.5 pt wide, attached to the layer's scales; a vertical line
 runs from the Y axis' from to its to at X = value, and these ends stay where they were after a
@@ -5810,7 +5812,16 @@ copying are distinct routes outside this slice.
     act on the selected object only.
   - Copy of a selection takes only the objects of it that still exist; an index that an undo has
     moved away is ignored, not an error.
-- **Not done:** attachment to data or page, and Ctrl+drag copies.
+- **Ctrl+drag copies (T125, 2027-01-01, Argos's choice, not measured in Origin; its drawing guide documents the
+  Ctrl-drag duplication, its details are not):** dragging a selected drawn object, text label, several selected
+  objects or a group with Ctrl held leaves the originals where they are and moves copies by the same distance,
+  where the button is let go (snap to grid applies as for a move). Ctrl is read at the release, not when the drag
+  starts; while it is held during a drag the cursor is the copy cursor. Escape during the drag copies nothing and
+  moves nothing, whether Ctrl is held or not when it is pressed; it cancels a plain drag of these objects too. The copies are ordinary drawn objects and labels in no group, at the end of their layer's list, the
+  selection is the copies, and the whole drag is one undo step, "Copy objects". The clipboard is not used, so a
+  Ctrl+drag keeps what Copy holds. Legends, axis titles, slopes, lines and plots are not copied. A Ctrl+click without
+  movement changes nothing, as before.
+- **Not done:** attachment to data or page.
 
 
 ### 17.9 Pictures on a graph page (T216, 2026-11-20, not measured)
@@ -5854,6 +5865,13 @@ centred, named after the graph. The command line does the same with `argos expor
 (`--graph` repeated or `--all-graphs`; `--dpi`, `--image-width`, `--image-height` and `--margin` apply to the
 pictures). Checked by opening the file in PowerPoint (Microsoft 365, through COM: 2 slides, 960 x 540 pt, one
 picture each, no repair prompt). Origin's slide template, placement and title options are not offered.
+
+**Project Explorer folder (T232, 2026-12-31, Argos's choice, not measured).** Right-clicking a folder of the Project
+Explorer (the root too) has **Send Graphs to PowerPoint...** after Restricted in Viewer; it is disabled when the folder
+has no graph. The same window opens with **Graphs in the folder NAME (N)** as the first choice, where N counts the
+folder's own graphs only (not those of its subfolders), in project order, hidden and minimized ones included; the
+root's name is the project's name as the explorer shows it. OK writes the same file as the graph page's item. A folder
+that no longer exists opens nothing.
 
 **Word (T242, 2026-11-20).** The same window has **PowerPoint (.pptx)** (the default) and **Word (.docx)**; with
 Word, OK asks for a `.docx` (Graphs.docx) and writes one graph per page (`argos_io::docx`): the graph's 300 dpi PNG

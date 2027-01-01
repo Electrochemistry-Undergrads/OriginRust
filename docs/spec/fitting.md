@@ -869,7 +869,9 @@ like); otherwise the request is refused ("has no EC50 to mark") and nothing chan
 not half way at its EC50: in DoseRespShift, EC50Shift and the Gaddum/Schild functions the EC50 belongs to the curve
 without the antagonist (T780). Two dashed straight lines (section "Straight lines" of graphing, T67) in the fitted curve's colour,
 1 pt, cross at the half response: a vertical one at the EC50 on the plot's X scale (`log10 EC50` when
-the curve is half way there, so X is the log dose; `ln EC50` for Boltzmann) labelled at the top with its X value, and a horizontal one at
+the curve is half way there, so X is the log dose; `ln EC50` for Boltzmann) labelled at the top as `EC50 = value`
+(T398: the label shows the EC50 itself, 10 to the power of the X value, or e to it, by the line's Label Number rule;
+the rule moves with the line when it is dragged), and a horizontal one at
 the half response labelled at the right; they are named `vline`/`hline` (the next free names) and can be edited like any
 straight line. The marks are tested in `crates/core/src/fit_marks.rs`, `crates/cli/tests/it/fit.rs`
 (`a_dose_response_fit_marks_its_ec50_on_the_figure`) and the Fit window UI test
@@ -880,8 +882,8 @@ graph of the project shows is not marked, and a new figure shows only the first 
 marked. A fit without an EC50 makes the whole fit fail, as one curve does. Argos's choice, not measured. Tested in
 `fit_marks.rs` (`several_fits_on_one_graph_each_get_their_marks_in_their_own_colour`), the command line test
 `several_fits_mark_only_the_curves_on_the_figure` and the Fit window UI test
-`the_fit_window_marks_the_ec50_of_each_of_several_dose_response_fits`. Other levels (EC20, EC80) and a text label with
-the EC50 itself instead of its log are not built.
+`the_fit_window_marks_the_ec50_of_each_of_several_dose_response_fits`. Other levels (EC20, EC80) are not built. The label
+shows the EC50 itself (T398 follow-up); Argos's own choice, not measured.
 
 ## Robust fit and outlier removal (ROUT; T535, Origin 2027 assay tools; not measured)
 

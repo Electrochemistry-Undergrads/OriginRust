@@ -699,6 +699,12 @@ pub enum Action {
         shape: usize,
         cut: bool,
     },
+    /// Cut or Copy of every selected drawn object and text label of the graph, together (T125): one
+    /// clipboard, one undo step for Cut.
+    CopyObjects {
+        graph: WindowId,
+        cut: bool,
+    },
     /// An axis title's right-click Copy as a text label (and Cut, which also deletes the title, one
     /// undo step; T148).
     CopyTitle {

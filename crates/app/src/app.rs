@@ -2326,6 +2326,15 @@ impl ArgosApp {
 
     /// Applies a change made from a graph window (right-click menus, Delete, Ctrl+R) as one undo
     /// step.
+    /// True when `kind` of `layer` is one of several selected objects (T125): a right-click Cut or
+    /// Copy on a member then takes them all.
+    fn among_several_selected(&self, graph: WindowId, layer: usize, kind: argos_plot::scene::ObjectKind) -> bool {
+        self.graphs.get(&graph).is_some_and(|s| {
+            let all = s.multi_selection();
+            all.len() > 1 && all.contains(&(layer, kind))
+        })
+    }
+
     fn edit_graph(&mut self, graph: WindowId, op: GraphOp) {
         if let GraphOp::HidePlot { layer, plot } = op {
             self.doc.apply("Hide data plot", |p| objects::set_plot_visible(p, graph, layer, plot, false));
@@ -4887,9 +4896,30 @@ impl ArgosApp {
                 self.fill_pattern = Some(crate::dialogs::fill_pattern::FillPatternDialog::new(kind, columns, rows));
             }
             Action::CopyShape { graph, layer, shape, cut } => {
-                let copied = self.doc.project().graph(graph).is_some_and(|g| crate::shape_clip::copy(g, layer, shape));
+                if self.among_several_selected(graph, layer, argos_plot::scene::ObjectKind::Shape(shape)) {
+                    self.apply(Action::CopyObjects { graph, cut }, ctx);
+                } else {
+                    let copied =
+                        self.doc.project().graph(graph).is_some_and(|g| crate::shape_clip::copy(g, layer, shape));
+                    if copied && cut {
+                        self.edit_graph(graph, crate::actions::GraphOp::DeleteShape { layer, shape });
+                    }
+                }
+            }
+            Action::CopyObjects { graph, cut } => {
+                let selection = self.graphs.get(&graph).map(|s| s.multi_selection()).unwrap_or_default();
+                let copied =
+                    self.doc.project().graph(graph).is_some_and(|g| crate::shape_clip::copy_all(g, &selection));
                 if copied && cut {
-                    self.edit_graph(graph, crate::actions::GraphOp::DeleteShape { layer, shape });
+                    self.doc.apply("Cut objects", |p| {
+                        if let Some(g) = p.graph_mut(graph) {
+                            crate::shape_clip::remove_all(g, &selection);
+                        }
+                    });
+                    if let Some(state) = self.graphs.get_mut(&graph) {
+                        state.selected = None;
+                        state.also.clear();
+                    }
                 }
             }
             Action::ObjectProperties { graph } => {
@@ -4904,7 +4934,9 @@ impl ArgosApp {
                 match op {
                     GraphClip::Cut | GraphClip::Copy => {
                         let cut = op == GraphClip::Cut;
+                        let several = state.multi_selection().len() > 1;
                         let next = match state.selected {
+                            _ if several => Some(Action::CopyObjects { graph, cut }),
                             Some((layer, K::Shape(shape))) => Some(Action::CopyShape { graph, layer, shape, cut }),
                             Some((layer, K::Label(label))) => Some(Action::CopyLabel { graph, layer, label, cut }),
                             Some((layer, K::Legend)) => Some(Action::CopyLegend { graph, layer, cut }),
@@ -4912,7 +4944,8 @@ impl ArgosApp {
                             Some((layer, K::YTitle)) => Some(Action::CopyTitle { graph, layer, y: true, cut }),
                             _ => None,
                         };
-                        if cut && next.is_some() {
+                        // A group of objects is cleared by its own Cut, which reads the selection first.
+                        if cut && !several && next.is_some() {
                             state.selected = None;
                         }
                         if let Some(next) = next {
@@ -4954,10 +4987,14 @@ impl ArgosApp {
                 }
             }
             Action::CopyLabel { graph, layer, label, cut } => {
-                let copied =
-                    self.doc.project().graph(graph).is_some_and(|g| crate::shape_clip::copy_label(g, layer, label));
-                if copied && cut {
-                    self.edit_graph(graph, crate::actions::GraphOp::DeleteLabel { layer, label });
+                if self.among_several_selected(graph, layer, argos_plot::scene::ObjectKind::Label(label)) {
+                    self.apply(Action::CopyObjects { graph, cut }, ctx);
+                } else {
+                    let copied =
+                        self.doc.project().graph(graph).is_some_and(|g| crate::shape_clip::copy_label(g, layer, label));
+                    if copied && cut {
+                        self.edit_graph(graph, crate::actions::GraphOp::DeleteLabel { layer, label });
+                    }
                 }
             }
             Action::PickGraphImage { graph, layer, page } => self.pick_graph_images(graph, layer, page, ctx),
@@ -4966,15 +5003,25 @@ impl ArgosApp {
             }
             Action::PasteShape { graph, layer, page } => {
                 use crate::shape_clip::Pasted;
-                if let Some(pasted) =
-                    self.doc.project().graph(graph).and_then(|g| crate::shape_clip::placed(g, layer, page))
-                {
-                    let what = if matches!(pasted, Pasted::Shape(_)) { "Paste drawn object" } else { "Paste text" };
+                let pasted = self
+                    .doc
+                    .project()
+                    .graph(graph)
+                    .map(|g| crate::shape_clip::placed_all(g, layer, page))
+                    .unwrap_or_default();
+                if !pasted.is_empty() {
+                    let what = match pasted.as_slice() {
+                        [Pasted::Shape(_)] => "Paste drawn object",
+                        [Pasted::Label(_)] => "Paste text",
+                        _ => "Paste objects",
+                    };
                     self.doc.apply(what, |p| {
                         if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
-                            match pasted {
-                                Pasted::Shape(s) => l.shapes.push(s),
-                                Pasted::Label(t) => l.labels.push(t),
+                            for item in pasted {
+                                match item {
+                                    Pasted::Shape(s) => l.shapes.push(s),
+                                    Pasted::Label(t) => l.labels.push(t),
+                                }
                             }
                         }
                     });

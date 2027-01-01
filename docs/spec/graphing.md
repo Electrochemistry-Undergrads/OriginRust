@@ -5747,7 +5747,19 @@ copying are distinct routes outside this slice.
   - Paste goes to the active layer, at the page point clicked last with either button, or the
     middle of the layer before any click.
   - Each item is greyed while it has nothing to work on.
-- **Not done:** attachment to data or page, several objects at once, and Ctrl+drag copies.
+- **Several objects (T125, 2026-11-20; Argos's choice, not measured):** with several drawn objects
+  and text labels selected (Shift+click, or a group), Edit > Cut and Copy, Ctrl+X and Ctrl+C, and the
+  right-click Cut or Copy on any of them take all of them, in one clipboard.
+  - Paste puts the set's top-left corner at the clicked point. Each object keeps its offset from that
+    corner in page points, so the set keeps its shape also when it is pasted into a layer of another
+    size. Objects are pasted shapes first, then labels, each in its stacking order; the copies are in
+    no group.
+  - Cut deletes all of them in one undo step ("Cut objects"). Paste is one undo step too: "Paste
+    drawn object" or "Paste text" for one object, "Paste objects" for several. Delete and Clear still
+    act on the selected object only.
+  - Copy of a selection takes only the objects of it that still exist; an index that an undo has
+    moved away is ignored, not an error.
+- **Not done:** attachment to data or page, and Ctrl+drag copies.
 
 
 ### 17.9 Pictures on a graph page (T216, 2026-11-20, not measured)

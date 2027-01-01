@@ -234,6 +234,133 @@ fn time_series_explorer_steps_and_plays_from_the_bar() {
     assert_eq!(h.state().doc.undo_label(), Some("Explorer Rescale Y"));
 }
 
+/// The 50-point Time Series Explorer of the tests below.
+fn explorer_of_50_points(h: &mut Harness<'static, ArgosApp>) -> argos_core::WindowId {
+    let mut graph = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        let v = (0..50).map(|i| f64::from(i).sin()).collect();
+        let y = p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap();
+        graph = p.plot_columns(argos_core::template::Template::TimeSeriesExplorer, &[y]).unwrap();
+    });
+    settle(h);
+    graph
+}
+
+#[test]
+fn a_click_in_the_upper_layer_shows_its_interval() {
+    // T416: a click in the upper layer shows the interval at its X, in one undo step with the bar's steps.
+    let mut h = start(Vec::new());
+    let graph = explorer_of_50_points(&mut h);
+    let current = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().explorer.unwrap().current;
+    let frame = argos_plot::layout_geometry(project(&h), graph).unwrap()[0].frame;
+    // Near the top of the frame, at a fraction of its width.
+    let at = |h: &Harness<'static, ArgosApp>, fx: f64| {
+        graph_ui(h).page_point(frame.x + frame.w * fx, frame.y + frame.h * 0.1).unwrap()
+    };
+    let p75 = at(&h, 0.75);
+    click_at(&mut h, p75);
+    settle(&mut h);
+    assert_eq!(current(&h), 7);
+    assert_eq!(h.state().doc.undo_label(), Some("Explore Interval"));
+    // A second click in the same layer (already active) shows its interval too.
+    let p25 = at(&h, 0.25);
+    click_at(&mut h, p25);
+    settle(&mut h);
+    assert_eq!(current(&h), 2);
+    // Both clicks are one undo step.
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(current(&h), 0);
+    // With another tool on (the data reader) the click is not an interval's.
+    h.state_mut().graphs.values_mut().next().unwrap().reader = true;
+    settle(&mut h);
+    let p90 = at(&h, 0.9);
+    click_at(&mut h, p90);
+    settle(&mut h);
+    assert_eq!(current(&h), 0, "the undo left interval 0, the click did not move it");
+    // The Text tool switches itself off with its click: that click opens the text window and nothing else.
+    let g = h.state_mut().graphs.values_mut().next().unwrap();
+    (g.reader, g.text_tool) = (false, true);
+    settle(&mut h);
+    let revision = h.state().doc.revision();
+    click_at(&mut h, p75);
+    settle(&mut h);
+    assert!(h.state().text_dialog.is_some(), "the text window is open");
+    assert_eq!(current(&h), 0);
+    assert_eq!(h.state().doc.revision(), revision, "no undo step");
+}
+
+#[test]
+fn explorer_plays_at_the_chosen_speed() {
+    // T416: the seconds each interval shows while playing; the default is one second.
+    let mut h = start(Vec::new());
+    let graph = explorer_of_50_points(&mut h);
+    let current = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().explorer.unwrap().current;
+    let secs = |h: &mut Harness<'static, ArgosApp>, s: Option<f64>| {
+        h.state_mut().graphs.values_mut().next().unwrap().explorer_secs = s;
+    };
+    // Tenth of a second: the next interval comes within 0.4 s of harness time (steps of 0.02 s).
+    secs(&mut h, Some(0.1));
+    h.get_by_label("Play").click();
+    let mut steps = 0;
+    while current(&h) == 0 && steps < 20 {
+        h.run_steps(1);
+        steps += 1;
+    }
+    assert_eq!(current(&h), 1);
+    h.get_by_label("Pause").click();
+    settle(&mut h);
+    // The default: the same 0.4 s of harness time does not reach the next interval.
+    secs(&mut h, None);
+    h.get_by_label("Play").click();
+    h.run_steps(20);
+    assert_eq!(current(&h), 1);
+    h.get_by_label("Pause").click();
+    settle(&mut h);
+}
+
+#[test]
+fn playback_stops_when_the_graph_window_is_closed() {
+    // T416: a closed graph is not drawn, so its playback stops; opened again it shows its interval, paused.
+    let mut h = start(Vec::new());
+    let graph = explorer_of_50_points(&mut h);
+    let ctx = h.ctx.clone();
+    let current = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().explorer.unwrap().current;
+    h.get_by_label("Play").click();
+    settle(&mut h);
+    h.state_mut().apply(Action::HideWindow(graph), &ctx);
+    settle(&mut h);
+    let before = current(&h);
+    h.run_steps(60);
+    h.state_mut().apply(Action::Focus(graph), &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label("Play").is_some(), "paused: the window says Play");
+    assert_eq!(current(&h), before, "the interval it was on");
+}
+
+#[test]
+fn a_click_puts_a_band_dragged_by_hand_back_on_its_interval() {
+    // T416: the band dragged off its interval; a click on the interval it shows, 0, puts it back.
+    let mut h = start(Vec::new());
+    let graph = explorer_of_50_points(&mut h);
+    let frame = argos_plot::layout_geometry(project(&h), graph).unwrap()[0].frame;
+    let zoom = project(&h).graph(graph).unwrap().layers[1].zoom.unwrap();
+    h.state_mut().doc.apply("drag", |p| {
+        let r = &mut p.graph_mut(graph).unwrap().layers[0].shapes[zoom];
+        (r.x1, r.x2) = (0.7, 0.8);
+    });
+    settle(&mut h);
+    let on_zero = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().explorer_band_on(0);
+    assert!(!on_zero(&h), "the dragged band is off interval 0");
+    let at = graph_ui(&h).page_point(frame.x + frame.w * 0.05, frame.y + frame.h * 0.1).unwrap();
+    click_at(&mut h, at);
+    settle(&mut h);
+    assert!(on_zero(&h), "the click put the band back on interval 0");
+    assert_eq!(h.state().doc.undo_label(), Some("Explore Interval"));
+}
+
 #[test]
 fn sticky_notes_pin_to_a_sheet_take_text_and_collapse() {
     // T421: Window > Sticky Note on Sheet, typing, a colour, Collapse and Delete Note.
@@ -313,6 +440,71 @@ fn flash_fill_fills_values_or_keeps_the_formula() {
     settle(&mut h);
     assert_eq!(cell(&h, out2, 1), "Hopper, G.");
     assert!(project(&h).column(out2).unwrap().formula.as_deref().is_some_and(|f| f.starts_with("token(")));
+}
+
+#[test]
+fn flash_fill_reads_only_the_ticked_columns() {
+    // T430: a tick for each source column says which of them Flash Fill reads.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut out = argos_core::ColumnId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| argos_core::ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        p.add_column(b, 0, argos_core::Designation::Y, text(&["x1", "x2"])).unwrap();
+        p.add_column(b, 0, argos_core::Designation::Y, text(&["x1", "y2"])).unwrap();
+        out = p.add_column(b, 0, argos_core::Designation::Y, text(&["x1", ""])).unwrap();
+    });
+    settle(&mut h);
+    let cell = |h: &Harness<'static, ArgosApp>, c, r| {
+        argos_core::indexed::level_text(project(h).column(c).unwrap(), r).unwrap_or_default()
+    };
+    let value = |h: &Harness<'static, ArgosApp>| h.state().flash_fill.as_ref().unwrap().fill.values[1].clone();
+    h.state_mut().apply(Action::FlashFill(out), &ctx);
+    settle(&mut h);
+    assert_eq!(value(&h), "x2", "both columns read: the first one gives the rule");
+    // Untick A: the rule reads B alone.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "A").click();
+    settle(&mut h);
+    assert_eq!(value(&h), "y2");
+    // Untick B too: the message appears and Fill Values changes nothing.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "B").click();
+    settle(&mut h);
+    let message = argos_core::project::ProjectError::FlashFillNoRule.to_string();
+    assert!(h.query_by_label(&message).is_some(), "the window says why");
+    h.get_by_label("Fill Values").click();
+    settle(&mut h);
+    assert!(h.state().flash_fill.is_some(), "the window stays open");
+    assert_eq!(cell(&h, out, 1), "");
+    // Tick B again: Fill Values writes its values.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "B").click();
+    settle(&mut h);
+    h.get_by_label("Fill Values").click();
+    settle(&mut h);
+    assert_eq!(cell(&h, out, 1), "y2");
+}
+
+#[test]
+fn flash_fill_keeps_its_buttons_on_screen_with_many_sources() {
+    // T430: a tick for every column to the left. On a sheet with very many of them the list scrolls, so the
+    // buttons stay on the screen.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut out = argos_core::ColumnId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        for k in 0..1500 {
+            let cells = vec![format!("v{k}"), format!("w{k}")];
+            p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::text(cells)).unwrap();
+        }
+        out = p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::text(vec!["v7".into()])).unwrap();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::FlashFill(out), &ctx);
+    settle(&mut h);
+    let screen = ctx.content_rect();
+    assert!(h.get_by_label("Fill Values").rect().max.y <= screen.max.y, "Fill Values is on the screen");
+    assert!(h.get_by_label("Keep Formula").rect().max.y <= screen.max.y, "Keep Formula is on the screen");
 }
 
 #[test]

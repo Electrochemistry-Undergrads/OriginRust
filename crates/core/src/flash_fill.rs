@@ -481,21 +481,41 @@ pub struct FlashFill {
 }
 
 impl Project {
+    /// The columns Flash Fill reads for `target` when nothing is chosen (T430): those left of it in its sheet
+    /// that hold any text or number, in sheet order.
+    pub fn flash_fill_sources(&self, target: ColumnId) -> Vec<ColumnId> {
+        let Some((_, sheet, _)) = self.locate(target) else { return Vec::new() };
+        let at = sheet.columns.iter().position(|c| c.id == target).unwrap_or(0);
+        sheet.columns[..at].iter().filter(|c| (0..c.len()).any(|r| !shown(c, r).is_empty())).map(|c| c.id).collect()
+    }
+
     /// Flash Fill for column `target`: its non-empty cells are the examples, the columns left of it in its sheet
     /// (those with any text or number) the sources. An error when there is no example or no rule fits.
     pub fn flash_fill(&self, target: ColumnId) -> Result<FlashFill, ProjectError> {
+        self.flash_fill_from(target, None)
+    }
+
+    /// Flash Fill for column `target` reading only the columns `only` (T430) of the sources that
+    /// [`Project::flash_fill_sources`] gives; `None` is the default. With `only` and no source left, an error.
+    pub fn flash_fill_from(&self, target: ColumnId, only: Option<&[ColumnId]>) -> Result<FlashFill, ProjectError> {
         let (_, sheet, col) = self.locate(target).ok_or(ProjectError::NoSuchColumn(target))?;
         let rows = sheet.row_count();
         let text = shown;
         let at = sheet.columns.iter().position(|c| c.id == target).unwrap_or(0);
-        let sources: Vec<&crate::column::Column> =
-            sheet.columns[..at].iter().filter(|c| (0..c.len()).any(|r| !text(c, r).is_empty())).collect();
+        let sources: Vec<&crate::column::Column> = sheet.columns[..at]
+            .iter()
+            .filter(|c| only.is_none_or(|o| o.contains(&c.id)))
+            .filter(|c| (0..c.len()).any(|r| !text(c, r).is_empty()))
+            .collect();
         let row_of = |r: usize| sources.iter().map(|c| text(c, r)).collect::<Vec<String>>();
         // Arithmetic reads dates and times by their stored values (T594).
         let raw_of = |r: usize| sources.iter().map(|c| stored(c, r)).collect::<Vec<String>>();
         let examples: Vec<usize> = (0..col.len()).filter(|&r| !text(col, r).is_empty()).collect();
         if examples.is_empty() {
             return Err(ProjectError::FlashFillNoExample);
+        }
+        if only.is_some() && sources.is_empty() {
+            return Err(ProjectError::FlashFillNoRule);
         }
         let pairs: Vec<(Vec<String>, String)> = examples.iter().map(|&r| (row_of(r), text(col, r))).collect();
         let raw: Vec<(Vec<String>, String)> = examples.iter().map(|&r| (raw_of(r), stored(col, r))).collect();
@@ -662,6 +682,24 @@ mod tests {
         // A copied number stays a copy (a text rule of the source alone).
         let copy = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0])).unwrap();
         assert_eq!(p.flash_fill(copy).unwrap().formula.as_deref(), Some("col(A)$"));
+    }
+
+    /// T430: the columns Flash Fill reads can be chosen; with none chosen the rule is the default one.
+    #[test]
+    fn flash_fill_reads_only_the_chosen_columns() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::text(vec!["x1".into(), "x2".into()])).unwrap();
+        let bc = p.add_column(b, 0, Designation::Y, ColumnData::text(vec!["x1".into(), "y2".into()])).unwrap();
+        let out = p.add_column(b, 0, Designation::Y, ColumnData::text(vec!["x1".into(), String::new()])).unwrap();
+        assert_eq!(p.flash_fill_sources(out), [a, bc]);
+        assert_eq!(p.flash_fill(out).unwrap().values, ["x1", "x2"]);
+        let chosen = p.flash_fill_from(out, Some(&[bc])).unwrap();
+        assert_eq!(chosen.values, ["x1", "y2"]);
+        assert_eq!(chosen.sources, [bc]);
+        assert_eq!(chosen.formula.as_deref(), Some("col(B)$"));
+        // Nothing chosen: no rule, even though the examples are there.
+        assert_eq!(p.flash_fill_from(out, Some(&[])).unwrap_err(), ProjectError::FlashFillNoRule);
     }
 
     #[test]

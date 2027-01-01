@@ -2,7 +2,7 @@
 //! page), the preset bounds of a fit (Find Peaks page), the function and the properties of the fitted peaks (Fit
 //! Peaks page). See docs/spec/analysis-tools.md 11.1 and 11.2.
 
-use argos_core::analysis::{IntegralSpec, LimitMode, PeakBounds, PeakProperties, PeakShape};
+use argos_core::analysis::{IntegralSpec, LimitMode, PeakBounds, PeakChainSpec, PeakProperties, PeakShape};
 use eframe::egui::{self, DragValue};
 
 /// Integration Window Width.
@@ -278,5 +278,47 @@ impl PeakResultsForm {
 
     pub(super) fn parameters(&self) -> bool {
         self.parameters
+    }
+
+    /// The inverse of the getters above (T169): the page settings a loaded theme holds.
+    pub(super) fn from_spec(spec: &PeakChainSpec) -> Self {
+        let mut form = PeakResultsForm::default();
+        match spec.chain.limits {
+            LimitMode::Baseline => {}
+            LimitMode::HalfHeight => form.half_height = true,
+            LimitMode::Fixed { left, right } => {
+                form.window = Window::Fixed;
+                form.left = left;
+                form.right = right;
+                form.same = left == right;
+            }
+            LimitMode::AnchorPoints => form.window = Window::AnchorPoints,
+        }
+        form.integral = spec.integral;
+        form.all_peaks = spec.integral.first.is_none();
+        form.first = spec.integral.first.unwrap_or(1);
+        if let Some(fit) = &spec.fit {
+            let p = *fit.properties;
+            let tick = |value: Option<f64>, default: Ticked| Ticked {
+                on: value.is_some(),
+                value: value.unwrap_or(default.value),
+            };
+            form.properties = p;
+            form.width_at = tick(p.width_at, form.width_at);
+            form.area_above = tick(p.area_above, form.area_above);
+            form.area_to = tick(p.area_to, form.area_to);
+            form.parameters = fit.parameters;
+            if let Some(b) = &fit.bounds {
+                form.bounds_by = if b.percent { BoundsBy::Percentage } else { BoundsBy::Difference };
+                for (slot, range) in form.bounds.iter_mut().zip([b.center, b.width, b.amplitude]) {
+                    *slot = Bound {
+                        on: range.is_some(),
+                        lower: range.map_or(1.0, |r| r.0),
+                        upper: range.map_or(1.0, |r| r.1),
+                    };
+                }
+            }
+        }
+        form
     }
 }

@@ -2360,7 +2360,9 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
 2016 has no Flash Fill.
 
 - **Examples and sources:** the column's non-empty cells are the examples; the sources are the columns to its left
-  that hold any text or number, read as text: a number as its digits, a date or time as the sheet shows it in its
+  that hold any text or number (when two or more, the window has a tick for each: untick the sources the rule
+  may not read, and it searches again on the ticked ones only; with none ticked it says there is no rule and
+  Fill Values and Keep Formula are off; not saved with the project), read as text: a number as its digits, a date or time as the sheet shows it in its
   column's format (T493; before, a date was read as its day number).
 - **Rules:** a rule joins pieces: fixed text, a whole source cell, a word of one (a run of letters and digits,
   counted from the start or the end) or its first or last one to four characters (T468: `Jo` of `John`, `17` of
@@ -2394,6 +2396,12 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   pattern of your examples?", with the formula and the first three values. **Fill Suggested Rows** writes them as
   Fill Values does, in one undo step ("Flash Fill"); **No Thanks** or Escape closes it, and the next cell edit
   replaces it. One example, number examples and arithmetic rules raise nothing (use Column > Flash Fill...).
+- **Read from (T430):** with two or more source columns (the non-empty columns to the left of the target, as
+  `Project::flash_fill_sources` gives them), a tick for each one says which columns the rule may read; all are ticked
+  at first. A change searches again on the ticked columns (`Project::flash_fill_from`), and the rule, the preview and
+  the formula that Keep Formula writes name only those. With no column ticked the window says there is no rule and
+  Fill Values and Keep Formula are off until one is ticked again. The ticks are not saved; nothing is written until
+  Fill Values or Keep Formula. The list scrolls when there are very many columns. Argos's choice, not measured.
 - **The window "Flash Fill":** the rule as a formula ("cannot be written as a formula" when its fixed text holds a
   `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results,
   the examples as typed; a row with no source text stays empty. A number or date column stays one when every other
@@ -2403,7 +2411,7 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   column's formula, recalculated automatically (Set Column Values' Auto). Either is one undo step ("Flash Fill");
   Cancel and Esc change nothing.
 - **Not done:** arithmetic on dates, of three or more columns, or mixed with text pieces; substrings that are not the
-  first or last characters of words, conditional rules, suggestions while typing, picking the source columns, and a
+  first or last characters of words, conditional rules, suggestions while typing, and a
   number result in Keep Formula for a text rule (the formula gives text).
 
 ## 13s. View > Project Browser (T433, 2026-11-24; Origin 2025b's Project Browser, Argos's own, not measured)

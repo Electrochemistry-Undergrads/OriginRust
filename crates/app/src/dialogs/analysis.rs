@@ -1543,7 +1543,12 @@ fn parse_regions(text: &str) -> Result<Vec<(f64, f64)>, String> {
         .map(|p| {
             let (a, b) = p.split_once(':').ok_or_else(|| format!("write the region '{p}' as FROM:TO"))?;
             let num = |t: &str| t.trim().parse::<f64>().map_err(|_| format!("'{t}' in region '{p}' is not a number"));
-            Ok((num(a)?, num(b)?))
+            let (from, to) = (num(a)?, num(b)?);
+            // "inf" and "nan" are numbers to Rust, but a saved theme cannot hold them.
+            if !from.is_finite() || !to.is_finite() {
+                return Err(format!("write the region '{p}' with finite numbers"));
+            }
+            Ok((from, to))
         })
         .collect()
 }
@@ -1932,6 +1937,7 @@ impl AnalysisDialog {
     /// Save as Theme (T169): the window's settings under a name, for Batch Peak Analysis Using Theme.
     fn peak_theme_row(&mut self, ui: &mut egui::Ui) {
         let Some(path) = self.peak_themes.clone() else { return };
+        let mut chosen = None;
         ui.horizontal(|ui| {
             ui.label("Theme");
             ui.add(
@@ -1950,7 +1956,26 @@ impl AnalysisDialog {
                     Err(e) => e,
                 });
             }
+            // The list is read only while it is open (T169).
+            egui::ComboBox::from_id_salt("peak_theme_load").selected_text("Load Theme").show_ui(ui, |ui| {
+                let names = argos_io::peak_themes::names(&path);
+                if names.is_empty() {
+                    ui.weak("(none)");
+                }
+                for name in names {
+                    if ui.selectable_label(false, name.as_str()).clicked() {
+                        chosen = Some(name);
+                    }
+                }
+                // A damaged file or a theme of another version says so here, not only by its absence (T169).
+                if let Some(problem) = argos_io::peak_themes::problem(&path) {
+                    ui.weak(problem);
+                }
+            });
         });
+        if let Some(name) = chosen {
+            self.choose_theme(&path, &name);
+        }
         if let Some(note) = &self.theme_note {
             ui.weak(note.as_str());
         }
@@ -2369,6 +2394,111 @@ impl AnalysisDialog {
         }
     }
 
+    /// Loads the theme `name` of the store at `path` into the window (T169) and says so in the note. A theme that
+    /// cannot be read changes nothing and the note says that.
+    fn choose_theme(&mut self, path: &std::path::Path, name: &str) {
+        // Loading changes only the window's settings; a file that cannot be read changes nothing.
+        self.theme_note = Some(match argos_io::peak_themes::load(path, name) {
+            Some(theme) => {
+                self.load_peak_chain(&theme.spec);
+                self.theme_name = theme.name.clone();
+                format!("Loaded the theme {}", theme.name)
+            }
+            None => format!("The theme {name} cannot be read"),
+        });
+    }
+
+    /// Shows a saved theme's settings in the window (T169): the inverse of the PeakChain arm of
+    /// [`AnalysisDialog::tool`], so that the window's tool gives the theme's spec again. The data selection and the
+    /// graph are not touched. A centre list of the theme is not shown (the window never saves one).
+    pub fn load_peak_chain(&mut self, spec: &PeakChainSpec) {
+        self.chain_goal = if spec.integrate {
+            ChainGoal::Integrate
+        } else if spec.fit.is_some() {
+            ChainGoal::Fit
+        } else {
+            ChainGoal::Find
+        };
+        self.chain_page = 0;
+        // A theme is a peak goal, whatever goal the window showed before: the Goal page's reset for
+        // the peak goals (the baseline under the data is on). An XPS baseline sets it again below.
+        self.chain_more.snap = true;
+        let chain = &spec.chain;
+        self.chain_baseline = match &chain.baseline {
+            ChainBaseline::None => ChainBaselineKind::None,
+            ChainBaseline::Constant(value) => {
+                self.chain_const = None;
+                self.chain_custom_y = *value;
+                ChainBaselineKind::Constant
+            }
+            ChainBaseline::ConstantStat(stat) => {
+                self.chain_const = Some(*stat);
+                ChainBaselineKind::Constant
+            }
+            ChainBaseline::EndPoints => {
+                self.chain_more.set_line(None, None);
+                ChainBaselineKind::EndPoints
+            }
+            ChainBaseline::Line { intercept, slope } => {
+                self.chain_more.set_line(*intercept, *slope);
+                ChainBaselineKind::EndPoints
+            }
+            ChainBaseline::Xps(options) => {
+                self.chain_more.set_xps(*options);
+                ChainBaselineKind::Xps
+            }
+            ChainBaseline::MinMax => ChainBaselineKind::MinMax,
+            ChainBaseline::AutoMinima(n) => {
+                self.chain_minima = *n;
+                ChainBaselineKind::Minima
+            }
+            ChainBaseline::Als(options) => {
+                self.chain_als = *options;
+                ChainBaselineKind::Als
+            }
+            ChainBaseline::EndPointsWeighted { end_percent } => {
+                self.chain_end_points = *end_percent;
+                ChainBaselineKind::EndPointsWeighted
+            }
+            ChainBaseline::SecondDerivative { points, .. } => {
+                self.chain_points = *points;
+                ChainBaselineKind::SecondDerivative
+            }
+            // The anchors come back as picked points; the window's own picks are the same points.
+            ChainBaseline::Anchors(points, _) => {
+                self.chain_picked = points.clone();
+                ChainBaselineKind::Picked
+            }
+        };
+        let find = &chain.find;
+        self.find_method = FIND_METHODS.iter().position(|(_, m)| *m == find.method).unwrap_or(0);
+        self.peaks.npts = find.npts;
+        self.peaks.direction = find.direction;
+        match find.filter {
+            PeakFilter::None => self.peak_keep = PeakKeep::All,
+            PeakFilter::Height(0.0) => self.peak_keep = PeakKeep::Default,
+            PeakFilter::Height(h) => {
+                self.peak_keep = PeakKeep::Height;
+                self.peak_height = h;
+            }
+            PeakFilter::Number(n) => {
+                self.peak_keep = PeakKeep::Count;
+                self.peak_count = n;
+            }
+        }
+        self.chain_fsd = find.fsd.is_some();
+        if let Some(fsd) = find.fsd {
+            self.fsd = fsd;
+        }
+        self.chain_regions = spec.regions.iter().map(|(a, b)| format!("{a}:{b}")).collect::<Vec<_>>().join(", ");
+        if let Some(fit) = &spec.fit {
+            self.chain_fit = fit.shape;
+            self.chain_fit_linear = fit.baseline == FitBaseline::Linear;
+            self.chain_fit_shapes = fit.shapes.iter().map(|s| Some(*s)).collect();
+        }
+        self.chain_results = super::peak_results::PeakResultsForm::from_spec(spec);
+    }
+
     /// How the picked anchors are joined (T353, T351): with the Create Baseline page's method for the
     /// baseline goals, with straight lines for the peak goals.
     fn picked_method(&self) -> InterpMethod {
@@ -2404,6 +2534,13 @@ impl AnalysisDialog {
     #[cfg(test)]
     pub fn picked_anchors(&self) -> &[(f64, f64)] {
         &self.chain_picked
+    }
+
+    /// Sets the search's direction and neighbours as the Find Peaks controls would (for tests).
+    #[cfg(test)]
+    pub fn set_peak_search(&mut self, direction: PeakDirection, npts: usize) {
+        self.peaks.direction = direction;
+        self.peaks.npts = npts;
     }
 
     /// Chooses the Peak Analyzer's "Pick on the graph" anchors (for tests).
@@ -5635,6 +5772,10 @@ mod region_text_tests {
         assert_eq!(parse_regions("1:2; 3:4").unwrap(), [(1.0, 2.0), (3.0, 4.0)]);
         assert!(parse_regions("2-8").unwrap_err().contains("FROM:TO"));
         assert!(parse_regions("a:3").unwrap_err().contains("not a number"));
+        // T169: a saved theme cannot hold these.
+        for text in ["5:inf", "-inf:5", "nan:5", "1:2, 5:1e999"] {
+            assert!(parse_regions(text).unwrap_err().contains("finite numbers"), "{text}");
+        }
     }
 }
 
@@ -5687,5 +5828,206 @@ mod anchor_join_tests {
         d.chain_interp = InterpMethod::CubicSpline;
         d.chain_goal = ChainGoal::Integrate;
         assert!(d.anchor_marks().1, "the peak goals use straight lines, whatever the Create Baseline method");
+    }
+}
+
+#[cfg(test)]
+mod peak_theme_load_tests {
+    use super::*;
+    use argos_core::analysis::{IntegralSpec, PeakBounds, PeakProperties, XpsMethod, XpsOptions, XpsRange, XpsStart};
+    use argos_core::{ColumnData, Designation};
+
+    /// A spec as the window builds it: the Find goal, local maxima, the default filter, no fit.
+    fn spec(baseline: ChainBaseline, filter: PeakFilter) -> PeakChainSpec {
+        PeakChainSpec {
+            centers: Vec::new(),
+            regions: Vec::new(),
+            chain: ChainOptions {
+                baseline,
+                find: FindOptions { npts: 2, filter, ..FindOptions::default() },
+                limits: LimitMode::Baseline,
+            },
+            integrate: false,
+            fit: None,
+            integral: IntegralSpec::default(),
+        }
+    }
+
+    /// The baselines, filters, goals and fit settings that the window can save (T169).
+    fn window_specs() -> Vec<PeakChainSpec> {
+        let mut specs = Vec::new();
+        for baseline in [
+            ChainBaseline::ConstantStat(BaselineStat::Minimum),
+            ChainBaseline::Constant(2.5),
+            ChainBaseline::None,
+            ChainBaseline::EndPoints,
+            ChainBaseline::Line { intercept: Some(0.5), slope: None },
+            ChainBaseline::MinMax,
+            ChainBaseline::AutoMinima(4),
+            ChainBaseline::Als(AlsOptions { iterations: 4, ..AlsOptions::default() }),
+            ChainBaseline::EndPointsWeighted { end_percent: 12.0 },
+            ChainBaseline::SecondDerivative { points: 8, method: InterpMethod::Linear },
+            ChainBaseline::Anchors(vec![(0.0, 1.0), (20.0, 2.0)], InterpMethod::Linear),
+            ChainBaseline::Xps(XpsOptions {
+                method: XpsMethod::TougaardParameter { parameter: Some(2.0) },
+                range: XpsRange::Energy(Some(1.0), Some(9.0)),
+                start: XpsStart::Auto,
+                snap: true,
+            }),
+        ] {
+            specs.push(spec(baseline, PeakFilter::Height(0.0)));
+        }
+        for filter in [PeakFilter::Height(2.5), PeakFilter::Number(4), PeakFilter::None] {
+            specs.push(spec(ChainBaseline::None, filter));
+        }
+        // Integrate Peaks: fixed limits, the first three peaks, centroid, two regions.
+        let mut integrate = spec(ChainBaseline::Constant(2.5), PeakFilter::Height(2.5));
+        integrate.integrate = true;
+        integrate.chain.limits = LimitMode::Fixed { left: 1.0, right: 2.0 };
+        integrate.integral = IntegralSpec { first: Some(3), curve_area: true, centroid: true, ..Default::default() };
+        integrate.regions = vec![(1.0, 8.0), (10.0, 15.0)];
+        specs.push(integrate);
+        let mut half = spec(ChainBaseline::None, PeakFilter::None);
+        half.integrate = true;
+        half.chain.limits = LimitMode::HalfHeight;
+        specs.push(half);
+        // Fit Peaks: Lorentz with percentage bounds, a width at 20 %, parameters and a Fourier
+        // self-deconvolution search.
+        let mut fit = spec(ChainBaseline::EndPoints, PeakFilter::Number(4));
+        fit.chain.find.fsd = Some(FsdOptions { fwhm: 2.0, ..FsdOptions::default() });
+        fit.fit = Some(PeakFitSpec {
+            shape: PeakShape::Lorentz,
+            baseline: FitBaseline::Linear,
+            shapes: vec![PeakShape::Lorentz, PeakShape::Gauss],
+            peak_curves: false,
+            bounds: Some(Box::new(PeakBounds {
+                percent: true,
+                center: Some((10.0, 20.0)),
+                width: None,
+                amplitude: Some((5.0, 50.0)),
+            })),
+            properties: Box::new(PeakProperties { width_at: Some(20.0), ..PeakProperties::default() }),
+            parameters: true,
+        });
+        specs.push(fit.clone());
+        fit.fit.as_mut().unwrap().shape = PeakShape::Gauss;
+        fit.fit.as_mut().unwrap().baseline = FitBaseline::Constant;
+        fit.fit.as_mut().unwrap().shapes = Vec::new();
+        fit.fit.as_mut().unwrap().bounds = None;
+        specs.push(fit);
+        // The search's method, direction and neighbours.
+        let mut search = spec(ChainBaseline::None, PeakFilter::Height(2.5));
+        search.chain.find.method = FindMethod::SecondDerivative;
+        search.chain.find.direction = PeakDirection::Negative;
+        search.chain.find.npts = 7;
+        specs.push(search);
+        // Integrate Peaks with the limits between the anchor points of the baseline.
+        let mut anchors =
+            spec(ChainBaseline::Anchors(vec![(0.0, 1.0), (20.0, 2.0)], InterpMethod::Linear), PeakFilter::None);
+        anchors.integrate = true;
+        anchors.chain.limits = LimitMode::AnchorPoints;
+        specs.push(anchors);
+        // A fit with bounds by difference and the areas above and up to a distance.
+        let mut difference = spec(ChainBaseline::EndPoints, PeakFilter::Number(2));
+        difference.fit = Some(PeakFitSpec {
+            shape: PeakShape::Gauss,
+            baseline: FitBaseline::Linear,
+            shapes: Vec::new(),
+            peak_curves: false,
+            bounds: Some(Box::new(PeakBounds {
+                percent: false,
+                center: Some((1.0, 2.0)),
+                width: None,
+                amplitude: Some((0.5, 3.0)),
+            })),
+            properties: Box::new(PeakProperties {
+                area_above: Some(30.0),
+                area_to: Some(5.0),
+                ..PeakProperties::default()
+            }),
+            parameters: false,
+        });
+        specs.push(difference);
+        specs
+    }
+
+    /// Every spec the window can save comes back from the window as the same spec (T169).
+    #[test]
+    fn a_loaded_peak_theme_gives_the_same_tool() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..41).map(|i| f64::from(i) * 0.5).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let y = p
+            .add_column(book, 0, Designation::Y, ColumnData::numeric(x.iter().map(|v| (v - 10.0).powi(2)).collect()))
+            .unwrap();
+        for saved in window_specs() {
+            let mut d = AnalysisDialog::new(&p, AnalysisKind::PeakChain, vec![y]).unwrap();
+            d.load_peak_chain(&saved);
+            let Ok(Tool::PeakChain(got)) = d.tool() else { panic!("a peak chain tool for {saved:?}") };
+            assert_eq!(got, saved);
+        }
+    }
+
+    /// The window's own state stays as it was before the theme was loaded (a load changes only the settings).
+    #[test]
+    fn a_loaded_theme_keeps_the_data_selection() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..5).map(f64::from).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(x.clone())).unwrap();
+        let mut d = AnalysisDialog::new(&p, AnalysisKind::PeakChain, vec![y]).unwrap();
+        d.load_peak_chain(&spec(ChainBaseline::None, PeakFilter::None));
+        assert_eq!(d.columns, vec![y]);
+    }
+
+    /// A theme loaded over a baseline goal's window starts its baseline under the data, as the peak goals do; an
+    /// XPS theme gives its own setting (T169).
+    #[test]
+    fn a_loaded_theme_sets_the_baseline_under_the_data() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..5).map(f64::from).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(x)).unwrap();
+        let mut d = AnalysisDialog::new(&p, AnalysisKind::PeakChain, vec![y]).unwrap();
+        d.chain_goal = ChainGoal::CreateBaseline;
+        d.chain_more.snap = false;
+        d.load_peak_chain(&spec(ChainBaseline::Constant(2.5), PeakFilter::None));
+        assert_eq!(d.chain_goal, ChainGoal::Find);
+        assert!(d.chain_more.snap, "the peak goal's default");
+        let xps = XpsOptions {
+            method: XpsMethod::TougaardParameter { parameter: Some(2.0) },
+            range: XpsRange::Energy(Some(1.0), Some(9.0)),
+            start: XpsStart::Auto,
+            snap: false,
+        };
+        d.chain_goal = ChainGoal::CreateBaseline;
+        d.load_peak_chain(&spec(ChainBaseline::Xps(xps), PeakFilter::None));
+        assert!(!d.chain_more.snap, "the theme's XPS setting");
+    }
+
+    /// A damaged or foreign theme file gives a message and changes nothing in the window (T169).
+    #[test]
+    fn a_damaged_theme_file_gives_a_message_and_changes_nothing() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..5).map(f64::from).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(x)).unwrap();
+        let dir = std::env::temp_dir().join(format!("argos-app-theme-damaged-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(argos_io::peak_themes::FILE_NAME);
+        let mut d = AnalysisDialog::new(&p, AnalysisKind::PeakChain, vec![y]).unwrap();
+        d.load_peak_chain(&spec(ChainBaseline::Constant(2.5), PeakFilter::Height(2.5)));
+        let before = d.tool();
+        for text in ["not json", r#"{"themes":[{"name":"Future","spec":{"new":1}}]}"#] {
+            std::fs::write(&path, text).unwrap();
+            d.choose_theme(&path, "Future");
+            assert_eq!(d.theme_note.as_deref(), Some("The theme Future cannot be read"), "for {text}");
+            assert_eq!(d.tool(), before, "the window is unchanged for {text}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

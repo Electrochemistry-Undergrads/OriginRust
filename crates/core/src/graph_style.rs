@@ -963,6 +963,10 @@ pub struct SankeyStyle {
     /// An UpSet plot (T512): colour each set (its size bar and its member dots) from the layer palette.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub upset_by_set: bool,
+    /// An UpSet plot (T403): count axes with ticks and titles for the intersection bars and the set bars.
+    /// New plots have them; a file without the field keeps the look it had.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub upset_axes: bool,
     /// A chord diagram (T598): no ticks and values round the ring; the ring then keeps their room.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub chord_no_ticks: bool,

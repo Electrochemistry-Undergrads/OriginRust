@@ -164,6 +164,7 @@ pub fn plot_spec(a: &PlotArgs) -> PlotSpec {
         directed: a.directed,
         upset_by_degree: a.upset_color_degree,
         upset_by_set: a.upset_color_sets,
+        upset_no_axes: a.upset_no_axes,
         chord_no_ticks: a.chord_no_ticks,
         chord_radial_names: a.chord_radial_names,
         flow_values: a.flow_values,

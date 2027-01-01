@@ -17,6 +17,7 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
+use crate::ticks::nice_step;
 use argos_calc::upset::{UpSet, count_with};
 use argos_core::graph::{Font, Layer};
 use argos_core::{Color, Project};
@@ -40,6 +41,8 @@ pub(crate) struct UpSetData {
     pub colors: Vec<Color>,
     /// The colour of each set (T512: from the palette; `None` when the sets are not coloured).
     pub set_colors: Option<Vec<Color>>,
+    /// T403: count axes with ticks and titles over the set bars and left of the intersection bars.
+    pub axes: bool,
 }
 
 /// Whether the text of a cell puts its row in the set.
@@ -81,7 +84,7 @@ impl UpSetData {
             .collect();
         let k = columns.len();
         let set_colors = s.upset_by_set.then(|| (0..k).map(|i| layer.palette.color(i, k)).collect());
-        Some(UpSetData { names, upset, font, colors, set_colors })
+        Some(UpSetData { names, upset, font, colors, set_colors, axes: s.upset_axes })
     }
 }
 
@@ -95,6 +98,28 @@ fn rect(out: &mut Vec<Item>, (x, y, w, h): (f64, f64, f64, f64), fill: Color) {
     out.push(Item::Path { d, fill: Some(fill), stroke: None });
 }
 
+fn line(out: &mut Vec<Item>, from: (f64, f64), to: (f64, f64), color: Color) {
+    let mut d = String::new();
+    move_to(&mut d, from.0, from.1);
+    line_to(&mut d, to.0, to.1);
+    out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, 1.0)) });
+}
+
+/// The whole-number ticks of a count axis running from 0 to `max`: about four steps, each a 1, 2 or 5 times a
+/// power of ten, never less than 1. A `max` of 0 gives the single tick 0.
+pub(crate) fn count_ticks(max: usize) -> Vec<usize> {
+    if max == 0 {
+        return vec![0];
+    }
+    let step = (nice_step(max as f64 / 4.0).round() as usize).max(1);
+    (0..=max).step_by(step).collect()
+}
+
+/// Every how many-th label to keep so that the kept labels, of the given lengths, fit in `room` (0.8 of the axis).
+fn label_stride(lengths: &[f64], room: f64) -> usize {
+    (1..=lengths.len().max(1)).find(|k| lengths.iter().step_by(*k).sum::<f64>() <= 0.8 * room).unwrap_or(1)
+}
+
 fn dot(out: &mut Vec<Item>, (cx, cy): (f64, f64), r: f64, fill: Color) {
     let mut d = String::new();
     for k in 0..=24 {
@@ -104,6 +129,61 @@ fn dot(out: &mut Vec<Item>, (cx, cy): (f64, f64), r: f64, fill: Color) {
     }
     d.push('Z');
     out.push(Item::Path { d, fill: Some(fill), stroke: None });
+}
+
+/// Where the parts of an UpSet plot are (see `draw_upset`).
+struct Layout {
+    x_names: f64,
+    x_matrix: f64,
+    y_matrix: f64,
+    bars_bottom: f64,
+    bars_h: f64,
+    set_bar_w: f64,
+    number_w: f64,
+    max_set: usize,
+}
+
+/// The count axes of an UpSet plot (T403): the intersection axis left of the intersection bars, and the set axis
+/// over the set bars.
+fn count_axes(out: &mut Vec<Item>, ud: &UpSetData, m: &dyn TextMeasurer, g: &Layout) {
+    let (font, size) = (&ud.font, ud.font.size_pt);
+    let (ink, baseline) = (ud.font.color, |y_mid: f64| y_mid + (ASCENT - DESCENT) / 2.0 * size);
+    let (x_names, x_matrix, bars_bottom, bars_h) = (g.x_names, g.x_matrix, g.bars_bottom, g.bars_h);
+    // The intersection axis: ticks of count, the title turned upwards to the left of their numbers.
+    let max_count = ud.upset.intersections.iter().map(|c| c.count).max().unwrap_or(0);
+    let scale = max_count.max(1) as f64;
+    let ticks = count_ticks(max_count);
+    let widths: Vec<f64> = ticks.iter().map(|t| m.width(&t.to_string(), font, size)).collect();
+    let widest = widths.iter().copied().fold(0.0, f64::max);
+    line(out, (x_matrix, bars_bottom), (x_matrix, bars_bottom - bars_h), ink);
+    let heights = vec![size; ticks.len()];
+    let step = label_stride(&heights, bars_h);
+    for t in ticks.iter().step_by(step) {
+        let y = bars_bottom - bars_h * *t as f64 / scale;
+        line(out, (x_matrix - 4.0, y), (x_matrix, y), ink);
+        text::place(out, m, &t.to_string(), font, size, (x_matrix - 6.0, baseline(y)), Anchor::End, 0.0);
+    }
+    let title = "Intersection Size";
+    if bars_h >= m.width(title, font, size) {
+        let x = x_matrix - 6.0 - widest - 4.0 - DESCENT * size;
+        text::place(out, m, title, font, size, (x, bars_bottom - bars_h / 2.0), Anchor::Middle, 90.0);
+    }
+    // The set axis: ticks of size along a line over the set bars, the title above the numbers.
+    let full = (g.set_bar_w - g.number_w - 2.0).max(0.0);
+    let (x0, y_ax) = (x_names - 2.0, g.y_matrix - 2.0);
+    let ticks = count_ticks(g.max_set);
+    let widths: Vec<f64> = ticks.iter().map(|t| m.width(&t.to_string(), font, size)).collect();
+    line(out, (x0, y_ax), (x0 - full, y_ax), ink);
+    let step = label_stride(&widths, full);
+    let scale = g.max_set.max(1) as f64;
+    for t in ticks.iter().step_by(step) {
+        let x = x0 - full * *t as f64 / scale;
+        line(out, (x, y_ax), (x, y_ax - 4.0), ink);
+        text::place(out, m, &t.to_string(), font, size, (x, y_ax - 6.0), Anchor::Middle, 0.0);
+    }
+    let title = "Set Size";
+    let y = y_ax - 6.0 - (ASCENT + DESCENT) * size - 2.0;
+    text::place(out, m, title, font, size, (x0 - full / 2.0, y), Anchor::Middle, 0.0);
 }
 
 /// Draws the bands, the set bars and names, the intersection bars and counts, then the dot matrix.
@@ -154,6 +234,19 @@ pub(crate) fn draw_upset(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
         let w = BAR_SHARE * col_w;
         rect(out, (cx - w / 2.0, bars_bottom - h, w, h), ud.colors[k]);
         text::place(out, m, &c.count.to_string(), font, size, (cx, bars_bottom - h - 2.0), Anchor::Middle, 0.0);
+    }
+    if ud.axes {
+        let layout = Layout {
+            x_names,
+            x_matrix,
+            y_matrix,
+            bars_bottom,
+            bars_h,
+            set_bar_w,
+            number_w,
+            max_set: ud.upset.set_sizes.iter().copied().max().unwrap_or(0),
+        };
+        count_axes(out, ud, m, &layout);
     }
     // The dot matrix.
     let r = (0.3 * col_w.min(row_h)).min(5.0);
@@ -216,5 +309,93 @@ mod tests {
         plot.sankey.upset_by_set = true;
         let by_set = crate::render_svg(&p, g).unwrap();
         assert_eq!(by_set.matches("fill=\"#404040\"").count(), 3, "the three intersection bars");
+    }
+
+    /// The text elements of an SVG: (text, x, y, font size, anchored at the end).
+    fn labels(svg: &str) -> Vec<(String, f64, f64, f64, bool)> {
+        let num = |chunk: &str, name: &str| -> f64 {
+            let key = format!("{name}=\"");
+            let i = chunk.find(&key).unwrap() + key.len();
+            chunk[i..].split('"').next().unwrap().parse().unwrap()
+        };
+        svg.split("<text ")
+            .skip(1)
+            .map(|chunk| {
+                let body = &chunk[chunk.find('>').unwrap() + 1..chunk.find("</text>").unwrap()];
+                (
+                    body.to_string(),
+                    num(chunk, "x"),
+                    num(chunk, "y"),
+                    num(chunk, "font-size"),
+                    chunk.contains("text-anchor=\"end\""),
+                )
+            })
+            .collect()
+    }
+
+    /// Two sets, Alpha in 19 rows and Gamma in 10: 12 rows only Alpha, 7 both, 3 only Gamma.
+    fn two_sets(p: &mut Project) -> argos_core::WindowId {
+        let b = p.add_workbook("");
+        let alpha: Vec<f64> = (0..22).map(|r| if r < 19 { 1.0 } else { 0.0 }).collect();
+        let gamma: Vec<f64> = (0..22).map(|r| if r >= 12 { 1.0 } else { 0.0 }).collect();
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::numeric(alpha)).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(gamma)).unwrap();
+        p.column_mut(a).unwrap().long_name = "Alpha".into();
+        p.column_mut(c).unwrap().long_name = "Gamma".into();
+        p.plot_columns(Template::UpSet, &[a, c]).unwrap()
+    }
+
+    #[test]
+    fn the_bars_have_count_axes_with_round_ticks() {
+        let mut p = Project::new();
+        let g = two_sets(&mut p);
+        let svg = crate::render_svg(&p, g).unwrap();
+        assert_eq!(svg.matches(">Intersection Size<").count(), 1);
+        assert_eq!(svg.matches(">Set Size<").count(), 1);
+        // Intersection ticks 0, 5, 10 (of 12); set ticks 0, 5, 10, 15 (of 19); the size of Gamma is 10.
+        for (text, count) in [("0", 2), ("5", 2), ("10", 3), ("15", 1)] {
+            assert_eq!(svg.matches(&format!(">{text}<")).count(), count, "{text}");
+        }
+        // The tick 10 of the intersection axis sits at 10/12 of the height of the bar of 12.
+        let l = labels(&svg);
+        let size = l.iter().find(|e| e.0 == "12").unwrap().3;
+        let c = (crate::text::ASCENT - crate::text::DESCENT) / 2.0 * size;
+        // The intersection ticks end at the matrix's left edge, right of the set sizes that also end there.
+        let tick = |t: &str| l.iter().filter(|e| e.0 == t && e.4).max_by(|a, b| a.1.total_cmp(&b.1)).unwrap().2;
+        let y12 = l.iter().find(|e| e.0 == "12").unwrap().2;
+        let bars_h = tick("0") - y12 - 2.0 - c;
+        assert!(((tick("0") - tick("10")) - 10.0 / 12.0 * bars_h).abs() < 0.01);
+    }
+
+    #[test]
+    fn without_axes_the_plot_is_as_before() {
+        let mut p = Project::new();
+        let g = two_sets(&mut p);
+        p.graph_mut(g).unwrap().layers[0].plots[0].sankey.upset_axes = false;
+        let svg = crate::render_svg(&p, g).unwrap();
+        assert!(!svg.contains("Set Size") && !svg.contains("Intersection Size"));
+        assert_eq!(svg.matches(">10<").count(), 1, "only the size of Gamma");
+    }
+
+    #[test]
+    fn an_upset_plot_without_intersections_draws_the_zero_axis() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.0])).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.0])).unwrap();
+        let g = p.plot_columns(Template::UpSet, &[a, c]).unwrap();
+        let svg = crate::render_svg(&p, g).unwrap();
+        assert!(svg.contains(">Intersection Size<") && svg.contains(">Set Size<"));
+    }
+
+    #[test]
+    fn count_ticks_are_whole_numbers_about_four_apart() {
+        use super::count_ticks;
+        assert_eq!(count_ticks(0), vec![0]);
+        assert_eq!(count_ticks(1), vec![0, 1]);
+        assert_eq!(count_ticks(3), vec![0, 1, 2, 3]);
+        assert_eq!(count_ticks(12), vec![0, 5, 10]);
+        assert_eq!(count_ticks(19), vec![0, 5, 10, 15]);
+        assert_eq!(count_ticks(1000), vec![0, 500, 1000]);
     }
 }

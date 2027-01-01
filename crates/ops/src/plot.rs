@@ -292,6 +292,8 @@ pub struct PlotSpec {
     /// An UpSet plot coloured by degree (T511) or by set (T512).
     pub upset_by_degree: bool,
     pub upset_by_set: bool,
+    /// An UpSet plot without the count axes of its bars (T403).
+    pub upset_no_axes: bool,
     /// A chord diagram without ticks and values round the ring (T598).
     pub chord_no_ticks: bool,
     /// A chord diagram's names along the radius (T599).
@@ -589,6 +591,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             pl.sankey.upset_limit = a.upset_limit;
             pl.sankey.upset_by_degree = a.upset_by_degree;
             pl.sankey.upset_by_set = a.upset_by_set;
+            pl.sankey.upset_axes = !a.upset_no_axes;
         }
         g
     } else if matches!(template_from(a.template.as_deref(), suggested)?, Template::Network | Template::Chord) {

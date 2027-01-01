@@ -2326,6 +2326,7 @@ impl Project {
             if let Some(l) = g.layers.first_mut() {
                 for p in &mut l.plots {
                     p.sankey.stages = unique.clone();
+                    p.sankey.upset_axes = true;
                 }
             }
             if let Some(name) = long_name {

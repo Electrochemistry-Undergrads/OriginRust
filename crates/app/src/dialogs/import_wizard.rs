@@ -128,6 +128,15 @@ impl ImportWizard {
         self.page
     }
 
+    /// Changes the import options as the wizard's controls would (for tests).
+    #[cfg(test)]
+    pub fn edit_options(
+        &mut self,
+        change: impl FnOnce(&mut ImportKind, &mut argos_io::ascii::AsciiOptions, &mut argos_io::chi::ChiOptions),
+    ) {
+        self.dlg.edit_options(change);
+    }
+
     pub fn show_page(&mut self, page: WizardPage) {
         if page != self.page {
             self.dlg.themes.close_prompt();
@@ -537,6 +546,10 @@ impl ImportWizard {
                     ui.end_row();
                     ui.label("Comments");
                     optional_line(ui, &mut o.comments_line, detected.as_ref().map(|d| d.comments_line), "none");
+                    ui.end_row();
+                    // The last comments line (T299): the ASCII window's Comments To, the same options.
+                    ui.label("Comments To");
+                    optional_line(ui, &mut o.comments_to, detected.as_ref().map(|d| d.comments_to), "none");
                     ui.end_row();
                     ui.label("Short Names");
                     let mut short = (o.short_name_line > 0).then_some(o.short_name_line);

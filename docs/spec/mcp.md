@@ -160,15 +160,19 @@ example `col(B)*1000`). A column that does not exist is created when `create` is
 `{book, sheet, column, created, rows, recalculate: "none|auto|manual"}` (`book` and `sheet` name what was used). A column made by `create` is removed again when
 the formula fails. Limit: 10 000 000 rows. Nothing changes on error.
 
-**`batch_process`** `{files, template, summary?, identifier?, delete_books?}` (T238, workbook-model 13p):
-File > Batch Processing... and `argos batch` on the session project: one workbook per data file (files,
-folders and wildcards as `import_files`, read with the default options) made from the workbook or
-analysis template file `template` (`.argosbooktemplate`, checked against the roots), the template's
+**`batch_process`** `{files, template, summary?, identifier?, delete_books?, format?, ascii?, chi?, excel?}`
+(T238, workbook-model 13p): File > Batch Processing... and `argos batch` on the session project: one workbook
+per data file (files, folders and wildcards as `import_files`; `format`, `ascii`, `chi` and `excel` are the
+read settings of `import_files`, checked before anything is read, and the defaults are those of a read without
+them) made from the workbook or analysis template file `template` (`.argosbooktemplate`, checked against the
+roots; a template by name from the template folder is command line only, as it lives outside the roots), the template's
 analysis runs and formulas run again; with `summary` a new Batch Summary book stacks that template
 sheet of every book, led by a column of file names named `identifier` (default `Dataset`);
-`delete_books` (only with `summary`) removes the books made. A summary sheet the template lacks, or
+`delete_books` (only with `summary`) removes the books made. Only the first sheet read from each file fills
+the template: rows that `non_numeric` `new-sheet` puts on a second sheet and the further sheets of `excel.sheets`
+are not used (not measured: Argos's own rule). A summary sheet the template lacks, or
 `delete_books` without `summary`, is refused before anything changes; a file that cannot be read is in
-`errors`. Result `{template, books:[{file, book (null when deleted), filled, ignored, problems}],
+`errors`. Result `{template, books:[{file, book (null when deleted), filled, ignored, problems, warnings}],
 summary: {book, sheet, rows} | null, deleted, errors}`. Attached, one undo step
 (`AI: batch_process Assay run1.csv +2`).
 

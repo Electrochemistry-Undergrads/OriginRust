@@ -113,3 +113,42 @@ fn batch_writes_a_summary_and_can_delete_the_books() {
     let (ok, _, stderr) = argos(&["batch", s(&run1), "-t", s(&template)]);
     assert!(!ok && stderr.contains("--output"), "{stderr}");
 }
+
+#[test]
+fn batch_takes_a_saved_template_by_name() {
+    let dir = scratch("by-name");
+    let (_, run1, run2) = setup(&dir);
+    let out = dir.join("named.argos");
+    let (ok, stdout, stderr) =
+        argos(&["batch", s(&run1), s(&run2), "-t", "Assay", "--templates-dir", s(&dir), "-o", s(&out)]);
+    assert!(ok, "{stdout}{stderr}");
+    let p = argos_io::project_file::load(&out).unwrap();
+    assert_eq!(p.workbooks().count(), 2, "one book per file");
+}
+
+#[test]
+fn a_folder_named_like_the_template_does_not_hide_the_saved_one() {
+    let dir = scratch("folder-named");
+    let (_, run1, _) = setup(&dir);
+    std::fs::create_dir_all(dir.join("Assay")).unwrap();
+    let out = dir.join("folder.argos");
+    let output = Command::new(env!("CARGO_BIN_EXE_argos"))
+        .current_dir(&dir)
+        .args(["batch", s(&run1), "-t", "Assay", "--templates-dir", s(&dir), "-o", s(&out)])
+        .output()
+        .expect("the program starts");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    let p = argos_io::project_file::load(&out).unwrap();
+    assert_eq!(p.workbooks().count(), 1, "the saved template made the book");
+}
+
+#[test]
+fn batch_refuses_an_unknown_template_name_and_lists_the_saved_ones() {
+    let dir = scratch("unknown-name");
+    let (_, run1, _) = setup(&dir);
+    let out = dir.join("unknown.argos");
+    let (ok, _, stderr) = argos(&["batch", s(&run1), "-t", "Nope", "--templates-dir", s(&dir), "-o", s(&out)]);
+    assert!(!ok && stderr.contains("unknown template 'Nope'") && stderr.contains("Assay"), "{stderr}");
+    assert!(!out.exists(), "nothing is written");
+}

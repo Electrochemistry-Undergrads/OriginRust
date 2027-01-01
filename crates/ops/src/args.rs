@@ -64,9 +64,14 @@ pub struct BatchArgs {
     #[arg(required = true)]
     pub files: Vec<PathBuf>,
     /// The workbook or analysis template file (.argosbooktemplate, saved by File > Save Template As...
-    /// or Save Workbook As Analysis Template... on a workbook).
-    #[arg(long, short = 't', value_name = "FILE")]
+    /// or Save Workbook As Analysis Template... on a workbook), or the name of a saved workbook template
+    /// (see --templates-dir). A file of that name in the current folder is used first.
+    #[arg(long, short = 't', value_name = "FILE|NAME")]
     pub template: PathBuf,
+    /// The folder of the saved workbook templates a name given to --template is looked up in (default:
+    /// `$ARGOS_TEMPLATES_DIR`, else `templates` in the settings folder). Only read when -t names no file.
+    #[arg(long, value_name = "DIR")]
+    pub templates_dir: Option<PathBuf>,
     /// Save the project with the books (and the summary) here: .argos, or .opj for Origin.
     #[arg(long, short = 'o', value_name = "FILE")]
     pub output: Option<PathBuf>,

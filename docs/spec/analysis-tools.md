@@ -962,7 +962,14 @@ Analysis Using Theme... (11.1). Neither window was measured; Argos's are its own
   of the active sheet would show; on a graph the active layer's curves. OK runs Peak Analyzer with the
   theme on all of them at once, the results as an ordinary Peak Analyzer run on several columns (one
   new sheet, or with the Integrate goal Origin's three sheets per curve, 11.8), one undo step ("Batch
-  peak analysis"). Not done: Origin's per-dataset summary options, running
+  peak analysis"). Under the theme list the window shows what the chosen theme does, in short lines (T352,
+  `batch_peaks::theme_summary`; wording is Argos's own, not measured): `Baseline:` (none, constant with its value,
+  end points, picked anchors, lowest points, minimum, maximum, mean or median, 2nd derivative anchors, asymmetric
+  least squares, weighted end points, straight line, minimum or maximum, XPS), `Peaks:` (the search in words, or
+  the number of given centres; with `fsd`, "on the Fourier self-deconvolved curve (width W, factor K)"),
+  `Regions:` only with regions (`1 to 5; 6 to 9`), `Integration:` yes or no, `Fit:` the shape's name or none (with a function per peak that differs from it, the
+functions in order and then `other peaks` and the shape: `Lorentz; other peaks Gauss`).
+  A theme file holding a theme this version cannot read says so under the list. Not done: Origin's per-dataset summary options, running
   on several books or files (use File > Batch Processing, workbook-model 13p).
 
 ### 11.5 Create Baseline and Subtract Baseline goals, User Defined anchors (measured 2026-11-14)

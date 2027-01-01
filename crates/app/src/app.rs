@@ -7439,8 +7439,11 @@ impl ArgosApp {
         };
         let names: Vec<String> =
             columns.iter().filter_map(|id| project.column(*id).map(|c| c.short_name.clone())).collect();
-        let themes = self.startup.peak_themes_path.as_deref().map(argos_io::peak_themes::names).unwrap_or_default();
-        self.batch_peaks = Some(crate::dialogs::batch_peaks::BatchPeaksDialog::new(themes, columns, names.join(", ")));
+        let themes_path = self.startup.peak_themes_path.as_deref();
+        let themes = themes_path.map(argos_io::peak_themes::list).unwrap_or_default();
+        let problem = themes_path.and_then(argos_io::peak_themes::problem);
+        self.batch_peaks =
+            Some(crate::dialogs::batch_peaks::BatchPeaksDialog::new(themes, columns, names.join(", "), problem));
     }
 
     fn show_batch_peaks(&mut self, ctx: &egui::Context) {

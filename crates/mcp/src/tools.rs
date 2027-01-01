@@ -2188,11 +2188,19 @@ struct BatchArgs {
     identifier: Option<String>,
     #[serde(default)]
     delete_books: bool,
+    #[serde(default)]
+    format: Option<String>,
+    #[serde(default)]
+    ascii: AsciiArgs,
+    #[serde(default)]
+    chi: ChiArgs,
+    #[serde(default)]
+    excel: ExcelArgs,
 }
 
 /// The shared batch run of the window and `argos batch` (`Project::batch_process`, T238).
 fn batch_process(s: &mut Ctx, a: &Value) -> Res {
-    let a: BatchArgs = args(a)?;
+    let mut a: BatchArgs = args(a)?;
     if a.files.is_empty() {
         return Err(ToolError::new("give at least one file in \"files\""));
     }
@@ -2201,6 +2209,14 @@ fn batch_process(s: &mut Ctx, a: &Value) -> Res {
             "delete_books needs summary: the books are deleted once the summary holds their rows",
         ));
     }
+    // The same read settings as import_files (T238): checked before anything is read.
+    let read = read_settings(&ImportArgs {
+        format: a.format.take(),
+        ascii: std::mem::take(&mut a.ascii),
+        chi: std::mem::take(&mut a.chi),
+        excel: std::mem::take(&mut a.excel),
+        ..Default::default()
+    })?;
     let template_path = s.policy.roots.check_open(&a.template)?;
     let template = argos_io::user_templates::load_book_file(&template_path)
         .map_err(|e| ToolError::new(format!("could not read the workbook template '{}': {e}", a.template)))?;
@@ -2216,12 +2232,15 @@ fn batch_process(s: &mut Ctx, a: &Value) -> Res {
     }
     let files = expand_checked(s, &a.files)?;
     let mut data = Vec::new();
+    // The reader's warnings of each book (rows cut out by non_numeric, T312), as import_files gives them.
+    let mut notes = Vec::new();
     let mut errors = Vec::new();
     for path in &files {
-        match argos_ops::read::read_data_file(path, &Default::default()) {
+        match argos_ops::read::read_data_file(path, &read) {
             Ok(imported) => {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 data.push((name, imported.workbook));
+                notes.push(imported.warnings);
             }
             Err(e) => errors.push(format!("{}: {e:#}", path.display())),
         }
@@ -2244,12 +2263,12 @@ fn batch_process(s: &mut Ctx, a: &Value) -> Res {
     let books: Vec<Value> = run
         .books
         .iter()
-        .zip(&data)
-        .map(|(b, (file, _))| {
+        .zip(data.iter().zip(&notes))
+        .map(|(b, ((file, _), warnings))| {
             json!({
                 "file": file,
                 "book": if run.deleted { Value::Null } else { json!(book_title(project, b.book)) },
-                "filled": b.filled, "ignored": b.ignored, "problems": b.problems,
+                "filled": b.filled, "ignored": b.ignored, "problems": b.problems, "warnings": warnings,
             })
         })
         .collect();

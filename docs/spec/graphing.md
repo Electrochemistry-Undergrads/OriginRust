@@ -4327,8 +4327,11 @@ nothing here is measured.
   Points on. Subgroups are consecutive rows; missing values are left out and an empty subgroup has no
   point; the last subgroup may be shorter. By a column (T270): each distinct name is a subgroup, in the
   order of its first row (not measured; Argos's choice); rows without a name are left out, as are
-  missing values, and a name whose rows hold no value has no point; the names are text (a number
-  is its digits, as 1 and 2.5); no value at all is refused ("the group column names no row that has a
+  missing values, and a name whose rows hold no value has no point; the names are the cells' text
+  as the worksheet shows it (a date column gives its dates, a General number its 5-decimal text, as 0.3
+  for 0.1+0.2; the rows are grouped by the stored value, so 0.1+0.2 and 0.3 make two subgroups that show
+  alike); masked cells are missing
+  values, also for a size (Argos's choice, not measured); no value at all is refused ("the group column names no row that has a
   value"). The data are the same as for a size. The X axis then shows the names as tick labels (the
   major tick k is the name of subgroup k), the X title is the group column's name, and the workbook
   gets a last text column Group (Label). A new workbook `RunChart<n>` gets Subgroup (X), Mean or

@@ -143,8 +143,10 @@ impl Project {
         stat: RunStat,
         points: bool,
     ) -> Result<(WindowId, WindowId), ProjectError> {
-        let values = self.numeric(y).ok_or(ProjectError::NoSuchColumn(y))?.to_vec();
-        let source = self.column(y).map(|c| c.display_name().to_string()).unwrap_or_default();
+        // Masked cells are missing values here, as in analysis and statistics (Argos's choice).
+        let yc = self.column(y).ok_or(ProjectError::NoSuchColumn(y))?;
+        let values = yc.numeric_unmasked().ok_or(ProjectError::NoSuchColumn(y))?.into_owned();
+        let source = yc.display_name().to_string();
         // The subgroups: by a size, or by the names of a column of y's sheet.
         let (labels, d, group) = match groups {
             RunGroups::Size(size) => {
@@ -154,7 +156,15 @@ impl Project {
                 let (_, sheet, _) = self.locate(y).ok_or(ProjectError::NoSuchColumn(y))?;
                 let named = sheet.column(column).ok_or(ProjectError::NoSuchColumn(column))?;
                 let names: Vec<Option<String>> = (0..values.len()).map(|r| indexed::level_text(named, r)).collect();
-                let (labels, d) = run_chart_groups(&values, &names, stat).ok_or(ProjectError::RunChartGroups)?;
+                let (keys, d) = run_chart_groups(&values, &names, stat).ok_or(ProjectError::RunChartGroups)?;
+                // The label of a subgroup is its first row as the worksheet shows it (dates, rounding).
+                let mut shown: HashMap<&str, String> = HashMap::new();
+                for (r, key) in names.iter().enumerate() {
+                    if let Some(key) = key {
+                        shown.entry(key.as_str()).or_insert_with(|| named.shown_text(r).trim().to_string());
+                    }
+                }
+                let labels = keys.iter().map(|k| shown.get(k.as_str()).cloned().unwrap_or_else(|| k.clone())).collect();
                 (Some(labels), d, Some(named.display_name().to_string()))
             }
         };
@@ -243,6 +253,8 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::datetime::DatePattern;
+    use crate::format::NumberFormat;
 
     #[test]
     fn subgroups_take_consecutive_rows_and_skip_missing_values() {
@@ -334,6 +346,45 @@ mod tests {
         let (rb2, gr2) = p.plot_run_chart(y, RunGroups::Size(2), RunStat::Mean, false).unwrap();
         assert_eq!(p.workbook(rb2).unwrap().sheet().columns.len(), 2);
         assert_eq!(p.graph(gr2).unwrap().layers[0].x_axis.tick_label_source, TickLabelSource::Auto);
+    }
+
+    #[test]
+    fn group_labels_are_the_cells_as_the_sheet_shows_them() {
+        // Dates (Origin's day numbers of 2026-03-01 and 2026-03-02) and rounded General numbers: the labels are
+        // the cells' text, not the stored numbers.
+        let mut p = Project::new();
+        let book = p.add_workbook("d");
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        let first = crate::datetime::date_value(2026, 3, 1).unwrap();
+        let days = vec![first, first + 1.0, first];
+        let day = p.add_column(book, 0, Designation::Label, ColumnData::numeric(days)).unwrap();
+        p.column_mut(day).unwrap().format = NumberFormat::Date(DatePattern::Iso);
+        let (rb, _) = p.plot_run_chart(y, RunGroups::Column(day), RunStat::Mean, false).unwrap();
+        let ws = p.workbook(rb).unwrap().sheet();
+        assert_eq!(ws.columns.last().unwrap().text().unwrap(), ["2026-03-01", "2026-03-02"]);
+        let sums =
+            p.add_column(book, 0, Designation::Label, ColumnData::numeric(vec![0.1 + 0.2, 1.0, 0.1 + 0.2])).unwrap();
+        let (rb2, _) = p.plot_run_chart(y, RunGroups::Column(sums), RunStat::Mean, false).unwrap();
+        let ws2 = p.workbook(rb2).unwrap().sheet();
+        assert_eq!(ws2.columns.last().unwrap().text().unwrap(), ["0.3", "1"], "the sheet shows 0.3, not its digits");
+    }
+
+    #[test]
+    fn masked_cells_are_left_out_of_a_run_chart() {
+        // Row 3 (value 100) is masked: the subgroup mean and the reference are those of 1 and 2 only.
+        let mut p = Project::new();
+        let book = p.add_workbook("d");
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 100.0])).unwrap();
+        let g = p.add_column(book, 0, Designation::Label, ColumnData::text(lots(&["a", "a", "a"]))).unwrap();
+        p.column_mut(y).unwrap().mask.insert(2);
+        let (rb, gr) = p.plot_run_chart(y, RunGroups::Column(g), RunStat::Mean, true).unwrap();
+        let ws = p.workbook(rb).unwrap().sheet();
+        assert_eq!(ws.columns[1].numeric().unwrap(), [1.5]);
+        assert_eq!(ws.columns[3].numeric().unwrap(), [1.0, 2.0], "the masked point is not drawn");
+        let l = &p.graph(gr).unwrap().layers[0];
+        assert_eq!(l.straight_lines[0].value, 1.5);
+        let (rb2, _) = p.plot_run_chart(y, RunGroups::Size(3), RunStat::Mean, false).unwrap();
+        assert_eq!(p.workbook(rb2).unwrap().sheet().columns[1].numeric().unwrap(), [1.5]);
     }
 
     fn lots(names: &[&str]) -> Vec<String> {

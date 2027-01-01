@@ -5817,7 +5817,7 @@ copying are distinct routes outside this slice.
   objects or a group with Ctrl held leaves the originals where they are and moves copies by the same distance,
   where the button is let go (snap to grid applies as for a move). Ctrl is read at the release, not when the drag
   starts; while it is held during a drag the cursor is the copy cursor. Escape during the drag copies nothing and
-  moves nothing. The copies are ordinary drawn objects and labels in no group, at the end of their layer's list, the
+  moves nothing, whether Ctrl is held or not when it is pressed; it cancels a plain drag of these objects too. The copies are ordinary drawn objects and labels in no group, at the end of their layer's list, the
   selection is the copies, and the whole drag is one undo step, "Copy objects". The clipboard is not used, so a
   Ctrl+drag keeps what Copy holds. Legends, axis titles, slopes, lines and plots are not copied. A Ctrl+click without
   movement changes nothing, as before.

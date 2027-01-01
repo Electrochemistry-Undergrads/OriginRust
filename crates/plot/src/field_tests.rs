@@ -434,6 +434,17 @@ fn a_polar_contour_with_the_grid_under_the_data_keeps_it_under() {
     assert_eq!(polar_grid_line_count(&layer.plots), 0, "no grid line is drawn over the colours");
 }
 
+#[test]
+fn a_new_polar_line_graph_keeps_its_grid_under_the_data() {
+    // T399 changes only the polar contour.
+    let mut p = Project::new();
+    use argos_core::template::Template;
+    for template in [Template::Polar, Template::PolarRTheta] {
+        let g = p.add_graph(template);
+        assert!(!p.graph(g).unwrap().layers[0].display.grid_on_top, "{template:?}");
+    }
+}
+
 /// A ternary contour of a grid over the triangle, the parts A, B and C divided by `divide` (100 for
 /// fractions) and the value Z. The columns are named Sand, Silt and Clay.
 fn ternary_grid(divide: f64) -> (Project, WindowId) {

@@ -3,8 +3,9 @@
 //!
 //! For a fit whose function has an EC50 (a parameter or a derived value) and two asymptotes, two dashed straight lines
 //! in the fitted curve's colour cross where the curve passes the half response: a vertical one at the EC50 on the
-//! plot's X scale (its logarithm when the function's X is the log dose, as in DoseResp) and a horizontal one at the
-//! half response, each labelled with its value. A function whose EC50 belongs to another curve (that without the
+//! plot's X scale (its logarithm when the function's X is the log dose, as in DoseResp), labelled `EC50 = number`
+//! with the EC50 itself (the label takes the logarithm back), and a horizontal one at the half response, labelled with
+//! its value. A function whose EC50 belongs to another curve (that without the
 //! antagonist, DoseRespShift for example) is refused.
 //! The marks are opt-in: Origin 2016's fit graphs, which Argos copies, have none.
 

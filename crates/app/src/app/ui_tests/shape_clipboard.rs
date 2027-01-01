@@ -457,8 +457,11 @@ fn ctrl_drag_copies_several_selected_objects_in_one_undo_step() {
     h.state_mut().doc.apply("Objects", |p| {
         let l = &mut p.graph_mut(id).unwrap().layers[0];
         l.shapes = vec![filled_rect(), ellipse.clone()];
+        l.shapes[0].group = Some(1);
         let font = l.new_label_font();
-        l.labels.push(argos_core::graph::TextLabel::new("note", 0.3, 0.85, font));
+        let mut note = argos_core::graph::TextLabel::new("note", 0.3, 0.85, font);
+        note.group = Some(1);
+        l.labels.push(note);
     });
     settle(&mut h);
     let before_labels = project(&h).graph(id).unwrap().layers[0].labels.clone();
@@ -470,6 +473,8 @@ fn ctrl_drag_copies_several_selected_objects_in_one_undo_step() {
     let labels = project(&h).graph(id).unwrap().layers[0].labels.clone();
     assert_eq!(labels.len(), 2, "the label is copied too");
     assert!(close_to(labels[1].x, before_labels[0].x + 0.1) && close_to(labels[1].y, before_labels[0].y + 0.1));
+    assert_eq!((s[0].group, labels[0].group), (Some(1), Some(1)), "the originals stay grouped");
+    assert_eq!((s[2].group, labels[1].group), (None, None), "the copies are in no group");
     assert_eq!(h.state().doc.undo_label(), Some("Copy objects"));
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::Undo, &ctx);
@@ -621,4 +626,64 @@ fn ctrl_drag_of_an_unselected_label_copies_only_that_label() {
     assert_eq!(labels.len(), 2, "the dragged label is copied");
     assert!(close_to(labels[0].x, 0.75) && close_to(labels[0].y, 0.2), "the original stays");
     assert!(close_to(labels[1].x, 0.95) && close_to(labels[1].y, 0.4), "{:?}", labels[1]);
+}
+
+/// Drags from `a` to `b` with Escape pressed half way; Ctrl is as `ctrl` says before, at and after the Escape.
+fn drag_with_escape(h: &mut Harness<'static, ArgosApp>, a: (f64, f64), b: (f64, f64), ctrl: [bool; 3]) {
+    let (from, to) = (frame_point(h, a.0, a.1), frame_point(h, b.0, b.1));
+    let [before, at, after] = ctrl.map(|c| if c { egui::Modifiers::COMMAND } else { egui::Modifiers::NONE });
+    let button = |pos, pressed, modifiers| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers,
+    };
+    let escape =
+        egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: at };
+    for (event, modifiers) in [
+        (egui::Event::PointerMoved(from), before),
+        (button(from, true, before), before),
+        (egui::Event::PointerMoved(from.lerp(to, 0.5)), before),
+        (escape, at),
+        (egui::Event::PointerMoved(to), after),
+        (button(to, false, after), after),
+    ] {
+        h.event_modifiers(event, modifiers);
+        h.step();
+    }
+    settle(h);
+}
+
+#[test]
+fn escape_cancels_a_drag_of_objects_whatever_ctrl_is() {
+    use argos_plot::scene::ObjectKind;
+    let mut h = start(vec![data_file("drag-escape-ctrl")]);
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Objects", |p| {
+        let l = &mut p.graph_mut(id).unwrap().layers[0];
+        l.shapes = vec![filled_rect()];
+        let font = l.new_label_font();
+        l.labels.push(argos_core::graph::TextLabel::new("note", 0.7, 0.3, font));
+    });
+    settle(&mut h);
+    let (rect, label) = (ObjectKind::Shape(0), ObjectKind::Label(0));
+    let layer = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].clone();
+    let original = layer(&h);
+    // Ctrl let go before the Escape (the only order on Windows), Ctrl pressed after it, and no Ctrl at all.
+    for ctrl in [[true, false, false], [false, false, true], [false, false, false]] {
+        for (selection, from) in
+            [(vec![rect], (0.3, 0.4)), (vec![label], (0.72, 0.28)), (vec![label, rect], (0.3, 0.4))]
+        {
+            select(&mut h, &selection);
+            drag_with_escape(&mut h, from, (from.0 + 0.1, from.1 + 0.1), ctrl);
+            let now = layer(&h);
+            assert_eq!(now.shapes, original.shapes, "{selection:?} {ctrl:?}");
+            assert_eq!(now.labels, original.labels, "{selection:?} {ctrl:?}");
+            assert_eq!(h.state().doc.undo_label(), Some("Objects"), "{selection:?} {ctrl:?}");
+        }
+    }
+    // The next drag works again.
+    select(&mut h, &[label]);
+    drag_frame(&mut h, (0.72, 0.28), (0.82, 0.38));
+    assert!(close_to(layer(&h).labels[0].x, 0.8), "a drag without Escape moves the label");
 }

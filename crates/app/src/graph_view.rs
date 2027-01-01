@@ -285,10 +285,8 @@ pub struct GraphUi {
     /// A drawn object being moved.
     shape_drag: Option<ShapeDrag>,
     resize_drag: Option<ResizeDrag>,
-    /// Escape consumes the rest of a selected-shape pointer gesture.
+    /// Escape with the button down: the rest of that gesture starts no drag of an object.
     cancelled_shape_gesture: bool,
-    /// Escape was pressed with Ctrl held during a drag of objects: the drag then copies and moves nothing (T125).
-    copy_escaped: bool,
     /// A label being dragged.
     label_drag: Option<LabelDrag>,
     /// A computed trendline equation/R-squared label being dragged.
@@ -485,22 +483,10 @@ struct TrendlineLabelDrag {
     shift: (f64, f64),
 }
 
-/// What the release of a drag of drawn objects or text does (T125): a move, a Ctrl+drag copy (Ctrl as it is at the
-/// release, Argos's choice), or nothing when Escape was pressed during a Ctrl+drag.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ReleaseAs {
-    Move,
-    Copy,
-    Cancelled,
-}
-
-fn release_as(ui: &egui::Ui, escaped: bool) -> ReleaseAs {
-    let ctrl = ui.input(|i| i.modifiers.command);
-    match (ctrl, escaped) {
-        (_, true) => ReleaseAs::Cancelled,
-        (true, false) => ReleaseAs::Copy,
-        (false, false) => ReleaseAs::Move,
-    }
+/// Whether the release of a drag of drawn objects or text copies them (T125) instead of moving them: Ctrl as it is
+/// at the release, Argos's choice.
+fn copies_at_release(ui: &egui::Ui) -> bool {
+    ui.input(|i| i.modifiers.command)
 }
 
 impl GraphUi {
@@ -1384,13 +1370,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         }
     }
 
-    // Escape pressed during a Ctrl+drag of objects (T125) cancels it: no copy and no move, whatever
-    // Ctrl is when the button is let go. A plain drag is not affected.
-    let dragging_objects = state.multi_drag.is_some() || state.label_drag.is_some() || state.shape_drag.is_some();
-    if !dragging_objects {
-        state.copy_escaped = false;
-    } else if ui.input(|i| i.key_pressed(egui::Key::Escape) && i.modifiers.command) {
-        state.copy_escaped = true;
+    // Escape ends a drag of drawn objects or text, with Ctrl (T125) or without: no copy and no move. Ctrl does not
+    // count, because Windows keeps Ctrl+Escape for itself, so there Ctrl is let go first.
+    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        state.multi_drag = None;
+        state.label_drag = None;
+        state.shape_drag = None;
     }
     // A Ctrl+drag of drawn objects or text shows the copy cursor while it lasts (T125).
     if (state.multi_drag.is_some() || state.label_drag.is_some() || state.shape_drag.is_some())
@@ -1400,9 +1385,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     }
     // Escape can arrive on the same frame as the first drag movement. Consume that gesture
     // through release so it cannot start a resize or a move after cancellation.
-    if ui.input(|i| i.key_pressed(egui::Key::Escape) && i.pointer.primary_down())
-        && matches!(state.selected, Some((_, ObjectKind::Shape(_))))
-    {
+    if ui.input(|i| i.key_pressed(egui::Key::Escape) && i.pointer.primary_down()) {
         state.cancelled_shape_gesture = true;
     }
     // A selected layer is moved or resized (T752). Its drag keeps every object under it in place, as a
@@ -1520,7 +1503,6 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         if response.drag_stopped() {
             state.multi_drag = None;
             let d = snapped(&state.multi_selection(), d);
-            let release = release_as(ui, state.copy_escaped);
             let changes: Vec<_> = state
                 .multi_selection()
                 .into_iter()
@@ -1534,8 +1516,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                     })
                 })
                 .collect();
-            if (d.0 != 0.0 || d.1 != 0.0) && !changes.is_empty() && release != ReleaseAs::Cancelled {
-                if release == ReleaseAs::Copy {
+            if (d.0 != 0.0 || d.1 != 0.0) && !changes.is_empty() {
+                if copies_at_release(ui) {
                     actions.push(Action::DuplicateObjects { graph: graph_id, changes });
                 } else {
                     actions.push(Action::MoveObjects { graph: graph_id, changes });
@@ -1572,12 +1554,10 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         if response.drag_stopped() {
             state.label_drag = None;
             d.delta = snapped(&[(d.layer, ObjectKind::Label(d.label))], d.delta);
-            let release = release_as(ui, state.copy_escaped);
             if let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
                 && (d.delta.0 != 0.0 || d.delta.1 != 0.0)
-                && release != ReleaseAs::Cancelled
             {
-                if release == ReleaseAs::Copy {
+                if copies_at_release(ui) {
                     // Ctrl+drag (T125): the label stays and a copy goes where the button is let go.
                     actions.push(Action::DuplicateObjects {
                         graph: graph_id,
@@ -1699,12 +1679,10 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         if response.drag_stopped() {
             state.shape_drag = None;
             d.delta = snapped(&[(d.layer, ObjectKind::Shape(d.shape))], d.delta);
-            let release = release_as(ui, state.copy_escaped);
             if let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
                 && (d.delta.0 != 0.0 || d.delta.1 != 0.0)
-                && release != ReleaseAs::Cancelled
             {
-                if release == ReleaseAs::Copy {
+                if copies_at_release(ui) {
                     // Ctrl+drag (T125): the drawn object stays and a copy goes where the button is let go.
                     actions.push(Action::DuplicateObjects {
                         graph: graph_id,

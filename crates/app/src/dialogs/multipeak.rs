@@ -12,7 +12,7 @@ use argos_core::analysis::{
     RowRange, Tool,
 };
 use argos_core::color::Color;
-use argos_core::graph::{LegendPosition, LineStyle, PlotKind, TextLabel, table_text};
+use argos_core::graph::{Font, LegendPosition, LineStyle, PlotKind, TextLabel, table_text};
 use argos_core::worksheet::Worksheet;
 use eframe::egui;
 
@@ -22,13 +22,33 @@ const FIT_RED: Color = Color::rgb(220, 30, 30);
 const PEAK_COLORS: [Color; 3] = [Color::rgb(30, 80, 220), Color::rgb(0, 150, 70), Color::rgb(235, 140, 0)];
 use argos_core::{ColumnId, Document, Project, WindowId};
 
-/// The header row of the results table on the graph (T128).
-const TABLE_HEADER: [&str; 5] = ["Peak", "Center", "Height", "FWHM", "Area"];
+/// The font size of a results table on the graph, in points: small enough for the table, with six-digit
+/// numbers, to stay beside a legend at the top right of a stock graph (T128).
+const TABLE_SIZE: f64 = 14.0;
+/// The most peaks a results table on the graph lists; the rest are named by a last row `+N` (T128).
+const TABLE_PEAKS: usize = 12;
+/// The space between two results tables of a layer, as a fraction of the frame height.
+const TABLE_GAP: f64 = 0.02;
+/// The four headings after the first cell of a results table on the graph.
+const TABLE_HEADINGS: [&str; 4] = ["Center", "Height", "FWHM", "Area"];
 
-/// The results table of a multi-peak fit for the graph: a header row and one row per peak, with the
-/// centre, height, FWHM and area of the result sheet's `Fit center`, `Fit height`, `Fit FWHM` and
-/// `Fit area` columns. `None` when the sheet has no such column. Non-finite values show as `--`.
-fn results_table(sheet: &Worksheet) -> Option<Vec<Vec<String>>> {
+/// The first cell of a results table names the fitted data: the workbook, sheet and short name of its
+/// Y column, as `[Book1]Sheet1!B`, so that a refit of the same data replaces its table and a fit of
+/// another plot on the layer gets one of its own (T128).
+fn source_name(project: &Project, y: ColumnId) -> String {
+    project.locate(y).map_or_else(String::new, |(b, s, c)| format!("[{}]{}!{}", b.name, s.name, c.short_name))
+}
+
+/// The header row of a results table of `source`.
+fn table_header(source: &str) -> Vec<String> {
+    std::iter::once(source).chain(TABLE_HEADINGS).map(|s| s.replace(['\t', '\n'], " ")).collect()
+}
+
+/// The results table of a multi-peak fit for the graph: a header row, then a row per peak with the
+/// centre, height, FWHM and area of the result sheet's `Fit center`, `Fit height`, `Fit FWHM` and `Fit
+/// area` columns. After [`TABLE_PEAKS`] peaks a last row `+N` counts the rest, which are in the result
+/// sheet. `None` when the sheet has no such column. Non-finite values show as `--`.
+fn results_table(sheet: &Worksheet, source: &str) -> Option<Vec<Vec<String>>> {
     fn numbers<'a>(sheet: &'a Worksheet, name: &str) -> Option<&'a [f64]> {
         sheet.columns.iter().find(|c| c.long_name == name)?.numeric()
     }
@@ -40,32 +60,57 @@ fn results_table(sheet: &Worksheet) -> Option<Vec<Vec<String>>> {
     ];
     let rows = columns[0].len();
     let shown = |v: f64| if v.is_finite() { argos_core::format::format_general(v, 6) } else { "--".to_string() };
-    let mut cells = vec![TABLE_HEADER.iter().map(|s| s.to_string()).collect::<Vec<_>>()];
-    for row in 0..rows {
+    let mut cells = vec![table_header(source)];
+    for row in 0..rows.min(TABLE_PEAKS) {
         let mut line = vec![(row + 1).to_string()];
         line.extend(columns.iter().map(|c| c.get(row).map_or("--".to_string(), |v| shown(*v))));
         cells.push(line);
     }
+    if rows > TABLE_PEAKS {
+        cells.push(vec![
+            format!("+{}", rows - TABLE_PEAKS),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+        ]);
+    }
     Some(cells)
 }
 
-/// Whether a label is a results table of a multi-peak fit (its header row is [`TABLE_HEADER`]).
+/// Whether a label is a results table of a multi-peak fit, whatever its source.
 fn is_results_table(label: &TextLabel) -> bool {
-    label.table && label.cells().first().is_some_and(|row| row.iter().map(String::as_str).eq(TABLE_HEADER))
+    label.table
+        && label.cells().first().is_some_and(|row| {
+            row.len() == TABLE_HEADINGS.len() + 1 && row[1..].iter().map(String::as_str).eq(TABLE_HEADINGS)
+        })
 }
 
-/// Puts the results table on a layer: the newest results table of the layer gets the new cells (it
-/// keeps its place and its edits are lost only in its numbers), otherwise a new table goes at the top
-/// of the frame, on the right of a legend that is at the top left and on the left of one at the top
-/// right.
-fn put_results_table(l: &mut argos_core::graph::Layer, cells: &[Vec<String>]) {
-    let font = l.new_label_font();
-    let left = l.legend.visible && matches!(l.legend.position, LegendPosition::TopRight);
-    let x = if left { 0.03 } else { 0.5 };
-    match l.labels.iter_mut().rev().find(|t| is_results_table(t)) {
-        Some(t) => t.text = table_text(cells),
-        None => l.labels.push(TextLabel::table(cells, x, 0.03, font)),
+/// Puts the results table of `source` on a layer. The results table of the same source is given the new
+/// cells and keeps its place (a repeated fit of the same data); otherwise a new table goes at the top left
+/// of the frame, or in the middle when the legend is at the top left, below the results tables already on
+/// the layer. `page_height` is the page's height in points, which the frame's fractions are of.
+fn put_results_table(l: &mut argos_core::graph::Layer, page_height: f64, source: &str, cells: &[Vec<String>]) {
+    if let Some(t) =
+        l.labels.iter_mut().rev().find(|t| is_results_table(t) && t.cells().first() == Some(&table_header(source)))
+    {
+        t.text = table_text(cells);
+        return;
     }
+    let legend_left = l.legend.visible
+        && match l.legend.position {
+            LegendPosition::TopLeft => true,
+            LegendPosition::ManualTopLeft { x, .. } | LegendPosition::Manual { x, .. } => x < 0.5,
+            _ => false,
+        };
+    let frame_height = (l.frame.height * page_height).max(1.0);
+    let y = l.labels.iter().filter(|t| is_results_table(t)).fold(0.03_f64, |y, t| {
+        let bottom = t.font.size_pt * 1.6 * t.cells().len() as f64 / frame_height;
+        y.max(t.y + bottom + TABLE_GAP)
+    });
+    let font = Font { size_pt: TABLE_SIZE, ..l.new_label_font() };
+    let x = if legend_left { 0.5 } else { 0.03 };
+    l.labels.push(TextLabel::table(cells, x, y, font));
 }
 
 /// What the window asks of the application after a frame.
@@ -152,9 +197,14 @@ impl MultiPeakDialog {
     fn fit(&self, doc: &mut Document) -> Result<Report, String> {
         let request = self.request();
         let (graph, layer, x) = (self.graph, self.layer, self.x);
+        let source = source_name(doc.project(), self.y);
         doc.edit("Multiple peak fit", |p| {
             let report = p.analyze(&request)?;
-            let cells = report.new_sheet.and_then(|i| p.workbook(report.book)?.sheets.get(i)).and_then(results_table);
+            let cells = report
+                .new_sheet
+                .and_then(|i| p.workbook(report.book)?.sheets.get(i))
+                .and_then(|sheet| results_table(sheet, &source));
+            let page_height = p.graph(graph).map_or(0.0, |g| g.page.height_pt);
             let named = |prefix: &str| -> Vec<ColumnId> {
                 report
                     .new_columns
@@ -183,11 +233,9 @@ impl MultiPeakDialog {
                     }
                 }
             }
-            // The results table goes beside the legend (the left corner when the legend is at the top
-            // right). A table of an earlier fit on this layer is given the new numbers instead of a
-            // second table, so that repeated fits do not pile tables up.
+            // The results table of these data is given the new numbers (a repeated fit), or a table of its own.
             if let (Some(cells), Some(l)) = (cells, p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer))) {
-                put_results_table(l, &cells);
+                put_results_table(l, page_height, &source, &cells);
             }
             Ok::<_, AnalysisError>(report)
         })
@@ -296,44 +344,159 @@ impl MultiPeakDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use argos_core::graph::Layer;
+    use argos_core::graph::LegendPosition;
     use argos_core::template::Template;
+    use argos_core::{Column, ColumnData, Designation};
+    use argos_plot::Rect;
+    use argos_plot::scene::ObjectKind;
 
-    fn layer() -> Layer {
-        Template::Line.new_graph(WindowId(1), "G").layers.remove(0)
+    /// An X column and `ys` Y columns of two Gauss peaks (centres 3 and 7) on an offset of 1, the k-th
+    /// one raised by k.
+    fn peak_columns(p: &mut Project, ys: usize) -> Vec<ColumnId> {
+        let b = p.add_workbook("");
+        let xs: Vec<f64> = (0..=100).map(|i| i as f64 * 0.1).collect();
+        p.add_column(b, 0, Designation::X, ColumnData::numeric(xs.clone())).unwrap();
+        (0..ys)
+            .map(|k| {
+                let values = xs
+                    .iter()
+                    .map(|x| {
+                        1.0 + k as f64
+                            + 2.0 * (-(x - 3.0).powi(2) / (2.0 * 0.16)).exp()
+                            + (-(x - 7.0).powi(2) / (2.0 * 0.25)).exp()
+                    })
+                    .collect();
+                p.add_column(b, 0, Designation::Y, ColumnData::numeric(values)).unwrap()
+            })
+            .collect()
     }
 
-    fn cells(centre: f64) -> Vec<Vec<String>> {
-        vec![
-            TABLE_HEADER.iter().map(|s| s.to_string()).collect(),
-            vec!["1".into(), format!("{centre}"), "2".into(), "0.5".into(), "1.3".into()],
-        ]
+    /// The Multiple Peak Fit of the peaks of `y` on its plot in `graph`, with the centres 3 and 7.
+    fn fit_peaks(doc: &mut Document, graph: WindowId, y: ColumnId) {
+        let mut dialog = MultiPeakDialog::new(doc.project(), graph, y, 0).expect("a plot of y");
+        dialog.centers = vec![(3.0, 3.0), (7.0, 2.0)];
+        dialog.fit(doc).expect("the fit");
+    }
+
+    /// The results tables of layer 0 of `graph`, as their cells.
+    fn tables(p: &Project, graph: WindowId) -> Vec<Vec<Vec<String>>> {
+        let layer = &p.graph(graph).unwrap().layers[0];
+        layer.labels.iter().filter(|t| is_results_table(t)).map(TextLabel::cells).collect()
+    }
+
+    /// The page size and the boxes of the results tables and of the legend of layer 0 in the scene.
+    fn boxes(p: &Project, graph: WindowId) -> (f64, f64, Vec<Rect>, Option<Rect>) {
+        let scene = argos_plot::graph_scene(p, graph).unwrap();
+        let layer = &p.graph(graph).unwrap().layers[0];
+        let objects = &scene.layers[0].objects;
+        let table =
+            |o: &&argos_plot::scene::SceneObject| matches!(o.kind, ObjectKind::Label(k) if layer.labels[k].table);
+        let tables = objects.iter().filter(table).map(|o| o.bounds).collect();
+        let legend = objects.iter().find(|o| o.kind == ObjectKind::Legend).map(|o| o.bounds);
+        (scene.width, scene.height, tables, legend)
+    }
+
+    fn overlaps(a: Rect, b: Rect) -> bool {
+        a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+    }
+
+    fn inside(r: Rect, width: f64, height: f64) -> bool {
+        r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= width && r.y + r.h <= height
+    }
+
+    /// A results sheet of `n` peaks with the four fit columns.
+    fn fit_sheet(n: usize) -> Worksheet {
+        let mut sheet = Worksheet::new("Results");
+        for (id, name) in [(1, "Fit center"), (2, "Fit height"), (3, "Fit FWHM"), (4, "Fit area")] {
+            let mut c = Column::new(
+                ColumnId(id),
+                "A",
+                Designation::Y,
+                ColumnData::numeric((0..n).map(|i| i as f64 + 0.5).collect()),
+            );
+            c.long_name = name.to_string();
+            sheet.columns.push(c);
+        }
+        sheet
     }
 
     #[test]
     fn a_sheet_without_the_fit_columns_gives_no_table() {
         let mut sheet = Worksheet::new("Results");
-        sheet.columns.push(argos_core::Column::new(
-            ColumnId(1),
-            "A",
-            argos_core::Designation::Y,
-            argos_core::ColumnData::numeric(vec![3.0]),
-        ));
-        assert_eq!(results_table(&sheet), None);
+        sheet.columns.push(Column::new(ColumnId(1), "A", Designation::Y, ColumnData::numeric(vec![3.0])));
+        assert_eq!(results_table(&sheet, "[Book1]Sheet1!A"), None);
     }
 
     #[test]
-    fn a_second_fit_replaces_the_table_and_a_handmade_table_stays() {
-        let mut l = layer();
-        put_results_table(&mut l, &cells(3.0));
-        put_results_table(&mut l, &cells(7.0));
-        let tables: Vec<_> = l.labels.iter().filter(|t| t.table).collect();
-        assert_eq!(tables.len(), 1);
-        assert_eq!(tables[0].cells()[1][1], "7");
-        let other = TextLabel::table(&[vec!["a".into(), "b".into()]], 0.1, 0.1, l.new_label_font());
-        l.labels.push(other);
-        put_results_table(&mut l, &cells(9.0));
-        assert_eq!(l.labels.iter().filter(|t| t.table).count(), 2);
-        assert_eq!(l.labels.iter().filter(|t| is_results_table(t)).count(), 1);
+    fn a_fit_puts_its_table_on_the_graph_and_the_table_sits_inside_the_page_beside_the_legend() {
+        let mut doc = Document::new(Project::new());
+        let (mut ys, mut graph) = (Vec::new(), WindowId(0));
+        doc.apply("data", |p| {
+            ys = peak_columns(p, 1);
+            graph = p.plot_columns(Template::Line, &ys).unwrap();
+        });
+        fit_peaks(&mut doc, graph, ys[0]);
+        let source = source_name(doc.project(), ys[0]);
+        assert_eq!(tables(doc.project(), graph).len(), 1);
+        assert_eq!(tables(doc.project(), graph)[0][0][0], source);
+        let (width, height, table, legend) = boxes(doc.project(), graph);
+        let legend = legend.expect("the stock graph has a legend");
+        assert_eq!(table.len(), 1);
+        assert!(inside(table[0], width, height), "{:?} on a {width} x {height} page", table[0]);
+        assert!(!overlaps(table[0], legend), "the table {:?} over the legend {legend:?}", table[0]);
+    }
+
+    #[test]
+    fn a_refit_of_the_same_data_keeps_one_table_and_a_fit_of_another_plot_gets_its_own() {
+        let mut doc = Document::new(Project::new());
+        let (mut ys, mut graph) = (Vec::new(), WindowId(0));
+        doc.apply("data", |p| {
+            ys = peak_columns(p, 2);
+            graph = p.plot_columns(Template::Line, &ys).unwrap();
+        });
+        assert_eq!(doc.project().graph(graph).unwrap().layers[0].plots.len(), 2, "two data plots on one layer");
+        fit_peaks(&mut doc, graph, ys[0]);
+        fit_peaks(&mut doc, graph, ys[0]);
+        assert_eq!(tables(doc.project(), graph).len(), 1, "a refit replaces the table of its data");
+        fit_peaks(&mut doc, graph, ys[1]);
+        let found = tables(doc.project(), graph);
+        assert_eq!(found.len(), 2, "the other plot's fit adds its own table");
+        assert_eq!(found[0][0][0], source_name(doc.project(), ys[0]));
+        assert_eq!(found[1][0][0], source_name(doc.project(), ys[1]));
+        let (width, height, table, _) = boxes(doc.project(), graph);
+        assert_eq!(table.len(), 2);
+        assert!(!overlaps(table[0], table[1]), "the two tables {table:?} on one another");
+        assert!(table.iter().all(|r| inside(*r, width, height)), "{table:?} on a {width} x {height} page");
+    }
+
+    #[test]
+    fn twenty_peaks_list_twelve_and_count_the_rest_inside_the_page() {
+        let mut doc = Document::new(Project::new());
+        let mut graph = WindowId(0);
+        doc.apply("data", |p| {
+            let ys = peak_columns(p, 1);
+            graph = p.plot_columns(Template::Line, &ys).unwrap();
+        });
+        let cells = results_table(&fit_sheet(20), "src").unwrap();
+        assert_eq!(cells.len(), TABLE_PEAKS + 2, "header, 12 peaks and the count");
+        assert_eq!(cells.last().unwrap()[0], "+8");
+        doc.apply("table", |p| {
+            let g = p.graph_mut(graph).unwrap();
+            let page = g.page.height_pt;
+            put_results_table(&mut g.layers[0], page, "src", &cells);
+        });
+        let (width, height, table, _) = boxes(doc.project(), graph);
+        assert_eq!(table.len(), 1);
+        assert!(inside(table[0], width, height), "{:?} on a {width} x {height} page", table[0]);
+    }
+
+    #[test]
+    fn a_table_goes_to_the_middle_when_the_legend_is_at_the_top_left() {
+        let mut l = Template::Line.new_graph(WindowId(1), "G").layers.remove(0);
+        l.legend.position = LegendPosition::TopLeft;
+        let page = 590.0;
+        put_results_table(&mut l, page, "src", &[vec!["a".into(), "b".into()]]);
+        assert_eq!((l.labels[0].x, l.labels[0].y), (0.5, 0.03));
+        assert_eq!(l.labels[0].font.size_pt, TABLE_SIZE);
     }
 }

@@ -19,8 +19,10 @@ pub enum SendPptOutcome {
 
 /// The window of the graph page's Send Graphs to PowerPoint....
 pub struct SendPptDialog {
-    /// The graph whose menu opened the window, and its name.
-    active: (WindowId, String),
+    /// The graphs of the first choice: the active graph, or the graphs of a folder (T232), in project order.
+    first: Vec<WindowId>,
+    /// The text of the first choice's radio button.
+    first_label: String,
     /// Every graph of the project, in project order.
     all: Vec<WindowId>,
     /// All graphs of the project rather than the active one.
@@ -31,12 +33,20 @@ pub struct SendPptDialog {
 
 impl SendPptDialog {
     pub fn new(active: (WindowId, String), all: Vec<WindowId>) -> Self {
-        SendPptDialog { active, all, all_graphs: false, word: false }
+        let first_label = format!("Active graph ({})", active.1);
+        SendPptDialog { first: vec![active.0], first_label, all, all_graphs: false, word: false }
+    }
+
+    /// Send Graphs to PowerPoint... from a Project Explorer folder (T232): the folder's own graphs (not those of its
+    /// subfolders), in project order, are the first choice; `all` is every graph of the project.
+    pub fn for_folder(name: &str, graphs: Vec<WindowId>, all: Vec<WindowId>) -> Self {
+        let first_label = format!("Graphs in the folder {name} ({})", graphs.len());
+        SendPptDialog { first: graphs, first_label, all, all_graphs: false, word: false }
     }
 
     /// The graphs that OK sends.
     pub fn chosen(&self) -> Vec<WindowId> {
-        if self.all_graphs { self.all.clone() } else { vec![self.active.0] }
+        if self.all_graphs { self.all.clone() } else { self.first.clone() }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> SendPptOutcome {
@@ -48,7 +58,7 @@ impl SendPptDialog {
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
-                ui.radio_value(&mut self.all_graphs, false, format!("Active graph ({})", self.active.1));
+                ui.radio_value(&mut self.all_graphs, false, self.first_label.as_str());
                 ui.radio_value(&mut self.all_graphs, true, format!("All graphs in the project ({})", self.all.len()));
                 ui.separator();
                 ui.radio_value(&mut self.word, false, "PowerPoint (.pptx)");

@@ -462,6 +462,12 @@ fn tree(
             if not_root {
                 ui.add_enabled(false, egui::Button::new("Restricted in Viewer"));
             }
+            // Send Graphs to PowerPoint... of this folder's own graphs (T232); disabled when it has none.
+            let any_graph = windows_in(data.project, path).iter().any(|id| data.project.graph(*id).is_some());
+            if ui.add_enabled(any_graph, egui::Button::new("Send Graphs to PowerPoint...")).clicked() {
+                actions.push(Action::SendFolderGraphsToPowerPoint(path.clone()));
+                ui.close();
+            }
             if ui.button("Properties...").clicked() {
                 actions.push(Action::FolderProperties(path.clone()));
                 ui.close();

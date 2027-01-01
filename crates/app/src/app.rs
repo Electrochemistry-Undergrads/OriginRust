@@ -4830,6 +4830,21 @@ impl ArgosApp {
                 let all = p.graphs().map(|g| g.id).collect();
                 self.send_ppt = Some(crate::dialogs::send_ppt::SendPptDialog::new((graph, name), all));
             }
+            Action::SendFolderGraphsToPowerPoint(path) => {
+                let p = self.doc.project();
+                let graphs: Vec<WindowId> =
+                    explorer::windows_in(p, &path).into_iter().filter(|id| p.graph(*id).is_some()).collect();
+                // A folder that has no graph (or that is gone) opens nothing.
+                if !graphs.is_empty() {
+                    let name = if path.is_empty() {
+                        explorer::root_label(p, &project_name_of(self.path.as_deref()))
+                    } else {
+                        explorer::folder_at(&p.root, &path).map(|f| f.name.clone()).unwrap_or_default()
+                    };
+                    let all = p.graphs().map(|g| g.id).collect();
+                    self.send_ppt = Some(crate::dialogs::send_ppt::SendPptDialog::for_folder(&name, graphs, all));
+                }
+            }
             Action::WriteGraphDocument { graphs, path } => {
                 // 300 dpi pictures, as Export Graphs' default resolution.
                 let project = self.doc.project();

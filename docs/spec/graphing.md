@@ -5857,6 +5857,13 @@ centred, named after the graph. The command line does the same with `argos expor
 pictures). Checked by opening the file in PowerPoint (Microsoft 365, through COM: 2 slides, 960 x 540 pt, one
 picture each, no repair prompt). Origin's slide template, placement and title options are not offered.
 
+**Project Explorer folder (T232, 2026-12-31, Argos's choice, not measured).** Right-clicking a folder of the Project
+Explorer (the root too) has **Send Graphs to PowerPoint...** after Restricted in Viewer; it is disabled when the folder
+has no graph. The same window opens with **Graphs in the folder NAME (N)** as the first choice, where N counts the
+folder's own graphs only (not those of its subfolders), in project order, hidden and minimized ones included; the
+root's name is the project's name as the explorer shows it. OK writes the same file as the graph page's item. A folder
+that no longer exists opens nothing.
+
 **Word (T242, 2026-11-20).** The same window has **PowerPoint (.pptx)** (the default) and **Word (.docx)**; with
 Word, OK asks for a `.docx` (Graphs.docx) and writes one graph per page (`argos_io::docx`): the graph's 300 dpi PNG
 as an inline picture as large as fits the text area of the page, centred, with the graph's name in a centred

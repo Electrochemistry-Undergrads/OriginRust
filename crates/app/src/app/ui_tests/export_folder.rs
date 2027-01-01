@@ -6,7 +6,7 @@ use argos_core::template::Template;
 
 /// Three graphs plotted from the sample's two columns, named GraphA, GraphB and GraphC (no long names, so each
 /// file is named by its short name); returns their ids and names. The import's own graph is left as it is.
-fn three_graphs(h: &mut Harness<'static, ArgosApp>) -> (Vec<WindowId>, Vec<String>) {
+pub(super) fn three_graphs(h: &mut Harness<'static, ArgosApp>) -> (Vec<WindowId>, Vec<String>) {
     let ys: Vec<_> = {
         let b = project(h).workbooks().next().unwrap();
         b.sheet().y_columns().into_iter().map(|i| b.sheet().columns[i].id).collect()

@@ -3,7 +3,7 @@
 //! other worksheet. Each click adds one row.
 
 use crate::gadget::CursorRow;
-use argos_core::{ColumnData, ColumnId, Designation, Project, WindowId, Worksheet};
+use argos_core::{Column, ColumnData, ColumnId, Designation, Project, WindowId, Worksheet};
 
 /// The workbook that collects the cursor readings (Origin's name for it).
 pub const CURSOR_BOOK: &str = "Cursor";
@@ -30,16 +30,14 @@ fn column_ref(p: &Project, id: ColumnId) -> Option<String> {
     Some(format!("[{}]{}!{}", b.name, s.name, c.short_name))
 }
 
-/// The column of the sheet with this long name and comment, or a new one at the end, empty above.
+/// The column of numbers of the sheet with this long name and comment, or a new one at the end, empty above. A column
+/// the user turned into text cannot take a reading, so it is not found.
 fn find_or_add(p: &mut Project, book: WindowId, sheet: usize, long: &str, comment: &str, y: bool) -> Option<ColumnId> {
     let designation = if y { Designation::Y } else { Designation::X };
-    let found = p
-        .workbook(book)?
-        .sheets
-        .get(sheet)?
-        .columns
-        .iter()
-        .find(|c| c.long_name == long && c.comments == comment && c.designation == designation);
+    let found =
+        p.workbook(book)?.sheets.get(sheet)?.columns.iter().find(|c| {
+            c.long_name == long && c.comments == comment && c.designation == designation && c.data.is_numeric()
+        });
     if let Some(c) = found {
         return Some(c.id);
     }
@@ -55,7 +53,8 @@ fn find_or_add(p: &mut Project, book: WindowId, sheet: usize, long: &str, commen
 /// of its plot if it has one. Each plot with a value at the cursor has a Y column named as the row's name, with the
 /// graph in its "Graph" label, and the comment `[Book]Sheet!B, Layer 1, X [Book]Sheet!A` (Argos's choice) that says
 /// which worksheet columns it reads, Y and X, by short name; a later reading finds that column by name and comment,
-/// never by its position, and two plots of one Y against different X get two columns. A plot without a value leaves
+/// never by its position, and two plots of one Y against different X get two columns,
+/// and so do two row ranges of one Y (the comment then ends in `, rows 51-100`). A plot without a value leaves
 /// its cell empty. Every numeric column of the sheet grows by the row, empty where it has no value; the text cells of
 /// a Text & Numeric column are kept. Returns the workbook.
 pub fn write_cursor_report(
@@ -83,7 +82,8 @@ pub fn write_cursor_report(
         })
     });
     let existing = p.workbook(book).and_then(|b| b.sheets.get(sheet)).and_then(|s| {
-        s.columns.iter().find(|c| c.long_name == LOCATION && c.designation == Designation::X).map(|c| c.id)
+        let location = |c: &&Column| c.long_name == LOCATION && c.designation == Designation::X && c.data.is_numeric();
+        s.columns.iter().find(location).map(|c| c.id)
     });
     let location = existing.or_else(|| {
         let id = find_or_add(p, book, sheet, LOCATION, "", false)?;
@@ -97,8 +97,11 @@ pub fn write_cursor_report(
     let row = p.workbook(book).and_then(|b| b.sheets.get(sheet)).map_or(0, |s| s.row_count());
     let mut values: Vec<(ColumnId, f64)> = vec![(location, x)];
     for r in rows {
-        let Some((y_column, x_column)) =
-            p.graph(graph).and_then(|g| g.layers.get(r.layer)).and_then(|l| l.plots.get(r.plot)).map(|pl| (pl.y, pl.x))
+        let Some((y_column, x_column, range)) = p
+            .graph(graph)
+            .and_then(|g| g.layers.get(r.layer))
+            .and_then(|l| l.plots.get(r.plot))
+            .map(|pl| (pl.y, pl.x, pl.rows))
         else {
             continue;
         };
@@ -108,6 +111,10 @@ pub fn write_cursor_report(
         if let Some(x) = x_column {
             let Some(x_ref) = column_ref(p, x) else { continue };
             comment.push_str(&format!(", X {x_ref}"));
+        }
+        // Two branches of one curve, plotted as two row ranges, are two readings.
+        if let Some((start, end)) = range {
+            comment.push_str(&format!(", rows {}-{end}", start + 1));
         }
         let Some(id) = find_or_add(p, book, sheet, &r.name, &comment, true) else { continue };
         if values.iter().any(|(c, _)| *c == id) {

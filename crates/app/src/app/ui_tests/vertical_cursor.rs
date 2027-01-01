@@ -197,3 +197,51 @@ fn the_comment_names_the_source_columns_by_their_short_names() {
     let expect = format!("[{b}]{s}!Q, Layer 1, X [{b}]{s}!A");
     assert_eq!(report_column(&h, graph, "Q").comments, expect);
 }
+
+#[test]
+fn two_row_ranges_of_one_curve_are_two_readings() {
+    // up = 2t + 0.5 at t = 1, 2, 3, 4, then the sheet's own rows 1-2 and 3-4 as two plots over the same X range:
+    // X is made 1, 4, 1, 4, so at 2.5 the first branch (2.5, 4.5) reads 3.5 and the second (6.5, 8.5) 7.5.
+    let (mut h, graph) = cursor_at(2.5);
+    let x = project(&h).graph(graph).unwrap().layers[0].plots[0].x.unwrap();
+    h.state_mut().doc.apply("Test loop", move |p| {
+        *p.column_mut(x).unwrap().numeric_mut().unwrap() = vec![1.0, 4.0, 1.0, 4.0];
+    });
+    edit_graph(&mut h, |g| {
+        let plots = &mut g.layers[0].plots;
+        plots.truncate(1);
+        plots.push(plots[0].clone());
+        (plots[0].rows, plots[1].rows) = (Some((0, 2)), Some((2, 4)));
+    });
+    set_cursor(&mut h, graph, 2.5);
+    output(&mut h, graph);
+    output(&mut h, graph);
+    let sheet = report_sheet(&h, graph).unwrap();
+    assert_eq!(sheet.columns.len(), 3);
+    assert_eq!(sheet.columns[1].numeric().unwrap(), [3.5, 3.5]);
+    assert_eq!(sheet.columns[2].numeric().unwrap(), [7.5, 7.5]);
+    assert!(sheet.columns[2].comments.ends_with(", rows 3-4"), "{}", sheet.columns[2].comments);
+}
+
+#[test]
+fn a_report_column_turned_into_text_is_left_alone_and_the_reading_gets_a_new_column() {
+    let (mut h, graph) = cursor_at(2.5);
+    output(&mut h, graph);
+    let text = |s: &str| argos_core::ColumnData::text(vec![s.to_string()]);
+    let (location, b) = (report_column(&h, graph, "Cursor Location").id, report_column(&h, graph, "B").id);
+    h.state_mut().doc.apply("Test text", move |p| {
+        p.column_mut(location).unwrap().data = text("start");
+        p.column_mut(b).unwrap().data = text("note");
+    });
+    set_cursor(&mut h, graph, 3.0);
+    output(&mut h, graph);
+    let sheet = report_sheet(&h, graph).unwrap();
+    let of = |long: &str| sheet.columns.iter().filter(|c| c.long_name == long).collect::<Vec<_>>();
+    for (long, old, new) in [("Cursor Location", "start", 3.0), ("B", "note", 6.5)] {
+        let columns = of(long);
+        assert_eq!(columns.len(), 2, "{long}");
+        assert_eq!(columns[0].text().unwrap(), [old]);
+        let numbers = columns[1].numeric().unwrap();
+        assert!(numbers[0].is_nan() && numbers[1] == new, "{long}: {numbers:?}");
+    }
+}

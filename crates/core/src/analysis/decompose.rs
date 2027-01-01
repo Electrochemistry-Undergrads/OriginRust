@@ -127,6 +127,13 @@ fn run_line(spec: &DecomposeSpec, inputs: &[Input<'_>]) -> Result<Output, Analys
         let data = add(&input.name, u, Designation::Y, input.ys().to_vec());
         let trend = add("Trend", u, Designation::Y, d.trend);
         add("Seasonal", iu, Designation::Y, d.seasonal);
+        // The season of each row (1 to the period), the group of the box charts by season (T776).
+        let season_of_row = add(
+            "Season of row",
+            "",
+            Designation::Group,
+            (0..input.ys().len()).map(|i| (i % spec.period + 1) as f64).collect(),
+        );
         let detrended = add("Detrended", iu, Designation::Y, d.detrended);
         let adjusted = add("Seasonally adjusted", u, Designation::Y, d.adjusted);
         let fit = add("Fit", u, Designation::Y, d.fitted);
@@ -177,7 +184,22 @@ fn run_line(spec: &DecomposeSpec, inputs: &[Input<'_>]) -> Result<Output, Analys
                 let look = Look { no_legend: true, bases, ..Default::default() };
                 graph_of(vec![plot(season, y, kind, name)], "Season", name, look)
             };
-            let panels = vec![bars(index, "Seasonal index", base), bars(variation, "Percent variation (%)", None)];
+            // The box charts by season of the detrended data and of the residuals (T776).
+            let boxes = |y: usize, name: &str| {
+                let look = Look {
+                    no_legend: true,
+                    groups: vec![(0, season_of_row)],
+                    x_step: (spec.period > 24).then(|| spec.period.div_ceil(12) as f64),
+                    ..Default::default()
+                };
+                graph_of(vec![plot(season_of_row, y, PlotKind::Box, name)], "Season", name, look)
+            };
+            let panels = vec![
+                bars(index, "Seasonal index", base),
+                bars(variation, "Percent variation (%)", None),
+                boxes(detrended, "Detrended"),
+                boxes(residual, "Residual"),
+            ];
             let look = Look { panels, ..titled(format!("Seasonal Analysis of {}", input.name)) };
             graphs.push(graph_of(Vec::new(), "", "", look));
         }
@@ -365,6 +387,35 @@ mod tests {
         let out = p.analyze(&request(vec![yc], spec)).unwrap();
         assert!(out.new_graph.is_none() && out.notes[0].contains("no trend, mean"), "{:?}", out.notes);
         ends_with(&p, book, &["Residual", "Season", "Seasonal index", "Percent variation"]);
+    }
+
+    #[test]
+    fn the_seasonal_analysis_has_box_charts_by_season_of_the_detrended_data_and_the_residuals() {
+        let mut p = Project::new();
+        let book = p.add_workbook("ts");
+        // 18 values: not a whole number of seasons (period 4), so the last season has two values.
+        let pattern = [1.2, 0.8, 1.05, 0.95];
+        let y: Vec<f64> =
+            (0..18).map(|i| (3.0 + 0.5 * f64::from(i)) * pattern[i as usize % 4] + f64::from(i % 3)).collect();
+        let yc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+        let spec = DecomposeSpec { period: 4, model: DecomposeModel::Multiplicative, horizon: 0, ..Default::default() };
+        let out = p.analyze(&request(vec![yc], spec)).unwrap();
+        let seasonal = p.graph(out.more_graphs[1]).unwrap();
+        assert_eq!(seasonal.layers.len(), 4);
+        let long = |id: ColumnId| p.column(id).unwrap().long_name.clone();
+        // The bar panels stay; the box charts follow them.
+        assert_eq!(seasonal.layers[0].plots[0].kind, PlotKind::FloatingColumn);
+        assert_eq!(seasonal.layers[1].plots[0].kind, PlotKind::Column);
+        let seasons: Vec<f64> = (0..18).map(|i| (i % 4 + 1) as f64).collect();
+        for (layer, name) in [(2, "Detrended"), (3, "Residual")] {
+            let plots = &seasonal.layers[layer].plots;
+            assert_eq!(plots.len(), 1, "layer {layer}");
+            assert_eq!(plots[0].kind, PlotKind::Box);
+            assert_eq!(long(plots[0].y), name);
+            let indexed = plots[0].indexed.as_ref().expect("grouped by season");
+            assert_eq!(long(indexed.group), "Season of row");
+            assert_eq!(p.column(indexed.group).unwrap().numeric().unwrap(), seasons.as_slice());
+        }
     }
 
     #[test]

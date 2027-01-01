@@ -3451,7 +3451,13 @@ seasonal indices (from 1 for the multiplicative model) and of the percent variat
 (`tools/timeseries-ref.py`, `crates/calc/tests/it/timeseries_reference.rs`).
 
 Not measured: the standard error of the mean with "Seasonal only" (Argos: standard deviation over `sqrt(n)`, `n - 1`
-degrees of freedom), and what the app does with missing values. Not built: its two box charts by season.
+degrees of freedom), and what the app does with missing values.
+
+Box charts by season (T776): two more panels, the box chart of the detrended data and the box chart of the residuals,
+one box per season in season order (1 to the period, from the row's place in the series, so a series whose length is
+not a multiple of the period ends in a partial season). The seasons are a column "Season of row" on the result sheet,
+grouping the box plots (plot indexed by that column); the other graphs stay as they are. Argos's layout of the panels
+and its box rule (Tukey's 1.5 interquartile ranges) are Argos's own, not measured in Origin.
 
 **Moving average, means per season** (T370, `--method classical`): statsmodels' `seasonal_decompose` without trend
 extrapolation. With period `m` the trend

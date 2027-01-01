@@ -14,6 +14,7 @@ mod offset_multipliers;
 mod parameter_labels;
 mod sampling_interval;
 mod save_speed;
+mod season_boxes_save;
 mod skip_points;
 mod string_substitution;
 mod symbol_line_gaps;

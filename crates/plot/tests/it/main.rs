@@ -12,3 +12,4 @@ mod label_links;
 mod origin_cases;
 mod picture;
 mod reciprocal_autorange;
+mod season_boxes;

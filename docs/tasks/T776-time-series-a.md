@@ -28,7 +28,8 @@ Exponential Smoothing, Double Exponential Smoothing and Winters' Method, and the
 - The five time series tools and the two new ones are together in Statistics > Time Series Analysis.
 - Seasonal Decomposition: Origin's method is the default. It has the coefficients with their errors, t and probability,
   MAPE, MAD and MSD, "Seasonal only", forecasts, and the detrended and seasonally adjusted data. The three graphs are the
-  fit, four panels of the parts, and two panels of bars by season. The classical method and STL are options.
+  fit, four panels of the parts, and two panels of bars by season with two box charts by season (detrended data and
+  residuals, T776). The classical method and STL are options.
 - Exponential Smoothing: MAPE, MAD and MSD, a Smoothed column, the first states by regression (all points or a chosen
   number) or from detrended data, and the constants of the optimal ARIMA model (unconditional least squares for simple
   smoothing, exact likelihood for Holt's). The multiplicative season now has limits.
@@ -74,7 +75,6 @@ at its limit of 1, and the RMSE is 12.44 instead of 12.03. The multiplicative on
   these recursions can reach from any first states, so the first fits must be formed in another way.
 - Not reproduced: the measures printed for the multiplicative Winters example. The closest variants differ by 1e-3 or
   more.
-- Not built: the box charts by season of the detrended data and of the residuals.
 - Not built: recalculating a result when its data change, as for the other tools here.
 
 Different on purpose: the limits of simple smoothing. The tutorial's picture shows limits about 25 to 29 units beside the

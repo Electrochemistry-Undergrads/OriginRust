@@ -1985,6 +1985,11 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
             p.y_base = Some(ids[col]);
         }
     }
+    for &(i, col) in &look.groups {
+        if let Some(p) = l.plots.get_mut(i) {
+            p.indexed = Some(crate::graph::Indexed { group: ids[col], subset: None, error: Default::default() });
+        }
+    }
     for &(i, col, color) in &look.labels {
         if let Some(p) = l.plots.get_mut(i) {
             let mut font = crate::graph::Font::new("Arial", 18.0);

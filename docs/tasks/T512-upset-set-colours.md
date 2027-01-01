@@ -17,4 +17,4 @@ bars.
 
 ## Left
 
-- List-style input, axes for the bar charts. (Plot Details' Intersections tab has the choices: T507.)
+- List-style input. (Plot Details' Intersections tab has the choices: T507.)

@@ -10,7 +10,9 @@
 //!   the names over 20 % of the frame's width (less room for the largest size), its size left of its end.
 //! - Bars are dark grey (64, 64, 64), 60 % of a column wide or of a row high; every other set row has a light
 //!   grey (240) band; each column has a dot per set, dark grey for member sets and light grey (210) for the
-//!   others, the member dots joined by a 2 pt dark grey line. No axes, no legend.
+//!   others, the member dots joined by a 2 pt dark grey line. No legend.
+//! - With [`SankeyStyle::upset_axes`] (new plots; older files have none), two count axes with whole-number ticks
+//!   and titles: "Intersection Size" left of the intersection bars, "Set Size" over the set bars (T403).
 
 use crate::LayerGeometry;
 use crate::data::PlotData;
@@ -116,8 +118,19 @@ pub(crate) fn count_ticks(max: usize) -> Vec<usize> {
 }
 
 /// Every how many-th label to keep so that the kept labels, of the given lengths, fit in `room` (0.8 of the axis).
+/// When not even the first label fits, only the first is kept.
 fn label_stride(lengths: &[f64], room: f64) -> usize {
-    (1..=lengths.len().max(1)).find(|k| lengths.iter().step_by(*k).sum::<f64>() <= 0.8 * room).unwrap_or(1)
+    let n = lengths.len().max(1);
+    (1..=n).find(|k| lengths.iter().step_by(*k).sum::<f64>() <= 0.8 * room).unwrap_or(n)
+}
+
+/// The width of the name column when the count axes are on (T403): the zero of the set axis, centred under the
+/// set names, must stay clear of the intersection ticks, which end at the matrix's left edge.
+fn axis_name_room(ud: &UpSetData, m: &dyn TextMeasurer) -> f64 {
+    let (font, size) = (&ud.font, ud.font.size_pt);
+    let max_count = ud.upset.intersections.iter().map(|c| c.count).max().unwrap_or(0);
+    let widest = count_ticks(max_count).iter().map(|t| m.width(&t.to_string(), font, size)).fold(0.0, f64::max);
+    widest + m.width("0", font, size) / 2.0 + 10.0
 }
 
 fn dot(out: &mut Vec<Item>, (cx, cy): (f64, f64), r: f64, fill: Color) {
@@ -168,11 +181,17 @@ fn count_axes(out: &mut Vec<Item>, ud: &UpSetData, m: &dyn TextMeasurer, g: &Lay
         let x = x_matrix - 6.0 - widest - 4.0 - DESCENT * size;
         text::place(out, m, title, font, size, (x, bars_bottom - bars_h / 2.0), Anchor::Middle, 90.0);
     }
-    // The set axis: ticks of size along a line over the set bars, the title above the numbers.
+    // The set axis: ticks of size along a line over the set bars, the title above the numbers. Left out, with
+    // its numbers and title, when the bars leave no room for the title or the widest number.
     let full = (g.set_bar_w - g.number_w - 2.0).max(0.0);
     let (x0, y_ax) = (x_names - 2.0, g.y_matrix - 2.0);
     let ticks = count_ticks(g.max_set);
     let widths: Vec<f64> = ticks.iter().map(|t| m.width(&t.to_string(), font, size)).collect();
+    let title = "Set Size";
+    let widest = widths.iter().copied().fold(m.width(title, font, size), f64::max);
+    if full < widest {
+        return;
+    }
     line(out, (x0, y_ax), (x0 - full, y_ax), ink);
     let step = label_stride(&widths, full);
     let scale = g.max_set.max(1) as f64;
@@ -181,7 +200,6 @@ fn count_axes(out: &mut Vec<Item>, ud: &UpSetData, m: &dyn TextMeasurer, g: &Lay
         line(out, (x, y_ax), (x, y_ax - 4.0), ink);
         text::place(out, m, &t.to_string(), font, size, (x, y_ax - 6.0), Anchor::Middle, 0.0);
     }
-    let title = "Set Size";
     let y = y_ax - 6.0 - (ASCENT + DESCENT) * size - 2.0;
     text::place(out, m, title, font, size, (x0 - full / 2.0, y), Anchor::Middle, 0.0);
 }
@@ -197,6 +215,7 @@ pub(crate) fn draw_upset(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
         return;
     }
     let name_w = ud.names.iter().map(|n| m.width(n, font, size)).fold(0.0, f64::max) + 6.0;
+    let name_w = if ud.axes { name_w.max(axis_name_room(ud, m)) } else { name_w };
     let set_bar_w = SET_BAR_SHARE * f.w;
     let (x_names, x_matrix) = (f.x + set_bar_w, f.x + set_bar_w + name_w);
     let matrix_w = (f.x + f.w - x_matrix).max(1.0);
@@ -397,5 +416,57 @@ mod tests {
         assert_eq!(count_ticks(12), vec![0, 5, 10]);
         assert_eq!(count_ticks(19), vec![0, 5, 10, 15]);
         assert_eq!(count_ticks(1000), vec![0, 500, 1000]);
+    }
+
+    /// Two sets with the given names, as in `two_sets`.
+    fn two_sets_named(p: &mut Project, first: &str, second: &str) -> argos_core::WindowId {
+        let b = p.add_workbook("");
+        let alpha: Vec<f64> = (0..22).map(|r| if r < 19 { 1.0 } else { 0.0 }).collect();
+        let gamma: Vec<f64> = (0..22).map(|r| if r >= 12 { 1.0 } else { 0.0 }).collect();
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::numeric(alpha)).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(gamma)).unwrap();
+        p.column_mut(a).unwrap().long_name = first.into();
+        p.column_mut(c).unwrap().long_name = second.into();
+        p.plot_columns(Template::UpSet, &[a, c]).unwrap()
+    }
+
+    #[test]
+    fn narrow_set_names_keep_the_two_zeros_apart() {
+        use crate::{FixedMetrics, TextMeasurer};
+        let mut p = Project::new();
+        let g = two_sets_named(&mut p, "i", "l");
+        let svg = crate::render_svg_with(&p, g, &FixedMetrics).unwrap();
+        let zeros: Vec<_> = labels(&svg).into_iter().filter(|e| e.0 == "0").collect();
+        assert_eq!(zeros.len(), 2, "the zero of the set axis and the zero of the intersection axis");
+        let (set, int) = if zeros[0].4 { (&zeros[1], &zeros[0]) } else { (&zeros[0], &zeros[1]) };
+        assert!(!set.4 && int.4, "the set zero is centred, the intersection zero ends at the matrix");
+        let w = FixedMetrics.width("0", &argos_core::graph::Font::new("Arial", 8.0), set.3);
+        let (set_right, int_left) = (set.1 + w / 2.0, int.1 - w);
+        assert!(set_right + 2.0 <= int_left, "{set_right} and {int_left} leave no gap");
+    }
+
+    #[test]
+    fn a_plot_too_small_for_the_set_axis_leaves_it_out() {
+        use crate::FixedMetrics;
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let all = ColumnData::numeric(vec![1.0; 150_000]);
+        let half = ColumnData::numeric((0..150_000).map(|r| f64::from(r % 2)).collect());
+        let a = p.add_column(b, 0, Designation::Y, all).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, half).unwrap();
+        let g = p.plot_columns(Template::UpSet, &[a, c]).unwrap();
+        p.graph_mut(g).unwrap().page = argos_core::graph::Page::inches(3.0, 2.4);
+        let svg = crate::render_svg_with(&p, g, &FixedMetrics).unwrap();
+        assert!(!svg.contains(">Set Size<"), "no room for the title over the set bars");
+        assert!(!svg.contains(">50000<") && !svg.contains(">100000<"), "no stacked numbers");
+    }
+
+    #[test]
+    fn labels_that_do_not_fit_keep_only_the_first() {
+        use super::label_stride;
+        assert_eq!(label_stride(&[5.0, 5.0, 5.0], 100.0), 1, "all fit");
+        assert_eq!(label_stride(&[5.0, 5.0, 5.0], 15.0), 2, "every second one fits");
+        assert_eq!(label_stride(&[5.0, 5.0, 5.0], 1.0), 3, "only the first is kept");
+        assert_eq!(label_stride(&[], 1.0), 1, "nothing to keep");
     }
 }

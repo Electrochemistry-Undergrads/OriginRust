@@ -11,9 +11,12 @@ sets; exclusive intersection sizes as bars over a dot matrix, set sizes as bars 
 - `crates/calc/src/upset.rs`: exclusive intersections and their order, short rows, the 40-intersection limit.
 - `crates/plot/src/upset.rs`: names, sizes, counts and dots in the SVG; numeric and text flags.
 - `crates/plot/src/upset.rs`: `the_bars_have_count_axes_with_round_ticks`, `without_axes_the_plot_is_as_before`,
-  `count_ticks_are_whole_numbers_about_four_apart`.
+  `count_ticks_are_whole_numbers_about_four_apart`, `narrow_set_names_keep_the_two_zeros_apart`,
+  `a_plot_too_small_for_the_set_axis_leaves_it_out`, `labels_that_do_not_fit_keep_only_the_first`.
+- `crates/core/src/graph_style.rs`: `upset_axes_are_off_in_an_old_file_and_saved_only_when_on`.
 - `crates/cli/tests/it/sankey.rs`: `an_upset_plot_takes_the_flag_columns_or_the_named_ones` (also `--upset-no-axes`).
 - `crates/app/src/app/ui_tests.rs`: `plot_categorical_upset_plot_uses_the_selected_columns_or_the_flag_columns`.
+- `crates/app/src/app/ui_tests.rs`: `an_upset_plots_details_have_an_intersections_tab_for_order_limit_and_colours` (Axes for the Bars, OK, Undo).
 
 ## Left
 

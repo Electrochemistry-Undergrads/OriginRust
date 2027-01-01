@@ -1135,6 +1135,21 @@ mod tests {
     }
 
     #[test]
+    fn upset_axes_are_off_in_an_old_file_and_saved_only_when_on() {
+        // T403: a file without the field keeps the look it had; new plots set it (project.rs plot_upset).
+        let old: SankeyStyle = serde_json::from_str(r#"{"stages":[1,2]}"#).unwrap();
+        assert!(!old.upset_axes);
+        let empty: SankeyStyle = serde_json::from_str("{}").unwrap();
+        assert!(!empty.upset_axes);
+        assert!(!serde_json::to_string(&SankeyStyle::default()).unwrap().contains("upset_axes"));
+        let on = SankeyStyle { upset_axes: true, ..SankeyStyle::default() };
+        let text = serde_json::to_string(&on).unwrap();
+        assert!(text.contains(r#""upset_axes":true"#));
+        let back: SankeyStyle = serde_json::from_str(&text).unwrap();
+        assert!(back.upset_axes);
+    }
+
+    #[test]
     fn pie_style_round_trips_and_an_empty_object_is_the_default() {
         // Older files have no pie settings: the empty object is the default (T837).
         let d: PieStyle = serde_json::from_str("{}").unwrap();

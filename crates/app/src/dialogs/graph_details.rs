@@ -2705,3 +2705,30 @@ mod parallel_choice_tests {
         assert_eq!(ids(PlotKind::ParallelIndex), vec![ColumnId(0), ColumnId(1), ColumnId(2)]);
     }
 }
+
+#[cfg(test)]
+mod upset_tab_tests {
+    use super::*;
+    use argos_core::{ColumnData, Designation, WindowId};
+
+    /// The tabs of a first plot of the given kind.
+    fn plot_tabs(kind: PlotKind) -> Vec<DetailTab> {
+        let mut p = Project::new();
+        let book = p.add_workbook("b");
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let graph: WindowId = p.add_graph(argos_core::template::Template::Line);
+        p.add_plot(graph, 0, y).unwrap();
+        let g = p.graph_mut(graph).unwrap();
+        g.layers[0].plots[0].kind = kind;
+        tabs_for(Node::Plot(0, 0), g).into_iter().map(|t| t.0).collect()
+    }
+
+    #[test]
+    fn only_an_upset_plot_has_the_intersections_tab() {
+        assert!(plot_tabs(PlotKind::UpSet).contains(&DetailTab::UpSet));
+        // The Chord and Sankey plots have their own tabs and no Intersections tab (T507).
+        assert!(!plot_tabs(PlotKind::Chord).contains(&DetailTab::UpSet));
+        assert!(!plot_tabs(PlotKind::Sankey).contains(&DetailTab::UpSet));
+        assert!(!plot_tabs(PlotKind::Line).contains(&DetailTab::UpSet));
+    }
+}

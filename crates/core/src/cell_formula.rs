@@ -687,8 +687,21 @@ const SPREADSHEET_NAMES: [(&str, &str); 9] = [
 /// `||`, `NOT(a)` is `(!(a))`, and `COUNT` of a range is `count(range,1)`, the numbers of the range (several ranges
 /// are added). The other text stays as it is, quoted text too. `None` when one of these calls has an argument
 /// Argos cannot read the same way: no argument, an empty one, a range or a bare cell reference among the arguments
-/// of AND or OR (Excel skips blank and text cells there), and for COUNT anything but ranges of two rows.
+/// of AND or OR (Excel skips blank and text cells there), and for COUNT anything but ranges in one column (a single
+/// cell is refused, so that it is not counted as Argos counts a cell). Nesting deeper than [`MAX_NESTING`] is refused.
 pub fn spreadsheet_calls(formula: &str) -> Option<String> {
+    calls_at(formula, 0)
+}
+
+/// The deepest nesting of AND, OR, NOT and COUNT that is read: Excel's own limit of 64 levels. Deeper text is refused,
+/// so that the rewrite cannot overflow the stack.
+pub const MAX_NESTING: usize = 64;
+
+/// [`spreadsheet_calls`] for the arguments nested `depth` calls deep.
+fn calls_at(formula: &str, depth: usize) -> Option<String> {
+    if depth > MAX_NESTING {
+        return None;
+    }
     let chars: Vec<char> = formula.chars().collect();
     let word = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.');
     let mut out = String::new();
@@ -713,7 +726,7 @@ pub fn spreadsheet_calls(formula: &str) -> Option<String> {
         match open {
             Some(open) if chars[open] == '(' && matches!(name.as_str(), "AND" | "OR" | "NOT" | "COUNT") => {
                 let (args, end) = call_args(&chars, open)?;
-                out.push_str(&rewrite_call(&name, &args)?);
+                out.push_str(&rewrite_call(&name, &args, depth)?);
                 i = end;
             }
             _ => {
@@ -796,7 +809,7 @@ fn plain_reference(text: &str) -> Option<(String, usize)> {
 
 /// The call of AND, OR, NOT or COUNT (upper case `name`) with these arguments in Argos's spelling (see
 /// [`spreadsheet_calls`]).
-fn rewrite_call(name: &str, args: &[String]) -> Option<String> {
+fn rewrite_call(name: &str, args: &[String], depth: usize) -> Option<String> {
     if args.is_empty() {
         return None;
     }
@@ -806,7 +819,7 @@ fn rewrite_call(name: &str, args: &[String]) -> Option<String> {
             if arg.trim().is_empty() || has_top_colon(arg) {
                 return None;
             }
-            Some(format!("(!({}))", spreadsheet_calls(arg)?))
+            Some(format!("(!({}))", calls_at(arg, depth + 1)?))
         }
         "AND" | "OR" => {
             let op = if name == "AND" { "&&" } else { "||" };
@@ -816,7 +829,7 @@ fn rewrite_call(name: &str, args: &[String]) -> Option<String> {
                     if arg.trim().is_empty() || has_top_colon(arg) || is_bare_reference(arg) {
                         return None;
                     }
-                    Some(format!("({})", spreadsheet_calls(arg)?))
+                    Some(format!("({})", calls_at(arg, depth + 1)?))
                 })
                 .collect::<Option<Vec<String>>>()?;
             Some(format!("({})", parts.join(op)))
@@ -826,8 +839,8 @@ fn rewrite_call(name: &str, args: &[String]) -> Option<String> {
                 .iter()
                 .map(|arg| {
                     let (first, last) = arg.trim().split_once(':')?;
-                    let ((c1, r1), (c2, r2)) = (plain_reference(first)?, plain_reference(last)?);
-                    (c1 == c2 && r1 != r2).then(|| format!("count({}:{},1)", first.trim(), last.trim()))
+                    let ((c1, _), (c2, _)) = (plain_reference(first)?, plain_reference(last)?);
+                    (c1 == c2).then(|| format!("count({}:{},1)", first.trim(), last.trim()))
                 })
                 .collect::<Option<Vec<String>>>()?;
             Some(if let [one] = counts.as_slice() { one.clone() } else { format!("({})", counts.join("+")) })
@@ -1337,8 +1350,12 @@ impl Project {
     pub fn paste_cell_formulas(&mut self, cells: Vec<(ColumnId, usize, String, String)>) -> usize {
         let mut n = 0;
         for (column, row, formula, text) in cells {
+            // A call that cannot be read (a COUNT of one cell, say) would be taken by Argos with another meaning, so
+            // such a formula stays text as a whole (T499).
+            let calls_read = spreadsheet_calls(&formula).is_some();
             let formula = spreadsheet_names(&formula);
-            let readable = self.translated(column, &formula).is_some_and(|src| argos_expr::Expr::parse(&src).is_ok());
+            let readable = calls_read
+                && self.translated(column, &formula).is_some_and(|src| argos_expr::Expr::parse(&src).is_ok());
             if readable && let Some(sheet) = self.sheet_of_mut(column) {
                 sheet.cells_written(&[column], Some(row..row + 1));
                 sheet.cell_formulas.push(CellFormula::new(column, row, formula));
@@ -1643,6 +1660,24 @@ mod tests {
         p.column_mut(a).unwrap().set_cell_text(2, "10");
         p.refresh_cell_formulas();
         assert_eq!(p.numeric(c).unwrap(), [2.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_refused_count_keeps_the_pasted_formula_as_text() {
+        // T499: a COUNT that cannot be read would be counted by Argos with another meaning (a single cell counts as
+        // Argos counts a row), so the whole pasted formula stays text; a one-row range is read as Excel reads it.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![f64::NAN, 1.0, 3.0])).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![9.0; 3])).unwrap();
+        let r = p.paste_text(b, 0, 1, 0, "=COUNT(A1:A1)\n=COUNT(A1:A3)+COUNT(A2:A3)\n=COUNT(A1:A3)+COUNT(A1)").unwrap();
+        assert_eq!(r.formulas, 2);
+        assert_eq!(p.numeric(c).unwrap()[..2], [0.0, 4.0], "a blank one-row range counts 0; 2 + 2 numbers");
+        assert_eq!(p.cell_formula(c, 2), None, "a COUNT of one cell keeps the whole formula as text");
+        // Deeper nesting than Excel's 64 levels is refused, and nothing overflows.
+        let deep = format!("{}A1{}", "NOT(".repeat(200), ")".repeat(200));
+        assert_eq!(spreadsheet_calls(&deep), None);
+        assert_eq!(spreadsheet_names("NOT(A1)"), "(!(A1))");
     }
 
     #[test]

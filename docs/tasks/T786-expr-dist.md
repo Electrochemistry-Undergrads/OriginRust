@@ -68,6 +68,9 @@ The list, the ranges and every choice of Argos's own are in `docs/spec/expressio
 Excel's distribution functions (NORM.S.DIST, NORM.DIST, T.DIST, CHISQ.DIST, WEIBULL.DIST and the legacy names, with
 the `_xlfn.` prefix) become these functions when an Excel file is read, with Excel's argument order, tails, flags and
 whole-number degrees of freedom. import-excel.md, section 4. The Excel values are not measured against Excel itself.
+The cases where Excel gives #NUM! outside a function's domain are missing values in the translation for the cases listed
+there (section 4), the others keep Argos's value; the end values of the densities at 0 and the refusal of BINOM.DIST at
+probabilities 0 and 1 are in section 4 as well.
 
 ## What is left
 

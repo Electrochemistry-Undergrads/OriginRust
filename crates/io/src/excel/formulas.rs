@@ -7,8 +7,12 @@
 //!
 //! What can be read: numbers, `+ - * / ^` and parentheses, references to cells of the same row in imported columns
 //! (`A2`, `$A2`), and the functions SQRT, EXP, LN, LOG10, ABS, SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH,
-//! ROUND and PI(). Anything else (other rows, `$` rows, ranges, other sheets, text, comparisons, other functions)
-//! keeps only the stored values, with a warning. A unary minus is refused next to `^` (Excel's `-2^2` is 4).
+//! ROUND and PI(), and the distribution functions and GAMMALN (T786, the list in `DISTRIBUTIONS`). Anything else
+//! (other rows, `$` rows, ranges, other sheets, text, comparisons, other functions) keeps only the stored values,
+//! with a warning. A unary minus is refused next to `^` (Excel's `-2^2` is 4).
+//!
+//! Cell formulas (T464, T499, T786; `translate_cell`) read more: comparisons, AND, OR, NOT, COUNT of ranges and the
+//! distribution functions, with references to the imported columns.
 
 /// Excel functions with the same meaning in Argos's formulas, and their Argos names.
 const FUNCTIONS: [(&str, &str); 14] = [
@@ -109,8 +113,11 @@ const DISTRIBUTIONS: &[&str] = &[
 /// the imported columns (`column` gives the short name of a 0-based sheet column; it must be capital letters) and
 /// the data rows (`data_row` gives the 0-based data row of a 0-based sheet row); `$` markers are kept; ranges in one
 /// column; numbers, `+ - * / ^`, parentheses, commas, PI(), the functions of [`FUNCTIONS`], ROUND and SUM, AVERAGE,
-/// MIN and MAX, and (T499) the comparisons `= <> < > <= >=` (written `== != < > <= >=`) and the functions of
-/// [`CELL_FUNCTIONS`]. `None` for anything else (other sheets, text, other functions, a header row).
+/// MIN and MAX, the comparisons `= <> < > <= >=` (written `== != < > <= >=`, T499), the functions of
+/// [`CELL_FUNCTIONS`], AND, OR, NOT and COUNT (T464, T499: rewritten first by `spreadsheet_calls`), and the
+/// distribution functions of [`DISTRIBUTIONS`] (T786). `logical(c)` tells whether the sheet column `c` holds TRUE or
+/// FALSE cells: COUNT is refused over those, as Argos keeps them as 1 and 0. `None` for anything else (other sheets,
+/// text, other functions, a header row, nesting deeper than Excel's 64 levels).
 pub(crate) fn translate_cell(
     text: &str,
     data_row: &dyn Fn(usize) -> Option<usize>,
@@ -124,7 +131,7 @@ pub(crate) fn translate_cell(
     if text.contains("count(") && columns_of(&text).into_iter().any(logical) {
         return None;
     }
-    translate_inner(&text, data_row, column)
+    translate_inner(&text, data_row, column, 0)
 }
 
 /// The Argos cell formula of an Excel formula without its `=` (see [`translate_cell`]); the calls of Excel's
@@ -133,7 +140,13 @@ fn translate_inner(
     text: &str,
     data_row: &dyn Fn(usize) -> Option<usize>,
     column: &dyn Fn(usize) -> Option<String>,
+    depth: usize,
 ) -> Option<String> {
+    // The arguments of a distribution function are translated inside it: nesting is limited as Excel limits it, so
+    // that a crafted file cannot overflow the stack.
+    if depth > argos_core::cell_formula::MAX_NESTING {
+        return None;
+    }
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();
     let mut i = 0;
@@ -209,7 +222,7 @@ fn translate_inner(
                 if DISTRIBUTIONS.contains(&word.as_str()) {
                     let open = (k..chars.len()).find(|&j| !chars[j].is_whitespace())?;
                     let (raw, end) = argos_core::cell_formula::call_args(&chars, open)?;
-                    let text = distribution(&word, &raw, &|a: &str| translate_inner(a, data_row, column))?;
+                    let text = distribution(&word, &raw, &|a: &str| translate_inner(a, data_row, column, depth + 1))?;
                     out.push_str(&as_operand(text));
                     i = end;
                     continue;
@@ -348,6 +361,8 @@ fn distribution(name: &str, raw: &[String], tr: &dyn Fn(&str) -> Option<String>)
             _ => None,
         }
     };
+    // An argument written as a number in the formula (not a reference or an expression).
+    let literal = |i: usize| -> Option<f64> { raw.get(i)?.trim().parse::<f64>().ok() };
     let arg = |i: usize| tr(raw.get(i)?);
     // Degrees of freedom: the whole number Excel uses.
     let whole = |i: usize| -> Option<String> {
@@ -356,6 +371,16 @@ fn distribution(name: &str, raw: &[String], tr: &dyn Fn(&str) -> Option<String>)
             Some(t.to_string())
         } else {
             Some(format!("int({})", arg(i)?))
+        }
+    };
+    // Where Excel stores #NUM! (an argument outside its domain, imported as a missing value), the value is missing:
+    // `value` when every condition in `ok` holds, `na()` otherwise (T786).
+    let guard = |ok: &[String], value: String| -> String {
+        if ok.is_empty() {
+            value
+        } else {
+            let all: Vec<String> = ok.iter().map(|c| format!("({c})")).collect();
+            format!("if({},{value},na())", all.join("&&"))
         }
     };
     let n = raw.len();
@@ -367,36 +392,67 @@ fn distribution(name: &str, raw: &[String], tr: &dyn Fn(&str) -> Option<String>)
         ("NORMSDIST", 1) => format!("normcdf({})", arg(0)?),
         ("NORM.DIST" | "NORMDIST", 4) => {
             let (x, m, s) = (arg(0)?, arg(1)?, arg(2)?);
-            if flag(3)? { format!("normcdf((({x})-({m}))/({s}))") } else { format!("normpdf({x},{m},{s})") }
+            let ok = [format!("({s})>0")];
+            if flag(3)? {
+                guard(&ok, format!("normcdf((({x})-({m}))/({s}))"))
+            } else {
+                guard(&ok, format!("normpdf({x},{m},{s})"))
+            }
         }
         ("NORM.S.INV" | "NORMSINV", 1) => format!("norminv({})", arg(0)?),
-        ("NORM.INV" | "NORMINV", 3) => format!("(({})+({})*norminv({}))", arg(1)?, arg(2)?, arg(0)?),
+        ("NORM.INV" | "NORMINV", 3) => {
+            let (p, m, s) = (arg(0)?, arg(1)?, arg(2)?);
+            guard(&[format!("({s})>0")], format!("(({m})+({s})*norminv({p}))"))
+        }
         ("T.DIST", 3) => {
             if !flag(2)? {
                 return None;
             }
-            format!("tcdf({},{})", arg(0)?, whole(1)?)
+            let df = whole(1)?;
+            guard(&[format!("({df})>=1")], format!("tcdf({},{df})", arg(0)?))
         }
-        ("T.DIST.RT", 2) => format!("tcdf({},{},1)", arg(0)?, whole(1)?),
-        ("T.DIST.2T", 2) => format!("tcdf({},{},3)", arg(0)?, whole(1)?),
+        ("T.DIST.RT", 2) => {
+            let df = whole(1)?;
+            guard(&[format!("({df})>=1")], format!("tcdf({},{df},1)", arg(0)?))
+        }
+        // Excel's two-tailed and legacy T.DIST take a non-negative x only.
+        ("T.DIST.2T", 2) => {
+            let (x, df) = (arg(0)?, whole(1)?);
+            guard(&[format!("({x})>=0"), format!("({df})>=1")], format!("tcdf({x},{df},3)"))
+        }
         ("TDIST", 3) => {
             let tails = match raw[2].trim() {
                 "1" => 1,
                 "2" => 3,
                 _ => return None,
             };
-            format!("tcdf({},{},{tails})", arg(0)?, whole(1)?)
+            let (x, df) = (arg(0)?, whole(1)?);
+            guard(&[format!("({x})>=0"), format!("({df})>=1")], format!("tcdf({x},{df},{tails})"))
         }
-        ("T.INV", 2) => format!("tinv({},{})", arg(0)?, whole(1)?),
-        ("T.INV.2T" | "TINV", 2) => format!("-tinv(({})/2,{})", arg(0)?, whole(1)?),
+        ("T.INV", 2) => {
+            let (p, df) = (arg(0)?, whole(1)?);
+            guard(&[format!("({df})>=1")], format!("tinv({p},{df})"))
+        }
+        ("T.INV.2T" | "TINV", 2) => {
+            let (p, df) = (arg(0)?, whole(1)?);
+            guard(&[format!("({p})>0"), format!("({p})<=1"), format!("({df})>=1")], format!("-tinv(({p})/2,{df})"))
+        }
         ("CHISQ.DIST", 3) => {
+            let (x, df) = (arg(0)?, whole(1)?);
+            let ok = [format!("({x})>=0"), format!("({df})>=1")];
             if flag(2)? {
-                format!("chi2cdf({},{})", arg(0)?, whole(1)?)
+                guard(&ok, format!("chi2cdf({x},{df})"))
             } else {
-                format!("gampdf({},({})/2,2)", arg(0)?, whole(1)?)
+                // The density of chi-square at 0 is 0 for df above 2, 0.5 for df = 2 and missing below (not measured
+                // in Excel); Argos's gampdf is missing at 0.
+                let at_zero = format!("if(({df})>2,0,if(({df})==2,0.5,na()))");
+                guard(&ok, format!("if(({x})==0,{at_zero},gampdf({x},({df})/2,2))"))
             }
         }
-        ("CHISQ.DIST.RT" | "CHIDIST", 2) => format!("chi2cdf({},{},1)", arg(0)?, whole(1)?),
+        ("CHISQ.DIST.RT" | "CHIDIST", 2) => {
+            let (x, df) = (arg(0)?, whole(1)?);
+            guard(&[format!("({x})>=0"), format!("({df})>=1")], format!("chi2cdf({x},{df},1)"))
+        }
         ("CHISQ.INV", 2) => format!("chi2inv({},{})", arg(0)?, whole(1)?),
         ("CHISQ.INV.RT" | "CHIINV", 2) => format!("chi2inv((1-({})),{})", arg(0)?, whole(1)?),
         ("F.DIST", 4) => {
@@ -415,12 +471,20 @@ fn distribution(name: &str, raw: &[String], tr: &dyn Fn(&str) -> Option<String>)
         ("BETA.INV" | "BETAINV", 3) => format!("betainv({},{},{})", arg(0)?, arg(1)?, arg(2)?),
         ("GAMMA.DIST" | "GAMMADIST", 4) => {
             let (x, a, b) = (arg(0)?, arg(1)?, arg(2)?);
-            if flag(3)? { format!("gamcdf({x},{a},{b})") } else { format!("gampdf({x},{a},{b})") }
+            let ok = [format!("({x})>=0"), format!("({a})>0"), format!("({b})>0")];
+            if flag(3)? {
+                guard(&ok, format!("gamcdf({x},{a},{b})"))
+            } else {
+                // The density at 0 is 1/scale for shape 1 and 0 above 1 (T786); Argos's gampdf is missing there.
+                let at_zero = format!("if(({a})>1,0,if(({a})==1,1/({b}),na()))");
+                guard(&ok, format!("if(({x})==0,{at_zero},gampdf({x},{a},{b}))"))
+            }
         }
         ("GAMMA.INV" | "GAMMAINV", 3) => format!("gaminv({},{},{})", arg(0)?, arg(1)?, arg(2)?),
         ("EXPON.DIST" | "EXPONDIST", 3) => {
             let (x, l) = (arg(0)?, arg(1)?);
-            if flag(2)? { format!("expcdf({x},{l})") } else { format!("exppdf({x},{l})") }
+            let ok = [format!("({x})>=0"), format!("({l})>0")];
+            if flag(2)? { guard(&ok, format!("expcdf({x},{l})")) } else { guard(&ok, format!("exppdf({x},{l})")) }
         }
         // Excel's arguments are (x, shape, scale); Argos's wblcdf and wblpdf take the scale before the shape.
         ("WEIBULL.DIST" | "WEIBULL", 4) => {
@@ -433,13 +497,30 @@ fn distribution(name: &str, raw: &[String], tr: &dyn Fn(&str) -> Option<String>)
         }
         ("LOGNORMDIST", 3) => format!("logncdf({},{},{})", arg(0)?, arg(1)?, arg(2)?),
         ("LOGNORM.INV" | "LOGINV", 3) => format!("logninv({},{},{})", arg(0)?, arg(1)?, arg(2)?),
+        // Argos's binocdf is missing at p = 0 and 1, where Excel gives 0 or 1: only a literal p inside (0, 1) is
+        // translated (T786); binopdf gives Excel's values at both ends.
         ("BINOM.DIST" | "BINOMDIST", 4) => {
             let (k, trials, p) = (arg(0)?, arg(1)?, arg(2)?);
-            if flag(3)? { format!("binocdf({k},{trials},{p})") } else { format!("binopdf({k},{trials},{p})") }
+            if flag(3)? {
+                if !literal(2).is_some_and(|p| p > 0.0 && p < 1.0) {
+                    return None;
+                }
+                format!("binocdf({k},{trials},{p})")
+            } else {
+                format!("binopdf({k},{trials},{p})")
+            }
         }
+        // The mean 0 has the density 1 at x = 0 and 0 above it; Argos's poisspdf is missing there. Excel's x and
+        // mean must not be negative.
         ("POISSON.DIST" | "POISSON", 3) => {
             let (x, mean) = (arg(0)?, arg(1)?);
-            if flag(2)? { format!("poisscdf({x},{mean})") } else { format!("poisspdf({x},{mean})") }
+            if flag(2)? {
+                format!("poisscdf({x},{mean})")
+            } else {
+                let at_zero = format!("if(int({x})==0,1,0)");
+                let value = format!("if(({mean})>0,poisspdf({x},{mean}),{at_zero})");
+                guard(&[format!("({x})>=0"), format!("({mean})>=0")], value)
+            }
         }
         ("GAMMALN" | "GAMMALN.PRECISE", 1) => format!("gammaln({})", arg(0)?),
         _ => return None,
@@ -461,6 +542,14 @@ fn column_index(letters: &str) -> Option<usize> {
 /// The Argos formula for the Excel formula `text` of 0-based sheet row `row`, with `column` naming the imported
 /// column of a 0-based sheet column; `None` when it cannot be read (see the module documentation).
 pub(crate) fn translate(text: &str, row: usize, column: &dyn Fn(usize) -> Option<String>) -> Option<String> {
+    translate_at(text, row, column, 0)
+}
+
+/// [`translate`] for the arguments nested `depth` distribution functions deep (see [`translate_inner`]).
+fn translate_at(text: &str, row: usize, column: &dyn Fn(usize) -> Option<String>, depth: usize) -> Option<String> {
+    if depth > argos_core::cell_formula::MAX_NESTING {
+        return None;
+    }
     let text = without_prefix(text.trim().trim_start_matches('='));
     let text = text.as_str();
     let chars: Vec<char> = text.chars().collect();
@@ -521,7 +610,7 @@ pub(crate) fn translate(text: &str, row: usize, column: &dyn Fn(usize) -> Option
                 if DISTRIBUTIONS.contains(&upper.as_str()) {
                     let open = (i..chars.len()).find(|&j| !chars[j].is_whitespace())?;
                     let (raw, end) = argos_core::cell_formula::call_args(&chars, open)?;
-                    let text = distribution(&upper, &raw, &|a: &str| translate(a, row, column))?;
+                    let text = distribution(&upper, &raw, &|a: &str| translate_at(a, row, column, depth + 1))?;
                     out.push_str(&as_operand(text));
                     operand = true;
                     i = end;
@@ -644,7 +733,6 @@ mod tests {
             "=NOT()",
             "=NOT(A1:A3)",
             "=COUNT(A1)",
-            "=COUNT(A1:A1)",
             "=COUNT(A1:A3,1)",
             "=COUNTIF(A1:A3,1)",
             "=Sheet1!A1",
@@ -652,6 +740,8 @@ mod tests {
         ] {
             assert_eq!(cell(text), None, "{text}");
         }
+        // A one-row range is read as the range it is (T499).
+        assert_eq!(cell("=COUNT(A1:A1)").as_deref(), Some("count(A1:A1,1)"));
     }
 
     #[test]
@@ -684,25 +774,41 @@ mod tests {
     #[test]
     fn distribution_functions_become_argos_functions_with_their_arguments() {
         // T786: Excel's argument order, tails and flags (the column translator; the cell translator is the same).
-        assert_eq!(t("=NORM.DIST(A2,B2,C2,TRUE)", 1).as_deref(), Some("normcdf(((col(A))-(col(B)))/(col(C)))"));
-        assert_eq!(t("=NORM.DIST(A2,B2,C2,FALSE)", 1).as_deref(), Some("normpdf(col(A),col(B),col(C))"));
+        assert_eq!(
+            t("=NORM.DIST(A2,B2,C2,TRUE)", 1).as_deref(),
+            Some("if(((col(C))>0),normcdf(((col(A))-(col(B)))/(col(C))),na())")
+        );
+        assert_eq!(
+            t("=NORM.DIST(A2,B2,C2,FALSE)", 1).as_deref(),
+            Some("if(((col(C))>0),normpdf(col(A),col(B),col(C)),na())")
+        );
         // WEIBULL takes the shape before the scale; Argos's wblcdf the scale before the shape.
         assert_eq!(t("=WEIBULL.DIST(A2,B2,C2,TRUE)", 1).as_deref(), Some("wblcdf(col(A),col(C),col(B))"));
-        assert_eq!(t("=T.DIST.2T(A2,3)", 1).as_deref(), Some("tcdf(col(A),3,3)"), "tail 3 is both tails");
+        assert_eq!(
+            t("=T.DIST.2T(A2,3)", 1).as_deref(),
+            Some("if(((col(A))>=0)&&((3)>=1),tcdf(col(A),3,3),na())"),
+            "tail 3 is both tails"
+        );
         assert_eq!(
             t("=T.DIST.RT(A2,B2)", 1).as_deref(),
-            Some("tcdf(col(A),int(col(B)),1)"),
+            Some("if(((int(col(B)))>=1),tcdf(col(A),int(col(B)),1),na())"),
             "df is cut to a whole number"
         );
-        assert_eq!(t("=TDIST(A2,3,2)", 1).as_deref(), Some("tcdf(col(A),3,3)"));
+        assert_eq!(t("=TDIST(A2,3,2)", 1).as_deref(), Some("if(((col(A))>=0)&&((3)>=1),tcdf(col(A),3,3),na())"));
         assert_eq!(t("=1-_xlfn.NORM.S.DIST(A2/2,TRUE)", 1).as_deref(), Some("1-normcdf(col(A)/2)"));
-        assert_eq!(t("=-_xlfn.T.INV.2T(0.05,A2)", 1).as_deref(), Some("-(-tinv((0.05)/2,int(col(A))))"));
+        assert_eq!(
+            t("=-_xlfn.T.INV.2T(0.05,A2)", 1).as_deref(),
+            Some("-if(((0.05)>0)&&((0.05)<=1)&&((int(col(A)))>=1),-tinv((0.05)/2,int(col(A))),na())")
+        );
         // The cell translator: the same, and a nested function of a range statistic keeps its range.
         let cell = |text: &str| translate_cell(text, &|r| Some(r), &names, &|_| false);
         assert_eq!(cell("=_xlfn.STDEV.S(A1:A9)/2").as_deref(), Some("sd(A1:A9)/2"));
         assert_eq!(cell("=_xlfn.NORM.S.INV(_xlfn.NORM.S.DIST(A2,TRUE))").as_deref(), Some("norminv(normcdf(A2))"));
-        assert_eq!(cell("=CHISQ.DIST.RT(B1,C1)").as_deref(), Some("chi2cdf(B1,int(C1),1)"));
-        assert_eq!(cell("=CHISQ.DIST.RT(B1,2)+1").as_deref(), Some("chi2cdf(B1,2,1)+1"));
+        assert_eq!(
+            cell("=CHISQ.DIST.RT(B1,C1)").as_deref(),
+            Some("if(((B1)>=0)&&((int(C1))>=1),chi2cdf(B1,int(C1),1),na())")
+        );
+        assert_eq!(cell("=CHISQ.DIST.RT(B1,2)+1").as_deref(), Some("if(((B1)>=0)&&((2)>=1),chi2cdf(B1,2,1),na())+1"));
     }
 
     #[test]
@@ -783,5 +889,88 @@ mod tests {
         ] {
             assert_eq!(t(text, row), None, "{text}");
         }
+    }
+
+    /// Whether the translated text of a distribution formula with literal arguments is missing.
+    fn missing(text: &str) -> bool {
+        let out = t(text, 0).unwrap_or_else(|| panic!("{text} is refused"));
+        argos_expr::Expr::parse(&out).unwrap().eval(&argos_expr::SimpleHost::new()).unwrap().is_nan()
+    }
+
+    #[test]
+    fn distribution_densities_and_ends_give_excel_values() {
+        // T786: at x = 0 the gamma density is 1/scale for shape 1 and 0 above it, the chi-square density 0.5 for df 2 and 0
+        // for df 4 (exact). BINOM.DIST(3,10,0.5,TRUE) = (1+10+45+120)/1024 = 0.171875 (exact). POISSON.DIST(2.7,2,FALSE)
+        // cuts x to 2: 2 e^-2. T.DIST.2T(0,3) is 1 (both tails at 0), CHISQ.DIST(2,2,TRUE) is 1 - e^-1.
+        for (text, want) in [
+            ("=GAMMA.DIST(0,1,2,FALSE)", 0.5),
+            ("=GAMMA.DIST(0,2,1,FALSE)", 0.0),
+            ("=GAMMA.DIST(0,2,1,TRUE)", 0.0),
+            ("=CHISQ.DIST(0,2,FALSE)", 0.5),
+            ("=CHISQ.DIST(0,4,FALSE)", 0.0),
+            ("=BINOM.DIST(0,10,0,FALSE)", 1.0),
+            ("=BINOM.DIST(3,10,0,FALSE)", 0.0),
+            ("=BINOM.DIST(3,10,0.5,TRUE)", 0.171875),
+            ("=POISSON.DIST(0,0,FALSE)", 1.0),
+            ("=POISSON.DIST(2,0,FALSE)", 0.0),
+            ("=POISSON.DIST(0,0,TRUE)", 1.0),
+            ("=POISSON.DIST(2.7,2,FALSE)", 2.0 * (-2.0f64).exp()),
+            ("=T.DIST.2T(0,3)", 1.0),
+            ("=CHISQ.DIST(2,2,TRUE)", 1.0 - (-1.0f64).exp()),
+        ] {
+            let got = value(text);
+            assert!((got - want).abs() < 1e-12, "{text}: {got} instead of {want}");
+        }
+        // The same translation as a cell of the column: the density at 0 is chosen by the cell's value.
+        let cell = translate_cell("=GAMMA.DIST(A1,1,2,FALSE)", &|r| Some(r), &names, &|_| false).unwrap();
+        assert!(cell.contains("if((A1)==0"), "{cell}");
+        assert!(translate_cell("=CHISQ.DIST(A1,B1,FALSE)", &|r| Some(r), &names, &|_| false).is_some());
+    }
+
+    #[test]
+    fn distribution_arguments_outside_excels_domain_are_missing() {
+        // Excel stores #NUM! for these; the import keeps a missing value, where Argos would give a number.
+        for text in [
+            "=NORM.DIST(42,40,-1.5,TRUE)",
+            "=NORM.DIST(42,40,0,FALSE)",
+            "=NORM.INV(0.5,10,-2)",
+            "=T.DIST.2T(-1.5,2)",
+            "=TDIST(-1.5,2,1)",
+            "=T.INV.2T(1.5,5)",
+            "=T.INV.2T(0,5)",
+            "=TINV(1.5,5)",
+            "=EXPON.DIST(-1,2,TRUE)",
+            "=EXPON.DIST(1,0,TRUE)",
+            "=GAMMA.DIST(-1,2,1,TRUE)",
+            "=GAMMA.DIST(1,0,1,FALSE)",
+            "=CHISQ.DIST(2,0.5,TRUE)",
+            "=POISSON.DIST(-1,2,FALSE)",
+            "=POISSON.DIST(1,-2,FALSE)",
+        ] {
+            assert!(missing(text), "{text}");
+        }
+        // Inside the domain the same functions keep their values.
+        assert!(!missing("=NORM.DIST(42,40,1.5,TRUE)"));
+        assert!(!missing("=T.INV.2T(1,5)"), "a probability of 1 is inside");
+        assert!((value("=T.INV.2T(1,5)")).abs() < 1e-12, "the two-tailed quantile at probability 1 is 0");
+        assert_eq!(value("=EXPON.DIST(0,2,TRUE)"), 0.0);
+    }
+
+    #[test]
+    fn binomial_cdf_at_a_probability_of_0_or_1_is_refused() {
+        // Argos's binocdf is missing at p = 0 and 1 (Excel gives 1 or 0), so such a cdf keeps its value.
+        for text in ["=BINOM.DIST(3,10,0,TRUE)", "=BINOM.DIST(3,10,1,TRUE)", "=BINOM.DIST(3,10,A2,TRUE)"] {
+            assert_eq!(t(text, 1), None, "{text}");
+        }
+        assert_eq!(translate_cell("=BINOM.DIST(A1,10,B1,TRUE)", &|r| Some(r), &names, &|_| false), None);
+    }
+
+    #[test]
+    fn nesting_deeper_than_excels_limit_is_refused_without_overflow() {
+        // A crafted file can nest the functions deeply; the translation stops at Excel's limit of 64 levels.
+        let deep = format!("={}A2{}", "NORM.S.DIST(".repeat(200), ",TRUE)".repeat(200));
+        assert_eq!(t(&deep, 1), None);
+        let shallow = format!("={}A2{}", "NORM.S.DIST(".repeat(5), ",TRUE)".repeat(5));
+        assert!(t(&shallow, 1).is_some());
     }
 }

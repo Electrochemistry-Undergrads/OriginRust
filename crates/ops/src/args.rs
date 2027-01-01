@@ -3565,7 +3565,7 @@ pub struct MatrixCustomFilterArgs {
     pub project: PathBuf,
     /// The filter's elements, one row per line or per semicolon, numbers separated by spaces or commas, for example
     /// "1 2 1; 2 4 2; 1 2 1". Odd numbers of rows and columns, at most 99 each.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub kernel: Option<String>,
     /// The filter is the active sheet of this matrix window, for example MBook2.
     #[arg(long)]

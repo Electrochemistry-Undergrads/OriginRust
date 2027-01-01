@@ -1024,8 +1024,12 @@ Repeat are as in 7m.
   reflect) is taken as the rule; it is inferred, not measured.
 - **Divisor:** the sum of the elements, when `Divide by the sum of the filter` is on (the default). A sum of 0, or
   one that is only rounding (no more than 1e-12 of the elements' absolute sum), is not divided by.
-- **Limit:** the elements times the cells of the matrix may not exceed 100 million multiplications; a larger filter
-  over a larger matrix is refused with a message rather than run for minutes.
+- **Limit:** the elements times the cells of the matrix may not exceed 1 000 million multiplications; a larger filter
+  over a larger matrix is refused with a message, so that one press cannot hang the program. Argos's choice, not
+  measured in Origin. The number is an estimate: one debug-build run took about 4 s for 89 million multiplications
+  (loading and saving included), so the limit would take minutes there; a release build is expected to take some
+  seconds (not measured here).
+  Ordinary filters are far below it: an 11 x 11 filter over 1000 x 1100 cells is 133 million.
 - **Missing cells:** as in 7m: a missing cell under any element, also under an element of 0, gives a missing cell.
 - **Output:** a new matrix book "Custom Filter of MBookN" whose sheet is named "Custom Filter", or the input matrix
   itself. The size, ranges and labels are the input's. One undo step ("Custom Filter"). The result is ordinary

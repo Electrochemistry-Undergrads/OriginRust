@@ -32,7 +32,7 @@ result keeps the ranges and labels; the names of the new book and sheet.
   `custom_filter_takes_a_typed_kernel_or_the_sheet_of_another_matrix` (command line).
 
 **Argos's choices** (not in the pages found): the odd sizes and the limit of 99; the refusal messages; the rule for
-Map over a kernel wider than the matrix; the limit of 100 million multiplications; the default kernel 1 2 1 / 2 4 2 /
+Map over a kernel wider than the matrix; the limit of 1 000 million multiplications (an estimate, see matrices 7q); the default kernel 1 2 1 / 2 4 2 /
 1 2 1; the names "Custom Filter of MBookN" and "Custom Filter".
 
 ## Worksheet > Convert to Matrix > Extract: a misreading of Expand

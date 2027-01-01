@@ -859,6 +859,13 @@ fn custom_filter_takes_a_typed_kernel_or_the_sheet_of_another_matrix() {
     let inplace = load(&inplace_path);
     assert_eq!(inplace.matrix_books().count(), 2, "no new window");
     assert_eq!(sheet0(&inplace_path).value(1, 1), 22.0);
+    // A kernel that starts with a minus sign is a value, not a flag (the Sobel filter in x). The values are
+    // 10 (r + 1) + (c + 1), so the filter gives at (1, 1): -11 + 13 - 2 * 21 + 2 * 23 - 31 + 33 = 8. Its sum is 0,
+    // so nothing is divided.
+    let sobel_path = dir.join("sobel.argos");
+    ok(&["matrix", "custom-filter", s(&path), "--kernel", "-1 0 1; -2 0 2; -1 0 1", "-o", s(&sobel_path)]);
+    let sobel = load(&sobel_path).matrix_books().nth(2).expect("the filter").sheets[0].clone();
+    assert_eq!(sobel.value(1, 1), 8.0);
     // Not both kernels, not none, and an even side is refused with what to change.
     let (both, _, _) = argos(&["matrix", "custom-filter", s(&path), "--kernel", "1", "--kernel-matrix", "MBook2"]);
     assert!(!both, "the two kernels are refused");

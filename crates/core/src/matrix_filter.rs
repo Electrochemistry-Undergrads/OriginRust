@@ -80,8 +80,11 @@ impl FilterPadding {
 pub const MAX_FILTER_SIDE: usize = 99;
 
 /// The most multiplications one custom filter may make: the filter's elements times the matrix's cells (Argos's
-/// choice). A larger filter over a larger matrix is refused with a message, so that the program does not hang.
-pub const MAX_FILTER_WORK: usize = 100_000_000;
+/// choice). The limit is about a thousand million, which a release build runs in some seconds (not measured
+/// here); in the debug build the same run takes minutes. A larger filter over a larger matrix is refused with
+/// a message, so that the program does not hang. Ordinary filters of a few elements over a large matrix are
+/// far below it (an 11 x 11 filter over 1000 x 1100 cells is 133 million).
+pub const MAX_FILTER_WORK: usize = 1_000_000_000;
 
 /// A custom filter of Analysis > Mathematics > Custom Filter (T755): the elements laid over every cell, first row
 /// first. Both sides are odd, so that one element is in the middle and lies over the cell that is filtered.
@@ -514,7 +517,8 @@ mod custom_tests {
     #[test]
     fn a_huge_filter_over_a_large_matrix_is_refused_not_run() {
         let big = FilterKernel::new(99, 99, vec![1.0; 99 * 99]).unwrap();
-        let s = sheet(200, 100, vec![1.0; 20_000]);
+        // 9801 elements over 120000 cells: 1 176 120 000 multiplications, above the limit.
+        let s = sheet(400, 300, vec![1.0; 120_000]);
         let err = custom_filter(&s, &big, true, FilterPadding::Map).unwrap_err();
         assert!(err.to_string().contains("multiplications; the limit is"), "{err}");
         let small = sheet(10, 10, vec![1.0; 100]);

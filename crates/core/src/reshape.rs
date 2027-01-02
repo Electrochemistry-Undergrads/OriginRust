@@ -11,13 +11,13 @@ use std::collections::BTreeMap;
 
 /// One cell of a column, whatever the column's type.
 #[derive(Clone, Debug, PartialEq)]
-enum Cell {
+pub(crate) enum Cell {
     Num(f64),
     Text(String),
     Empty,
 }
 
-fn cells(c: &Column) -> Vec<Cell> {
+pub(crate) fn cells(c: &Column) -> Vec<Cell> {
     (0..c.len())
         .map(|r| match c.data.text_cell(r) {
             Some(t) => Cell::Text(t.to_string()),
@@ -31,7 +31,7 @@ fn cells(c: &Column) -> Vec<Cell> {
 
 /// A column's data from cells: numbers only gives a numeric column, texts only a text column,
 /// both a Text & Numeric column.
-fn data_of(cells: &[Cell]) -> ColumnData {
+pub(crate) fn data_of(cells: &[Cell]) -> ColumnData {
     let has_text = cells.iter().any(|c| matches!(c, Cell::Text(_)));
     let has_num = cells.iter().any(|c| matches!(c, Cell::Num(_)));
     let numbers: Vec<f64> = cells.iter().map(|c| if let Cell::Num(x) = c { *x } else { f64::NAN }).collect();
@@ -115,7 +115,7 @@ impl Project {
     }
 
     /// Adds a sheet to the workbook and returns its index.
-    fn push_sheet(&mut self, book: WindowId, base: &str, columns: Vec<Column>) -> usize {
+    pub(crate) fn push_sheet(&mut self, book: WindowId, base: &str, columns: Vec<Column>) -> usize {
         let b = self.workbook_mut(book).expect("checked by the caller");
         let mut ws = Worksheet::new(free_name(&b.sheets, base));
         ws.columns = columns;

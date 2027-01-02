@@ -580,8 +580,9 @@ fn attached_the_tools_that_open_replace_or_save_are_refused_and_hidden() {
     let all: Vec<String> = argos_mcp::tools::list().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
     let shown: Vec<String> =
         argos_mcp::tools::list_attached().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
-    assert_eq!(all.len(), 21);
-    assert_eq!(shown.len(), 18);
+    // 22 tools with append_sheets (T846); the attached list hides only the three that open, replace or save.
+    assert_eq!(all.len(), 22);
+    assert_eq!(shown.len(), 19);
     assert!(shown.iter().any(|name| name == "merge_graphs"));
     for hidden in ["new_project", "open_project", "save_project"] {
         assert!(all.iter().any(|n| n == hidden) && !shown.iter().any(|n| n == hidden), "{hidden}");

@@ -2545,6 +2545,24 @@ pub enum MergeSortArg {
     Descending,
 }
 
+/// Append Worksheet: the sheets side by side (column) or one below the other (row).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AppendByArg {
+    Column,
+    Row,
+}
+
+/// Append Worksheet: what names each sheet in the result.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AppendIdentifierArg {
+    None,
+    Range,
+    Book,
+    Sheet,
+    Index,
+    Label,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum PeakKind {
     Both,
@@ -3234,6 +3252,10 @@ pub enum AnalyzeTool {
     Sort(tool::Sort),
     /// Keep the rows for which a condition holds, for example --where "col(B) > 0.5 && col(A) < 10".
     Filter(tool::Filter),
+    /// Append Worksheet: several sheets become one new sheet, side by side (--by column, the default) or one below
+    /// the other (--by row). --sheets names them in order (`[Book2]Sheet1` for another book); without it every
+    /// sheet of the book is taken.
+    Append(tool::Append),
 }
 
 // ----- argos matrix ---------------------------------------------------------------------------

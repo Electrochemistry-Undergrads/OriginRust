@@ -2901,6 +2901,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             whole_sheet_only(&target, "filter")?;
             (target, Job::Filter { condition, in_place })
         }
+        AnalyzeTool::Append(_) => bail!("append takes a project and runs on its own path (analyze append)"),
     })
 }
 
@@ -3012,6 +3013,40 @@ fn rank_comparisons(args: &DunnArgs, other: bool) -> Result<analysis::RankCompar
         },
         alpha: args.comparison_alpha.unwrap_or(default.alpha),
     })
+}
+
+/// The job of `analyze append` (T846) and the workbook it names (`--book`). The sheets are looked up in the project
+/// once it is loaded; the options are read here so a wrong value is refused before anything runs.
+pub fn append_job(a: &tool::Append) -> Result<(Option<String>, Job)> {
+    let spec = argos_core::append_sheets::AppendSpec {
+        sheets: Vec::new(),
+        by: match a.by {
+            AppendByArg::Column => argos_core::append_sheets::AppendBy::Column,
+            AppendByArg::Row => argos_core::append_sheets::AppendBy::Row,
+        },
+        end_of_column: a.end_of_column,
+        match_names: a.match_names,
+        common_only: a.common_only,
+        identifier: match a.identifier.unwrap_or(if a.end_of_column {
+            AppendIdentifierArg::None
+        } else {
+            AppendIdentifierArg::Sheet
+        }) {
+            AppendIdentifierArg::None => argos_core::append_sheets::AppendIdentifier::None,
+            AppendIdentifierArg::Range => argos_core::append_sheets::AppendIdentifier::Range,
+            AppendIdentifierArg::Book => argos_core::append_sheets::AppendIdentifier::Book,
+            AppendIdentifierArg::Sheet => argos_core::append_sheets::AppendIdentifier::Sheet,
+            AppendIdentifierArg::Index => argos_core::append_sheets::AppendIdentifier::Index,
+            AppendIdentifierArg::Label => argos_core::append_sheets::AppendIdentifier::Label,
+        },
+        // Read only when the identifier is Index: a bad index does not block the other identifiers.
+        index: match a.identifier {
+            Some(AppendIdentifierArg::Index) => argos_core::append_sheets::parse_index(&a.index)?,
+            _ => (1.0, 1.0),
+        },
+        identifier_first: a.identifier_first,
+    };
+    Ok((a.book.clone(), Job::Append { sheets: a.sheets.clone(), lists: true, spec: Box::new(spec) }))
 }
 
 /// Sorting and filtering work on all rows and columns of a sheet; refuse the options that choose

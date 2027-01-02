@@ -10,6 +10,7 @@
 pub mod across;
 pub mod analysis;
 pub mod analysis_link;
+pub mod append_sheets;
 pub mod audit;
 pub mod auto_refresh;
 pub mod autorange;

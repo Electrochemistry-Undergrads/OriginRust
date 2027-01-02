@@ -3,6 +3,7 @@
 //! current folder, environment variables) belongs in `tests/` itself, where Cargo makes it a program of its own.
 
 mod analyze;
+mod analyze_append;
 mod analyze_filters;
 mod analyze_manip;
 mod bars;

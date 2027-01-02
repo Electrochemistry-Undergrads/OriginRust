@@ -317,6 +317,16 @@ pub fn undo_label(tool: &str, args: &Value, project: &Project) -> String {
             parts.extend(book_shown());
             parts.extend(text(args, "condition").map(str::to_string));
         }
+        "append_sheets" => {
+            parts.extend(book_shown());
+            let list = names(args, "sheets");
+            if let Some(first) = list.first() {
+                parts.push(first.clone());
+                if list.len() > 1 {
+                    parts.push(format!("+{}", list.len() - 1));
+                }
+            }
+        }
         _ => {}
     }
     sanitize(&parts.join(" "), LABEL_CHARS)

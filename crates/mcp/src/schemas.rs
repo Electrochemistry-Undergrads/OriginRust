@@ -843,6 +843,55 @@ fn build_defs() -> Vec<Def> {
             example: json!({"key": "A", "descending": false}),
         },
         Def {
+            name: "append_sheets",
+            description: "Append Worksheet: several sheets of a workbook become one new sheet, side by side (by column, the default) or one below the other (by row), with a source label row or column. Refusals: fewer than two sheets; a sheet that does not exist; a sheet without columns; end_of_column with an identifier, by column or common_only; no common column; an index that is not number:number; a result above 5,000,000 rows or 10,000 columns. One undo step.",
+            read_only: false,
+            mutates: true,
+            headless_only: false,
+            schema: obj(
+                vec![
+                    ("book", s(BOOK)),
+                    (
+                        "sheets",
+                        strs(
+                            "Sheet names in the order of the result. One name for each item. `[Book2]Sheet1` names a sheet of another workbook. Default: every sheet of the workbook.",
+                        ),
+                    ),
+                    (
+                        "by",
+                        en(&["column", "row"], "column: the sheets side by side (default); row: one below the other."),
+                    ),
+                    (
+                        "end_of_column",
+                        b(
+                            "By row: each column's data goes right after the end of the same column of the sheet before. Allows no identifier.",
+                        ),
+                    ),
+                    (
+                        "match_names",
+                        b("By row: columns with the same long name (else the same short name) go together."),
+                    ),
+                    (
+                        "common_only",
+                        b(
+                            "Keep only the columns that all sheets have, by name (long name, else short name). By row they also go together by name.",
+                        ),
+                    ),
+                    (
+                        "identifier",
+                        en(
+                            &["none", "range", "book", "sheet", "index", "label"],
+                            "What names each sheet (default: sheet, or none with end_of_column). range is [Book1]Sheet1; label is the long name.",
+                        ),
+                    ),
+                    ("index", s("With identifier index: start:increment, for example 0:0.5 (default 1:1).")),
+                    ("identifier_first", b("By row: the identifier column goes first instead of last.")),
+                ],
+                &[],
+            ),
+            example: json!({"sheets": ["Sheet1", "Sheet2"], "by": "row", "match_names": true}),
+        },
+        Def {
             name: "filter_sheet",
             description: "Keep the rows of a sheet for which a formula is true, in a new sheet unless in_place.",
             read_only: false,

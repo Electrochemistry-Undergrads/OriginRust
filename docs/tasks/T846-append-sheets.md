@@ -1,6 +1,6 @@
 # T846: Append Worksheets: several sheets become one, side by side or one below the other
 
-**Status:** claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-27, not measured.
 
 Size: M (small)
 

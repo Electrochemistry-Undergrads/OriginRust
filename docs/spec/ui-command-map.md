@@ -184,6 +184,7 @@ Origin help names a "Violin with Box" button on the 2D Graphs toolbar, but its i
 - Sort Range / Sort Columns / Sort Worksheet, each Ascending, Descending, Custom... (custom =
   nested sort dialog with multiple keys and a missing-value rule).
 - Sort Columns by Label...; Clear Worksheet...; Worksheet Script...; Worksheet Query....
+- Append Worksheet... (after Unstack Columns...; T846): the sheets of the project side by side or one below the other.
 - (dyn) further entries from X-Functions "Data Manipulation\Worksheet": see A5.
 
 **Analysis** (P0 for Mathematics, Peaks and Baseline, Fitting): dynamic; see A5.

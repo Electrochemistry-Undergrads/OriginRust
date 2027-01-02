@@ -3,6 +3,7 @@
 //! current folder, environment variables) belongs in `tests/` itself, where Cargo makes it a program of its own.
 
 mod analyze_bridge;
+mod append;
 mod batch;
 mod box_form;
 mod executor;

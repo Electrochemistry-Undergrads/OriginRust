@@ -160,6 +160,9 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
     if matches!(a.tool, AnalyzeTool::Acceptance(_)) {
         return acceptance(a.tool);
     }
+    if let AnalyzeTool::Append(append) = &a.tool {
+        return append_sheets(append);
+    }
     let plot = argos_ops::cli_analyze::comparison_plot_request(&a.tool)?;
     let (target, job) = job_from(a.tool)?;
     let mut project = if is_project(&target.input) {
@@ -207,6 +210,12 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
         Outcome::Filtered { kept, before, sheet_name } => {
             println!("kept {kept} of {before} rows in sheet {sheet_name}")
         }
+        Outcome::Appended { sheet_name, rows, columns, notes } => {
+            for note in notes {
+                println!("note: {note}");
+            }
+            println!("appended into sheet {sheet_name}: {rows} rows, {columns} columns")
+        }
     }
     if let Some(request) = &plot {
         let graph = argos_ops::analyze::write_comparison_plot(&mut project, &run, request)?;
@@ -218,6 +227,37 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
         write_sheet(&project.workbook(run.book).expect("picked above").sheets[run.result_sheet], path)?;
     }
     if let Some(path) = &target.save {
+        save_project(&project, path)?;
+    }
+    Ok(())
+}
+
+/// `analyze append` (T846): several sheets of a project become one new sheet. The sheets are the project's,
+/// so a data file is refused.
+fn append_sheets(a: &argos_ops::args::tool::Append) -> Result<()> {
+    let (book, job) = argos_ops::cli_analyze::append_job(a)?;
+    let mut project = if is_project(&a.input) {
+        load_project(&a.input)?
+    } else {
+        let mut p = Project::made_now();
+        p.adopt_workbook(read_data_file(&a.input, &argos_ops::read::ReadSettings::default())?.workbook);
+        p
+    };
+    let before = project.clone();
+    let target = Target { book, ..Target::default() };
+    let run = argos_ops::analyze::run_job(&mut project, &target, job)?;
+    project.follow_edit(&before);
+    let Outcome::Appended { sheet_name, rows, columns, notes } = &run.outcome else {
+        anyhow::bail!("append gave no result");
+    };
+    for note in notes {
+        println!("note: {note}");
+    }
+    println!("appended into sheet {sheet_name}: {rows} rows, {columns} columns");
+    if let Some(path) = &a.export {
+        write_sheet(&project.workbook(run.book).expect("picked above").sheets[run.result_sheet], path)?;
+    }
+    if let Some(path) = &a.save {
         save_project(&project, path)?;
     }
     Ok(())

@@ -114,7 +114,7 @@ How to read the table: Origin groups the folders as Data Exploration, Data Manip
 | updateSparklines | Data Manipulation/Worksheet | System, scripting or housekeeping utility | P2 |
 | w2vm | Data Manipulation/Worksheet | Virtual matrix from worksheet cells | P2 |
 | w2xyz | Data Manipulation/Worksheet | Reshape grid-like data to XYZ columns | P2 |
-| wAppend | Data Manipulation/Worksheet | Append worksheets into one | P1 |
+| wAppend | Data Manipulation/Worksheet | Append worksheets into one (Argos: Worksheet > Append Worksheet, T846) | P1 |
 | wautofill | Data Manipulation/Worksheet | Worksheet or column manipulation helper | P2 |
 | wautosize | Data Manipulation/Worksheet | Worksheet or column manipulation helper | P2 |
 | wcellcolor | Data Manipulation/Worksheet | Cell colours | P2 |

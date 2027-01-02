@@ -9,6 +9,7 @@ use argos_plot::scene::ObjectKind;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 
+mod append_sheets;
 mod autosave;
 mod average_merge;
 mod axis_center;

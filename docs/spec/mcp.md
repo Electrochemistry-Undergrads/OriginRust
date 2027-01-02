@@ -341,6 +341,11 @@ short names to use instead of being resolved to the first.
 `{book, source_sheet, sheet, rows, before}`, where `source_sheet` is the sheet that was filtered and `sheet`
 is where the kept rows are now (the new sheet when `in_place` is false, as in phase 1).
 
+**`append_sheets`** `{book?, sheets?, by?, end_of_column?, match_names?, common_only?, identifier?, index?, identifier_first?}`
+(T846) makes one new sheet from the sheets in `sheets` (names, in order; `[Book2]Sheet1` for another workbook; default every
+sheet of the workbook). `by` is `column` (default) or `row`; `identifier` is `none`, `range`, `book`, `sheet`,
+`index` or `label` (default `sheet`, or `none` with `end_of_column`). Each item of `sheets` is one sheet name; it is never split at commas. `common_only` goes by name (long name, else short name), also by row. Results: `{book, sheet, rows, columns, notes}`. The refusals are the window's and the command line's.
+
 ### 5.4 Fitting
 
 **`list_fit_models`** `{category?}`. Result `{models:[{name, category, parameters, priority}],
@@ -702,7 +707,7 @@ with writer shutdown deliberately omitted.
 | --- | --- |
 | `list_contents`, `read_columns`, `export_graph`, `export_data` | Run on a copy of the live project. No undo step. `export_*` write only under the roots, never replace a file, and never touch the protected set (section 11.11). |
 | `list_analysis_tools`, `list_fit_models`, `list_simulate_functions` | Run at once, even while a dialog is open. They do not read the project. |
-| `import_files`, `set_column_values`, `plot`, `merge_graphs`, `analyze`, `sort_sheet`, `filter_sheet`, `fit`, `simulate_curve`, `simulate_surface`, `batch_process` | `mutates`: run inside `Document::edit`. One undo step, named as in section 11.8. |
+| `import_files`, `set_column_values`, `plot`, `merge_graphs`, `analyze`, `sort_sheet`, `filter_sheet`, `append_sheets`, `fit`, `simulate_curve`, `simulate_surface`, `batch_process` | `mutates`: run inside `Document::edit`. One undo step, named as in section 11.8. |
 | `new_project`, `open_project`, `save_project` | `headless_only`: refused (section 11.5). |
 
 Resource operations run on a copy of the live project, like the reads.

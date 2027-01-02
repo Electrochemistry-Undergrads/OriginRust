@@ -1061,6 +1061,11 @@ pub enum Action {
         columns: Vec<ColumnId>,
         kind: crate::dialogs::reshape::ReshapeKind,
     },
+    /// Worksheet > Append Worksheet (T846): open the window with the sheets of `book`; the result goes to a new
+    /// sheet.
+    AppendSheets {
+        book: WindowId,
+    },
     /// Analysis > Peaks and Baseline > Multiple Peak Fit on the active data plot of `graph`, or on
     /// the Y column `y` of a workbook (a graph of it is made first, as Origin does).
     MultiPeakFit {

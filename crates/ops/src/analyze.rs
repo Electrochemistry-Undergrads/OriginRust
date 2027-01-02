@@ -183,6 +183,14 @@ pub enum Job {
         condition: String,
         in_place: bool,
     },
+    /// Append Worksheet. The sheets are looked up once the project is loaded: by name, or every sheet
+    /// of the book when `sheets` is empty. `spec.sheets` is filled then.
+    Append {
+        sheets: Vec<String>,
+        /// A value may be a list with commas (the command line); otherwise each value is one sheet.
+        lists: bool,
+        spec: Box<argos_core::append_sheets::AppendSpec>,
+    },
 }
 
 impl Job {
@@ -243,6 +251,13 @@ pub enum Outcome {
         kept: usize,
         before: usize,
         sheet_name: String,
+    },
+    /// The new sheet of Append Worksheet, and the notes it gave (a number format that differs, ...).
+    Appended {
+        sheet_name: String,
+        rows: usize,
+        columns: usize,
+        notes: Vec<String>,
     },
 }
 
@@ -397,6 +412,9 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
     {
         bail!("sort, filter and pivot require next_to_input output");
     }
+    if matches!(&job, Job::Append { .. }) && !matches!(output, analysis::OutputTarget::NextToInput) {
+        bail!("append makes a new sheet and takes no output choice");
+    }
     let book = pick_book(project, target.book.as_deref())?;
     let sheet = pick_sheet(project, book, target.sheet.as_deref())?;
     let mut run = Run {
@@ -524,6 +542,33 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             let sheet_name = project.workbook(book).expect("picked above").sheets[at].name.clone();
             run.result_sheet = at;
             run.outcome = Outcome::Filtered { kept, before, sheet_name };
+            return Ok(run);
+        }
+        Job::Append { sheets, lists, mut spec } => {
+            spec.sheets = if sheets.is_empty() {
+                let count = project.workbook(book).expect("picked above").sheets.len();
+                (0..count).map(|i| (book, i)).collect()
+            } else {
+                let mut found = Vec::new();
+                for value in &sheets {
+                    match lists {
+                        true => found.extend(project.sheet_list(book, value)?),
+                        false => found.push(project.sheet_ref(book, value)?),
+                    }
+                }
+                found
+            };
+            let result_book = spec.sheets.first().map_or(book, |s| s.0);
+            let (at, notes) = project.append_sheets(&spec)?;
+            let made = &project.workbook(result_book).expect("the sheets are in it").sheets[at];
+            run.book = result_book;
+            run.result_sheet = at;
+            run.outcome = Outcome::Appended {
+                sheet_name: made.name.clone(),
+                rows: made.row_count(),
+                columns: made.columns.len(),
+                notes,
+            };
             return Ok(run);
         }
     };

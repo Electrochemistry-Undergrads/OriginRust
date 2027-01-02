@@ -531,6 +531,8 @@ pub enum Cmd {
     AddSparklines,
     /// Worksheet > Transpose, Stack, Unstack, Split Columns, Reduce Rows.
     Reshape(ReshapeKind),
+    /// Worksheet > Append Worksheet (T846).
+    AppendSheets,
     /// Worksheet > Pivot Table.
     PivotTable,
     /// Analysis > Peaks and Baseline > Multiple Peak Fit.
@@ -2181,6 +2183,7 @@ fn worksheet_menu() -> Vec<Entry> {
         item("Transpose...", Cmd::Reshape(ReshapeKind::Transpose)),
         item("Stack Columns...", Cmd::Reshape(ReshapeKind::Stack)),
         item("Unstack Columns...", Cmd::Reshape(ReshapeKind::Unstack)),
+        item("Append Worksheet...", Cmd::AppendSheets),
         sub(
             "Convert to Matrix",
             vec![
@@ -4518,6 +4521,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             Action::AddSparklines(some()?)
         }
         Cmd::Reshape(kind) => Action::Reshape { book: book?, columns: c.selected.to_vec(), kind: *kind },
+        Cmd::AppendSheets => Action::AppendSheets { book: book? },
         Cmd::PivotTable => Action::PivotTable { book: book?, columns: c.selected.to_vec() },
         Cmd::MultiPeakFit => match (c.book, c.curve) {
             (Some(_), _) => match c.selected {

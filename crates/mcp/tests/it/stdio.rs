@@ -124,6 +124,7 @@ fn a_full_session_over_pipes() {
         "analyze",
         "sort_sheet",
         "filter_sheet",
+        "append_sheets",
         "list_fit_models",
         "fit",
         "list_simulate_functions",

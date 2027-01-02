@@ -189,6 +189,7 @@ pub fn call(server: &mut Ctx, name: &str, a: &Value) -> Res {
         "analyze" => analyze(server, a),
         "sort_sheet" => sort_sheet(server, a),
         "filter_sheet" => filter_sheet(server, a),
+        "append_sheets" => append_sheets(server, a),
         "list_fit_models" => list_fit_models(a),
         "fit" => fit(server, a),
         "list_simulate_functions" => list_simulate_functions(a),
@@ -1682,6 +1683,9 @@ fn analyze_bridged(
         Outcome::Pivoted { sheet_name, rows, columns } => {
             json!({"sheet": sheet_name, "rows": rows, "columns": columns})
         }
+        Outcome::Appended { sheet_name, rows, columns, notes } => {
+            json!({"sheet": sheet_name, "rows": rows, "columns": columns, "notes": notes})
+        }
     };
     if !run.load_warnings.is_empty() {
         out["warnings"] = json!(run.load_warnings);
@@ -1736,6 +1740,71 @@ fn filter_sheet(s: &mut Ctx, a: &Value) -> Res {
             "sheet": sheet_name, "rows": kept, "before": before,
         }))),
         _ => Err(ToolError::new("the filter gave no result")),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AppendArgs {
+    book: Option<String>,
+    sheets: Option<Vec<String>>,
+    by: Option<String>,
+    end_of_column: Option<bool>,
+    match_names: Option<bool>,
+    common_only: Option<bool>,
+    identifier: Option<String>,
+    index: Option<String>,
+    identifier_first: Option<bool>,
+}
+
+/// Append Worksheet: the refusals are the core's (`Project::append_sheets`), the same text as in the window and
+/// on the command line.
+fn append_sheets(s: &mut Ctx, a: &Value) -> Res {
+    use argos_core::append_sheets::{AppendBy, AppendIdentifier, AppendSpec, parse_index};
+    let a: AppendArgs = args(a)?;
+    let by = match a.by.as_deref().unwrap_or("column") {
+        "column" => AppendBy::Column,
+        "row" => AppendBy::Row,
+        other => return Err(ToolError::new(format!("by is column or row, not {other}"))),
+    };
+    // Without an identifier: sheet, or none with end_of_column (which allows no identifier).
+    let default_identifier = if a.end_of_column.unwrap_or(false) { "none" } else { "sheet" };
+    let identifier = match a.identifier.as_deref().unwrap_or(default_identifier) {
+        "none" => AppendIdentifier::None,
+        "range" => AppendIdentifier::Range,
+        "book" => AppendIdentifier::Book,
+        "sheet" => AppendIdentifier::Sheet,
+        "index" => AppendIdentifier::Index,
+        "label" => AppendIdentifier::Label,
+        other => {
+            return Err(ToolError::new(format!("identifier is none, range, book, sheet, index or label, not {other}")));
+        }
+    };
+    // The index is read only when the identifier is index: a bad one does not block the other identifiers.
+    let index = match identifier {
+        AppendIdentifier::Index => {
+            parse_index(a.index.as_deref().unwrap_or("1:1")).map_err(|e| ToolError::new(e.to_string()))?
+        }
+        _ => (1.0, 1.0),
+    };
+    let target = Target { book: book_name(s.project, a.book.as_deref())?, ..Target::default() };
+    let spec = AppendSpec {
+        sheets: Vec::new(),
+        by,
+        end_of_column: a.end_of_column.unwrap_or(false),
+        match_names: a.match_names.unwrap_or(false),
+        common_only: a.common_only.unwrap_or(false),
+        identifier,
+        index,
+        identifier_first: a.identifier_first.unwrap_or(false),
+    };
+    let job = Job::Append { sheets: a.sheets.unwrap_or_default(), lists: false, spec: Box::new(spec) };
+    let run = argos_ops::analyze::run_job(s.project, &target, job)?;
+    match &run.outcome {
+        Outcome::Appended { sheet_name, rows, columns, notes } => Ok(ToolOut::json(json!({
+            "book": book_title(s.project, run.book), "sheet": sheet_name, "rows": rows, "columns": columns, "notes": notes,
+        }))),
+        _ => Err(ToolError::new("the append gave no result")),
     }
 }
 

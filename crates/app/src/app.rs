@@ -67,6 +67,7 @@ pub(crate) struct GadgetPrefs {
     pub di: crate::gadget::DiffInterp,
     pub starting: bool,
 }
+use crate::dialogs::append_sheets::{AppendOutcome, AppendSheetsDialog};
 use crate::dialogs::color_scale_control::ColorScaleControl;
 use crate::dialogs::error_bars::{ErrorBarsDialog, Outcome as ErrorBarsOutcome};
 use crate::dialogs::export::{ExportDialog, ExportOutcome};
@@ -323,6 +324,8 @@ pub struct ArgosApp {
     pub(crate) worksheet_fonts: Option<WorksheetFontsDialog>,
     pub(crate) worksheet_color: Option<WorksheetColorDialog>,
     reshape: Option<ReshapeDialog>,
+    /// Worksheet > Append Worksheet (T846).
+    append: Option<AppendSheetsDialog>,
     pivot: Option<PivotDialog>,
     multi_peak: Option<MultiPeakDialog>,
     subtract_pick: Option<SubtractPickDialog>,
@@ -599,6 +602,7 @@ impl ArgosApp {
             worksheet_fonts: None,
             worksheet_color: None,
             reshape: None,
+            append: None,
             pivot: None,
             multi_peak: None,
             subtract_pick: None,
@@ -1282,6 +1286,7 @@ impl ArgosApp {
         self.worksheet_fonts = None;
         self.worksheet_color = None;
         self.reshape = None;
+        self.append = None;
         self.pivot = None;
         self.multi_peak = None;
         self.subtract_pick = None;
@@ -3812,6 +3817,7 @@ impl ArgosApp {
             Action::Reshape { book, columns, kind } => {
                 self.reshape = ReshapeDialog::new(&self.doc, book, kind, columns);
             }
+            Action::AppendSheets { book } => self.append = AppendSheetsDialog::new(&self.doc, book),
             Action::SortByLabel(book) => self.sort = Some(SortDialog::by_label(book)),
             Action::ClearWorksheet(book) => {
                 if let Some(sheet) = self.doc.project().workbook(book).map(|b| b.active_sheet) {
@@ -9354,6 +9360,7 @@ impl ArgosApp {
             || self.worksheet_fonts.is_some()
             || self.worksheet_color.is_some()
             || self.reshape.is_some()
+            || self.append.is_some()
             || self.pivot.is_some()
             || self.multi_peak.is_some()
             || self.subtract_pick.is_some()
@@ -10172,6 +10179,22 @@ impl ArgosApp {
                 ReshapeOutcome::Closed => self.reshape = None,
                 ReshapeOutcome::Done(sheet) => {
                     self.reshape = None;
+                    self.show_sheet(book, sheet);
+                }
+            }
+        }
+        if let Some(d) = &mut self.append {
+            match d.show(ctx, &mut self.doc) {
+                AppendOutcome::Open => {}
+                AppendOutcome::Closed => self.append = None,
+                AppendOutcome::Done { book, sheet, notes } => {
+                    self.append = None;
+                    let made = self.doc.project().workbook(book).and_then(|b| b.sheets.get(sheet));
+                    let summary = made.map_or_else(String::new, |s| {
+                        format!("Appended into {}: {} rows, {} columns", s.name, s.row_count(), s.columns.len())
+                    });
+                    let text = std::iter::once(summary).chain(notes).filter(|t| !t.is_empty()).collect::<Vec<_>>();
+                    self.say(text.join(" "));
                     self.show_sheet(book, sheet);
                 }
             }
@@ -11066,6 +11089,15 @@ impl ArgosApp {
                     use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
                     self.expand_to_matrix =
                         project.workbooks().next().and_then(|b| ExpandToMatrixDialog::new(&self.doc, b.id, &[]));
+                }
+                "append-sheets" => {
+                    self.append = project.workbooks().next().and_then(|b| AppendSheetsDialog::new(&self.doc, b.id));
+                    // `append-sheets:row` opens the window already set to By Row (for a picture).
+                    if arg == "row"
+                        && let Some(d) = &mut self.append
+                    {
+                        d.choose_row();
+                    }
                 }
                 "xyz-gridding" => {
                     use crate::dialogs::xyz_gridding::XyzGriddingDialog;

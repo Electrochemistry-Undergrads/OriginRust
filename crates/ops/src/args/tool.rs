@@ -3069,3 +3069,50 @@ pub struct Filter {
     #[arg(long)]
     pub in_place: bool,
 }
+
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct Append {
+    /// A project (.argos, or an Origin .opj or .opju), or a data file with several sheets (Excel), read with the
+    /// default import settings. A data file with one sheet cannot be appended.
+    pub input: PathBuf,
+    /// For a project with several workbooks: the workbook (default: the first one). Without --sheets every sheet of
+    /// this workbook is taken.
+    #[arg(long)]
+    pub book: Option<String>,
+    /// The sheets in the order of the result, by name; `[Book2]Sheet1` names a sheet of another book. Several
+    /// names with commas between them, or the option several times. A name may hold a comma; where a list can be read
+    /// in two ways it is refused: then give the option once for each sheet. Without it every sheet of the book is taken.
+    #[arg(long, value_name = "SHEETS")]
+    pub sheets: Vec<String>,
+    /// Column: the sheets side by side, the columns copied after each other (default). Row: one below the other.
+    #[arg(long, value_enum, default_value_t = AppendByArg::Column)]
+    pub by: AppendByArg,
+    /// By row: each column's data goes right after the end of the same column of the sheet before. Its default
+    /// identifier is none (not sheet); an identifier given with it is refused.
+    #[arg(long)]
+    pub end_of_column: bool,
+    /// By row: columns with the same long name (else the same short name) go together, upper and lower case alike.
+    #[arg(long)]
+    pub match_names: bool,
+    /// Keep only the columns that all sheets have (by name: the long name, else the short name); by row they also go together by name.
+    #[arg(long)]
+    pub common_only: bool,
+    /// What names each sheet: none, range (`[Book1]Sheet1`), book, sheet, index or label (the long name). Without
+    /// it: sheet, or none with --end-of-column.
+    #[arg(long, value_enum)]
+    pub identifier: Option<AppendIdentifierArg>,
+    /// With --identifier index: the first value and the step, as start:increment (default 1:1).
+    #[arg(long, value_name = "START:STEP", default_value = "1:1", allow_hyphen_values = true)]
+    pub index: String,
+    /// By row: the identifier column goes first instead of last.
+    #[arg(long)]
+    pub identifier_first: bool,
+    /// Save the project with the new sheet to this file: .opj (also when no extension is given, with a companion
+    /// .opj.argos if the .opj cannot hold everything) or .argos.
+    #[arg(long, value_name = "PROJECT")]
+    pub save: Option<PathBuf>,
+    /// Write the new sheet as delimited text (.tsv or .txt gives tabs, anything else commas).
+    #[arg(long, value_name = "FILE")]
+    pub export: Option<PathBuf>,
+}

@@ -47,7 +47,7 @@ fn extract_contour_lines_writes_the_lines_to_a_new_workbook_as_one_undo_step() {
     let made = project(&h).workbooks().last().unwrap();
     assert!(made.title().contains("Contour lines"), "{}", made.title());
     let columns = &made.sheet().columns;
-    assert!(columns.len() >= 2 && columns.len() % 2 == 0, "one X and one Y per level");
+    assert!(columns.len() >= 2 && columns.len().is_multiple_of(2), "one X and one Y per level");
     assert_eq!(h.state().doc.undo_label(), Some("Extract contour lines"));
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::Undo, &ctx);
